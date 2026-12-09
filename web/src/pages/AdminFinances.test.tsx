@@ -140,7 +140,10 @@ describe("AdminFinances", () => {
     await startOnboarding(user);
     expect(await screen.findByRole("region", { name: "Bank account setup" })).toBeInTheDocument();
     expect(connects).toBe(1);
-    expect(connectMocks.initialize).toHaveBeenCalledWith(expect.objectContaining({ publishableKey: "pk_test_platform", fetchClientSecret: expect.any(Function) }));
+    // Connect.js starts in an effect one render after the region mounts: wait for it.
+    await waitFor(() =>
+      expect(connectMocks.initialize).toHaveBeenCalledWith(expect.objectContaining({ publishableKey: "pk_test_platform", fetchClientSecret: expect.any(Function) })),
+    );
     const initializeCall = connectMocks.initialize.mock.calls.at(-1)!;
     expect(await initializeCall[0].fetchClientSecret()).toBe("acct_1_secret_test");
     expect(await initializeCall[0].fetchClientSecret()).toBe("acct_1_secret_test");
