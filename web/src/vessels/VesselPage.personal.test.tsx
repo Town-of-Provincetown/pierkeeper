@@ -81,6 +81,8 @@ describe("VesselPage — personal", () => {
     const { user } = renderPage();
     expect(await screen.findByRole("heading", { name: "Lil Yak" })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toContain("Lil Yak"));
+    expect(screen.getByRole("region", { name: "Related people" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Documents" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Logbook" })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Feed status" })).toBeNull();
     const avatar = screen.getByRole("img", { name: "Photo of Lil Yak" });

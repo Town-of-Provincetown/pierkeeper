@@ -37,7 +37,7 @@ describe("vessel contacts and linked insurance", () => {
       });
     }));
     setup();
-    const people = await screen.findByRole("region", { name: "Person details" });
+    const people = await screen.findByRole("region", { name: "Related people" });
     expect(await within(people).findByRole("link", { name: "555-0199" })).toHaveAttribute("href", "tel:555-0199");
     expect(within(people).getByRole("link", { name: "jane@example.test" })).toHaveAttribute("href", "mailto:jane@example.test");
     expect(within(people).getByText("1 Main St, Provincetown, MA, 02657")).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("vessel contacts and linked insurance", () => {
     expect(within(people).queryByRole("link", { name: "Sam Agent" })).toBeNull();
     expect(within(people).queryByText("Unlinked text")).toBeNull();
     expect(requested).toEqual(["m1"]);
-    const insurance = screen.getByRole("region", { name: "Insurance" });
+    const insurance = screen.getByRole("region", { name: "Documents" });
     expect(within(insurance).getByText("Marine Mutual")).toBeInTheDocument();
     expect(within(insurance).getByText("$1000000.00")).toBeInTheDocument();
     expect(within(insurance).getByRole("link", { name: "Open the certificate" })).toHaveAttribute("href", "/provincetown/api/v1/admin/documents/doc1");
@@ -62,7 +62,7 @@ describe("vessel contacts and linked insurance", () => {
     let reads = 0;
     server.use(http.get("*/api/v1/admin/users/:id/profile", () => { reads++; return HttpResponse.json({ fields: [], values: {} }); }));
     setup(record);
-    const people = await screen.findByRole("region", { name: "Person details" });
+    const people = await screen.findByRole("region", { name: "Related people" });
     expect(within(people).queryByRole("link", { name: "Open person details" })).toBeNull();
     expect(reads).toBe(0);
   });

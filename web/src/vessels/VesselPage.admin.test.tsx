@@ -75,7 +75,8 @@ describe("VesselPage — admin", () => {
     expect(await screen.findByRole("heading", { name: "Sea Breeze" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Jane Doe" })).toHaveAttribute("href", "/console/users/m1");
     expect(within(screen.getByRole("region", { name: "Vessel details" })).getByText("MA123")).toBeInTheDocument();
-    expect(screen.getByText("Marine Mutual")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Related people" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Documents" })).getByText("Marine Mutual")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "No photo of Sea Breeze" })).toBeInTheDocument();
   });
 

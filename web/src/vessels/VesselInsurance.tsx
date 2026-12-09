@@ -17,7 +17,7 @@ export function VesselInsurance({ policy, mode, loadFailed = false }: { policy?:
   return (
     <section aria-labelledby="vessel-insurance-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="vessel-insurance-heading" className="text-lg font-semibold text-slate-800">Insurance</h2>
+        <h2 id="vessel-insurance-heading" className="text-lg font-semibold text-slate-800">Documents</h2>
         {mode === "personal" && <Link to="/account/insurance" className="text-sm underline">Manage insurance</Link>}
       </div>
       <Card className="space-y-3 p-4 [&_dt]:text-slate-500 [&_dd]:min-w-0 [&_dd]:wrap-anywhere">

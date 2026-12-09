@@ -44,7 +44,7 @@ export function VesselPeople({ vessel, contact, insurance }: {
   const hasAgent = !!(insurance?.agentName || insurance?.agentEmail || insurance?.agentPhone);
   return (
     <section aria-labelledby="vessel-people-heading" className="space-y-3">
-      <h2 id="vessel-people-heading" className="text-lg font-semibold text-slate-800">Person details</h2>
+      <h2 id="vessel-people-heading" className="text-lg font-semibold text-slate-800">Related people</h2>
       <Card className="space-y-4 p-4">
         {vessel ? (
           <div className="space-y-2">
