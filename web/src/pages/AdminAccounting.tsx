@@ -43,15 +43,15 @@ export default function AdminAccounting() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "owed" ? "owed" : "earned";
   return (
-    <PageShell title="Accounting" subtitle="Reports of the money the municipality earned and the money it is owed." maxWidth="max-w-5xl">
+    <PageShell title="Accounting" subtitle="Reports of Revenue and Accounts receivable for the municipality." maxWidth="max-w-5xl">
       <Tabs<Tab>
         label="Reports"
         brand={brand}
         value={tab}
         onChange={(k) => setParams({ tab: k }, { replace: true })}
         tabs={[
-          { key: "earned", label: "Money earned" },
-          { key: "owed", label: "Money owed" },
+          { key: "earned", label: "Revenue" },
+          { key: "owed", label: "Accounts receivable" },
         ]}
       />
       <div className="mt-4">{tab === "earned" ? <EarnedPanel /> : <OwedPanel />}</div>

@@ -930,10 +930,10 @@ page is built on invoices; nothing new is stored.
 ## Accounting reports (built; `internal/billing/accounting.go`, `pages/AdminAccounting.tsx`)
 
 The admin **Accounting** page (`/admin/accounting`, "Accounting", Work group) has two tabs
-(`?tab=earned|owed`): **Money earned** and **Money owed**. Both read the charges ledger LINE
+(`?tab=earned|owed`): **Revenue** and **Accounts receivable**. Both read the charges ledger LINE
 by line, because the GL code is snapshotted on the line. Nothing is stored.
 
-- **Money earned** — `GET /admin/accounting/earned?from=&to=&tz=` (admin; `from`/`to` are
+- **Revenue** — `GET /admin/accounting/earned?from=&to=&tz=` (admin; `from`/`to` are
   inclusive calendar days; `tz` is the IANA zone that sets the day boundaries, default UTC;
   reversed range or unknown zone → 400 `ErrorResponse`). A line counts as **collected on the
   day it was paid** (`status IN (paid, refunded)` by `paid_at`) and as **refunded on the day it
@@ -943,7 +943,7 @@ by line, because the GL code is snapshotted on the line. Nothing is stored.
   The web sends the viewer's time zone and offers This month / Last month / This year / Last
   year plus From/To inputs. `time/tzdata` is embedded, because the runtime image may lack
   zoneinfo.
-- **Money owed** — `GET /admin/accounting/owed` (admin): every `owed` line, aged from its
+- **Accounts receivable** — `GET /admin/accounting/owed` (admin): every `owed` line, aged from its
   invoice's `issued_at` (else the line's `created_at`): total, aging buckets (0–30, 31–60,
   61–90, over 90 days), `byGlCode`, `byHolder` (largest first; links to `/admin/users/{id}`),
   and every line (links to `/admin/invoices/{id}`).

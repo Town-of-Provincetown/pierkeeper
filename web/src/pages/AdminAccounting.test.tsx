@@ -31,7 +31,7 @@ const owed = {
 };
 
 describe("AdminAccounting", () => {
-  it("shows money earned by GL code and method, and asks for the chosen range", async () => {
+  it("shows revenue by GL code and method, and asks for the chosen range", async () => {
     const asked: URLSearchParams[] = [];
     server.use(
       http.get("*/api/v1/admin/accounting/earned", ({ request }) => {
@@ -40,6 +40,10 @@ describe("AdminAccounting", () => {
       }),
     );
     const { user } = renderWithProviders(<AdminAccounting />, { route: "/console/accounting" });
+
+    expect(await screen.findByText(/Revenue and Accounts receivable/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Revenue", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Accounts receivable", selected: false })).toBeInTheDocument();
 
     const byGL = await screen.findByRole("table", { name: "By GL code" });
     expect(within(byGL).getByText("7300-DOCK")).toBeInTheDocument();
@@ -57,6 +61,14 @@ describe("AdminAccounting", () => {
     expect(asked.at(-1)?.get("to")).toBe(`${y}-12-31`);
   });
 
+  it("keeps ?tab=earned working for the Revenue tab", async () => {
+    server.use(http.get("*/api/v1/admin/accounting/earned", () => HttpResponse.json(earned)));
+    renderWithProviders(<AdminAccounting />, { route: "/console/accounting?tab=earned" });
+
+    expect(await screen.findByRole("tab", { name: "Revenue", selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "By GL code" })).toBeInTheDocument();
+  });
+
   it("says so when nothing was paid", async () => {
     server.use(
       http.get("*/api/v1/admin/accounting/earned", () =>
@@ -66,11 +78,11 @@ describe("AdminAccounting", () => {
     expect(await screen.findByText("No payments or refunds in this period.")).toBeInTheDocument();
   });
 
-  it("shows money owed by age, GL code and person, on the owed tab", async () => {
+  it("shows accounts receivable by age, GL code and person, on the owed tab", async () => {
     server.use(http.get("*/api/v1/admin/accounting/owed", () => HttpResponse.json(owed)));
     renderWithProviders(<AdminAccounting />, { route: "/console/accounting?tab=owed" });
 
-    expect(await screen.findByRole("tab", { name: "Money owed", selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Accounts receivable", selected: true })).toBeInTheDocument();
     expect((await screen.findByText("Total owed")).parentElement).toHaveTextContent("$15.00");
     expect(screen.getByText("31–60 days").parentElement).toHaveTextContent("$15.00");
     const people = screen.getByRole("table", { name: /By person/ });

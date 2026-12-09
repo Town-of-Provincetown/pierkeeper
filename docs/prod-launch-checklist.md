@@ -494,7 +494,7 @@ Use Stripe's test bank details: routing `110000000`. Each test is on its own inv
       carries "Set your password" (untracked).
 - [ ] Start a purchase and close the tab; after 2 hours (or `UPDATE sales SET created_at = now()
       - interval '3 hours'` on staging) the sweep voids it; Live activity shows the minor
-      "was not paid and was voided" row; Money owed does not list it.
+      "was not paid and was voided" row; Accounts receivable does not list it.
 
 ## E7. Production alerts and browser error reports
 
