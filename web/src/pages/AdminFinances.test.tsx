@@ -375,7 +375,7 @@ describe("AdminFinances", () => {
     await user.click(await screen.findByRole("button", { name: /create "4300-CCFEE"/i }));
 
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(screen.getByText("Saved ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
     expect(puts[0]).toMatchObject({
       convenienceFeeMode: "pass_through",
       convenienceFeePercentBp: 300,
@@ -640,7 +640,7 @@ describe("AdminFinances", () => {
     expect(screen.getByText("Changes waiting to be saved")).toBeInTheDocument();
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2000 });
     expect(puts[0]).toMatchObject({ convenienceFeeFixedCents: 45 });
-    expect(screen.getByText("Saved ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
 
     // Failed save shows error and Retry button.
     failNext = true;
