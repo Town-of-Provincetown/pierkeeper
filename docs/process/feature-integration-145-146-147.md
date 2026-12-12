@@ -11,9 +11,9 @@ The source heads were fetched and checked on October 27, 2026:
 
 | PR | Source commit | Scope |
 | --- | --- | --- |
-| [#145](https://github.com/arelplane/harbormaster/pull/145) | `f41b7bc2d034164672c7ce9685f91ac8bec598ca` | Gated public waitlists; 0098 |
-| [#146](https://github.com/arelplane/harbormaster/pull/146) | `e74a9e1c25ffd68f48c3194c23b674f21442c4ce` | Vessel Logbook and photo workflows; 0096 and 0099 |
-| [#147](https://github.com/arelplane/harbormaster/pull/147) | `b360f5ff9f0471bcd9dd6dc9d5e61d17a5190eb6` | Authentication and security safeguards; 0097 |
+| [#145](https://github.com/Town-of-Provincetown/pierkeeper/pull/145) | `f41b7bc2d034164672c7ce9685f91ac8bec598ca` | Gated public waitlists; 0098 |
+| [#146](https://github.com/Town-of-Provincetown/pierkeeper/pull/146) | `e74a9e1c25ffd68f48c3194c23b674f21442c4ce` | Vessel Logbook and photo workflows; 0096 and 0099 |
+| [#147](https://github.com/Town-of-Provincetown/pierkeeper/pull/147) | `b360f5ff9f0471bcd9dd6dc9d5e61d17a5190eb6` | Authentication and security safeguards; 0097 |
 
 Merge commits preserve each source history. Use those commits when reconciling the original PRs after an approved integration merge.
 

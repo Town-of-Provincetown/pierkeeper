@@ -123,7 +123,7 @@ Key mechanics (`backend/internal/auth`):
   deployment may email: **`EMAIL_ALLOWLIST`** is a comma-separated list of addresses
   (`dockmaster@town.example.gov`) or domains (`@harbormaster.boats`, or the bare domain).
   A domain entry is an exact-domain suffix match, so it does **NOT** cover subdomains —
-  `@harbormaster.boats` permits `arel@harbormaster.boats` but not
+  `@harbormaster.boats` permits `alex@harbormaster.boats` but not
   `x@staging.harbormaster.boats`, and the lookalike `x@notharbormaster.boats` is rejected
   too (the leading `@` is what stops it). List a subdomain separately if you need it.
   **Empty ⇒ no restriction and no wrapper**, which is production's setting, so production
@@ -368,8 +368,7 @@ The platform audit row and the town rows of one lock share the id `detail.lock`,
 Login failures keep the generic 401 response. Unknown emails create no limit rows.
 These account limits do not replace controls for broad request floods or reset-email abuse.
 
-The company's designated employee owns its WISP. Municipal contacts have separate service responsibilities.
-Names remain unassigned. `LogMailer` and blocked `AllowlistMailer` messages log only a safe event.
+`LogMailer` and blocked `AllowlistMailer` messages log only a safe event.
 They omit recipients, subjects, bodies, token links, and attachment details.
 Tests capture synthetic mail in memory. Deployed email tests need a configured provider and an approved recipient.
 For local capture, set `EMAIL_CAPTURE_ENDPOINT=http://127.0.0.1:PORT/email` or the equivalent `[::1]` URL.

@@ -8,8 +8,7 @@
 
 The harbormaster opens one page and sees everything that happens, live: applications,
 decisions, messages, payments and refunds, counter sales, vessels (their photos too) and documents, sign-ins,
-emails delivered and opened, staff setup changes, and system actions. Spec:
-`docs/superpowers/specs/2026-10-09-live-activity-feed-design.md`. Rule: convention #21.
+emails delivered and opened, staff setup changes, and system actions. Rule: convention #21.
 
 - **`activity_feed`** (tenant-scoped, RLS ENABLE+FORCE): one row per interaction — `id`
   (bigserial: order and the `before` paging cursor), `occurred_at` (shown and filtered),

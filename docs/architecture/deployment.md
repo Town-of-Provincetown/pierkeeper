@@ -8,7 +8,7 @@
 
 **One service serves the SPA + API** on the same origin (so Host-based tenancy works
 for both). Project **Harbor Master** (the Railway project keeps its old name) = service `web` + a `harbor-db` PostGIS service,
-in TWO environments: **production** (deploys the `master` branch) and **staging**
+in TWO environments: **production** (verify the source is `main`) and **staging**
 (deploys the `staging` branch — see "Staging environment" below).
 
 ### Rotating every secret in Railway (runbook; first used 2026-10-22)
@@ -70,7 +70,7 @@ nothing.
    an OLDER build FAILED at `BUILD_IMAGE` with no log at all. What worked was a FRESH build:
    a push to the branch, or `railway up --detach --environment <env> --service web` from a
    clean checkout of that environment's branch (for production, a detached worktree of
-   `origin/master`, never the staging tree); when that fresh build pushed its image and then
+   `origin/main`, never the staging tree); when that fresh build pushed its image and then
    failed with no deploy log, a `redeploy` of THAT deployment's build succeeded. Verify: `/api/v1/health` is 200 on the custom domain, the deploy log shows the
    rotation line, the old superuser password is refused, and a Postmark webhook update now
    verifies.
@@ -81,8 +81,8 @@ nothing.
 
 A full duplicate of production (its own `web`, its own empty `harbor-db` + volume, its
 own bucket with its own credentials) used to validate committed work and share it with
-non-technical reviewers before production approval. **Normal work lands on `staging`
-first; promotion flow: push `staging` → validate + approve there → promote to `master`
+non-technical reviewers before production approval. **Application work lands on `staging`
+first; promotion flow: push `staging` → validate + approve there → promote to `main`
 → production.**
 The per-slice validation items live in **`docs/prod-launch-checklist.md`** — every finance
 slice adds its checklist entries there in the same change (convention #12 applies).
@@ -169,7 +169,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   service — builder DOCKERFILE + `dockerfilePath backend/Dockerfile`,
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
-  environment** (`staging` env → `staging` branch, else `master`), and every env var as
+  environment** (check the repository and branch before applying the configuration), and every env var as
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
   that omits `env`/`source` CLAIMS them, and the first migration dry-run planned "16 to
   destroy"; always `railway config plan` and read the destroy count before `apply`).
@@ -235,7 +235,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `FEEDBACK_PER_HOUR` (how many messages one person can send with the feedback button in one
   hour; 100 when not set, in every environment),
   **`GITHUB_APP_ID`**, **`GITHUB_APP_INSTALLATION_ID`**, **`GITHUB_APP_PRIVATE_KEY`**,
-  **`GITHUB_WEBHOOK_SECRET`**, and `GITHUB_REPO` (defaults to `arelplane/harbormaster`; see
+  **`GITHUB_WEBHOOK_SECRET`**, and `GITHUB_REPO` (set this to `Town-of-Provincetown/pierkeeper`; see
   "GitHub mirror of the tracker" in `platform-console.md`; unset webhook secret → 503 on
   `/api/v1/webhooks/github`),
   **`ENVIRONMENT_BANNER`** (names this deployment in a red bar on every page; EMPTY in
@@ -249,9 +249,9 @@ slice adds its checklist entries there in the same change (convention #12 applie
   the server sends nothing to Sentry) and **`SENTRY_FRONTEND_DSN`** (the DSN of
   `pierkeeper-frontend`; a build argument, so a change takes effect at the next build; empty ⇒
   the browser sends nothing to Sentry). Both DSNs are public values, not secrets.
-  **`SENTRY_AUTH_TOKEN`** is a secret: an organization token of the Sentry
-  organization `menantic-aviation`, used only by the web build to upload the source maps and
-  create the release. Each environment sets all three; the event names its environment from `RAILWAY_ENVIRONMENT_NAME` and
+  Before setting `SENTRY_AUTH_TOKEN`, verify the destination in the [web build configuration](../../web/vite.config.ts).
+  The build uses that token to upload source maps and create a release.
+  In each environment, the event names its environment from `RAILWAY_ENVIRONMENT_NAME` and
   its release from `RAILWAY_GIT_COMMIT_SHA` (see "Error reporting + observability"). `PORT` is
   Railway-injected. Secrets live only in Railway vars, never git.
   **Async-ingest staging (sonar):** with a **Railway Storage Bucket** connected to the `web`
@@ -300,7 +300,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   the custom domain on every path except `/api/v1/health`. Do not test on it. Use:
   `curl https://pierkeeper.com/api/v1/health` → 200; tenant-scoped endpoints (e.g.
   `apply/permit-types/by-slug/…`) return 200/401 under a **town**
-  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `master` deploys
+  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `main` deploys
   cleanly with no manual step. The **`use-railway`** agent skill (installed) can query real
   deploy status/logs/domains directly (needs `railway login`).
 - **First super-admin + first municipality are created via SQL** (no tenant-CRUD console
@@ -311,9 +311,9 @@ slice adds its checklist entries there in the same change (convention #12 applie
 - **Single service:** only `web` + `harbor-db` exist. Railway's monorepo auto-detection
   also spawned a `@harbor/core` Railpack service (always failed); it was deleted — `web`
   (Dockerfile) is the only app service.
-- **Deploy trigger:** pushing `master` (GitHub-connected) builds + deploys; `railway up`
+- **Deploy trigger:** pushing `main` (GitHub-connected) builds + deploys; `railway up`
   uploads + deploys the working tree directly (an *ephemeral* override — it does not persist
-  builder/watch to the service, so prefer pushing `master`).
+  builder/watch to the service, so prefer pushing `main`).
 
 - **A migration number lower than the database's version is skipped** (golang-migrate is
   linear). On November 2, 2026 staging was at 0103 without 0097 and 0098: a feature branch
@@ -356,7 +356,7 @@ List these steps in the promotion pull request. Do them in this order.
      If you do not re-insert them, every town request fails.
    - After 0106 commits, the old instance cannot resolve hosts until the new one is healthy.
      Deploy at a quiet hour.
-1. Promote `staging` to `master` (fast-forward; `docs/process/git-and-release.md`).
+1. Promote `staging` to `main` (fast-forward; `docs/process/git-and-release.md`).
 2. Confirm that `https://harbormaster.boats/provincetown` serves.
 3. Confirm that `https://provincetown.harbormaster.boats/` answers `301` to `https://harbormaster.boats/`.
 4. In Railway, remove the custom domains `*.harbormaster.boats` and `*.staging.harbormaster.boats`.

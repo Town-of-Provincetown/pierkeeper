@@ -4,30 +4,37 @@ The one instructions file for every agent (Antigravity, Claude Code, Codex, Grok
 every person. `CLAUDE.md` only imports it. Edit this file, never `CLAUDE.md`. Keep it short:
 put a new rule here in one line, and its detail in the matching file under `docs/`.
 
-PierKeeper is multi-tenant SaaS for municipal harbor management. All towns share one host,
+The Town of Provincetown owns PierKeeper. See [project ownership](docs/architecture/ownership.md).
+PierKeeper is a multi-tenant web application for municipal harbor management. All towns share one host,
 `pierkeeper.com`. Each town is a path, such as `pierkeeper.com/provincetown`. The root is the
 platform: sign-in, the town chooser and the console. "The harbormaster" is the staff role.
-Code identifiers keep the old name (the `harbormaster` repository, `@harbor/core`, `harbor_app`).
+Code identifiers keep the old name (`@harbor/core`, `harbor_app`).
 Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
-## How we work
+## Documentation only
+
+For changes to written guides only, start a task branch from `origin/main`.
+Review the diff and check the links. A Town repository administrator can authorize a fast-forward to `main`.
+These edits do not require application tests, integration tests or a staging deployment.
+
+## Application changes
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `master`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `main`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
 3. **Run `scripts/check.sh`** on the committed, clean tree. It must pass.
 4. **Rebase on `origin/staging` before you push** (`git fetch origin && git rebase origin/staging`),
    then run `scripts/check.sh` again. Never force-push a shared branch. Never use `--no-verify`.
-5. **Open and merge the pull request into `staging`, never `master`.** Fill in the template.
+5. **Open and merge the pull request into `staging`, never `main`.** Fill in the template.
    Do not assign anyone. Do not request reviewers. After `scripts/check.sh` passes on the
    rebased head commit, merge the pull request into `staging` yourself. Share the link.
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move the
    issue to **staging review**, remove its priority label, and add a comment that names the
    merged commit.
-7. **Releases:** only `staging` goes to `master`, by fast-forward. Arel approves and promotes.
-   Agents never push to `master`.
+7. **Releases:** a repository administrator for the Town of Provincetown approves releases to `main`.
+   Only promote the checked commit that the administrator approves. See [the release procedure](docs/process/git-and-release.md).
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
@@ -49,7 +56,7 @@ Detail: `docs/process/git-and-release.md` (checks, promotion, hotfix, rollback).
 ## Issues and the board
 
 The tracker (`/console/tracker`) and the `status: <column>` labels on GitHub
-(`arelplane/harbormaster`) are one board: **backlog → refinement → ready to build → in progress → staging review
+([Town-of-Provincetown/pierkeeper](https://github.com/Town-of-Provincetown/pierkeeper)) are one board: **backlog → refinement → ready to build → in progress → staging review
 (on staging) → ready to promote (reviewed) → done (on production)**. A person decides what to work on. Build
 only from **ready to build**. The session that builds a change does not
 verify it (`docs/process/verifying.md`).
@@ -202,6 +209,6 @@ Read the file for an area before you change that area.
 | `docs/roadmap.md` | What is not built yet |
 | `docs/design-system/` | How the UI looks, reads and behaves |
 | `docs/designs/<feature>/` | One design brief for each page or feature |
-| `docs/superpowers/` | Specs and plans |
+| [Ownership](docs/architecture/ownership.md) | Who owns PierKeeper and how to describe it |
 | `docs/prod-launch-checklist.md` | The checks before a release |
 | `docs/security/` | Security program draft, control assessment and incident procedure; adoption and evidence remain open |

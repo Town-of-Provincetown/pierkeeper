@@ -2,8 +2,8 @@
 
 **Status:** Decisions confirmed Dec 7, 2026. No application code changed yet.
 **Date:** Dec 5, 2026
-**Owner:** Pete. **Reviewer:** Arel.
-**Direction:** Tideline (Pete decided this on Dec 5, 2026).
+**Owner:** Town of Provincetown.
+**Direction:** Tideline.
 
 This brief says where the design of PierKeeper goes. Read it before you start a new design
 or a design brief in `docs/designs/<feature>/`.
@@ -161,7 +161,7 @@ open mooring (a green ring), taken mooring (a small filled dot).
    wordmark later.
 4. **Mobile apps:** Yes. Plan native mobile apps for iOS and Android alongside the web app.
 5. **First page:** Move the public chart and town page first (after the scoped foundation
-   and sign-in proof in `docs/superpowers/plans/2026-12-07-tideline-rollout.md`).
+   and sign-in proof).
 
 
 ## Changes

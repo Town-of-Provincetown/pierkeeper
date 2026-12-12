@@ -7,16 +7,20 @@ same change as the code it describes (convention #12).
 
 - **`staging`** is the integration branch. It deploys to Railway's `staging` environment.
   A commit on `staging` is reviewable work, not approval for production.
-- **`master`** is the production branch. It deploys to Railway's `production` environment.
-- **Each task has its own branch and worktree,** made from `origin/staging`
-  (`git worktree add <folder> -b <agent>/<topic> origin/staging`). Nobody commits on
-  `master` or directly on `staging`. The pre-commit hook refuses a commit while `master` is
-  checked out.
+- **`main`** is the production branch. It deploys to Railway's `production` environment.
+- Use a task branch and a separate worktree. Start application changes from `origin/staging`.
 - A shared checkout can hold the work of a different session. Never stage, stash or discard
   files you did not change. Stage your own paths by name, never `git add -A` or
   `git commit -a`.
 
-## From a change to staging
+## Written guides only
+
+Start a task branch from the latest `origin/main`. Check the diff and the links.
+With approval from a Town repository administrator, fast-forward `main` to the documentation commit.
+No application tests or staging deployment are necessary for these edits.
+Use the application process if any file changes runtime behavior, configuration or automation.
+
+## Application changes to staging
 
 1. **Start from the latest:** `git fetch origin`, then branch from `origin/staging`.
 2. **Commit** small, focused commits, with `Fixes #N` (or `Refs #N`) in the message.
@@ -40,19 +44,18 @@ label `large-change`, with the reason). A promotion pull request is exempt from 
 GitHub Actions minutes ran short. Every workflow (`ci.yml`, `ai-review.yml`,
 `pr-hygiene.yml`, `smoke.yml`) runs **only when started by hand** (Actions → the workflow →
 Run workflow). Railway does not wait for CI (`checkSuites: false` in `.railway/railway.ts`).
-**The test suite is still mandatory.**
+**The test suite is mandatory for application changes.**
 
 - **`scripts/check.sh`** runs what CI ran: `make generate` with no diff, `go vet`, the
   backend suite against PostGIS with its coverage floor, the web type checks, the web suite
   with its coverage floors, the production build, and the diff coverage of the added lines.
   When all pass, it records the commit in `.git/harbor-checked/<sha>`. The backend tests need
   PostGIS with raster: Docker (testcontainers), or a server in `HARBOR_TEST_DATABASE_URL`.
-- **`.githooks/pre-push`** refuses a push to `staging` or `master` unless `scripts/check.sh`
-  passed on that exact commit, and refuses a push that does not move `master` forward.
-  Enable the hooks once per clone: `git config core.hooksPath .githooks`.
+- Enable the hooks once per clone with `git config core.hooksPath .githooks`.
+  The current hooks still name the old production branch. Check the release commit before publishing application changes.
 - Never skip the hook (`--no-verify`). Never write the record by hand.
 - The security scans (gitleaks, govulncheck, gosec, `pnpm audit`) and the smoke tests are not
-  in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `master`.
+  in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `main`.
 - **To turn CI back on,** restore the triggers commented at the top of each workflow AND set
   `checkSuites: true`, then run `railway config apply` in both environments. One without the
   other skips every deploy, or gates nothing.
@@ -75,14 +78,11 @@ Convention #17 has the detail.
 - **A test that fails at random is a defect to fix,** not to retry. Find the race and fix it.
 - **A failing check on `staging` is fixed before any other work.**
 
-## Release: staging to master
+## Release: staging to main
 
-**No change goes directly onto `master`. Only `staging` is promoted into `master`.** This
-has no exceptions: features, fixes, urgent hotfixes, docs, configuration, dependency updates
-and reverts all take the same path. A change that reaches `master` another way is a defect.
-
-**Arel approves and promotes.** Pete's work needs Arel's approval. Arel's own work needs no
-other approval. An agent never promotes without that approval.
+A repository administrator for the Town of Provincetown approves each release.
+Record the approved scope and the checked commit. A contributor or agent can publish that commit with the administrator's authorization.
+Use the following process for application releases.
 
 1. **Finish on staging.** Every commit of the release is on `origin/staging`, deployed to
    staging, and `scripts/check.sh` passed on the head commit.
@@ -90,33 +90,29 @@ other approval. An agent never promotes without that approval.
    get the approval. The release of the account model (#263) also needs the data checks and
    the town admin grants of section A0.
 3. **Open the promotion pull request:**
-   `gh pr create --base master --head staging --title "Release: <summary>"`. Its body lists
-   the commits (`git log --oneline origin/master..origin/staging`), the issues that move to
+   `gh pr create --base main --head staging --title "Release: <summary>"`. Its body lists
+   the commits (`git log --oneline origin/main..origin/staging`), the issues that move to
    **done** (each in **ready to promote**, or the reason why not), and every production step
    (variables, migrations, manual checks). Run the CI workflow by hand for the security scans.
-4. **Fast-forward:** `git push origin <checked staging sha>:master`. GitHub then marks the
+4. **Fast-forward:** `git push origin <checked staging sha>:main`. GitHub then marks the
    pull request as merged. **Never use GitHub's merge button for a promotion:** it makes a new
    commit that was not checked, and it breaks the next fast-forward.
 5. **Verify production** (`/api/v1/health`, the deploy log). Move each issue whose commits are
-   on `master` to **done** and close it, with a comment that names the commit.
-   `git log origin/master..origin/staging` lists the work that is not on production.
+   on `main` to **done** and close it, with a comment that names the commit.
+   `git log origin/main..origin/staging` lists the work that is not on production.
 
 Other rules:
 
-- **Never rewrite pushed history** of `master` or `staging`: no force push, no reset, no
+- **Never rewrite pushed history** of `main` or `staging`: no force push, no reset, no
   rebase of pushed commits. Fix a mistake with `git revert` on `staging`.
 - **Urgent hotfix:** the same path, only faster. When `staging` holds work that is not
   approved for production, `git revert` that work on `staging` first (checked), then promote
-  the head of `origin/staging`. Never cherry-pick onto `master`.
+  the head of `origin/staging`. Never cherry-pick onto `main`.
 - **Rollback:** to stop the damage at once, redeploy the previous production deployment in
-  Railway. Then fix forward or revert on `staging`, and promote, so `master` again matches
+  Railway. Then fix forward or revert on `staging`, and promote, so `main` again matches
   what runs.
-- **`staging` always contains `master`.** If `master` has a commit that `staging` lacks,
-  merge `master` into `staging` first.
-- **Enforcement is local.** GitHub's free plan cannot protect a branch of a private
-  repository. The gates are `.githooks/pre-commit` and `.githooks/pre-push`. When the plan
-  allows branch protection, require the checks and pull requests from `staging` on `master`,
-  and block force pushes and deletion.
+- **`staging` always contains `main`.** If `main` has a commit that `staging` lacks,
+  merge `main` into `staging` first.
 - **Keep staging and production separate:** databases, buckets, credentials, Stripe modes
   and variables are never interchangeable.
 
@@ -136,7 +132,7 @@ change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/
 | Go security lint (gosec, `G115` off) | same | yes |
 | npm packages with a high or critical advisory (`pnpm audit`; a transitive fix the parent has not shipped is an `overrides` entry in `pnpm-workspace.yaml`) | same | yes |
 | AI review of tests and security | `ai-review.yml` | no (a comment) |
-| The pull request names its issue and stays small; master pull requests come from staging | `pr-hygiene.yml` + the template | yes |
+| The pull request names its issue and stays small; main pull requests come from staging | `pr-hygiene.yml` + the template | yes |
 | Smoke tests in a real browser on the deployed site | `smoke.yml` + `e2e/` | no (fix forward or roll back) |
 | Dependency updates | `.github/dependabot.yml`, weekly pull requests into `staging` | n/a |
 | Production alerts | `internal/alerts` (`docs/architecture/observability.md`) | n/a |
@@ -172,7 +168,7 @@ change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/
   `packages/`, lockfiles, workflows, scripts or any unknown path run everything. `docs/` and
   `*.md` run only gitleaks. To test everything, run CI by hand; a "Re-run" of a green run tests
   nothing. The backend suite runs as 4 shards (`scripts/backend-test-shard.sh`), and the job
-  "Coverage floor and the changed lines" joins them. A `master` run is never cancelled.
+  "Coverage floor and the changed lines" joins them. A `main` run is never cancelled.
 - **Railway** keeps the Go and pnpm caches in cache mounts, and builds Go and the web app at
   the same time. A push that changes only `docs/`, `*.md` or `.github/` does not deploy.
   **A secret change needs no CI:** set the variable with `--skip-deploys`, then run

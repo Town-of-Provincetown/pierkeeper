@@ -6,11 +6,9 @@
 
 ## Finance — GL registry + Stripe Connect (finance module, slices 1–3a built; `internal/finance`)
 
-The Stripe billing module (spec:
-`docs/superpowers/specs/2026-09-17-finance-stripe-design.md`) now includes the strict GL-code
-registry, per-tenant convenience-fee settings, Stripe Connect Accounts v2 onboarding,
-invoices/offline settlement, embedded online invoice payment, and whole-payment refunds.
-Cart/instant purchase and reports remain future work.
+Each town sets its general ledger codes and convenience fees. The town can record offline payments
+and accept card or bank payments on invoices through its connected Stripe account.
+Staff can refund payments and export reports of money earned and money owed.
 
 - **`gl_codes` registry (migration 0061; tenant-scoped, RLS forced):** `code, description,
   active`, `UNIQUE(tenant_id, code)` — the strict list every accounting code comes from.
@@ -383,8 +381,6 @@ money). Migration 0063 shipped invoices/payments; **0064 hardens Checkout integr
 one-pending-session/unique-intent indexes, tenant/holder/invoice composite FKs, and the
 pending-Checkout charge-mutation guard. It refuses to migrate when one holder has multiple
 ambiguous legacy pending sessions; reconcile/expire those at Stripe first.
-Slice 3b (cart, instant-purchase types,
-`pending_payment` applications, auto-grant) is a separate plan.
 
 - **`PaymentProvider` grew three methods** — `CreateCheckoutSession`,
   `ExpireCheckoutSession`, `CreateRefund` — implemented by `StripeProvider` (stripe-go
@@ -577,8 +573,8 @@ Slice 3b (cart, instant-purchase types,
   takes the method; settlement writes the payment's own method onto the lines it pays
   (`MarkPaymentChargesPaid`, `MarkPaymentFeePaid`, `AllocatePaymentTx`). Display code
   (`activity.go`, `refund_email.go`) still tests `method == "card"`, because there it means
-  the instrument. 0071 also adds the `processing` status and `ach_failed_at` for the
-  upcoming bank settlement (plan `docs/superpowers/plans/2026-09-29-ach-payments.md`). Its
+  the instrument. 0071 also adds the `processing` status and `ach_failed_at` for
+  bank settlement. Its
   down migration refuses while a `us_bank_account` or `processing` row exists.
   **Migration 0072 adds a `BEFORE INSERT OR UPDATE OF method, channel` trigger
   (`payments_channel_from_method()`) that sets the channel from the method** (`card` or
@@ -586,11 +582,10 @@ Slice 3b (cart, instant-purchase types,
   inserts card attempts with no channel; the default would make them offline, so the
   guards would not see them and a refund would never reach Stripe. 0072 also corrects the
   rows written that way before it ran.
-- **Settled allocation remains charge-based** (`charges.payment_id`), so a future cart payment
-  can still span invoices. `payments.checkout_invoice_id` is deliberately narrower: it links
-  the current single-invoice payment attempt while pending. Session metadata remains a
-  pre-0064 compatibility check; cancellation resolves the exact `(invoice, holder)` attempt,
-  never the holder's newest payment.
+- **Payment allocation.** `charges.payment_id` links each settled charge to its payment.
+  `payments.checkout_invoice_id` identifies the invoice for a pending checkout.
+  The server checks session metadata for payments from before migration 0064.
+  Cancellation uses the attempt for the specified invoice and holder.
 - **Idempotency + frozen pricing:** session id, pending invoice, and payment intent have DB
   uniqueness backstops. Provider creation is two-phase: a durable attempt commits first,
   Stripe is called outside the DB transaction with `hm-checkout-session:<payment UUID>`, and
@@ -767,9 +762,7 @@ takes a `*billing.Service` in `NewService`.
   **backfill** wrapping every pre-existing OWED un-invoiced charge into one open invoice
   per (tenant, holder). **Migration 0064** adds Checkout/invoice integrity, composite
   tenant+holder FKs (FK checks bypass RLS), and the RLS-forced `payment_refunds` lifecycle
-  table with unique provider ids and one-live-admin-attempt enforcement. Slice 3b still needs
-  its own migration for
-  `permit_applications.status += pending_payment`.
+  table with unique provider ids and one-live-admin-attempt enforcement.
 - **Locked semantics:** reference = `"{issued_year}-{NNNN}"` (`billing.InvoiceReference`;
   display-only, UUID routes). Stored status derives from lines via the pure
   `invoiceStatusFor` (all-void → void; any owed → open; otherwise any paid → paid;
@@ -825,9 +818,8 @@ takes a `*billing.Service` in `NewService`.
   only after the new amount is checked. Known limits: a part-paid invoice cannot be voided
   whole (void its owed line instead); a new amount while an attempt is still UNATTACHED (an
   ambiguous Stripe error) waits for that attempt to resolve.
-  **Nothing ever charges a boater without their action** (applying, paying, renewing, or a
-  future card-on-file the harbormaster uses deliberately). A refund-only or a failed ACH payment
-  puts the fee back as a balance owed — a bill, never a debit.
+  A refund or a failed ACH payment can leave a fee due.
+  The server does not debit the payer automatically.
 - **The card that paid (migration 0070).** `payments.card_brand` + `card_last4`. Stripe returns
   them only when asked, so after a checkout settles, `finance.recordPaymentCard` reads the payment
   intent's `latest_charge.payment_method_details` (`PaymentProvider.PaymentCard`, expand
@@ -993,13 +985,9 @@ the boater sees their charges + outstanding balance.
   `POST /admin/charges/{id}/void` (204). Boater (`RequireTenant`+`RequireAuth`):
   `GET /charges/mine` → `{ charges: [Charge], balanceCents }` (balance = Σ amountCents over
   `owed`), holder-scoped to the current user. Non-admin → 403 (gate: `charges_e2e_test.go`).
-- **Web (C1 — built):** the boater's **balance + charges** section lives on
-  `pages/MyApplications.tsx` (`GET /charges/mine`, fetched in parallel with permits/apps).
-  A **Balance** card shows **Balance due: $X.XX** (amber when >0, else "You're all paid up —
-  $0.00") over a list of charges — each row: `description` · `$amount` · a `ChargeStatusBadge`
-  (owed=amber, paid=green, void=slate/strikethrough). `owed` rows show "Pay your harbormaster
-  directly (check or cash)." (no online pay button — online is a future
-  slice); `paid` rows show method/date; empty → "No charges." Cents→dollars via local `money()`.
+- [My applications](../../web/src/pages/MyApplications.tsx) shows the balance due and links to the payments page.
+  When a charge has an invoice, the person can open it to pay online or pay the harbormaster directly.
+  For other unpaid charges, the page directs the person to pay the harbormaster by check or cash.
 - **Web (C2 — built):** a **Payments** section on the console Payments tab (`pages/AdminConsole.tsx`,
   `ChargesView`/`ChargeRow`) consumes the admin endpoints: a status filter (All/Owed/Paid/Void →
   `?status=`), each row showing `description` · `$amount` · `ChargeStatusBadge` (reused from

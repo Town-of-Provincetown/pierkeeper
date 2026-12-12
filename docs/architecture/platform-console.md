@@ -122,14 +122,12 @@ creation (`internal/platform`).
   - Each row shows one "Manage" button (December 5, 2026). It opens a panel under the row with
     two groups: "Sign-in help" (password email, set password, unlock, sign out everywhere) and
     "Access" (super user role, block). Each action has one line that says what it does.
-  - The actions work on every account, other super users included. The reset of a second factor
-    comes with multi-factor authentication (#11).
-- **Compliance (`/console/compliance/*`, #266).** The company's security program (201 CMR
-  17.00), its own section in the left bar (`COMPLIANCE_GROUP`, marker `section:compliance`).
-  Spec: `docs/superpowers/specs/2026-11-02-compliance-console-design.md`. Migration 0101
-  adds the platform tables (no RLS) and sets Menantic Aviation LLC, Arel English
-  (responsible) and Pete Whinn (backup, made a super user). Pages: Overview (`Evaluate` in
-  `compliance/status.go` gives each requirement OK, due soon, late or not done), Program
+  - The actions work on every account, other super users included.
+- **Compliance (`/console/compliance/*`, #266).** Super users track the security program in the console.
+  [Migration 0101](../../backend/migrations/0101_compliance.up.sql) sets initial contacts and grants super user access when a stored email address matches.
+  Review the operating entity, contacts and administrator access before using a new installation.
+  The Overview page uses `Evaluate` in
+  `compliance/status.go` to show the status of each requirement. Other pages include Program
   (the legal entity, the two people, adoption, and settings that autosave with `SaveStatus`, plus the yearly review recorded with `Record the review`),
   Evidence (the register; files in the bucket under `compliance/`, at most 25 MB, PDF,
   PNG, JPEG or text, sniffed), Providers (each provider's purpose, data, certifications,
@@ -137,13 +135,11 @@ creation (`internal/platform`).
   next review within a year; the name does not change), Devices (each computer that can
   reach personal information: owner (an active super user), disk encryption, automatic
   updates, firewall, malware protection; a failed check is an open action on the
-  Overview). Migration 0102 adds the providers reviewed on November 2, 2026, the check of
-  Arel's Mac, and the record of who can reach production data. Training (the briefing
+  Overview). Migration 0102 imports historical provider, device and access records. Verify them before relying on them. Training (the briefing
   text is `web/src/compliance/briefing.ts`; each super user confirms it once a year; a
   confirmation records `BriefingVersion`, which must match in `compliance/people.go`, and a
   web test checks that), Offboarding (nine steps, each open, done or not applicable, and notes that autosave with `SaveStatus`; the
-  record is complete when none is open; an open record is an Overview item; migration 0103
-  adds Seth Webster's record), Incidents and drills (a drill is due once a year; a real
+  record is complete when none is open; an open record is an Overview item), Incidents and drills (a drill is due once a year; a real
   incident with personal information shows the chapter 93H notice duties). Every email
   uses `email.Render` (convention #23). Monitoring (17.04(4), `compliance/monitoring.go`): the daily
   job runs `RunMonitoring` before the reminders. Per municipality (`WithTenantTx`), it reads the
@@ -297,8 +293,8 @@ creation (`internal/platform`).
     `/console/tracker/api-keys` (the "API keys" button on the tracker list,
     `tracker/TrackerApiKeys.tsx`). The page shows the key one time; `tracker_api_keys` keeps
     only its SHA-256 hash (`auth.HashToken`) and its last 4 characters. A key starts with `pkt_`.
-    Create one key for each person and each tool, in each instance, named like `"Pete, Claude Code"`,
-    and store it in `TRACKER_API_KEY`.
+    Create one key for each person and each tool, in each instance.
+    Store it in `TRACKER_API_KEY`.
     `GET/POST /admin/tracker/api-keys` and `POST /admin/tracker/api-keys/{id}/revoke`
     (`RequireSuperAdmin`). A revoked key stops at once. A key works only while the super user
     who made it is an active super user.
@@ -333,7 +329,7 @@ creation (`internal/platform`).
 - **Reachability needs no operations:** a new municipality serves at `/<slug>` as soon as the
   console creates it. It needs no DNS record and no Railway custom domain.
 - **GitHub mirror of the tracker (#353, migration 0123):** every issue and pull request of the
-  GitHub repository (`arelplane/harbormaster`, configurable via `GITHUB_REPO`) appears in the
+  GitHub repository (`Town-of-Provincetown/pierkeeper`, set `GITHUB_REPO` explicitly) appears in the
   tracker alongside ideas and feedback (`source` `github`, with `github_state`, `github_assignees`,
   and `github_url` on `tracker_items`, plus `tracker_github_pull_requests` and
   `tracker_github_sync_state`). The tracker is the board for all work while GitHub Issues hold

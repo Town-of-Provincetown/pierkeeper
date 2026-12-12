@@ -6,7 +6,7 @@ This program covers PierKeeper's handling of personal information in electronic 
 It includes customer, employee, temporary worker, and contractor information when applicable.
 The [assessment](201-cmr-17-assessment.md) records implementation evidence and open work.
 The [incident procedure](incident-response.md) forms part of this program.
-Writing this program does not establish that its controls operate or that the business complies.
+Writing this program does not establish that its controls operate or that the operator complies.
 
 ## Adoption and responsibility
 
@@ -15,10 +15,11 @@ Role names below assign duties; they do not confirm that anyone has accepted the
 
 | Field | Required record |
 | --- | --- |
-| Legal entity operating PierKeeper | Menantic Aviation LLC (November 2, 2026; editable on the console's Program page) |
-| Management approver and adoption date | Pending: record it on the console's Program page |
-| Designated employee responsible for this program | Arel English (November 2, 2026) |
-| Backup employee and incident contact method | Pete Whinn (November 2, 2026); the contact method is on the console's Program page |
+| Code owner | Town of Provincetown |
+| Operating entity | Confirm on the Program page for each deployment |
+| Management approver and adoption date | Pending |
+| Designated employee | Record the appointment on the Program page |
+| Backup and incident contact | Record the appointment and contact method on the Program page |
 | Engineering and operations lead | The responsible person, unless management names someone else |
 | Personnel and vendor lead | The responsible person, unless management names someone else |
 | Counsel and municipal incident contacts | On the console's Program page (Incident contacts) |
@@ -32,12 +33,9 @@ The personnel lead records training, access changes, and disciplinary action.
 The vendor lead records provider reviews and contracts.
 Management may assign several duties to one person, but must name a backup.
 
-The designated employee maintains the security program for the company operating PierKeeper.
-That appointment does not require every municipal customer to appoint an employee under this company program.
-Each municipality should identify a separate security and incident contact under the service agreement.
-Record who controls municipal staff access, devices, records, retention decisions, and incident notifications.
-The company's designated employee coordinates those contacts and the provider responsibilities.
-Municipal contacts do not replace the company's designated employee or backup.
+Each participating municipality identifies a security contact.
+Record who controls staff access, devices, retention decisions and incident notifications.
+The designated employee coordinates with those contacts and service providers.
 
 ## Scope and classification
 
@@ -47,8 +45,6 @@ Those identifiers include Social Security numbers, driver's license or state ID 
 The definition excludes information lawfully obtained from public sources and government records lawfully available to the public.
 
 The regulation excludes Commonwealth agencies and political subdivisions from its definition of a person.
-That exclusion does not establish an exemption for the private business operating PierKeeper.
-Receiving, processing, storing, or accessing covered information can bring that business within scope.
 Management and counsel must record the applicable legal entity and its duties for each service.
 Chapter 93H separately addresses breach notices for persons and agencies.
 
@@ -90,7 +86,7 @@ Assess internal and external threats before adoption, at least annually, and aft
 Material changes include new providers, public fields, data types, municipalities, authentication flows, and infrastructure.
 Assess account compromise, excessive access, tenant leaks, lost devices, unsafe uploads, outages, and mistaken disclosure.
 Evaluate employee compliance, training, and methods for detecting and preventing failures.
-Consider the business's size, scope, resources, data volume, and confidentiality needs.
+Consider the operator's size, scope, resources, data volume, and confidentiality needs.
 Record likelihood, impact, existing safeguards, remaining risk, an accountable person, target date, and verification evidence.
 Use the assessment's risk register to prioritize implementation.
 Do not mark a control complete solely because a policy describes it.

@@ -73,13 +73,9 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 ```
 
 - [ ] Staging first: run A, B and C.
-- [ ] For each town in A and each row of C that Arel wants to keep, give the grant: console,
-      the town, "Add me as admin". On production Arel can do this before the new code deploys,
-      because `POST /admin/users` already works for a person who has no record. If the person
-      has a record in the town, use the promotion on staging, or update the row as the owner:
-      `UPDATE users SET role='admin', status='active' WHERE id=... AND tenant_id=...`.
-- [ ] Run A again. It must return zero rows on staging and on production. Arel is the super
-      user on both. Ask Pete whether he runs a town.
+- [ ] Confirm which users need town administrator access with the Town.
+- [ ] Grant only the approved roles in the console. Check each town separately.
+- [ ] Run A again. Verify the results against the approved list on staging and production.
 - [ ] Validate on staging: sign in as the super user at `/ptown` without a grant (resident view,
       no "Manage harbor"). Grant. Sign in again (admin menu, no Platform group). Open the root
       (the console, with the quick link to the town).
@@ -90,7 +86,7 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 
 ## A. Staging validation — slices 1+2 (GL registry, Connect, invoices) — BEFORE the next prod push
 
-Human validation (Arel), on staging:
+A Town reviewer checks the following on staging.
 
 - [ ] **Finances page** (`/admin/finances`): GL registry lists `4000-MOORING`; add a code
       via the add-row; rename one and confirm the permit-type builder shows the new text.

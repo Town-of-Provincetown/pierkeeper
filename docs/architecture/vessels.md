@@ -262,7 +262,7 @@ Staff vessel messages accept optional `notifyEmail`. Omission preserves notifica
 Email status records pending, provider acceptance, failure or unavailable confirmation. A sent badge does not claim delivery.
 The migration down refuses recorded choices. API, SQL and generated clients change together.
 
-Spec: `docs/superpowers/specs/2026-10-16-vessel-photos-design.md`. A person uploads photos of
+A person uploads photos of
 their vessel and picks a **profile photo** that shows beside the vessel everywhere it is listed.
 The harbormaster adds photos too (damage, tackle, the state before a storm), **shared with the
 owner or not**. A person **removes** a vessel from their account; the harbormaster still sees it.
@@ -400,8 +400,7 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
 
 A boater uploads their certificate of insurance (a PDF, or a photo of the card) and the
 server reads the policy details with Claude into the policy form. The boater checks the
-values and saves. The certificate stays linked to the policy. Spec:
-`docs/superpowers/specs/2026-10-22-insurance-certificate-extraction-design.md`.
+values and saves. The certificate stays linked to the policy.
 
 - **Credentials: workload identity federation, with the server as its own OIDC issuer —
   no API key, and nothing that expires** (see "Claude workload identity federation" below).

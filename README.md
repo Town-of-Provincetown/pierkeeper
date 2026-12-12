@@ -1,10 +1,9 @@
 # PierKeeper
 
-Multi-tenant SaaS platform for municipal harbor management. Each tenant is a
-municipality, served under a path of `pierkeeper.com` (for example
-`pierkeeper.com/provincetown`) with fully isolated data and branding. The first
-module is moorings; tenancy, users, billing, and admin are reusable platform
-infrastructure.
+The Town of Provincetown owns PierKeeper and publishes the code in its
+[public repository](https://github.com/Town-of-Provincetown/pierkeeper).
+Towns use PierKeeper to manage their harbors. Each town has its own data
+and a separate path on the shared site, such as [Provincetown](https://pierkeeper.com/provincetown).
 
 PierKeeper is **live in production** at `pierkeeper.com`. A staging
 environment runs at `staging.pierkeeper.com`.
@@ -14,7 +13,7 @@ permits, inventory and vessels. It also covers invoices, Stripe payments, counte
 sales, messages to customers, and the accounting reports.
 
 See [AGENTS.md](AGENTS.md) for the architecture, the conventions, and what each area
-does. See `docs/superpowers/` for the specs and plans.
+does. See the [architecture guides](docs/architecture/) for details about the current software.
 
 ## Stack
 
@@ -200,7 +199,7 @@ pnpm --filter web build                      # the web type-check and build
 Do not shorten the Go timeout: the `api` package alone runs more than ten minutes of
 container-backed end-to-end tests.
 
-Before every push to `staging` or `master`, commit, then run `scripts/check.sh` on the
+Before every push to `staging` or `main`, commit, then run `scripts/check.sh` on the
 clean tree. It runs the complete set of checks. The pre-push hook refuses the push unless
 the check passed on that commit. Enable the hooks once per clone with
 `git config core.hooksPath .githooks`.
@@ -223,7 +222,7 @@ a query forgets to scope by tenant.
 
 `scripts/check.sh` also checks that tests cover at least 80% of the lines a change adds.
 GitHub Actions CI (`.github/workflows/ci.yml`) runs only when started by hand. Run it before
-a promotion to `master` for the four security scans: gitleaks, govulncheck, gosec and
+a promotion to `main` for the four security scans: gitleaks, govulncheck, gosec and
 `pnpm audit`.
 After each deploy, smoke tests open the live site in a real browser:
 
@@ -247,4 +246,4 @@ make generate    # regenerates Go server types + the TS client/types
 See [AGENTS.md](AGENTS.md).
 
 The optional test-user picker stays disabled by default. It requires a reviewed nonproduction Railway environment and a reviewer access code.
-See [test sign-in deployment](docs/architecture/deployment.md#enable-test-sign-in-on-a-reviewed-nonproduction-branch) before enabling it on a non-`master` branch.
+See [test sign-in deployment](docs/architecture/deployment.md#enable-test-sign-in-on-a-reviewed-nonproduction-branch) before enabling it on a non-`main` branch.

@@ -8,7 +8,7 @@
 
 PostGIS spatial domain + interactive maps.
 
-### One harbor map (built; spec `docs/superpowers/specs/2026-10-23-one-harbor-map-design.md`)
+### One harbor map (built)
 
 **ONE component, `HarborMap` (`web/src/map/HarborMap.tsx`), draws every map in the app**, so the
 same harbor looks and behaves the same on every page: the harbor page, Apply, Issue a permit,
@@ -557,7 +557,7 @@ turns features on with props and never adds a source, a layer, a marker or a con
   All edits go through the existing partial-COALESCE PUTs (`HarborUpdate`/`AreaUpdate`/
   `MooringUpdate`) — no backend change.
 
-### Towns of New England (built; phase a of `docs/superpowers/specs/2026-11-06-town-map-and-landing-design.md`)
+### Towns of New England (built)
 
 - **The data.** Table `towns` (migration 0108): every New England town from the Census
   TIGER/Line 2024 county subdivisions, 1,603 rows. Platform data like `tenants`: no
@@ -627,8 +627,7 @@ turns features on with props and never adds a source, a layer, a marker or a con
   drawing page. A town without PierKeeper opens a card (`townPopupHTML`): the name and state,
   "This town does not use PierKeeper yet.", and "Visit the town's website" (a new tab, http or
   https only) when the town has a website. All values are escaped.
-- **One map** (issue #263; spec `docs/superpowers/specs/2026-11-06-town-map-and-landing-design.md`,
-  sections 2 and 3). The town home and the root map are ONE MapLibre map for the whole visit.
+- **One map** (issue #263). The town home and the root map are ONE MapLibre map for the whole visit.
   Different people look after different parts of it (each town belongs to its municipality), but
   it is one map.
   - **The frame.** `FrameMapProvider` (`map/MapFrame.tsx`) sits in `tenant/ContextShell.tsx`,

@@ -4,7 +4,6 @@
 
 **Update, November 2, 2026.** The application fixes for SEC-01, SEC-08 and SEC-09 are on production
 (release `bbc1b20`, October 28, 2026). Their live check on staging is still open.
-Scope decision (Arel): build only what the regulation requires, unless a change also improves the users' experience.
 The only remaining application gap was 17.04(4). The Logbook now records staff document downloads and account locks.
 
 Review baseline: staging commit `7ae7774b6173cb1c2b7a2e32ffc93b8489f6b138` and the local changes described below.
@@ -26,13 +25,9 @@ Recheck the current official text with counsel before adoption and before an act
 No commercial compliance guide supplies the control requirements in this assessment.
 
 Section 17.02 excludes Commonwealth agencies and political subdivisions from the definition of a person.
-PierKeeper's private operator must assess its own role; a municipal customer does not automatically exempt the vendor.
-Receiving, processing, storing, or accessing covered information can meet the regulation's ownership or licensing definition.
-Management must confirm the legal entity, actual covered data, and applicable duties.
-Include employee records if the operator handles them outside this application.
-The WISP's designated employee serves the company operating PierKeeper.
-Each town should have a separate security contact and recorded service responsibilities.
-The town's contact does not replace the company's owner or backup, whose names remain unassigned.
+The Town of Provincetown owns the code. Confirm the responsibilities of each operator and service provider with counsel.
+Record the data each party handles and the contacts for each municipality.
+Record program appointments and backups in the restricted console.
 
 Names and addresses alone do not meet this regulation's personal information definition.
 A resident's name combined with a driver's license number can meet it.

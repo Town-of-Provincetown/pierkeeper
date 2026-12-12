@@ -87,8 +87,7 @@ parallel mechanism.**
    A spike's recovery is checked on each monitor tick (`Alerter.Tick`). `Server.SetAlerter`
    wires it (nil = off). The counters are per process: a restart clears them.
 
-9. **Sentry** (since December 5, 2026). Two projects in the Sentry organization
-   `menantic-aviation`: **`pierkeeper-server`** (Go) and **`pierkeeper-frontend`** (React).
+9. **Sentry** (since December 5, 2026). Two projects in the configured Sentry organization: **`pierkeeper-server`** (Go) and **`pierkeeper-frontend`** (React).
    Each event names its environment and its release (the commit). The environment is
    `production`, `staging`, or `preview`: every PR review environment ("harbor-master-pr-12")
    is `preview`, and the tag `railway_environment` names the PR (`errorreport.Environment`,
@@ -144,12 +143,12 @@ parallel mechanism.**
    - **Off without a DSN:** without `SENTRY_DSN` (server) or `SENTRY_FRONTEND_DSN` (the web
      build) nothing goes to Sentry. Local development and the tests have no DSN.
    - **Source maps and releases** (`web/vite.config.ts`): a Railway build with
-     `SENTRY_AUTH_TOKEN` (a secret: an organization token of `menantic-aviation`)
+     `SENTRY_AUTH_TOKEN` (a secret for that organization)
      makes hidden source maps, uploads them to `pierkeeper-frontend`, and deletes them from
      the output, so no source map is public. It creates the release (the commit) and marks a
      deploy for the environment. Without the token the build is the same and uploads nothing.
    - **Alert rules** (in Sentry, not in the code): "New issue in production", on both
-     projects, emails the Menantic Aviation team when an issue in `production` is new or
+     projects, emails the configured recipients when an issue in `production` is new or
      comes back after it was resolved (a regression). Sentry's default rule also emails the
      active members for high-priority issues.
 

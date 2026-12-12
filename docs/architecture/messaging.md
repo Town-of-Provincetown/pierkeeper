@@ -68,9 +68,7 @@ app**, and (later) **text**. Gated by the `messages.send` permission (above).
 
 The harbormaster photographs a boat, writes a note or a question, and sends it to the owner.
 The owner gets it by email with the photos inline, under the bell and in ONE inbox, and
-replies with text and photos. Each vessel has ONE timeline that both sides see. Spec:
-`docs/superpowers/specs/2026-10-19-vessel-conversations-inbox-design.md` (its "Review
-decisions" override the text above them).
+replies with text and photos. Each vessel has ONE timeline that both sides see.
 
 - **Tables (0086, tenant-scoped, RLS forced, uuid ids):** `vessel_threads` (one per vessel per
   municipality, `UNIQUE (tenant_id, vessel_id)`; the town record of the owner; `awaiting_owner`,

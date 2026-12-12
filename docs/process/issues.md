@@ -83,9 +83,8 @@ passes. A promotion lists each issue that it moves to **done**. Each issue is in
 ## The board
 
 The **tracker** (`/admin/tracker`) is the board for all work and takes in ideas and feedback.
-**GitHub Issues** (`arelplane/harbormaster`) hold the full text of the work. Do not use
-"HMDB Kanban". A co-founder who is not an engineer also works from the tracker, so write
-issues in plain words.
+[GitHub Issues](https://github.com/Town-of-Provincetown/pierkeeper/issues) holds the full text of each issue.
+Use plain language so municipal staff and contributors can follow the work.
 
 - **Columns** are the column in the tracker and the `status: <column>` label on GitHub; both
   stay the same:
@@ -96,7 +95,7 @@ issues in plain words.
     only from here.
   - **in progress**: a branch or pull request in work, not on `staging` yet.
   - **staging review**: deployed to staging, waiting for review.
-  - **ready to promote**: reviewed on staging, ready for `master`.
+  - **ready to promote**: reviewed on staging, ready for `main`.
   - **done**: deployed to production.
   Who does each step: [lifecycle.md](lifecycle.md).
   An issue moves to
@@ -108,9 +107,9 @@ issues in plain words.
   - **staging review** = deployed to the staging environment, NOT on production. The issue stays
     OPEN. Move it to **staging review** as soon as the merge into `staging` is deployed,
     then to **ready to promote** after review.
-  - **done** = deployed to production (promoted to `master`). Only then close the issue.
+  - **done** = deployed to production (promoted to `main`). Only then close the issue.
   - Never put work that is only on staging in **done**. To check, compare the branches:
-    `git log origin/master..origin/staging` lists the work that is not on production.
+    `git log origin/main..origin/staging` lists the work that is not on production.
 - **Priority is a label**, judged by what a town needs at launch:
   - `P1` **Needed to launch**: data safety, security and compliance, and the gaps a town
     hits in its first season (for example renewal notices, moving its existing records in).
@@ -136,7 +135,7 @@ issues in plain words.
 - **Keep the board current with the work.** Move an issue to **in progress** when
   you start.
   Write **`Fixes #12`** in the commit message:
-  `master` is the default branch, so GitHub closes the issue only when the commit reaches
-  `master`, which moves it to **done** at the right time. When the work deploys to
+  `main` is the default branch, so GitHub closes the issue only when the commit reaches
+  `main`, which moves it to **done** at the right time. When the work deploys to
   staging, move the issue to **staging review** by hand. Say in the issue if a production step is still open
   (for example a missing variable).

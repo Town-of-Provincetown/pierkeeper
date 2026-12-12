@@ -2,7 +2,7 @@
 
 An agent verifies each build against its issue. It runs in a session that did
 not build the change, so the check is independent. Any AI can do it. The verification does
-not replace the tests in CI. It does not replace Arel's approval before a release.
+not replace the tests in CI. It does not replace approval from a Town repository administrator before a release.
 
 ## When
 
@@ -42,7 +42,7 @@ has a pull request with a review environment, you can verify there before the me
 - Describe each failure so that the builder can fix it from the words alone: the page, the width,
   what the issue or the design says (name the picture), and what you saw.
 - Check only what the issue says. Report other problems in a new issue.
-- When the issue or the design looks wrong and the build looks right, say so. Pete decides
+- When the issue or the design looks wrong and the build looks right, say so. The Town decides
   ([lifecycle.md](lifecycle.md), "When a check fails").
 - Do not commit screenshots to the repository. When you can reach the shared drive, save
   them in `designs/<feature>/verification/<date>/` and give the folder in the comment.

@@ -8,8 +8,7 @@
 
 A town sells more than permits: ice, bait, a pump-out, shower tokens, a day-dock fee. Staff
 record each sale at a counter. The customer pays now, or the sale goes on the customer's
-account and the town bills the account later. Spec:
-`docs/superpowers/specs/2026-10-08-products-counter-sales-design.md`. There is no card
+account and the town bills the account later. There is no card
 reader, no stock count and no sales tax.
 
 - **A sold line is an ordinary charge** (`charges.kind='product'`). So invoices, payments,
@@ -190,8 +189,7 @@ their own transactions.
 
 A product the harbormaster marks **Sell online** shows under "What and where" beside the permits,
 on the harbor map's side box and on `/apply` (the shared `ApplyQuickForm`). A signed-in customer pays now or
-puts it on their account; a guest pays now with only an email. Spec:
-`docs/superpowers/specs/2026-10-23-online-products-design.md`.
+puts it on their account; a guest pays now with only an email.
 
 - **The setting:** `products.online_sale` = `off` (default) | `members` (a signed-in customer) |
   `anyone` (anyone with an email). A product shows online only when it is ALSO active with a
