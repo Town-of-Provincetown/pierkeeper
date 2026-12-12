@@ -274,7 +274,7 @@ func (s *Server) handleUploadInventoryNodePhoto(w http.ResponseWriter, r *http.R
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, attachments.MaxImageBytes+1<<20)
-	if err := r.ParseMultipartForm(attachments.MaxImageBytes); err != nil {
+	if err := r.ParseMultipartForm(attachments.MaxImageBytes); err != nil { // #nosec G120 -- MaxBytesReader caps the entire multipart body above.
 		writeJSONError(w, http.StatusBadRequest, "Upload a photo up to 20 MB.", "file")
 		return
 	}
@@ -338,7 +338,7 @@ func (s *Server) handleGetInventoryPhotoImage(w http.ResponseWriter, r *http.Req
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) // #nosec G705 -- UploadImage detects JPEG, PNG or WebP and securityHeaders sets nosniff.
 }
 
 func (s *Server) handleGetAdminInventoryPhotoImage(w http.ResponseWriter, r *http.Request) {
@@ -371,7 +371,7 @@ func (s *Server) handleGetAdminInventoryPhotoImage(w http.ResponseWriter, r *htt
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "private, no-cache")
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) // #nosec G705 -- Archived images use the same detected raster types and nosniff header.
 }
 
 func writeJSONError(w http.ResponseWriter, status int, msg, field string) {
