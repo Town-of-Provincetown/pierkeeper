@@ -164,6 +164,8 @@ describe("MooringPage", () => {
       "/console/harbor",
     );
 
+    // The loading indicator can render before the mock receives the request.
+    await waitFor(() => expect(resolveMooring).toBeTypeOf("function"));
     resolveMooring(HttpResponse.json(sampleMooring));
 
     const banner = await screen.findByRole("banner", { name: "Mooring overview" });
