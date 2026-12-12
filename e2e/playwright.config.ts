@@ -16,7 +16,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: process.env.SMOKE_TENANT_URL,
-    trace: "retain-on-failure",
+    httpCredentials: process.env.SITE_USER && process.env.SITE_KEY && process.env.SMOKE_APEX_URL
+      ? { username: process.env.SITE_USER, password: process.env.SITE_KEY, origin: process.env.SMOKE_APEX_URL }
+      : undefined,
+    trace: process.env.SITE_KEY ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

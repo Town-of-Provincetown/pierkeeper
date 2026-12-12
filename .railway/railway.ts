@@ -13,12 +13,7 @@ export default defineRailway((ctx) => {
   if (!branch) throw new Error("Select a permanent environment (dev, staging or production)");
 
   const web = service("web", {
-    // checkSuites = Railway's "Wait for CI". OFF since 2026-10-26: the GitHub Actions workflows
-    // run only by hand (to save Actions minutes), so a deploy must not wait for them. The gate
-    // is local now: scripts/check.sh must pass on the exact commit before .githooks/pre-push
-    // lets it reach staging or main. To turn Wait for CI back on, set this to true AND
-    // restore the workflow triggers, or every deploy is skipped.
-    source: github("Town-of-Provincetown/pierkeeper", { branch, checkSuites: false }),
+    source: github("Town-of-Provincetown/pierkeeper", { branch, checkSuites: true }),
     // The multi-stage Dockerfile builds the SPA, embeds it, and produces the
     // static /server + /migrate binaries on a debian-slim + gdal runtime.
     build: {
@@ -33,6 +28,9 @@ export default defineRailway((ctx) => {
       buildCommand: null, // stale Railpack leftover; the Dockerfile owns the build
     },
     deploy: {
+      sleepApplication: false,
+      overlapSeconds: 15,
+      drainingSeconds: 30,
       healthcheckPath: "/api/v1/health",
       preDeployCommand: ["/migrate"], // applies embedded migrations before start
       startCommand: "/server",
@@ -41,6 +39,13 @@ export default defineRailway((ctx) => {
     // Values live only in Railway (secrets never in git — AGENTS.md convention #16);
     // preserve() keeps each environment's stored value untouched.
     env: {
+      SITE_ACCESS_SHA256: preserve(),
+      SENTRY_DSN: preserve(),
+      SENTRY_FRONTEND_DSN: preserve(),
+      SENTRY_AUTH_TOKEN: preserve(),
+      WORKLOAD_ISSUER_URL: preserve(),
+      SOURCE_CHECKER_DISABLED: preserve(),
+      PUBLIC_WAITLIST_ENABLED: preserve(),
       ACCESS_KEY_ID: preserve(),
       // Who gets the production alerts (comma-separated; empty = logged only). Set by hand.
       ALERT_EMAILS: preserve(),
@@ -89,7 +94,7 @@ export default defineRailway((ctx) => {
       TWO_FACTOR_ENCRYPTION_KEY: preserve(),
     },
   });
-  return project("Harbor Master", {
+  return project("pierkeeper", {
     resources: [web],
   });
 });

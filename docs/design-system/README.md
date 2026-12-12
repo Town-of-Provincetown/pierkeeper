@@ -356,3 +356,9 @@ button instead of the `Code` field, and a browser error shows as an alert line. 
 has an optional `Name` field and `Create the passkey`. After a recent check, the form shows again
 with the name, because the browser needs a new click. Every passkey control is hidden when the
 browser has no `window.PublicKeyCredential`.
+
+### Hosted sites
+
+Dev uses an orange bar and D icon. Staging uses a blue bar and S icon.
+Both identify test data and prefix the tab title. Production uses the ordinary title and icon.
+The Authority page shows deployment details for platform administrators.

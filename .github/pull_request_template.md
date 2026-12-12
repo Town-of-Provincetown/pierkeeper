@@ -19,7 +19,7 @@ Fixes #
 
 - [ ] `scripts/check.sh --staging` passed on the clean, rebased pull request head commit (never run full `scripts/check.sh` for a `staging` deploy; full `scripts/check.sh` is only for `main` promotions)
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
-- [ ] Deployed changes are checked on staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
+- [ ] Deployed changes are checked on dev, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A session that did not build this verifies it against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:
 
 Review environment:

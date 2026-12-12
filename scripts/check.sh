@@ -160,8 +160,8 @@ record_pass() {
 }
 
 if [ "$mode" = "staging" ]; then
-  git fetch --quiet origin staging || true
-  base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD 2>/dev/null || true)
+  git fetch --quiet origin staging:refs/remotes/origin/staging
+  base=$(git merge-base origin/staging HEAD)
   if [ -z "$base" ] || [ "$base" = "$sha" ]; then
     base=$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)
   fi
@@ -268,6 +268,11 @@ if [ "$mode" = "staging" ]; then
     step "Web production build"
     pnpm --filter web build
   fi
+
+  step "Railway settings and selective promotion"
+  node --test scripts/railway.test.mjs
+  scripts/promotion-drill.sh
+
 
   if [ "$need_script_tests" = "true" ]; then
     step "Script tests"

@@ -1,0 +1,30 @@
+name: PierKeeper availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [dev.pierkeeper.com, staging.pierkeeper.com, pierkeeper.com]
+    steps:
+      - name: Check HTTPS, database, PostGIS and access
+        env:
+          HOST: ${{ matrix.host }}
+        run: |
+          curl --max-time 15 --retry 2 --fail --silent --show-error -o health.json \
+            -w 'Health took %{time_total}s\n' "https://$HOST/api/v1/health"
+          jq -e '.status=="ok" and .database==true and .postgis==true' health.json
+          status=$(curl -sS --max-time 15 -D headers -o home -w '%{http_code}' "https://$HOST/")
+          if [ "$HOST" = pierkeeper.com ]; then
+            test "$status" = 200
+            grep -qi '<title>' home
+          else
+            test "$status" = 401
+            grep -qi '^x-robots-tag: .*noindex' headers
+          fi

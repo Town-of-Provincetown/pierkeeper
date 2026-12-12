@@ -1,0 +1,12 @@
+{
+  "name": "Protect permanent PierKeeper branches",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/dev", "refs/heads/staging", "refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]
+}

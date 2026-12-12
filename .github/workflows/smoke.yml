@@ -21,7 +21,7 @@ on:
       environment:
         description: Which site to check
         type: choice
-        options: [staging, production]
+        options: [dev, staging, production]
         default: staging
 permissions:
   contents: read
@@ -41,6 +41,8 @@ jobs:
           case "$DEPLOY_ENV" in
             *production)
               tenant=https://pierkeeper.com/provincetown; apex=https://pierkeeper.com; signed_in=false ;;
+            dev)
+              tenant=https://dev.pierkeeper.com/provincetown-ma; apex=https://dev.pierkeeper.com; signed_in=false ;;
             *staging)
               tenant=https://staging.pierkeeper.com/provincetown; apex=https://staging.pierkeeper.com; signed_in=true ;;
             *)
@@ -74,7 +76,7 @@ jobs:
       - name: Wait for the new version to answer
         if: steps.site.outputs.tenant != ''
         env:
-          TENANT: ${{ steps.site.outputs.tenant }}
+          TENANT: ${{ steps.site.outputs.apex }}
         run: |
           for _ in $(seq 1 30); do
             curl -fsS "$TENANT/api/v1/health" >/dev/null && exit 0
@@ -89,6 +91,8 @@ jobs:
           CI: "true"
           SMOKE_TENANT_URL: ${{ steps.site.outputs.tenant }}
           SMOKE_APEX_URL: ${{ steps.site.outputs.apex }}
+          SITE_USER: ${{ inputs.environment == 'dev' && secrets.DEV_SITE_USER || inputs.environment == 'staging' && secrets.STAGING_SITE_USER || '' }}
+          SITE_KEY: ${{ inputs.environment == 'dev' && secrets.DEV_SITE_KEY || inputs.environment == 'staging' && secrets.STAGING_SITE_KEY || '' }}
           SMOKE_EMAIL: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_EMAIL || '' }}
           SMOKE_PASSWORD: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_PASSWORD || '' }}
         run: pnpm exec playwright test

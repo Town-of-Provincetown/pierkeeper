@@ -98,6 +98,11 @@ git clone -q "$tmp/origin.git" "$tmp/work"
     echo "ok   pre-push rejects staging without record"
   fi
 
+  if git push origin HEAD:dev >/dev/null 2>&1; then
+    echo "FAIL pre-push accepted unchecked dev"
+    fail=1
+  fi
+
   # With .staging record -> push to staging must succeed.
   mkdir -p .git/harbor-checked
   date -u +%FT%TZ > ".git/harbor-checked/$sha1.staging"
@@ -107,6 +112,8 @@ git clone -q "$tmp/origin.git" "$tmp/work"
     echo "FAIL pre-push: staging push with .staging record should succeed"
     fail=1
   fi
+
+  git push -q origin HEAD:dev || fail=1
 
   # Push to main with only .staging record -> must fail.
   if git push origin "$sha1:main" >/dev/null 2>&1; then

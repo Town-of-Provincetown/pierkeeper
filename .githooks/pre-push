@@ -1,24 +1,11 @@
 #!/usr/bin/env bash
-# pre-push: two gates (AGENTS.md, "Git and release workflow").
-#
-# 1. Tests. GitHub Actions CI is turned off (2026-10-26, to save Actions minutes), so the
-#    suite runs locally. A push to staging requires either scripts/check.sh --staging
-#    (.git/harbor-checked/<sha>.staging) or scripts/check.sh (.git/harbor-checked/<sha>).
-#    A push to main requires the full suite (.git/harbor-checked/<sha>).
-# 2. Promotion. Nothing reaches main (production) unless it is already on origin/staging,
-#    and main only moves forward.
-#
-# GitHub's free plan cannot protect a branch of a private repository, so this hook is the gate.
-# Enable once per clone:
-#   git config core.hooksPath .githooks
-# Promote with a fast-forward of a checked staging commit:
-#   git push origin <sha>:main
+# Check the tested SHA on every permanent branch. A release also needs the exact staging tip.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
 checked_dir="$(git rev-parse --git-common-dir)/harbor-checked"
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/staging|refs/heads/main) ;;
+    refs/heads/dev|refs/heads/staging|refs/heads/main) ;;
     *) continue ;;
   esac
   branch=${remote_ref#refs/heads/}
@@ -27,9 +14,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     echo "pre-push: $branch can only move forward (no force push)." >&2; exit 1
   fi
 
-  if [ "$branch" = "staging" ]; then
+  if [ "$branch" != "main" ]; then
     if [ ! -f "$checked_dir/$local_sha" ] && [ ! -f "$checked_dir/$local_sha.staging" ]; then
-      echo "pre-push: refusing to push ${local_sha:0:7} to staging: the checks did not pass on that commit here." >&2
+      echo "pre-push: refusing to push ${local_sha:0:7} to $branch: the checks did not pass on that commit here." >&2
       echo "  Run scripts/check.sh --staging, then push the same commit." >&2
       exit 1
     fi
@@ -42,9 +29,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       exit 1
     fi
     # Only staging is promoted into main: the commit must already be on origin/staging.
-    git fetch --quiet origin staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
-    if ! git merge-base --is-ancestor "$local_sha" refs/remotes/origin/staging; then
-      echo "pre-push: refusing to push ${local_sha:0:7} to main: it is not on origin/staging." >&2
+    git fetch --quiet origin staging:refs/remotes/origin/staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
+    if [ "$local_sha" != "$(git rev-parse refs/remotes/origin/staging)" ]; then
+      echo "pre-push: refusing to push ${local_sha:0:7} to main: it is not the tip of origin/staging." >&2
       echo "  Every change goes through staging first (AGENTS.md, \"Hard rule: every change goes through staging first\")." >&2
       exit 1
     fi

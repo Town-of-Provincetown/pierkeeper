@@ -6,10 +6,8 @@
 
 ## Deployment (Railway)
 
-**One service serves the SPA + API** on the same origin (so Host-based tenancy works
-for both). Project **Harbor Master** (the Railway project keeps its old name) = service `web` + a `harbor-db` PostGIS service,
-in the two original environments: **production** (deploys the `main` branch) and **staging**
-(deploys the `staging` branch — see "Staging environment" below).
+Start with the [three-site activation procedure](sites.md). GitHub reports the project as **pierkeeper**.
+Each site runs the SPA and API together. Keep its PostGIS database and files separate.
 
 ### Rotating every secret in Railway (runbook; first used 2026-10-22)
 
@@ -339,10 +337,7 @@ the PR environment that name is the PR's own database.
     only the services whose files the PR changes. `harbor-db` is an image with no files in
     the repository, so it never started, and `/migrate` failed with `lookup
     harbor-db.railway.internal: no such host`.
-  - **Wait for CI must stay off while CI is off** (`checkSuites: false`; a PR environment
-    copies staging's settings). With it on, a check that failed once (the PR hygiene check
-    ran before the `large-change` label was added) made Railway SKIP the deploy, and Railway
-    never tried again.
+  - Check that the pull request triggers CI before enabling Wait for CI on the parent environment.
 - **To start a skipped or failed PR environment by hand:** deploy `harbor-db` first, then
   `web` at the PR's head commit (`railway api` mutation `serviceInstanceDeployV2(serviceId,
   environmentId, commitSha)`). Check `https://web-harbormaster-pr-<N>.up.railway.app/api/v1/health`.

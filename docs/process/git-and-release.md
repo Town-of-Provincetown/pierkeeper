@@ -5,7 +5,8 @@ same change as the code it describes (convention #12).
 
 ## Branches
 
-- **`staging`** is the integration branch. It deploys to Railway's `staging` environment.
+- **`dev`** integrates experiments for developers.
+- **`staging`** holds the selected candidate. It deploys to Railway's `staging` environment.
   A commit on `staging` is reviewable work, not approval for production.
 - **`main`** is the production branch. It deploys to Railway's `production` environment.
 - **Each task has its own branch and worktree,** made from `origin/staging`
@@ -16,41 +17,29 @@ same change as the code it describes (convention #12).
   files you did not change. Stage your own paths by name, never `git add -A` or
   `git commit -a`.
 
-## From a change to staging
+## Select features for review
 
-1. **Start from the latest:** `git fetch origin`, then branch from `origin/staging`.
-2. **Commit** small, focused commits, with `Fixes #N` (or `Refs #N`) in the message.
-3. **Run `scripts/check.sh --staging`** on the clean, rebased pull request head commit (below).
-   Never run `scripts/check.sh` without `--staging` when deploying to `staging`.
-4. **Rebase before you push:** `git fetch origin && git rebase origin/staging`. Run
-   `scripts/check.sh --staging` again after the rebase so the check record matches the reviewed
-   pull request head commit. Never force-push a shared branch.
-5. **Open and merge the pull request into `staging`.** Fill in `.github/pull_request_template.md`
-   and record that `scripts/check.sh --staging` passed on the reviewed head commit. Do not assign
-   anyone. Do not request reviewers. Because `.githooks/pre-push` checks only direct pushes to
-   `staging` or `main`, GitHub merges pull requests into `staging` on the server, and Railway
-   has Wait for CI off (`checkSuites: false`), the contributor owns running and recording
-   `scripts/check.sh --staging` on the reviewed pull request head before merging into `staging`.
-   Share the pull request link.
-6. **Move the issue to staging review.** After the pull request merges into `staging`, move
-   each issue to **staging review**, remove its priority label, and add a comment that names
-   the merged commit. Say in the issue what production still needs, for example a missing
-   variable.
+1. Fetch all three branches. Start each independent feature from the stable staging tip.
+2. Commit the feature with tests and a reference to its issue. Run `scripts/check.sh --staging`.
+3. Open a pull request into dev. Require **Release checks**. Keep the original branch after merge.
+   Record the pull request number and head SHA. If GitHub deletes the branch, fetch `refs/pull/<number>/head` and verify that SHA.
+4. Verify the dev deployment, town path and commit. Keep the issue in progress.
+5. Record a person's selections. Merge only those original branches into a new candidate from staging.
+   Include approved prerequisites. Never merge all of dev into staging.
+6. Run the combined checks. Obtain review on the candidate pull request into staging.
+   Repeat review after any change. Verify the deployed staging SHA before moving the issues to staging review.
+7. Revert discarded experiments in dev. Merge staging back into dev regularly.
+   Run `scripts/promotion-drill.sh` to rehearse these steps without a remote.
 
-Every repository change requires a GitHub issue, including documentation, design assets,
-configuration, and other supporting files. Link the issue in the pull request description
-(`Fixes #N` or `Refs #N`). There is no `no-issue` exception. Keep a pull request under about
-1,000 changed lines, not counting generated code, lockfiles, and docs (else add the label
-`large-change` and state the reason). Use `.github/pull_request_template.md` for manual
-hygiene checks while GitHub Actions CI is off. A promotion pull request (`staging` → `main`)
-is exempt from the single-issue and size rules.
+Reserve a unique next migration number before integrating a feature. Check migration order against staging again before selection.
+Renumber unpublished conflicts. Never edit a migration that staging or production applied.
+Reset disposable dev if a discarded migration prevents an independent selection.
+Use additive migrations during overlap. Remove old columns in a later release.
 
-## GitHub Actions CI is turned off (since October 26, 2026)
+## Checks
 
-GitHub Actions minutes ran short. Every workflow (`ci.yml`, `ai-review.yml`, `smoke.yml`) runs
-**only when started by hand** (Actions → the workflow → Run workflow). Railway does not
-wait for CI (`checkSuites: false` in `.railway/railway.ts`). **The test suite is still
-mandatory.**
+CI runs on pushes and pull requests for dev, staging and main. Enable Railway wait for CI only after the corresponding workflow runs.
+Use the [activation procedure](../architecture/sites.md). Smoke tests and AI review remain manual.
 
 - **`scripts/check.sh`** runs what CI ran: `make generate` with no diff, `go vet`, the
   backend suite against PostGIS with its coverage floor, the web type checks, the web suite
@@ -64,24 +53,9 @@ mandatory.**
   documentation changed. When all pass, it records a staging pass in
   `.git/harbor-checked/<sha>.staging`. This is **the only check command to run for every deploy
   to `staging`**.
-- **`.githooks/pre-push`** checks only direct local pushes to `staging` or `main`. It accepts
-  either a staging pass or a full pass for `staging`, and requires a full pass for `main`.
-  It also refuses a push that does not move `main` forward. It does not check feature-branch
-  pushes, and GitHub merges pull requests into `staging` on the server while Railway has
-  `checkSuites: false`. Therefore contributors must run `scripts/check.sh --staging` (never
-  full `scripts/check.sh` for a `staging` deploy) on the clean, rebased pull request head commit
-  and record the result in the pull request before merging. Promotions to `main` always
-  require `scripts/check.sh` (full mode). Enable the hooks once per clone:
-  `git config core.hooksPath .githooks`.
-- Never skip the hook (`--no-verify`). Never write the record by hand.
-- The security scans (gitleaks, govulncheck, gosec, `pnpm audit`) and the smoke tests are not
-  in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `main`. Run smoke
-  tests by hand after a staging or production deploy that changes application behavior, auth,
-  or routes (not for documentation-only commits).
-- **To turn CI back on,** restore the triggers commented at the top of each workflow AND set
-  `checkSuites: true`, then run `railway config apply` in both environments. One without the
-  other skips every deploy, or gates nothing.
-- Where an older text says "CI", read "`scripts/check.sh` and the pre-push hook".
+- Enable hooks with `git config core.hooksPath .githooks`. Direct pushes to dev or staging require a checked commit.
+  Main requires the full check and the exact current staging tip. Never bypass the hook or create records by hand.
+  A local hook cannot protect a GitHub merge. Verify the repository rules separately.
 
 ## Tests
 
@@ -138,10 +112,6 @@ Other rules:
   what runs.
 - **`staging` always contains `main`.** If `main` has a commit that `staging` lacks,
   merge `main` into `staging` first.
-- **Enforcement is local.** GitHub's free plan cannot protect a branch of a private
-  repository. The gates are `.githooks/pre-commit` and `.githooks/pre-push`. When the plan
-  allows branch protection, require the checks and pull requests from `staging` on `main`,
-  and block force pushes and deletion.
 - **Keep staging and production separate:** databases, buckets, credentials, Stripe modes
   and variables are never interchangeable.
 
@@ -149,8 +119,7 @@ Other rules:
 
 These checks run without anyone asking, so each change is tested, scanned and read before
 production. Each one says in plain words what is wrong. Do not turn a check off to make a
-change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/check.sh`
-(tests, coverage, contract) or by hand (security scans).
+change pass. Fix the change.
 
 | Check | Where | Blocks? |
 |---|---|---|
@@ -163,7 +132,7 @@ change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/
 | AI review of tests and security | `ai-review.yml` | no (a comment) |
 | Every repository change names its issue and stays small; main pull requests come from staging | `.github/pull_request_template.md` (manual checklist) | yes |
 | Smoke tests in a real browser on the deployed site | `smoke.yml` + `e2e/` | no (fix forward or roll back) |
-| Dependency updates | `.github/dependabot.yml`, weekly pull requests into `staging` | n/a |
+| Dependency updates | `.github/dependabot.yml`, weekly pull requests into `dev` | n/a |
 | Production alerts | `internal/alerts` (`docs/architecture/observability.md`) | n/a |
 
 - **Diff coverage** measures the lines added since the base. Only executable lines count:
@@ -183,13 +152,13 @@ change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/
   `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site. On staging and
   review environments they also sign in with a **staging-only** test account (secrets
   `SMOKE_EMAIL` / `SMOKE_PASSWORD`). That account never exists on production. The tests only
-  read. Because `smoke.yml` runs only by hand while CI is off, run it manually (Actions →
+  read. Run `smoke.yml` manually (Actions →
   Smoke tests → Run workflow, or the command below) after a staging or production deploy that
   changes application behavior, auth, or routes, and before promoting a release to `main`.
   Documentation-only commits do not deploy and need no smoke test. Run by hand with
   `SMOKE_TENANT_URL=https://staging.pierkeeper.com/provincetown SMOKE_APEX_URL=https://staging.pierkeeper.com pnpm --filter @harbor/e2e smoke`.
   When you add a main page, add it to `e2e/tests/`.
-- **Dependabot** opens grouped minor and patch pull requests into `staging` each Monday, and
+- **Dependabot** opens grouped minor and patch pull requests into `dev` each Monday, and
   security updates at once. Each one takes the normal path.
 
 ## Speed notes
