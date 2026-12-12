@@ -43,7 +43,7 @@ ARG SENTRY_AUTH_TOKEN=""
 RUN pnpm --filter web exec vite build
 
 # 2. Build the Go binaries with the SPA embedded
-# Go 1.27 (the go.mod toolchain is go1.27.3; keep this tag on the same minor version).
+# Go 1.27 (the go.mod toolchain is go1.27.5; keep this tag on the same minor version).
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 ENV CGO_ENABLED=0

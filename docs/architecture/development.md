@@ -129,7 +129,7 @@ platform console) to that list. Each file runs in one project only.
 
 ## Toolchain versions
 
-- **Go 1.27.** `backend/go.mod` sets `go 1.27.0` and `toolchain go1.27.4`; the go command
+- **Go 1.27.** `backend/go.mod` sets `go 1.27.0` and `toolchain go1.27.5`; the go command
   downloads that toolchain when the installed Go is older. The Docker builder is
   `golang:1.27-alpine` (keep it on the go.mod minor version). Go 1.27 runs `encoding/json`
   on the v2 implementation: invalid UTF-8 and duplicate object keys in a request body are
