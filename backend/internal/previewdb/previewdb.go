@@ -8,8 +8,7 @@
 // accounts. The preview serves its demo towns at /provincetown-ma, /gloucester-ma, /truro-ma and
 // /wellfleet-ma on its own host. That host is its platform host.
 //
-// A preview never reads or writes another environment's database. Seed does nothing
-// outside a PR environment, and it refuses a target that is not a Railway private host or
+// A preview never reads or writes another environment's database. Seed refuses a target that is not a Railway private host or
 // the local machine. It loads the full demo data only into a database with no
 // municipality. On a database that has municipalities, it adds only a demo municipality
 // that is missing (one that a later version of seed.sql added) and it does not write to a
@@ -25,6 +24,7 @@ package previewdb
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"log"
@@ -171,13 +171,15 @@ func checkTarget(target string) error {
 	return fmt.Errorf("refusing to seed %s: the target must be a *.railway.internal host, localhost or 127.0.0.1", host)
 }
 
-// Seed loads the demo data into a PR environment's database. Run it after the migrations.
-// See the package comment for the rules.
+//go:embed dev.sql
+var devSQL string
+
+// Seed adds fictional records to an empty dev or preview database. Staging keeps its records.
 func Seed(ctx context.Context, cfg Config) (Result, error) {
 	if IsStaging(cfg.EnvironmentName) {
 		return seedStaging(ctx, cfg)
 	}
-	if !IsPreview(cfg.EnvironmentName) {
+	if cfg.EnvironmentName != "dev" && !IsPreview(cfg.EnvironmentName) {
 		r := Result{Reason: fmt.Sprintf("environment %q is not a PR environment", cfg.EnvironmentName)}
 		log.Printf("preview seed: skipped: %s", r.Reason)
 		return r, nil
@@ -205,6 +207,9 @@ func Seed(ctx context.Context, cfg Config) (Result, error) {
 	}
 	var r Result
 	if tenants == 0 {
+		if cfg.EnvironmentName == "dev" {
+			sql += "\n" + devSQL
+		}
 		// One transaction: a failed seed leaves the database empty, and the next deploy
 		// tries again. With no arguments, pgx sends the file as one simple query, so the
 		// many statements and the DO blocks run as written.
@@ -333,6 +338,9 @@ func seedStaging(ctx context.Context, cfg Config) (Result, error) {
 		return Result{}, fmt.Errorf("count tenants (run the migrations first): %w", err)
 	}
 	if tenants == 0 {
+		if cfg.EnvironmentName == "dev" {
+			sql += "\n" + devSQL
+		}
 		r := Result{Reason: "staging has no municipality; the demo data is not loaded into an empty staging database"}
 		log.Printf("preview seed: skipped: %s", r.Reason)
 		return r, nil

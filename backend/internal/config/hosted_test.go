@@ -1,0 +1,93 @@
+package config
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHosted(t *testing.T) {
+	sum := sha256.Sum256([]byte("test invite"))
+	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "dev")
+	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
+	const dsn = "postgres://u@harbor-db.railway.internal/pierkeeper_dev"
+	t.Setenv("DATABASE_URL", dsn)
+	base := Config{RailwayDeployment: true, PlatformHost: "dev.pierkeeper.com", AppDatabaseURL: dsn,
+		S3Bucket: "dev", S3AccessKey: "a", S3SecretKey: "b", S3Endpoint: "https://storage.example.test", GitHubAppID: "123"}
+	for _, change := range []func(*Config){
+		func(c *Config) { c.PlatformHost = "pierkeeper.com" },
+		func(c *Config) { c.AppDatabaseURL = "postgres://u@harbor-db.railway.internal/production" },
+		func(c *Config) { c.S3Bucket = "" },
+		func(c *Config) { c.StripeSecretKey = "sk_live_bad"; c.StripePublishableKey = "pk_test_example" },
+		func(c *Config) { c.PostmarkToken = "token"; c.EmailAllowlist = ", " },
+		func(c *Config) { c.PostmarkToken = "token"; c.EmailAllowlist = "@example.test" },
+	} {
+		c := base
+		change(&c)
+		if c.Hosted() == nil {
+			t.Fatal("unsafe settings accepted")
+		}
+	}
+	c := base
+	c.StripeSecretKey = "rk_test_example"
+	c.StripePublishableKey = "pk_test_example"
+	if err := c.Hosted(); err != nil {
+		t.Fatal(err)
+	}
+	if c.GitHubAppID != "" || c.AllowedOrigins[0] != "https://dev.pierkeeper.com" || !strings.HasPrefix(c.EnvironmentBanner, "Development") {
+		t.Fatal("wrong dev settings")
+	}
+	summary := c.DeploymentSummary("pierkeeper_dev", time.Unix(0, 0))
+	if !strings.Contains(summary, "sandbox") || strings.Contains(summary, "example") {
+		t.Fatal("summary must only contain payment mode")
+	}
+	h := c.ProtectSite(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Error("leaked invite")
+		}
+		w.WriteHeader(204)
+	}))
+	for _, tc := range []struct {
+		method, path, key string
+		status            int
+	}{
+		{"GET", "/api/v1/health", "", 204}, {"POST", "/api/v1/webhooks/stripe", "", 204},
+		{"GET", "/api/v1/webhooks/stripe", "", 401}, {"GET", "/provincetown", "bad", 401},
+		{"GET", "/api/v1/health/", "", 401}, {"GET", "/provincetown", "test invite", 204},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.key != "" {
+			r.SetBasicAuth("alex", tc.key)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.status || !strings.Contains(w.Header().Get("X-Robots-Tag"), "noindex") {
+			t.Errorf("%v: %d", tc, w.Code)
+		}
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "staging")
+	t.Setenv("RAILWAY_GIT_BRANCH", "staging")
+	c = Config{RailwayDeployment: true, PlatformHost: "staging.pierkeeper.com", PostmarkToken: "example", EmailAllowlist: "alex@example.test"}
+	if err := c.Hosted(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SITE_ACCESS_SHA256", "")
+	if c.Hosted() == nil {
+		t.Fatal("missing invitations")
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+	t.Setenv("RAILWAY_GIT_BRANCH", "main")
+	c = Config{RailwayDeployment: true, PlatformHost: "pierkeeper.com", EnvironmentBanner: "bad"}
+	if err := c.Hosted(); err != nil || c.EnvironmentBanner != "" || c.SiteAccess != nil {
+		t.Fatalf("production %v", err)
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "prod")
+	if c.Hosted() == nil {
+		t.Fatal("unknown environment")
+	}
+}

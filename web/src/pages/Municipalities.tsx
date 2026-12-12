@@ -33,6 +33,7 @@ export default function Municipalities() {
   const navigate = useNavigate();
   const flash = useFlash();
   const { refreshTowns } = useFrameTowns();
+  const [deployment, setDeployment] = useState("");
   const [rows, setRows] = useState<AuthorityTown[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -45,6 +46,7 @@ export default function Municipalities() {
       params: researchStatus ? { query: { researchStatus } } : undefined,
     });
     if (response.ok && data) {
+      setDeployment(response.headers?.get?.("X-PierKeeper-Deployment") ?? "");
       setRows(data);
     }
     setLoading(false);
@@ -123,6 +125,7 @@ export default function Municipalities() {
           </Link>
         }
       >
+        {deployment && <p className="mb-3 break-all text-xs text-tideline-abyss">{deployment}</p>}
         <div className={`mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4 ${AUTHORITY_CARD_CLASS}`}>
           <div className="w-full sm:min-w-[16rem] sm:flex-1">
             <TextField

@@ -7,6 +7,7 @@ import (
 )
 
 type Config struct {
+	SiteAccess     map[string][]byte
 	TestLogin      TestLogin
 	Port           string
 	AppDatabaseURL string
@@ -201,7 +202,7 @@ func firstEnv(keys ...string) string {
 	return ""
 }
 
-// IsProduction reports whether the cookie Secure flag and Postmark should be on.
+// IsProduction reports the configured production mode.
 func (c Config) IsProduction() bool { return c.Environment == "production" }
 
 func env(k, def string) string {

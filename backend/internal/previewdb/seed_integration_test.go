@@ -563,3 +563,31 @@ func TestSeedStagingFillsEmptyProvincetownPublicDetails(t *testing.T) {
 		t.Fatalf("staging seed overwrote custom edits: (%q, %q, %q)", desc, season, vhf)
 	}
 }
+
+func TestDevOnlySeedsEmptyDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := previewdb.Config{EnvironmentName: "dev", TargetURL: testutil.MigratedPostgis(t)}
+	if _, err := previewdb.Seed(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, cfg.TargetURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err = conn.Exec(ctx, "UPDATE vessels SET name='Edited'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = previewdb.Seed(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	err = conn.QueryRow(ctx, `SELECT (SELECT count(*) FROM vessels WHERE name='Edited')=500
+ AND (SELECT count(*) FROM invoices)=500 AND (SELECT count(*) FROM permit_applications)=500
+ AND (SELECT count(*) FROM moorings WHERE label LIKE 'DEV-%')=500
+ AND EXISTS (SELECT FROM insurance_policies WHERE expiry_date<current_date)
+ AND EXISTS (SELECT FROM charges WHERE status='owed' AND created_at<now()-interval '90 days')`).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("dev fixtures: %v %v", ok, err)
+	}
+}

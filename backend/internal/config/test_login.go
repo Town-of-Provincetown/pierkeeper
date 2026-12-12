@@ -41,7 +41,7 @@ func (p TestLogin) Validate() error {
 		return nil
 	}
 	bad := func() error {
-		return errors.New("test login requires a known non-master branch, an approved nonproduction Railway environment, and a reviewer key hash")
+		return errors.New("test login requires a known non-release branch, an approved nonproduction Railway environment, and a reviewer key hash")
 	}
 	branch := strings.TrimPrefix(p.Branch, "refs/heads/")
 	if !validTestLoginBranch(branch) {
@@ -49,7 +49,7 @@ func (p TestLogin) Validate() error {
 	}
 
 	switch strings.ToLower(branch) {
-	case "master", "head", "unknown", "null", "undefined":
+	case "main", "master", "head", "unknown", "null", "undefined":
 		return bad()
 	}
 	name := strings.ToLower(p.EnvironmentName)

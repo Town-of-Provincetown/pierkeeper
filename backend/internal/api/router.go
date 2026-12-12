@@ -342,7 +342,13 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireSuperAdmin)
 			r.Use(platformFeedActor) // console work in a town's Logbook reads as staff, not a resident
-			r.Get("/admin/authorities", si.ListAuthorityTowns)
+			r.Get("/admin/authorities", func(w http.ResponseWriter, req *http.Request) {
+				if server.DeploymentSummary != "" {
+					w.Header().Set("X-PierKeeper-Deployment", server.DeploymentSummary)
+					w.Header().Set("Cache-Control", "private, no-store")
+				}
+				si.ListAuthorityTowns(w, req)
+			})
 			r.Get("/admin/authorities/compare", si.CompareAuthorities)
 			r.Post("/admin/authorities/activate", si.ActivateAuthority)
 			r.Post("/admin/authorities/{slug}/research-again", si.RequestAuthorityResearchAgain)

@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,6 +48,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Hosted(); err != nil {
+		log.Fatal(err)
+	}
 	// Sentry first, so that each error after this point reaches it (internal/errorreport).
 	if errorreport.Start(context.Background(), cfg.SentryDSN, cfg.AlertEnvironment, cfg.Release) {
 		defer errorreport.Flush(2 * time.Second)
@@ -98,7 +103,7 @@ func main() {
 		return base + path + "?token=" + url.QueryEscape(rawToken)
 	}
 
-	sessions := auth.NewSessionManager(sqlDB, cfg.IsProduction())
+	sessions := auth.NewSessionManager(sqlDB, cfg.RailwayDeployment || cfg.IsProduction())
 	authsvc := auth.NewService(store, mailer, link, tenantBase)
 	// Two-factor sign-in (#632): every Railway deployment has its own key, or it does not start.
 	twoFactorKey, err := auth.LoadTwoFactorKey(cfg.TwoFactorEncryptionKey, cfg.RailwayDeployment)
@@ -174,6 +179,9 @@ func main() {
 	spatialsvc.SetBlob(blob)
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
 	server.SetTestLogin(cfg.TestLogin)
+	if cfg.RailwayDeployment {
+		server.DeploymentSummary = cfg.DeploymentSummary(pool.Config().ConnConfig.Database, time.Now())
+	}
 	compliancesvc := compliance.NewService(store, blob, mailer, tenancy.BaseURL(cfg.PlatformHost, ""))
 	server.SetCompliance(compliancesvc)
 	trackersvc := tracker.NewService(store)
@@ -224,7 +232,7 @@ func main() {
 		identityToken = issuer.IdentityToken
 		warmDelay = issuer.ReadyIn() + 5*time.Second
 	}
-	reader, credential := insurance.ChooseReader(cfg.AnthropicModel, insurance.Federation(cfg.ClaudeFederation), identityToken, config.ClaudeAPIKeyConfigured(), "")
+	reader, credential := insurance.ChooseReader(cfg.AnthropicModel, insurance.Federation(cfg.ClaudeFederation), identityToken, config.ClaudeAPIKeyConfigured() && (!cfg.RailwayDeployment || cfg.AlertEnvironment == "production"), "")
 	if reader != nil {
 		go func() { _ = insurance.WarmAfter(context.Background(), reader, warmDelay, credential) }()
 		if credential == insurance.CredentialFederation {
@@ -264,7 +272,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handler,
+		Handler:           cfg.ProtectSite(handler),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -362,7 +370,19 @@ func main() {
 	go worker.Run(context.Background())
 
 	log.Printf("harbor-master listening on :%s", cfg.Port)
-	errorreport.Fatal("server: stopped", "err", srv.ListenAndServe())
+	stop, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer cancel()
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			errorreport.Fatal("server: stopped", "err", err)
+		}
+	}()
+	<-stop.Done()
+	drain, done := context.WithTimeout(context.Background(), 25*time.Second)
+	defer done()
+	if err := srv.Shutdown(drain); err != nil {
+		log.Printf("server shutdown: %v", err)
+	}
 }
 
 // applyPreview changes the settings of a PR review environment, which inherits staging's

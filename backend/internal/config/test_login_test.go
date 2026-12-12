@@ -22,6 +22,7 @@ func TestTestLoginDeploymentGuards(t *testing.T) {
 		{"invalid environment identifier", func(p *TestLogin) { p.EnvironmentID = "unknown"; p.ApprovedEnvironmentID = "unknown" }, false},
 		{"staging branch", func(p *TestLogin) { p.Branch = "staging" }, true},
 		{"production cookies stay secure", func(p *TestLogin) {}, true},
+		{"main on staging", func(p *TestLogin) { p.Branch = "main" }, false},
 		{"master on staging", func(p *TestLogin) { p.Branch = "master" }, false},
 		{"full master ref", func(p *TestLogin) { p.Branch = "refs/heads/master" }, false},
 		{"missing branch", func(p *TestLogin) { p.Branch = "" }, false},
