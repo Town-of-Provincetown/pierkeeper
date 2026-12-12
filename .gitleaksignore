@@ -4,3 +4,7 @@
 b1466da5b17e491a0a58c658818e8f180bca95eb:backend/internal/api/register_takeover_e2e_test.go:generic-api-key:42
 b1466da5b17e491a0a58c658818e8f180bca95eb:backend/internal/api/register_takeover_e2e_test.go:generic-api-key:52
 b1466da5b17e491a0a58c658818e8f180bca95eb:backend/internal/api/register_takeover_e2e_test.go:generic-api-key:63
+# RFC 6238 Appendix B public test vector.
+a5d9648ff280ee151893301b823de067a5b6c4aa:backend/internal/auth/totp_test.go:generic-api-key:11
+# Synthetic cross-town login in an isolated integration test.
+1cd5d7c781cd5af2c038bcfdd8795ac53aac2282:backend/internal/api/selected_invoice_send_e2e_test.go:generic-api-key:178

@@ -91,3 +91,38 @@ func TestHosted(t *testing.T) {
 		t.Fatal("unknown environment")
 	}
 }
+
+func TestHostedBoundary(t *testing.T) {
+	local := Config{}
+	if err := local.Hosted(); err != nil {
+		t.Fatal(err)
+	}
+	h := local.ProtectSite(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if w.Code != 204 {
+		t.Fatal("local gate")
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
+	c := Config{RailwayDeployment: true, PlatformHost: "pierkeeper.com"}
+	if c.Hosted() == nil {
+		t.Fatal("production branch mismatch")
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "staging")
+	t.Setenv("RAILWAY_GIT_BRANCH", "staging")
+	t.Setenv("SITE_ACCESS_SHA256", "alex:short")
+	c.PlatformHost = "staging.pierkeeper.com"
+	if c.Hosted() == nil {
+		t.Fatal("invalid invite")
+	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "pierkeeper-pr-12")
+	c.PostmarkToken = "example"
+	if c.Hosted() == nil {
+		t.Fatal("unrestricted preview mail")
+	}
+	c.PostmarkToken = ""
+	if err := c.Hosted(); err != nil {
+		t.Fatal(err)
+	}
+}

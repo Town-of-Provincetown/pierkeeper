@@ -372,16 +372,21 @@ func main() {
 	log.Printf("harbor-master listening on :%s", cfg.Port)
 	stop, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer cancel()
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			errorreport.Fatal("server: stopped", "err", err)
-		}
-	}()
-	<-stop.Done()
-	drain, done := context.WithTimeout(context.Background(), 25*time.Second)
-	defer done()
-	if err := srv.Shutdown(drain); err != nil {
-		log.Printf("server shutdown: %v", err)
+	if err := serveUntilStopped(stop, srv); err != nil {
+		errorreport.Fatal("server: stopped", "err", err)
+	}
+}
+
+func serveUntilStopped(stop context.Context, srv *http.Server) error {
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	select {
+	case err := <-failed:
+		return err
+	case <-stop.Done():
+		drain, done := context.WithTimeout(context.Background(), 25*time.Second)
+		defer done()
+		return srv.Shutdown(drain)
 	}
 }
 

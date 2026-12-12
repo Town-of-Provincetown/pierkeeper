@@ -338,9 +338,6 @@ func seedStaging(ctx context.Context, cfg Config) (Result, error) {
 		return Result{}, fmt.Errorf("count tenants (run the migrations first): %w", err)
 	}
 	if tenants == 0 {
-		if cfg.EnvironmentName == "dev" {
-			sql += "\n" + devSQL
-		}
 		r := Result{Reason: "staging has no municipality; the demo data is not loaded into an empty staging database"}
 		log.Printf("preview seed: skipped: %s", r.Reason)
 		return r, nil

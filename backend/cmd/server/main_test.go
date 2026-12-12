@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"github.com/arelenglish/harbor_master/backend/internal/config"
@@ -45,5 +46,16 @@ func TestStagingKeepsClaudeFederation(t *testing.T) {
 		if cfg.PlatformHost != "staging.pierkeeper.com" || cfg.StorageDeleteDisabled || cfg.SourceCheckerDisabled || cfg.GitHubSyncDisabled {
 			t.Fatalf("%q changed: %+v", env, cfg)
 		}
+	}
+}
+
+func TestServeUntilStopped(t *testing.T) {
+	if err := serveUntilStopped(context.Background(), &http.Server{Addr: "invalid address"}); err == nil {
+		t.Fatal("listen failure ignored")
+	}
+	stop, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := serveUntilStopped(stop, &http.Server{Addr: "127.0.0.1:0"}); err != nil {
+		t.Fatal(err)
 	}
 }
