@@ -1,11 +1,4 @@
-# CI: the gate in front of staging and production.
-#
-# Railway's "Wait for CI" holds every deploy of `staging` and `main` until this workflow
-# finishes, and skips the deploy when it fails. A push to main is refused locally by
-# .githooks/pre-push unless this workflow passed on that exact commit. Promote to main only
-# by fast-forwarding to a staging commit whose CI is green (see AGENTS.md, "Git and release
-# workflow").
-#
+# Railway waits for these checks on every permanent branch.
 # Speed (AGENTS.md, "CI is the gate"): the first job, `changes`, compares the commit with the
 # newest commit that already passed CI (scripts/ci-changes.sh) and the other jobs run only for
 # the parts that changed. A docs-only commit, or a promotion of a commit already green on
@@ -16,17 +9,11 @@
 # The coverage floors live in two places: BACKEND_COVERAGE_MIN below and `thresholds` in
 # web/vitest.config.ts. Raise them when coverage rises; never lower them to make a change pass.
 name: CI
-# TURNED OFF on 2026-10-26 to save GitHub Actions minutes (90% of the plan's 2,000 a month were
-# used). It now runs only when started by hand (Actions → Run workflow). Agents run the checks
-# locally instead: scripts/check.sh, enforced by .githooks/pre-push (AGENTS.md, "Hard rule:
-# all work is covered by tests"). To turn it back on, restore the triggers commented below.
-# on:
-#   push:
-#     branches: [staging, main]
-#   pull_request:
-#     branches: [staging, main]
-#   workflow_dispatch:
 on:
+  push:
+    branches: [dev, staging, main]
+  pull_request:
+    branches: [dev, staging, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,6 +47,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Verify the release gate
+        run: bash .github/test-release-gate.sh
       - name: Test the decision rules
         run: scripts/ci-changes_test.sh
       - name: Compare with the newest commit that passed CI
@@ -322,3 +311,15 @@ jobs:
         run: |
           npm install -g pnpm@12
           pnpm audit --audit-level high
+
+  gate:
+    name: Release checks
+    if: always()
+    needs: [changes, backend, web, contract, diff-coverage, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject failed or cancelled checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '(.changes.result == "success") and (.security.result == "success") and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"

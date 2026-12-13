@@ -43,7 +43,7 @@ area's file under `docs/` in the same change.
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
-is a defect to fix. GitHub Actions CI is off. `scripts/check.sh` and `.githooks/pre-push` are
+is a defect to fix. Require the GitHub Actions job `Release checks`. `scripts/check.sh` and `.githooks/pre-push` are
 the gate (enable the hooks once per clone: `git config core.hooksPath .githooks`).
 
 **Secrets.** A real secret is never ignored: rotate it, then remove it. A gitleaks false

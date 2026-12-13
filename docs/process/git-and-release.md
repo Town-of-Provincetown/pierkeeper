@@ -39,14 +39,17 @@ A pull request names its issue (`Fixes #N` or `Refs #N`, else the label `no-issu
 changes at most about 1,000 lines, not counting generated code, lockfiles and docs (else the
 label `large-change`, with the reason). A promotion pull request is exempt from both.
 
-## GitHub Actions CI is turned off (since October 26, 2026)
+## Automatic CI and branch protections
 
-GitHub Actions minutes ran short. Every workflow (`ci.yml`, `ai-review.yml`,
-`pr-hygiene.yml`, `smoke.yml`) runs **only when started by hand** (Actions → the workflow →
-Run workflow). Railway does not wait for CI (`checkSuites: false` in `.railway/railway.ts`).
-**The test suite is mandatory for application changes.**
+GitHub Actions runs CI on pushes and pull requests targeting `dev`, `staging` and `main`.
+Keep Railway's Wait for CI enabled for all three. A workflow dispatch runs the full suite.
+A repository administrator applies [.github/permanent-branches.json](../../.github/permanent-branches.json)
+as an active ruleset. Verify the effective rules for each branch in GitHub. The required
+`Release checks` job must come from GitHub Actions. It rejects failed or cancelled jobs
+and requires successful change detection and security scans. Keep the local checks below.
+Other workflows retain their own triggers.
 
-- **`scripts/check.sh`** runs what CI ran: `make generate` with no diff, `go vet`, the
+- **`scripts/check.sh`** runs the full local checks including `make generate` with no diff, `go vet`, the
   backend suite against PostGIS with its coverage floor, the web type checks, the web suite
   with its coverage floors, the production build, and the diff coverage of the added lines.
   When all pass, it records the commit in `.git/harbor-checked/<sha>`. The backend tests need
@@ -57,10 +60,6 @@ Run workflow). Railway does not wait for CI (`checkSuites: false` in `.railway/r
 - Never skip the hook (`--no-verify`). Never write the record by hand.
 - The security scans (gitleaks, govulncheck, gosec, `pnpm audit`) and the smoke tests are not
   in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `main`.
-- **To turn CI back on,** restore the triggers commented at the top of each workflow AND set
-  `checkSuites: true`, then run `railway config apply` in both environments. One without the
-  other skips every deploy, or gates nothing.
-- Where an older text says "CI", read "`scripts/check.sh` and the pre-push hook".
 
 ## Tests
 
@@ -121,8 +120,7 @@ Other rules:
 
 These checks run without anyone asking, so each change is tested, scanned and read before
 production. Each one says in plain words what is wrong. Do not turn a check off to make a
-change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/check.sh`
-(tests, coverage, contract) or by hand (security scans).
+change pass. Fix the change. GitHub runs CI automatically.
 
 | Check | Where | Blocks? |
 |---|---|---|
