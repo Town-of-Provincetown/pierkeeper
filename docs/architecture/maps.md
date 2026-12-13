@@ -10,6 +10,8 @@ PostGIS spatial domain + interactive maps.
 
 ### One harbor map (built)
 
+The resident map uses the dynamic viewport height (`100dvh`) minus the environment banner height. This keeps the bottom controls above the mobile browser toolbar.
+
 **ONE component, `HarborMap` (`web/src/map/HarborMap.tsx`), draws every map in the app**, so the
 same harbor looks and behaves the same on every page: the harbor page, Apply, Issue a permit,
 What's available, the inventory page, the record's placement map and its locator, the harbor
