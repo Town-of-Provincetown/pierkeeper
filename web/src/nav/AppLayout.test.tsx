@@ -60,6 +60,13 @@ function adminMenuLink(name: RegExp) {
 }
 
 describe("resident bar", () => {
+  it.each(["/", "/explore"])("keeps the map on %s within the visible browser height below the banner", async (path) => {
+    server.use(loggedOutMeHandler);
+    app(path);
+    const bar = await screen.findByRole("navigation", { name: "Main" });
+    expect(bar.closest("[data-floating-bar]")).toHaveClass("min-h-[calc(100dvh-var(--env-banner-h,0px))]");
+  });
+
   it("renders a floating glass bar with chart search on / and /explore and a root brand link", async () => {
     server.use(loggedOutMeHandler);
     app("/");
