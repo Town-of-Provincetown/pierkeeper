@@ -64,10 +64,10 @@ mandatory.**
   documentation changed. When all pass, it records a staging pass in
   `.git/harbor-checked/<sha>.staging`. This is **the only check command to run for every deploy
   to `staging`**.
-- **`.githooks/pre-push`** checks only direct local pushes to `staging` or `main`. It accepts
+- **`.githooks/pre-push`** checks direct local pushes to `staging`, `main` and legacy `master`. It accepts
   either a staging pass or a full pass for `staging`, and requires a full pass for `main`.
   It refreshes `origin/staging` even in single-branch clones and checks that the proposed
-  commit is on staging. It rejects deletions and non-fast-forward updates on both branches.
+  commit is on staging. It rejects deletions and non-fast-forward updates on all three branches.
   It does not check feature-branch
   pushes, and GitHub merges pull requests into `staging` on the server while Railway has
   `checkSuites: false`. Therefore contributors must run `scripts/check.sh --staging` (never
