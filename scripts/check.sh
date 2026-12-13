@@ -94,7 +94,7 @@ classify_staging() {
       web/* | e2e/*)
         need_web=true
         ;;
-      scripts/check.sh | scripts/check_test.sh | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
+      scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
         need_script_tests=true
         ;;
     esac
@@ -160,7 +160,7 @@ record_pass() {
 }
 
 if [ "$mode" = "staging" ]; then
-  git fetch --quiet origin staging || true
+  git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || true
   base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD 2>/dev/null || true)
   if [ -z "$base" ] || [ "$base" = "$sha" ]; then
     base=$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)
@@ -272,6 +272,7 @@ if [ "$mode" = "staging" ]; then
   if [ "$need_script_tests" = "true" ]; then
     step "Script tests"
     scripts/check_test.sh
+    scripts/pre-push_test.sh
     scripts/ci-changes_test.sh
   fi
 
@@ -288,6 +289,9 @@ fi
 
 backend_min=$(sed -n 's/^ *BACKEND_COVERAGE_MIN: *"\([0-9.]*\)".*/\1/p' .github/workflows/ci.yml)
 diff_min=$(sed -n 's/^ *DIFF_COVERAGE_MIN: *"\([0-9.]*\)".*/\1/p' .github/workflows/ci.yml)
+
+step "Git hook tests"
+scripts/pre-push_test.sh
 
 ensure_generators
 configure_docker
@@ -323,7 +327,7 @@ step "Web production build"
 pnpm --filter web build
 
 step "Changed lines covered (floor ${diff_min}%)"
-git fetch --quiet origin main staging || true
+git fetch --quiet origin main +refs/heads/staging:refs/remotes/origin/staging || true
 base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD)
 if [ "$base" = "$sha" ]; then base=$(git rev-parse HEAD~1); fi
 (cd backend && go run ./cmd/diffcover -repo .. -base "$base" -head "$sha" \

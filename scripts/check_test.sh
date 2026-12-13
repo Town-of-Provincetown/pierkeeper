@@ -116,12 +116,26 @@ git clone -q "$tmp/origin.git" "$tmp/work"
     echo "ok   pre-push rejects main with only .staging record"
   fi
 
+  # A single-branch clone may have no tracking ref for staging.
+  git config remote.origin.fetch "+refs/heads/main:refs/remotes/origin/main"
+  git update-ref -d refs/remotes/origin/staging
+
+  if git push origin :main >/dev/null 2> "$tmp/error" || ! grep -q "deleting main" "$tmp/error"; then
+    echo "FAIL pre-push: hook should reject main deletion"
+    fail=1
+  fi
+
   # With full record and commit on origin/staging -> push to main must succeed.
   date -u +%FT%TZ > ".git/harbor-checked/$sha1"
   if git push -q origin "$sha1:main" >/dev/null 2>&1; then
     echo "ok   pre-push accepts main with full record on origin/staging"
   else
     echo "FAIL pre-push: main push with full record on origin/staging should succeed"
+    fail=1
+  fi
+
+  if git push --force origin HEAD~1:main >/dev/null 2> "$tmp/error" || ! grep -q "main can only move forward" "$tmp/error"; then
+    echo "FAIL pre-push: hook should reject main rewinds"
     fail=1
   fi
 
