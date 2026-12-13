@@ -216,7 +216,7 @@ export function AppLayout() {
         </div>
       ) : (
         <div
-          className="min-h-[calc(100vh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
+          className="min-h-[calc(100dvh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
           style={layoutStyle}
           data-floating-bar={floatingBar ? "true" : undefined}
         >
