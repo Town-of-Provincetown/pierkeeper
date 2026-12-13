@@ -12,8 +12,7 @@ import (
 
 func TestHosted(t *testing.T) {
 	sum := sha256.Sum256([]byte("test invite"))
-	t.Setenv("SITE_ACCESS_SHA256", "code:"+hex.EncodeToString(sum[:]))
-	t.Setenv("DEV_ACCESS_KEY", strings.Repeat("ab", 32))
+	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "dev")
 	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
 	const dsn = "postgres://u@harbor-db.railway.internal/pierkeeper_dev"
@@ -42,8 +41,8 @@ func TestHosted(t *testing.T) {
 			t.Fatal("accepted another environment")
 		}
 		t.Setenv("RAILWAY_ENVIRONMENT_ID", "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e")
-		if err := c.Hosted(); err != nil || c.AllowedOrigins[0] != "https://"+c.PlatformHost || len(c.SiteAccess) == 0 {
-			t.Fatalf("Dev URL must retain the invitation gate and exact origin: %v", err)
+		if err := c.Hosted(); err != nil || c.AllowedOrigins[0] != "https://"+c.PlatformHost || c.SiteAccess != nil {
+			t.Fatalf("Dev URL must allow anonymous access with the exact origin: %v", err)
 		}
 		c.PlatformHost = "another.up.railway.app"
 		if c.Hosted() == nil {
@@ -63,10 +62,20 @@ func TestHosted(t *testing.T) {
 	if !strings.Contains(summary, "sandbox") || strings.Contains(summary, "example") {
 		t.Fatal("summary must only contain payment mode")
 	}
-	testDevCode(t, c)
-	t.Setenv("DEV_ACCESS_KEY", "")
-	if base.Hosted() == nil {
-		t.Fatal("missing key")
+	for _, invite := range []string{"", "obsolete"} {
+		t.Setenv("SITE_ACCESS_SHA256", invite)
+		dev := base
+		if err := dev.Hosted(); err != nil {
+			t.Fatal(err)
+		}
+		handler := dev.ProtectSite(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+		for _, path := range []string{"/", "/explore", "/provincetown-ma", "/tiles/protomaps-new-england.pmtiles", "/api/v1/auth/me"} {
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			if w.Code != 204 || w.Header().Get("WWW-Authenticate") != "" || !strings.Contains(w.Header().Get("X-Robots-Tag"), "noindex") {
+				t.Errorf("Dev blocked %s or lost noindex", path)
+			}
+		}
 	}
 	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "staging")

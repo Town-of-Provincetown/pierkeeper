@@ -42,26 +42,23 @@ func (c *Config) Hosted() error {
 			return errors.New("Railway branch and PLATFORM_HOST must match the site")
 		}
 		c.AllowedOrigins = []string{"https://" + host}
-		c.SiteAccess = map[string][]byte{}
-		for _, entry := range splitCSV(os.Getenv("SITE_ACCESS_SHA256")) {
-			user, digest, ok := strings.Cut(entry, ":")
-			b, err := hex.DecodeString(digest)
-			if !ok || user == "" || err != nil || len(b) != sha256.Size {
-				return errors.New("invalid SITE_ACCESS_SHA256")
+		if site == "staging" {
+			c.SiteAccess = map[string][]byte{}
+			for _, entry := range splitCSV(os.Getenv("SITE_ACCESS_SHA256")) {
+				user, digest, ok := strings.Cut(entry, ":")
+				b, err := hex.DecodeString(digest)
+				if !ok || user == "" || err != nil || len(b) != sha256.Size {
+					return errors.New("invalid SITE_ACCESS_SHA256")
+				}
+				c.SiteAccess[user] = b
 			}
-			c.SiteAccess[user] = b
-		}
-		if len(c.SiteAccess) == 0 {
-			return errors.New("SITE_ACCESS_SHA256 is required")
+			if len(c.SiteAccess) == 0 {
+				return errors.New("SITE_ACCESS_SHA256 is required")
+			}
 		}
 		c.EnvironmentBanner = "Staging — Release candidate · Test data"
 		if site == "dev" {
 			c.EnvironmentBanner = "Development — Experimental features · Test data"
-			key, err := hex.DecodeString(os.Getenv("DEV_ACCESS_KEY"))
-			if err != nil || len(key) != 32 || len(c.SiteAccess) != 1 || c.SiteAccess["code"] == nil {
-				return errors.New("dev requires a 32-byte hex DEV_ACCESS_KEY and one code digest")
-			}
-			c.devAccessKey = key
 			// Only the dev service may point at this private database.
 			for _, dsn := range []string{os.Getenv("DATABASE_URL"), c.AppDatabaseURL} {
 				db, err := pgconn.ParseConfig(dsn)
@@ -109,6 +106,12 @@ func (c *Config) Hosted() error {
 // authenticate their own POST callbacks. Health must stay reachable by Railway.
 func (c Config) ProtectSite(next http.Handler) http.Handler {
 	if c.SiteAccess == nil {
+		if c.EnvironmentBanner != "" {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+				next.ServeHTTP(w, r)
+			})
+		}
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -125,12 +128,6 @@ func (c Config) ProtectSite(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-		}
-		if c.devAccessKey != nil {
-			if c.allowDev(w, r) {
-				next.ServeHTTP(w, r)
-			}
-			return
 		}
 		user, key, ok := r.BasicAuth()
 		sum := sha256.Sum256([]byte(key))

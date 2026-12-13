@@ -8,7 +8,6 @@ import (
 
 type Config struct {
 	SiteAccess     map[string][]byte
-	devAccessKey   []byte
 	TestLogin      TestLogin
 	Port           string
 	AppDatabaseURL string

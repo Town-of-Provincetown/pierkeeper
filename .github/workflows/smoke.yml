@@ -91,8 +91,8 @@ jobs:
           CI: "true"
           SMOKE_TENANT_URL: ${{ steps.site.outputs.tenant }}
           SMOKE_APEX_URL: ${{ steps.site.outputs.apex }}
-          SITE_USER: ${{ inputs.environment == 'dev' && secrets.DEV_SITE_USER || inputs.environment == 'staging' && secrets.STAGING_SITE_USER || '' }}
-          SITE_KEY: ${{ inputs.environment == 'dev' && secrets.DEV_SITE_KEY || inputs.environment == 'staging' && secrets.STAGING_SITE_KEY || '' }}
+          SITE_USER: ${{ inputs.environment == 'staging' && secrets.STAGING_SITE_USER || '' }}
+          SITE_KEY: ${{ inputs.environment == 'staging' && secrets.STAGING_SITE_KEY || '' }}
           SMOKE_EMAIL: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_EMAIL || '' }}
           SMOKE_PASSWORD: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_PASSWORD || '' }}
         run: pnpm exec playwright test

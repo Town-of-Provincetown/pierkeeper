@@ -37,9 +37,7 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
    Reference the dev bucket's BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY, ENDPOINT and REGION on web.
    Set a separate base64 TWO_FACTOR_ENCRYPTION_KEY from 32 random bytes for every site.
 4. Set PLATFORM_HOST to the hostname above. Use the same HTTPS origin for links and callbacks.
-   On dev, set SITE_ACCESS_SHA256 to `code:hex-digest` using the SHA-256 digest of the shared code without a newline.
-   Set DEV_ACCESS_KEY to 32 random bytes encoded as hex. Keep both in Railway. Changing either revokes all 30-day Dev cookies.
-   Staging uses per-person Basic authentication. Set SITE_ACCESS_SHA256 to comma-separated `username:hex-digest` entries.
+   Dev has no site password. Set SITE_ACCESS_SHA256 on staging only. Use comma-separated entries of the form `username:hex-digest`.
    Generate a separate random 32-byte invitation per person per site. Hash the printable token with SHA-256 without a trailing newline.
    Deliver tokens privately. Remove a person's entry and redeploy to revoke access. Users still need separate application accounts.
    Keep TEST_LOGIN_ENABLED off. Set PREVIEW_ADMIN_EMAILS only for approved demo administrators.
@@ -51,12 +49,12 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
    Inspect the plan for unexpected deletes. Preserve PR previews and their own empty databases.
    Disable sleeping on all databases. Verify the health path, overlap and draining in Railway.
    Connect the custom domain with Railway's DNS records. Check the TLS certificate before using an invitation.
-7. Verify anonymous API requests return 401 with noindex. Dev browser visits show a single access code field. Staging prompts for an invitation. Check the public health JSON and each provider's signed callback.
+7. Verify anonymous visits return 200 on dev and 401 on staging, both with noindex. Check the public health JSON and each provider's signed callback.
    Sign in separately on desktop and phone. Check host-only Secure cookies and HTTPS email links.
    Check the Authority page for the correct branch, SHA, database, process start and payment mode.
    Compare the deployment timestamp separately in Railway. Upload and retrieve a distinct file per site.
    Verify each site's database and storage credentials cannot access the other sites.
-8. Configure the dev and staging smoke accounts as DEV_SITE_USER, DEV_SITE_KEY, STAGING_SITE_USER and STAGING_SITE_KEY in GitHub.
+8. Run Dev smoke tests anonymously. Configure STAGING_SITE_USER and STAGING_SITE_KEY in GitHub for staging.
    Run the smoke workflow on each approved site. Only staging receives SMOKE_EMAIL and SMOKE_PASSWORD.
    Enable [branch rules](../../.github/permanent-branches.json) with repository administrator access.
    Require Release checks on pull requests. Require a reviewer for staging and restrict main updates to the release owner.
