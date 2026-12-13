@@ -81,7 +81,11 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 	r.Use(sessions.LoadAndSave)
 	r.Use(tenancy.Middleware(resolver, platformHost))
 	r.Use(server.validateTestLoginSession)
-	r.Use(auth.LoadIdentityWithClock(store, sessions, server.now))
+	if server.SharedDevAdmin {
+		r.Use(server.sharedDevIdentity)
+	} else {
+		r.Use(auth.LoadIdentityWithClock(store, sessions, server.now))
+	}
 	r.Use(feedActor) // the live feed's actor: the signed-in person
 	r.Use(auth.CSRF(sessions))
 	r.Use(server.requireTwoFactor) // a session weaker than the place needs gets 403 two_factor (#634)

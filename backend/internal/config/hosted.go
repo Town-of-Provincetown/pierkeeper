@@ -15,12 +15,18 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+const devEnvironmentID = "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e"
+
 // Hosted checks the same settings before migrations and before the server starts.
 func (c *Config) Hosted() error {
 	if !c.RailwayDeployment {
 		return nil
 	}
 	site := os.Getenv("RAILWAY_ENVIRONMENT_NAME")
+	shared := os.Getenv("DEV_SHARED_ADMIN") == "true"
+	if shared && (site != "dev" || os.Getenv("RAILWAY_ENVIRONMENT_ID") != devEnvironmentID || c.PostmarkToken != "" || c.StripeSecretKey != "" || c.StripePublishableKey != "" || c.TestLogin.Enabled) {
+		return errors.New("shared admin requires isolated Dev with mail, payments and test login off")
+	}
 	branch := os.Getenv("RAILWAY_GIT_BRANCH")
 	host := site + ".pierkeeper.com"
 	switch site {
@@ -34,7 +40,7 @@ func (c *Config) Hosted() error {
 	case "staging", "dev":
 		// Allow the assigned Railway address while the Dev CNAME is pending.
 		// Never trust a request header or another project's generated domain.
-		if site == "dev" && os.Getenv("RAILWAY_ENVIRONMENT_ID") == "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e" &&
+		if site == "dev" && os.Getenv("RAILWAY_ENVIRONMENT_ID") == devEnvironmentID &&
 			c.PlatformHost == "web-dev-f1fff8a3.up.railway.app" {
 			host = c.PlatformHost
 		}
@@ -96,6 +102,10 @@ func (c *Config) Hosted() error {
 		c.GitHubAppPrivateKey = ""
 		c.GitHubWebhookSecret = ""
 		c.GitHubSyncDisabled = true
+	}
+	if shared {
+		c.SharedDevAdmin = true
+		c.EnvironmentBanner = "Development — Shared admin · Test data only"
 	}
 	c.ClaudeFederation = ClaudeFederation{}
 	c.SourceCheckerDisabled = true

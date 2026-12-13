@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	SiteAccess     map[string][]byte
+	SharedDevAdmin bool
 	TestLogin      TestLogin
 	Port           string
 	AppDatabaseURL string

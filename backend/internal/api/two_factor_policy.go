@@ -17,6 +17,9 @@ const fieldTwoFactor = "two_factor"
 // read from the database on every call, never from the resolver cache, so a change applies at
 // the next request.
 func (s *Server) twoFactorNeed(ctx context.Context, id *auth.Identity) (auth.Strength, error) {
+	if s.SharedDevAdmin && id.Email == sharedDevEmail && id.IsPlatformAdmin {
+		return auth.StrengthNone, nil
+	}
 	var policy auth.TwoFactorPolicy
 	if auth.NeedsTownPolicy(id) {
 		row, err := s.store.Queries().GetTenantTwoFactorPolicy(ctx, id.TenantID)

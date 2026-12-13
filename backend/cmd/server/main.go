@@ -179,6 +179,7 @@ func main() {
 	spatialsvc.SetBlob(blob)
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
 	server.SetTestLogin(cfg.TestLogin)
+	server.SharedDevAdmin = cfg.SharedDevAdmin
 	if cfg.RailwayDeployment {
 		server.DeploymentSummary = cfg.DeploymentSummary(pool.Config().ConnConfig.Database, time.Now())
 	}

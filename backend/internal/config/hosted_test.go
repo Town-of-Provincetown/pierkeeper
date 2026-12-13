@@ -19,6 +19,36 @@ func TestHosted(t *testing.T) {
 	t.Setenv("DATABASE_URL", dsn)
 	base := Config{RailwayDeployment: true, PlatformHost: "dev.pierkeeper.com", AppDatabaseURL: dsn,
 		S3Bucket: "dev", S3AccessKey: "a", S3SecretKey: "b", S3Endpoint: "https://storage.example.test", GitHubAppID: "123"}
+	t.Run("shared admin is limited to the isolated dev deployment", func(t *testing.T) {
+		t.Setenv("DEV_SHARED_ADMIN", "true")
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", devEnvironmentID)
+		c := base
+		if err := c.Hosted(); err != nil || !c.SharedDevAdmin || !strings.Contains(c.EnvironmentBanner, "Shared admin") {
+			t.Fatalf("dev: %v", err)
+		}
+		for _, change := range []func(*Config){
+			func(c *Config) { c.PostmarkToken = "mail"; c.EmailAllowlist = "a@example.test" },
+			func(c *Config) { c.StripeSecretKey = "sk_test_a"; c.StripePublishableKey = "pk_test_b" },
+			func(c *Config) { c.TestLogin.Enabled = true },
+		} {
+			c = base
+			change(&c)
+			if c.Hosted() == nil {
+				t.Fatal("shared admin with integrations")
+			}
+		}
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", "other")
+		if base.Hosted() == nil {
+			t.Fatal("wrong project")
+		}
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", devEnvironmentID)
+		for _, site := range []string{"production", "staging", "pierkeeper-pr-123"} {
+			t.Setenv("RAILWAY_ENVIRONMENT_NAME", site)
+			if base.Hosted() == nil {
+				t.Fatal(site)
+			}
+		}
+	})
 	for _, change := range []func(*Config){
 		func(c *Config) { c.PlatformHost = "pierkeeper.com" },
 		func(c *Config) { c.AppDatabaseURL = "postgres://u@harbor-db.railway.internal/production" },

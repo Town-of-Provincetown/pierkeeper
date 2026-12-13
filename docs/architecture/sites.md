@@ -39,8 +39,12 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
 4. Set PLATFORM_HOST to the hostname above. Use the same HTTPS origin for links and callbacks.
    Dev has no site password. Set SITE_ACCESS_SHA256 on staging only. Use comma-separated entries of the form `username:hex-digest`.
    Generate a separate random 32-byte invitation per person per site. Hash the printable token with SHA-256 without a trailing newline.
-   Deliver tokens privately. Remove a person's entry and redeploy to revoke access. Users still need separate application accounts.
-   Keep TEST_LOGIN_ENABLED off. Set PREVIEW_ADMIN_EMAILS only for approved demo administrators.
+   Deliver tokens privately. Remove a person's entry and redeploy to revoke access. Staging users still need separate application accounts.
+   Keep TEST_LOGIN_ENABLED off. In Dev only, set DEV_SHARED_ADMIN=true and PREVIEW_ADMIN_EMAILS=shared-dev@example.invalid.
+   Anyone with the URL can read, edit and delete demo records as this passwordless platform administrator.
+   All actions share one audit identity. Use fictional data only. The server checks the Dev Railway environment ID,
+   branch, host, private database and disabled payment and email credentials. CSRF checks still apply.
+   Disable DEV_SHARED_ADMIN and redeploy to restore regular application sign-in. The demo grants no reusable session.
 5. Leave nonproduction Stripe keys empty until dedicated sandbox keys and signed webhook destinations exist.
    Use only individual addresses in EMAIL_ALLOWLIST before enabling Postmark. Leave GitHub credentials off dev.
    Disable staging tracker writes by omitting GitHub credentials until the owner authorizes synchronization.
@@ -50,7 +54,7 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
    Disable sleeping on all databases. Verify the health path, overlap and draining in Railway.
    Connect the custom domain with Railway's DNS records. Check the TLS certificate before using an invitation.
 7. Verify anonymous visits return 200 on dev and 401 on staging, both with noindex. Check the public health JSON and each provider's signed callback.
-   Sign in separately on desktop and phone. Check host-only Secure cookies and HTTPS email links.
+   Open the Dev console in a fresh browser without credentials. On staging, sign in separately on desktop and phone. Check host-only Secure cookies and HTTPS email links.
    Check the Authority page for the correct branch, SHA, database, process start and payment mode.
    Compare the deployment timestamp separately in Railway. Upload and retrieve a distinct file per site.
    Verify each site's database and storage credentials cannot access the other sites.
