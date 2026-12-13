@@ -27,9 +27,7 @@ same change as the code it describes (convention #12).
    pull request head commit. Never force-push a shared branch.
 5. **Open and merge the pull request into `staging`.** Fill in `.github/pull_request_template.md`
    and record that `scripts/check.sh --staging` passed on the reviewed head commit. Do not assign
-   anyone. Do not request reviewers. Because `.githooks/pre-push` checks only direct pushes to
-   `staging` or `main`, GitHub merges pull requests into `staging` on the server, and Railway
-   has Wait for CI off (`checkSuites: false`), the contributor owns running and recording
+   anyone. Do not request reviewers. GitHub merges pull requests on the server. The contributor owns running and recording
    `scripts/check.sh --staging` on the reviewed pull request head before merging into `staging`.
    Share the pull request link.
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move
@@ -42,17 +40,20 @@ configuration, and other supporting files. Link the issue in the pull request de
 (`Fixes #N` or `Refs #N`). There is no `no-issue` exception. Keep a pull request under about
 1,000 changed lines, not counting generated code, lockfiles, and docs (else add the label
 `large-change` and state the reason). Use `.github/pull_request_template.md` for manual
-hygiene checks while GitHub Actions CI is off. A promotion pull request (`staging` → `main`)
+hygiene checks. A promotion pull request (`staging` → `main`)
 is exempt from the single-issue and size rules.
 
-## GitHub Actions CI is turned off (since October 26, 2026)
+## Automatic CI and branch protections
 
-GitHub Actions minutes ran short. Every workflow (`ci.yml`, `ai-review.yml`, `smoke.yml`) runs
-**only when started by hand** (Actions → the workflow → Run workflow). Railway does not
-wait for CI (`checkSuites: false` in `.railway/railway.ts`). **The test suite is still
-mandatory.**
+GitHub Actions runs CI on pushes and pull requests targeting `dev`, `staging` and `main`.
+Keep Railway's Wait for CI enabled for all three. A workflow dispatch runs the full suite.
+A repository administrator applies [.github/permanent-branches.json](../../.github/permanent-branches.json)
+as an active ruleset. Verify the effective rules for each branch in GitHub. The required
+`Release checks` job must come from GitHub Actions. It rejects failed or cancelled jobs
+and requires successful change detection and security scans. Keep the local checks below.
+Other workflows retain their own triggers.
 
-- **`scripts/check.sh`** runs what CI ran: `make generate` with no diff, `go vet`, the
+- **`scripts/check.sh`** runs the full local checks including `make generate` with no diff, `go vet`, the
   backend suite against PostGIS with its coverage floor, the web type checks, the web suite
   with its coverage floors, the production build, and the diff coverage of the added lines.
   When all pass, it records a full pass in `.git/harbor-checked/<sha>`. Run full
@@ -69,8 +70,7 @@ mandatory.**
   It refreshes `origin/staging` even in single-branch clones and checks that the proposed
   commit is on staging. It rejects deletions and non-fast-forward updates on all three branches.
   It does not check feature-branch
-  pushes, and GitHub merges pull requests into `staging` on the server while Railway has
-  `checkSuites: false`. Therefore contributors must run `scripts/check.sh --staging` (never
+  pushes. Contributors must run `scripts/check.sh --staging` (never
   full `scripts/check.sh` for a `staging` deploy) on the clean, rebased pull request head commit
   and record the result in the pull request before merging. Promotions to `main` always
   require `scripts/check.sh` (full mode). Enable the hooks once per clone:
@@ -80,10 +80,6 @@ mandatory.**
   in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `main`. Run smoke
   tests by hand after a staging or production deploy that changes application behavior, auth,
   or routes (not for documentation-only commits).
-- **To turn CI back on,** restore the triggers commented at the top of each workflow AND set
-  `checkSuites: true`, then run `railway config apply` in both environments. One without the
-  other skips every deploy, or gates nothing.
-- Where an older text says "CI", read "`scripts/check.sh` and the pre-push hook".
 
 ## Tests
 
@@ -151,8 +147,7 @@ Other rules:
 
 These checks run without anyone asking, so each change is tested, scanned and read before
 production. Each one says in plain words what is wrong. Do not turn a check off to make a
-change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/check.sh`
-(tests, coverage, contract) or by hand (security scans).
+change pass. Fix the change. GitHub runs CI automatically.
 
 | Check | Where | Blocks? |
 |---|---|---|
@@ -185,7 +180,7 @@ change pass. Fix the change. While CI is off, the `ci.yml` rows run in `scripts/
   `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site. On staging and
   review environments they also sign in with a **staging-only** test account (secrets
   `SMOKE_EMAIL` / `SMOKE_PASSWORD`). That account never exists on production. The tests only
-  read. Because `smoke.yml` runs only by hand while CI is off, run it manually (Actions →
+  read. Because `smoke.yml` runs only by hand, run it manually (Actions →
   Smoke tests → Run workflow, or the command below) after a staging or production deploy that
   changes application behavior, auth, or routes, and before promoting a release to `main`.
   Documentation-only commits do not deploy and need no smoke test. Run by hand with
