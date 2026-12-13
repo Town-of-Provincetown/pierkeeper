@@ -52,7 +52,8 @@ Run workflow). Railway does not wait for CI (`checkSuites: false` in `.railway/r
   When all pass, it records the commit in `.git/harbor-checked/<sha>`. The backend tests need
   PostGIS with raster: Docker (testcontainers), or a server in `HARBOR_TEST_DATABASE_URL`.
 - Enable the hooks once per clone with `git config core.hooksPath .githooks`.
-  The current hooks still name the old production branch. Check the release commit before publishing application changes.
+  The hooks block direct commits on `main` and require a checked fast-forward from staging.
+  They also protect the legacy `master` branch. The hooks apply only to local Git operations.
 - Never skip the hook (`--no-verify`). Never write the record by hand.
 - The security scans (gitleaks, govulncheck, gosec, `pnpm audit`) and the smoke tests are not
   in `scripts/check.sh`. Run the CI workflow by hand before a promotion to `main`.
