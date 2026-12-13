@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for scripts/ci-changes.sh classify. CI runs this before it trusts the script.
+# Tests for scripts/ci-changes.sh. CI runs this before it trusts the script.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 fail=0
@@ -32,5 +32,25 @@ check "a workflow"             "backend=true web=true"   .github/workflows/ci.ym
 check "a script"               "backend=true web=true"   scripts/coverage-gate.sh
 check "an unknown file"        "backend=true web=true"   Makefile
 check "docs plus code"         "backend=true web=false"  docs/a.md backend/cmd/server/main.go
+
+# A manual run has no earlier green push. Only origin/main exists here.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+(
+  cd "$tmp"
+  git init -q -b topic
+  git config user.email test@example.com
+  git config user.name Test
+  git commit -qm base --allow-empty
+  base=$(git rev-parse HEAD)
+  git update-ref refs/remotes/origin/main "$base"
+  git commit -qm change --allow-empty
+  EVENT=workflow_dispatch GITHUB_OUTPUT="$tmp/output" "$here/ci-changes.sh"
+  if ! diff -u <(printf 'base=%s\nbackend=true\nweb=true\n' "$base") "$tmp/output"; then
+    echo "FAIL manual CI must compare with main and run both suites"
+    exit 1
+  fi
+  echo "ok   manual CI with only origin/main"
+)
 
 exit $fail

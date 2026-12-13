@@ -3,7 +3,7 @@
 #
 # The rule: compare the commit with the newest commit that passed CI and is its ancestor, and run
 # only the parts that changed since then. A commit already green (a promotion of a staging commit
-# to master) runs nothing. Anything unknown runs everything, so a mistake here runs too much,
+# to main) runs nothing. Anything unknown runs everything, so a mistake here runs too much,
 # never too little.
 #
 #   ci-changes.sh classify < paths      prints backend=… and web=… for a list of changed paths
@@ -55,7 +55,7 @@ main() {
 
   if [ -z "$base" ]; then
     echo "No earlier green commit to compare with: run everything."
-    { echo "base=$(git merge-base origin/master HEAD 2>/dev/null || true)"; echo "backend=true"; echo "web=true"; } >>"$out"
+    { echo "base=$(git merge-base origin/main HEAD 2>/dev/null || true)"; echo "backend=true"; echo "web=true"; } >>"$out"
     return
   fi
 
