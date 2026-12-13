@@ -39,6 +39,7 @@ concurrency:
   # CI green on the exact commit that is promoted.
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/staging' }}
 env:
+  CI_GO_VERSION: "1.27.5"
   BACKEND_COVERAGE_MIN: "80.0"
   # The share of the executable lines a change ADDS that tests must cover (backend/cmd/diffcover).
   DIFF_COVERAGE_MIN: "80"
@@ -105,7 +106,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: backend/go.mod
+          go-version: ${{ env.CI_GO_VERSION }}
           cache: false # each shard keeps its own build cache below
       # Each shard keeps its own Go build cache. setup-go's cache has one key for every job, so
       # whichever job finished first (usually the generators) saved it, and the tests compiled
@@ -192,7 +193,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: backend/go.mod
+          go-version: ${{ env.CI_GO_VERSION }}
           cache-dependency-path: backend/go.sum
       - uses: actions/setup-node@v7
         with:
@@ -231,7 +232,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
-          go-version-file: backend/go.mod
+          go-version: ${{ env.CI_GO_VERSION }}
           cache-dependency-path: backend/go.sum
       - if: needs.changes.outputs.backend == 'true'
         uses: actions/download-artifact@v8
@@ -293,7 +294,7 @@ jobs:
       - if: needs.changes.outputs.backend == 'true'
         uses: actions/setup-go@v7
         with:
-          go-version-file: backend/go.mod
+          go-version: ${{ env.CI_GO_VERSION }}
           cache-dependency-path: backend/go.sum
       - if: needs.changes.outputs.web == 'true'
         uses: actions/setup-node@v7
