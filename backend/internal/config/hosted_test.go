@@ -12,7 +12,8 @@ import (
 
 func TestHosted(t *testing.T) {
 	sum := sha256.Sum256([]byte("test invite"))
-	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
+	t.Setenv("SITE_ACCESS_SHA256", "code:"+hex.EncodeToString(sum[:]))
+	t.Setenv("DEV_ACCESS_KEY", strings.Repeat("ab", 32))
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "dev")
 	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
 	const dsn = "postgres://u@harbor-db.railway.internal/pierkeeper_dev"
@@ -62,6 +63,18 @@ func TestHosted(t *testing.T) {
 	if !strings.Contains(summary, "sandbox") || strings.Contains(summary, "example") {
 		t.Fatal("summary must only contain payment mode")
 	}
+	testDevCode(t, c)
+	t.Setenv("DEV_ACCESS_KEY", "")
+	if base.Hosted() == nil {
+		t.Fatal("missing key")
+	}
+	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "staging")
+	t.Setenv("RAILWAY_GIT_BRANCH", "staging")
+	c = Config{RailwayDeployment: true, PlatformHost: "staging.pierkeeper.com", PostmarkToken: "example", EmailAllowlist: "alex@example.test"}
+	if err := c.Hosted(); err != nil {
+		t.Fatal(err)
+	}
 	h := c.ProtectSite(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
 			t.Error("leaked invite")
@@ -85,12 +98,6 @@ func TestHosted(t *testing.T) {
 		if w.Code != tc.status || !strings.Contains(w.Header().Get("X-Robots-Tag"), "noindex") {
 			t.Errorf("%v: %d", tc, w.Code)
 		}
-	}
-	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "staging")
-	t.Setenv("RAILWAY_GIT_BRANCH", "staging")
-	c = Config{RailwayDeployment: true, PlatformHost: "staging.pierkeeper.com", PostmarkToken: "example", EmailAllowlist: "alex@example.test"}
-	if err := c.Hosted(); err != nil {
-		t.Fatal(err)
 	}
 	t.Setenv("SITE_ACCESS_SHA256", "")
 	if c.Hosted() == nil {

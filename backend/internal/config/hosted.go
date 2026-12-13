@@ -57,6 +57,11 @@ func (c *Config) Hosted() error {
 		c.EnvironmentBanner = "Staging — Release candidate · Test data"
 		if site == "dev" {
 			c.EnvironmentBanner = "Development — Experimental features · Test data"
+			key, err := hex.DecodeString(os.Getenv("DEV_ACCESS_KEY"))
+			if err != nil || len(key) != 32 || len(c.SiteAccess) != 1 || c.SiteAccess["code"] == nil {
+				return errors.New("dev requires a 32-byte hex DEV_ACCESS_KEY and one code digest")
+			}
+			c.devAccessKey = key
 			// Only the dev service may point at this private database.
 			for _, dsn := range []string{os.Getenv("DATABASE_URL"), c.AppDatabaseURL} {
 				db, err := pgconn.ParseConfig(dsn)
@@ -120,6 +125,12 @@ func (c Config) ProtectSite(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+		}
+		if c.devAccessKey != nil {
+			if c.allowDev(w, r) {
+				next.ServeHTTP(w, r)
+			}
+			return
 		}
 		user, key, ok := r.BasicAuth()
 		sum := sha256.Sum256([]byte(key))
