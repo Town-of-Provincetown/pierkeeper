@@ -79,3 +79,10 @@ The scheduled GitHub probe activates on main. Test failure notifications outside
 Use [observability](observability.md) for errors, latency and jobs. Verify storage, payment and backup alarms separately.
 Proposed targets for owner review are 99.9% monthly availability, 24 hours maximum data loss with daily backups,
 four hours to recover and $50–$145 per month during alpha. Measure actual use and recovery before approval.
+
+## Dev before DNS activation
+
+Only the Dev environment can use its assigned host `web-dev-f1fff8a3.up.railway.app` as PLATFORM_HOST.
+Use this name until Railway verifies the CNAME and certificate for dev.pierkeeper.com.
+Then change PLATFORM_HOST and ALLOWED_ORIGINS together and redeploy. Verify sign-in at the new host.
+Host-only cookies and passkeys stay on the host that issued them.

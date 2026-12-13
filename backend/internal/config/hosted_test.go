@@ -33,6 +33,22 @@ func TestHosted(t *testing.T) {
 			t.Fatal("unsafe settings accepted")
 		}
 	}
+	t.Run("only the assigned Railway host in this Dev environment", func(t *testing.T) {
+		c := base
+		c.PlatformHost = "web-dev-f1fff8a3.up.railway.app"
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", "another")
+		if c.Hosted() == nil {
+			t.Fatal("accepted another environment")
+		}
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e")
+		if err := c.Hosted(); err != nil || c.AllowedOrigins[0] != "https://"+c.PlatformHost || len(c.SiteAccess) == 0 {
+			t.Fatalf("Dev URL must retain the invitation gate and exact origin: %v", err)
+		}
+		c.PlatformHost = "another.up.railway.app"
+		if c.Hosted() == nil {
+			t.Fatal("accepted another host")
+		}
+	})
 	c := base
 	c.StripeSecretKey = "rk_test_example"
 	c.StripePublishableKey = "pk_test_example"
