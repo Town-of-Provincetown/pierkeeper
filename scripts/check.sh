@@ -160,7 +160,7 @@ record_pass() {
 }
 
 if [ "$mode" = "staging" ]; then
-  git fetch --quiet origin staging || true
+  git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || true
   base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD 2>/dev/null || true)
   if [ -z "$base" ] || [ "$base" = "$sha" ]; then
     base=$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)
@@ -323,7 +323,7 @@ step "Web production build"
 pnpm --filter web build
 
 step "Changed lines covered (floor ${diff_min}%)"
-git fetch --quiet origin main staging || true
+git fetch --quiet origin main +refs/heads/staging:refs/remotes/origin/staging || true
 base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD)
 if [ "$base" = "$sha" ]; then base=$(git rev-parse HEAD~1); fi
 (cd backend && go run ./cmd/diffcover -repo .. -base "$base" -head "$sha" \

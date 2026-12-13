@@ -42,7 +42,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       exit 1
     fi
     # Only staging is promoted into main: the commit must already be on origin/staging.
-    git fetch --quiet origin staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
+    git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
     if ! git merge-base --is-ancestor "$local_sha" refs/remotes/origin/staging; then
       echo "pre-push: refusing to push ${local_sha:0:7} to main: it is not on origin/staging." >&2
       echo "  Every change goes through staging first (AGENTS.md, \"Hard rule: every change goes through staging first\")." >&2

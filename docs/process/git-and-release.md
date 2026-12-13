@@ -66,7 +66,9 @@ mandatory.**
   to `staging`**.
 - **`.githooks/pre-push`** checks only direct local pushes to `staging` or `main`. It accepts
   either a staging pass or a full pass for `staging`, and requires a full pass for `main`.
-  It also refuses a push that does not move `main` forward. It does not check feature-branch
+  It refreshes `origin/staging` even in single-branch clones and checks that the proposed
+  commit is on staging. It rejects deletions and non-fast-forward updates on both branches.
+  It does not check feature-branch
   pushes, and GitHub merges pull requests into `staging` on the server while Railway has
   `checkSuites: false`. Therefore contributors must run `scripts/check.sh --staging` (never
   full `scripts/check.sh` for a `staging` deploy) on the clean, rebased pull request head commit
