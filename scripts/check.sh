@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# check.sh: the full test suite, run locally before every push to staging or master.
+# check.sh: the full test suite, run locally before every push to staging or main.
 #
 # GitHub Actions CI is turned off (2026-10-26, to save Actions minutes). This script runs the
 # same checks the CI workflow ran, on this machine. When every check passes, it records the
-# commit in .git/harbor-checked/<sha>. .githooks/pre-push refuses a push to staging or master
+# commit in .git/harbor-checked/<sha>. .githooks/pre-push refuses a push to staging or main
 # unless the commit being pushed has that record (docs/process/git-and-release.md, "Tests"; formerly "Hard rule: all work is covered
 # by tests").
 #
@@ -30,6 +30,9 @@ backend_min=$(sed -n 's/^ *BACKEND_COVERAGE_MIN: *"\([0-9.]*\)".*/\1/p' .github/
 diff_min=$(sed -n 's/^ *DIFF_COVERAGE_MIN: *"\([0-9.]*\)".*/\1/p' .github/workflows/ci.yml)
 
 step() { printf '\n==> %s\n' "$1"; }
+
+step "Git hook tests"
+scripts/pre-push_test.sh
 
 # `go install` puts the generators in $(go env GOPATH)/bin, which is often not on the PATH.
 export PATH="$PATH:$(go env GOPATH)/bin"
@@ -80,8 +83,8 @@ step "Web production build"
 pnpm --filter web build
 
 step "Changed lines covered (floor ${diff_min}%)"
-git fetch --quiet origin master staging || true
-base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/master HEAD)
+git fetch --quiet origin main +refs/heads/staging:refs/remotes/origin/staging || true
+base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD)
 if [ "$base" = "$sha" ]; then base=$(git rev-parse HEAD~1); fi
 (cd backend && go run ./cmd/diffcover -repo .. -base "$base" -head "$sha" \
   -go coverage.out -lcov ../web/coverage/lcov.info -min "$diff_min")
