@@ -39,7 +39,7 @@ export function AppLayout() {
       {/* The screen height less the environment banner, which the server puts above the
           app on non-production deployments (it sets --env-banner-h; 0 in production). */}
       <div
-        className="min-h-[calc(100vh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
+        className="min-h-[calc(100dvh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
         data-floating-bar={floatingBar ? "true" : undefined}
       >
         {area === "resident" && <ResidentBar floating={floatingBar} />}
