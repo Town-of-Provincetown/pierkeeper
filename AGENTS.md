@@ -13,27 +13,27 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
 ## Documentation only
 
-For changes to written guides only, start a task branch from `origin/main`.
-Review the diff and check the links. A Town repository administrator can authorize a fast-forward to `main`.
+For changes to written guides only, start a task branch from `origin/prod`.
+Review the diff and check the links. A Town repository administrator can authorize a fast-forward to `prod`.
 These edits do not require application tests, integration tests or a staging deployment.
 
 ## Application changes
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `main`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `prod`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
 3. **Run `scripts/check.sh`** on the committed, clean tree. It must pass.
 4. **Rebase on `origin/staging` before you push** (`git fetch origin && git rebase origin/staging`),
    then run `scripts/check.sh` again. Never force-push a shared branch. Never use `--no-verify`.
-5. **Open and merge the pull request into `staging`, never `main`.** Fill in the template.
+5. **Open and merge the pull request into `staging`, never `prod`.** Fill in the template.
    Do not assign anyone. Do not request reviewers. After `scripts/check.sh` passes on the
    rebased head commit, merge the pull request into `staging` yourself. Share the link.
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move the
    issue to **staging review**, remove its priority label, and add a comment that names the
    merged commit.
-7. **Releases:** a repository administrator for the Town of Provincetown approves releases to `main`.
+7. **Releases:** a repository administrator for the Town of Provincetown approves releases to `prod`.
    Only promote the checked commit that the administrator approves. See [the release procedure](docs/process/git-and-release.md).
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless

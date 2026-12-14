@@ -7,7 +7,7 @@ export const partial = "web";
 
 export default defineRailway((ctx) => {
   // Railway manages temporary previews separately. Only plan permanent sites here.
-  const branch = ctx.isEnvironment("production") ? "main"
+  const branch = ctx.isEnvironment("production") ? "prod"
     : ctx.isEnvironment("staging") ? "staging"
     : ctx.isEnvironment("dev") ? "dev" : null;
   if (!branch) throw new Error("Select a permanent environment (dev, staging or production)");
