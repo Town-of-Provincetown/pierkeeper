@@ -1253,6 +1253,24 @@ func (e DecideAuthorityLogoRequestDecision) Valid() bool {
 	}
 }
 
+// Defines values for DirectorySortDir.
+const (
+	Asc  DirectorySortDir = "asc"
+	Desc DirectorySortDir = "desc"
+)
+
+// Valid indicates whether the value is a known member of the DirectorySortDir enum.
+func (e DirectorySortDir) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentCheckResultStatus.
 const (
 	DocumentCheckResultStatusOk      DocumentCheckResultStatus = "ok"
@@ -2417,6 +2435,45 @@ func (e PaymentOptionSettles) Valid() bool {
 	case Immediately:
 		return true
 	case InUpTo4BusinessDays:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeopleDirectoryHoldKind.
+const (
+	PeopleDirectoryHoldKindOffered    PeopleDirectoryHoldKind = "offered"
+	PeopleDirectoryHoldKindPermit     PeopleDirectoryHoldKind = "permit"
+	PeopleDirectoryHoldKindWaitlisted PeopleDirectoryHoldKind = "waitlisted"
+)
+
+// Valid indicates whether the value is a known member of the PeopleDirectoryHoldKind enum.
+func (e PeopleDirectoryHoldKind) Valid() bool {
+	switch e {
+	case PeopleDirectoryHoldKindOffered:
+		return true
+	case PeopleDirectoryHoldKindPermit:
+		return true
+	case PeopleDirectoryHoldKindWaitlisted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeopleDirectoryItemKind.
+const (
+	PeopleDirectoryItemKindIndividual   PeopleDirectoryItemKind = "individual"
+	PeopleDirectoryItemKindOrganization PeopleDirectoryItemKind = "organization"
+)
+
+// Valid indicates whether the value is a known member of the PeopleDirectoryItemKind enum.
+func (e PeopleDirectoryItemKind) Valid() bool {
+	switch e {
+	case PeopleDirectoryItemKindIndividual:
+		return true
+	case PeopleDirectoryItemKindOrganization:
 		return true
 	default:
 		return false
@@ -4538,6 +4595,99 @@ func (e GetAdminMooringPhotoImageParamsSize) Valid() bool {
 	case GetAdminMooringPhotoImageParamsSizeFull:
 		return true
 	case GetAdminMooringPhotoImageParamsSizeThumb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPeopleDirectoryParamsHolds.
+const (
+	ListPeopleDirectoryParamsHoldsActivePermit ListPeopleDirectoryParamsHolds = "active_permit"
+	ListPeopleDirectoryParamsHoldsAny          ListPeopleDirectoryParamsHolds = "any"
+	ListPeopleDirectoryParamsHoldsNone         ListPeopleDirectoryParamsHolds = "none"
+	ListPeopleDirectoryParamsHoldsWaitlisted   ListPeopleDirectoryParamsHolds = "waitlisted"
+)
+
+// Valid indicates whether the value is a known member of the ListPeopleDirectoryParamsHolds enum.
+func (e ListPeopleDirectoryParamsHolds) Valid() bool {
+	switch e {
+	case ListPeopleDirectoryParamsHoldsActivePermit:
+		return true
+	case ListPeopleDirectoryParamsHoldsAny:
+		return true
+	case ListPeopleDirectoryParamsHoldsNone:
+		return true
+	case ListPeopleDirectoryParamsHoldsWaitlisted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPeopleDirectoryParamsAccount.
+const (
+	ListPeopleDirectoryParamsAccountActive      ListPeopleDirectoryParamsAccount = "active"
+	ListPeopleDirectoryParamsAccountDeactivated ListPeopleDirectoryParamsAccount = "deactivated"
+	ListPeopleDirectoryParamsAccountNoAccount   ListPeopleDirectoryParamsAccount = "no_account"
+	ListPeopleDirectoryParamsAccountStaff       ListPeopleDirectoryParamsAccount = "staff"
+)
+
+// Valid indicates whether the value is a known member of the ListPeopleDirectoryParamsAccount enum.
+func (e ListPeopleDirectoryParamsAccount) Valid() bool {
+	switch e {
+	case ListPeopleDirectoryParamsAccountActive:
+		return true
+	case ListPeopleDirectoryParamsAccountDeactivated:
+		return true
+	case ListPeopleDirectoryParamsAccountNoAccount:
+		return true
+	case ListPeopleDirectoryParamsAccountStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPeopleDirectoryParamsKind.
+const (
+	ListPeopleDirectoryParamsKindIndividual   ListPeopleDirectoryParamsKind = "individual"
+	ListPeopleDirectoryParamsKindOrganization ListPeopleDirectoryParamsKind = "organization"
+)
+
+// Valid indicates whether the value is a known member of the ListPeopleDirectoryParamsKind enum.
+func (e ListPeopleDirectoryParamsKind) Valid() bool {
+	switch e {
+	case ListPeopleDirectoryParamsKindIndividual:
+		return true
+	case ListPeopleDirectoryParamsKindOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPeopleDirectoryParamsResidency.
+const (
+	ListPeopleDirectoryParamsResidencyNonResident ListPeopleDirectoryParamsResidency = "non_resident"
+	ListPeopleDirectoryParamsResidencyNonTaxpayer ListPeopleDirectoryParamsResidency = "non_taxpayer"
+	ListPeopleDirectoryParamsResidencyResident    ListPeopleDirectoryParamsResidency = "resident"
+	ListPeopleDirectoryParamsResidencyTaxpayer    ListPeopleDirectoryParamsResidency = "taxpayer"
+	ListPeopleDirectoryParamsResidencyUnknown     ListPeopleDirectoryParamsResidency = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ListPeopleDirectoryParamsResidency enum.
+func (e ListPeopleDirectoryParamsResidency) Valid() bool {
+	switch e {
+	case ListPeopleDirectoryParamsResidencyNonResident:
+		return true
+	case ListPeopleDirectoryParamsResidencyNonTaxpayer:
+		return true
+	case ListPeopleDirectoryParamsResidencyResident:
+		return true
+	case ListPeopleDirectoryParamsResidencyTaxpayer:
+		return true
+	case ListPeopleDirectoryParamsResidencyUnknown:
 		return true
 	default:
 		return false
@@ -6848,6 +6998,27 @@ type DepthSurvey struct {
 	VerticalDatum string `json:"verticalDatum"`
 }
 
+// DirectoryPageMeta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+type DirectoryPageMeta struct {
+	// Dir Sort direction for paged harbormaster directory endpoints (#165).
+	Dir DirectorySortDir `json:"dir"`
+
+	// From 1-based index of the first row on this page, or 0 when empty.
+	From     int    `json:"from"`
+	Page     int    `json:"page"`
+	PageSize int    `json:"pageSize"`
+	Sort     string `json:"sort"`
+
+	// To 1-based index of the last row on this page, or 0 when empty.
+	To         int            `json:"to"`
+	Total      int            `json:"total"`
+	View       string         `json:"view"`
+	ViewCounts map[string]int `json:"viewCounts"`
+}
+
+// DirectorySortDir Sort direction for paged harbormaster directory endpoints (#165).
+type DirectorySortDir string
+
 // Document An uploaded document (license, insurance, photo). Returned by POST /documents; referenced by document field values. Bytes are fetched via GET /documents/{id} (authenticated).
 type Document struct {
 	ContentType string     `json:"contentType"`
@@ -8785,6 +8956,63 @@ type PendingCount struct {
 type PendingEmailChangeResponse struct {
 	ExpiresAt    time.Time           `json:"expiresAt"`
 	PendingEmail openapi_types.Email `json:"pendingEmail"`
+}
+
+// PeopleDirectoryHold Active permit or active waitlisted/offered application held by a person in this municipality (#180).
+type PeopleDirectoryHold struct {
+	Href           string                  `json:"href"`
+	Id             openapi_types.UUID      `json:"id"`
+	Kind           PeopleDirectoryHoldKind `json:"kind"`
+	Label          string                  `json:"label"`
+	LocationLabel  *string                 `json:"locationLabel,omitempty"`
+	PermitTypeName string                  `json:"permitTypeName"`
+}
+
+// PeopleDirectoryHoldKind defines model for PeopleDirectoryHold.Kind.
+type PeopleDirectoryHoldKind string
+
+// PeopleDirectoryItem One row in the paged People directory (#180).
+type PeopleDirectoryItem struct {
+	// BalanceCents Total owed charge cents for this member in this municipality.
+	BalanceCents  int       `json:"balanceCents"`
+	CustomerSince time.Time `json:"customerSince"`
+	DisplayName   *string   `json:"displayName"`
+	Email         string    `json:"email"`
+	EmailVerified bool      `json:"emailVerified"`
+	HasAccount    bool      `json:"hasAccount"`
+
+	// HasBillingHistory True when the member has any charges in this municipality so $0.00 stays distinct from —.
+	HasBillingHistory bool                    `json:"hasBillingHistory"`
+	Holds             []PeopleDirectoryHold   `json:"holds"`
+	Id                openapi_types.UUID      `json:"id"`
+	IdentityId        openapi_types.UUID      `json:"identityId"`
+	Kind              PeopleDirectoryItemKind `json:"kind"`
+	MailingAddress    *string                 `json:"mailingAddress,omitempty"`
+	Phone             *string                 `json:"phone,omitempty"`
+	PhotoUpdatedAt    *time.Time              `json:"photoUpdatedAt,omitempty"`
+
+	// PreferredContact Schema pending (#160, #199); always null until schema ships.
+	PreferredContact *string `json:"preferredContact"`
+
+	// Residency Schema pending (#160, #199); always null until residency schema ships.
+	Residency      *string      `json:"residency"`
+	Role           string       `json:"role"`
+	Status         string       `json:"status"`
+	TwoFactorKinds []FactorKind `json:"twoFactorKinds"`
+
+	// VesselCount Global non-removed vessel count owned by this identity (#160, #180).
+	VesselCount int `json:"vesselCount"`
+}
+
+// PeopleDirectoryItemKind defines model for PeopleDirectoryItem.Kind.
+type PeopleDirectoryItemKind string
+
+// PeopleDirectoryPage defines model for PeopleDirectoryPage.
+type PeopleDirectoryPage struct {
+	Items []PeopleDirectoryItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta DirectoryPageMeta `json:"meta"`
 }
 
 // PermissionInfo defines model for PermissionInfo.
@@ -11800,6 +12028,24 @@ type WaterfrontStructureInput struct {
 // WaterfrontStructureKind defines model for WaterfrontStructureKind.
 type WaterfrontStructureKind string
 
+// DirectoryDirParam Sort direction for paged harbormaster directory endpoints (#165).
+type DirectoryDirParam = DirectorySortDir
+
+// DirectoryPageParam defines model for DirectoryPageParam.
+type DirectoryPageParam = int
+
+// DirectoryPageSizeParam defines model for DirectoryPageSizeParam.
+type DirectoryPageSizeParam = int
+
+// DirectoryQueryParam defines model for DirectoryQueryParam.
+type DirectoryQueryParam = string
+
+// DirectorySortParam defines model for DirectorySortParam.
+type DirectorySortParam = string
+
+// DirectoryViewParam defines model for DirectoryViewParam.
+type DirectoryViewParam = string
+
 // GetEarnedReportParams defines parameters for GetEarnedReport.
 type GetEarnedReportParams struct {
 	// From first day, inclusive
@@ -12093,6 +12339,51 @@ type ListPatonPhotosParams struct {
 	// Archived when true, return archived (soft-deleted) verification photos instead of active ones
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
+
+// ListPeopleDirectoryParams defines parameters for ListPeopleDirectory.
+type ListPeopleDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Holds Filter by permit/waitlist hold state.
+	Holds *ListPeopleDirectoryParamsHolds `form:"holds,omitempty" json:"holds,omitempty"`
+
+	// Account Filter by membership account state.
+	Account *ListPeopleDirectoryParamsAccount `form:"account,omitempty" json:"account,omitempty"`
+
+	// Kind Filter by record kind (organizations are Schema pending under #168).
+	Kind *ListPeopleDirectoryParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Residency Filter by verified residency status (Schema pending under #160/#199).
+	Residency *ListPeopleDirectoryParamsResidency `form:"residency,omitempty" json:"residency,omitempty"`
+}
+
+// ListPeopleDirectoryParamsHolds defines parameters for ListPeopleDirectory.
+type ListPeopleDirectoryParamsHolds string
+
+// ListPeopleDirectoryParamsAccount defines parameters for ListPeopleDirectory.
+type ListPeopleDirectoryParamsAccount string
+
+// ListPeopleDirectoryParamsKind defines parameters for ListPeopleDirectory.
+type ListPeopleDirectoryParamsKind string
+
+// ListPeopleDirectoryParamsResidency defines parameters for ListPeopleDirectory.
+type ListPeopleDirectoryParamsResidency string
 
 // ListPermitTypesParams defines parameters for ListPermitTypes.
 type ListPermitTypesParams struct {
@@ -13733,6 +14024,9 @@ type ServerInterface interface {
 	// CreatePerson Add a person to the town with a phone number or an email
 	// (POST /admin/people)
 	CreatePerson(w http.ResponseWriter, r *http.Request)
+	// ListPeopleDirectory Paged People directory for a municipality (#180)
+	// (GET /admin/people/directory)
+	ListPeopleDirectory(w http.ResponseWriter, r *http.Request, params ListPeopleDirectoryParams)
 	// ListPermitTypes List the municipality's permit types (admin)
 	// (GET /admin/permit-types)
 	ListPermitTypes(w http.ResponseWriter, r *http.Request, params ListPermitTypesParams)
@@ -15572,6 +15866,12 @@ func (_ Unimplemented) RefundPayment(w http.ResponseWriter, r *http.Request, id 
 // CreatePerson Add a person to the town with a phone number or an email
 // (POST /admin/people)
 func (_ Unimplemented) CreatePerson(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPeopleDirectory Paged People directory for a municipality (#180)
+// (GET /admin/people/directory)
+func (_ Unimplemented) ListPeopleDirectory(w http.ResponseWriter, r *http.Request, params ListPeopleDirectoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21600,6 +21900,156 @@ func (siw *ServerInterfaceWrapper) CreatePerson(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreatePerson(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPeopleDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListPeopleDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPeopleDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "holds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "holds", r.URL.Query(), &params.Holds, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "holds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holds", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "account" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "account", r.URL.Query(), &params.Account, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "account"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "account", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "residency" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "residency", r.URL.Query(), &params.Residency, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "residency"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "residency", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeopleDirectory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29277,6 +29727,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/people", wrapper.CreatePerson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/people/directory", wrapper.ListPeopleDirectory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/users/{id}", wrapper.GetAdminUser)
@@ -39279,6 +39732,58 @@ func (response CreatePerson409JSONResponse) VisitCreatePersonResponse(w http.Res
 	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListPeopleDirectoryRequestObject struct {
+	Params ListPeopleDirectoryParams
+}
+
+type ListPeopleDirectoryResponseObject interface {
+	VisitListPeopleDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListPeopleDirectory200JSONResponse PeopleDirectoryPage
+
+func (response ListPeopleDirectory200JSONResponse) VisitListPeopleDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeopleDirectory400JSONResponse ErrorResponse
+
+func (response ListPeopleDirectory400JSONResponse) VisitListPeopleDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeopleDirectory401Response struct {
+}
+
+func (response ListPeopleDirectory401Response) VisitListPeopleDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListPeopleDirectory403Response struct {
+}
+
+func (response ListPeopleDirectory403Response) VisitListPeopleDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
 }
 
 type ListPermitTypesRequestObject struct {
@@ -55095,6 +55600,9 @@ type StrictServerInterface interface {
 	// CreatePerson Add a person to the town with a phone number or an email
 	// (POST /admin/people)
 	CreatePerson(ctx context.Context, request CreatePersonRequestObject) (CreatePersonResponseObject, error)
+	// ListPeopleDirectory Paged People directory for a municipality (#180)
+	// (GET /admin/people/directory)
+	ListPeopleDirectory(ctx context.Context, request ListPeopleDirectoryRequestObject) (ListPeopleDirectoryResponseObject, error)
 	// ListPermitTypes List the municipality's permit types (admin)
 	// (GET /admin/permit-types)
 	ListPermitTypes(ctx context.Context, request ListPermitTypesRequestObject) (ListPermitTypesResponseObject, error)
@@ -60708,6 +61216,32 @@ func (sh *strictHandler) CreatePerson(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreatePersonResponseObject); ok {
 		if err := validResponse.VisitCreatePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPeopleDirectory operation middleware
+func (sh *strictHandler) ListPeopleDirectory(w http.ResponseWriter, r *http.Request, params ListPeopleDirectoryParams) {
+	var request ListPeopleDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPeopleDirectory(ctx, request.(ListPeopleDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPeopleDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPeopleDirectoryResponseObject); ok {
+		if err := validResponse.VisitListPeopleDirectoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

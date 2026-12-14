@@ -44,7 +44,27 @@ var (
 	}
 	// Tenant directory listKeys (people, vessels, moorings, places, permits, waitlists, areas)
 	// register here in the same PR as each directory (#190 / GH151-U03).
-	tenantTablePreferenceSpecs = map[string]tablePreferenceSpec{}
+	tenantTablePreferenceSpecs = map[string]tablePreferenceSpec{
+		"people": {
+			LockedColumn: "name",
+			Columns: []string{
+				"name",
+				"residency",
+				"contact",
+				"holds",
+				"vessels",
+				"balance",
+				"account",
+				"twoFactor",
+				"customerSince",
+				"mailingAddress",
+				"preferredContact",
+				"actions",
+			},
+			Views:      []string{"all", "holders", "waiting", "balance_due", "no_account", "organizations"},
+			FilterKeys: []string{"q", "view", "holds", "account"},
+		},
+	}
 
 	savedViewIDPattern = regexp.MustCompile(`^[a-z0-9_-]{1,40}$`)
 	htmlTagPattern     = regexp.MustCompile(`<[^>]*>`)
