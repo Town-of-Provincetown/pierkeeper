@@ -14,7 +14,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 ## Documentation only
 
 For changes to written guides only, start a task branch from `origin/prod`.
-Review the diff and check the links. A Town repository administrator can authorize a fast-forward to `prod`.
+Review the diff and check the links. Follow the [release procedure](docs/process/git-and-release.md#written-guides-only).
 These edits do not require application tests, integration tests or a staging deployment.
 
 ## Application changes
@@ -33,8 +33,8 @@ These edits do not require application tests, integration tests or a staging dep
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move the
    issue to **staging review**, remove its priority label, and add a comment that names the
    merged commit.
-7. **Releases:** a repository administrator for the Town of Provincetown approves releases to `prod`.
-   Only promote the checked commit that the administrator approves. See [the release procedure](docs/process/git-and-release.md).
+7. **Releases:** GitHub account permissions, active rulesets and required CI checks govern releases.
+   Follow the [release procedure](docs/process/git-and-release.md) for the checked commit.
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
