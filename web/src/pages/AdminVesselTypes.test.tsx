@@ -199,9 +199,9 @@ describe("AdminVesselTypes", () => {
     await waitFor(() => expect(puts).toHaveLength(4));
     expect(puts[3]?.insuranceShow).toBe("always");
 
-    await user.selectOptions(document.getElementById("vt-insuranceRequired") as HTMLSelectElement, "required_to_submit");
+    await user.selectOptions(document.getElementById("vt-insuranceRequired") as HTMLSelectElement, "required");
     await waitFor(() => expect(puts).toHaveLength(5));
-    expect(puts[4]?.insuranceRequired).toBe("required_to_submit");
+    expect(puts[4]?.insuranceRequired).toBe("required");
 
     // Add a custom field (no save while label is empty), then type label and blur.
     await user.click(screen.getByRole("button", { name: /add custom field/i }));
@@ -339,5 +339,91 @@ describe("AdminVesselTypes", () => {
       await screen.findByRole("button", { name: /new vessel type/i }),
     ).toBeInTheDocument();
     expect(document.getElementById("vt-name")).toBeNull();
+  });
+
+  it("loads required_if_commercial, saves all InsuranceRequirement options, and shows inline field errors with Retry", async () => {
+    const puts: Array<{ insuranceRequired?: string }> = [];
+    let current = { ...powerboat };
+    let failNext = false;
+    server.use(
+      listHandler(),
+      bySlugHandler(),
+      http.put("*/api/v1/admin/vessel-types/:id", async ({ request }) => {
+        const body = (await request.json()) as { insuranceRequired?: string };
+        puts.push(body);
+        if (failNext) {
+          failNext = false;
+          return HttpResponse.json(
+            { message: "Choose a valid insurance requirement.", field: "insuranceRequired" },
+            { status: 400 },
+          );
+        }
+        current = {
+          ...current,
+          insuranceRequired: body.insuranceRequired ?? current.insuranceRequired,
+        };
+        return HttpResponse.json(current, { status: 200 });
+      }),
+      http.post("*/api/v1/admin/vessel-types", () =>
+        HttpResponse.json(
+          { message: "Choose a valid insurance requirement.", field: "insuranceRequired" },
+          { status: 400 },
+        )),
+    );
+
+    const { user, unmount } = renderWithProviders(<></>, {
+      route: "/console/vessel-types/powerboat",
+      routes: detailRoutes,
+    });
+    await screen.findByRole("heading", { name: /edit vessel type/i });
+
+    const select = document.getElementById("vt-insuranceRequired") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => [o.value, o.text])).toEqual([
+      ["optional", "Optional"],
+      ["required", "Required"],
+      ["required_if_commercial", "Required when commercial"],
+    ]);
+    expect(select.value).toBe("required_if_commercial");
+
+    await user.selectOptions(select, "optional");
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]?.insuranceRequired).toBe("optional");
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
+
+    await user.selectOptions(select, "required");
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]?.insuranceRequired).toBe("required");
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
+
+    failNext = true;
+    await user.selectOptions(select, "required_if_commercial");
+    await waitFor(() => expect(puts).toHaveLength(3));
+    expect(puts[2]?.insuranceRequired).toBe("required_if_commercial");
+    expect(await screen.findAllByText("Choose a valid insurance requirement.")).toHaveLength(2);
+    expect(select).toHaveClass("border-red-400");
+
+    await user.click(screen.getByRole("button", { name: /^retry$/i }));
+    await waitFor(() => expect(puts).toHaveLength(4));
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
+    expect(select).not.toHaveClass("border-red-400");
+    unmount();
+
+    // Create mode: 400 ErrorResponse renders inline on #vt-insuranceRequired and focuses it.
+    const createRender = renderWithProviders(<></>, {
+      route: "/console/vessel-types",
+      routes: detailRoutes,
+    });
+    await createRender.user.click(await screen.findByRole("button", { name: /new vessel type/i }));
+    await createRender.user.type(document.getElementById("vt-name") as HTMLInputElement, "Barge");
+    await createRender.user.click(screen.getByRole("button", { name: /create vessel type/i }));
+
+    expect(await screen.findByText("Choose a valid insurance requirement.")).toBeInTheDocument();
+    const createSelect = document.getElementById("vt-insuranceRequired") as HTMLSelectElement;
+    expect(createSelect).toHaveClass("border-red-400");
+    expect(createSelect).toHaveFocus();
+
+    await createRender.user.selectOptions(createSelect, "required");
+    expect(screen.queryByText("Choose a valid insurance requirement.")).toBeNull();
+    expect(createSelect).not.toHaveClass("border-red-400");
   });
 });
