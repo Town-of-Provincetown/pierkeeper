@@ -886,6 +886,30 @@ type MooringPositionCheck struct {
 	CreatedAt            pgtype.Timestamptz `json:"created_at"`
 }
 
+type MooringTenureHistory struct {
+	ID                   uuid.UUID          `json:"id"`
+	TenantID             uuid.UUID          `json:"tenant_id"`
+	MooringID            uuid.UUID          `json:"mooring_id"`
+	HolderUserID         uuid.UUID          `json:"holder_user_id"`
+	PermitID             pgtype.UUID        `json:"permit_id"`
+	ApplicationID        pgtype.UUID        `json:"application_id"`
+	VesselID             pgtype.UUID        `json:"vessel_id"`
+	StartedAt            pgtype.Timestamptz `json:"started_at"`
+	EndedAt              pgtype.Timestamptz `json:"ended_at"`
+	RecordedAt           pgtype.Timestamptz `json:"recorded_at"`
+	EndedRecordedAt      pgtype.Timestamptz `json:"ended_recorded_at"`
+	SourceKind           string             `json:"source_kind"`
+	SourceRef            *string            `json:"source_ref"`
+	EndReason            *string            `json:"end_reason"`
+	Notes                string             `json:"notes"`
+	RecordedByUserID     pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID pgtype.UUID        `json:"recorded_by_identity_id"`
+	EndedByUserID        pgtype.UUID        `json:"ended_by_user_id"`
+	EndedByIdentityID    pgtype.UUID        `json:"ended_by_identity_id"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
 type MooringThread struct {
 	ID             uuid.UUID          `json:"id"`
 	TenantID       uuid.UUID          `json:"tenant_id"`
