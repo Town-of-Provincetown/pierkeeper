@@ -2,7 +2,7 @@
 # Exercise the actual predicate used by the final GitHub Actions job.
 set -euo pipefail
 file=.github/workflows/ci.yml
-test "$(grep -Fc 'branches: [dev, staging, main]' "$file")" -eq 2
+test "$(grep -Fc 'branches: [dev, staging, prod]' "$file")" -eq 2
 grep -qx '  push:' "$file"
 grep -qx '  pull_request:' "$file"
 grep -qx '    name: Release checks' "$file"

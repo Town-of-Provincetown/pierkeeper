@@ -43,5 +43,5 @@ Demo tenants at `http://localhost:5173`: `/provincetown`, `/gloucester`, `/truro
 
 ## Verification and architecture
 
-- Run `./scripts/check.sh --staging` before every deploy to `staging`. Never run `./scripts/check.sh` without `--staging` for a `staging` deploy (use full `./scripts/check.sh` only for `main` promotions; see `docs/process/git-and-release.md`).
+- Run `./scripts/check.sh --staging` before every deploy to `staging`. Never run `./scripts/check.sh` without `--staging` for a `staging` deploy (use full `./scripts/check.sh` only for `prod` promotions; see `docs/process/git-and-release.md`).
 - Area architecture, auth, billing, email, and deployment details live under `docs/architecture/` (indexed in [AGENTS.md](AGENTS.md)).

@@ -8,7 +8,7 @@
 
 **One service serves the SPA + API** on the same origin (so Host-based tenancy works
 for both). Project **Harbor Master** (the Railway project keeps its old name) = service `web` + a `harbor-db` PostGIS service,
-in the two original environments: **production** (deploys the `main` branch) and **staging**
+in the two original environments: **production** (deploys the `prod` branch) and **staging**
 (deploys the `staging` branch — see "Staging environment" below).
 
 ### Rotating every secret in Railway (runbook; first used 2026-10-22)
@@ -70,7 +70,7 @@ nothing.
    an OLDER build FAILED at `BUILD_IMAGE` with no log at all. What worked was a FRESH build:
    a push to the branch, or `railway up --detach --environment <env> --service web` from a
    clean checkout of that environment's branch (for production, a detached worktree of
-   `origin/main`, never the staging tree); when that fresh build pushed its image and then
+   `origin/prod`, never the staging tree); when that fresh build pushed its image and then
    failed with no deploy log, a `redeploy` of THAT deployment's build succeeded. Verify: `/api/v1/health` is 200 on the custom domain, the deploy log shows the
    rotation line, the old superuser password is refused, and a Postmark webhook update now
    verifies.
@@ -82,7 +82,7 @@ nothing.
 A full duplicate of production (its own `web`, its own empty `harbor-db` + volume, its
 own bucket with its own credentials) used to validate committed work and share it with
 non-technical reviewers before production approval. **Normal work lands on `staging`
-first; promotion flow: push `staging` → validate + approve there → promote to `main`
+first; promotion flow: push `staging` → validate + approve there → promote to `prod`
 → production.**
 The per-slice validation items live in **`docs/prod-launch-checklist.md`** — every finance
 slice adds its checklist entries there in the same change (convention #12 applies).
@@ -167,7 +167,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   service — builder DOCKERFILE + `dockerfilePath backend/Dockerfile`,
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
-  environment** (`production` → `main`, `staging` → `staging`, `dev` → `dev`).
+  environment** (`production` → `prod`, `staging` → `staging`, `dev` → `dev`).
   The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
@@ -303,13 +303,13 @@ slice adds its checklist entries there in the same change (convention #12 applie
   the custom domain on every path except `/api/v1/health`. Do not test on it. Use:
   `curl https://pierkeeper.com/api/v1/health` → 200; tenant-scoped endpoints (e.g.
   `apply/permit-types/by-slug/…`) return 200/401 under a **town**
-  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `main` deploys
+  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `prod` deploys
   cleanly with no manual step. The **`use-railway`** agent skill (installed) can query real
   deploy status/logs/domains directly (needs `railway login`).
 - **Single service:** only `web` + `harbor-db` exist.
-- **Deploy trigger:** pushing `main` (GitHub-connected) builds + deploys; `railway up`
+- **Deploy trigger:** pushing `prod` (GitHub-connected) builds + deploys; `railway up`
   uploads + deploys the working tree directly (an *ephemeral* override — it does not persist
-  builder/watch to the service, so prefer pushing `main`).
+  builder/watch to the service, so prefer pushing `prod`).
 
 - **`/migrate` refuses a skipped migration** (`db.RunMigrations`). It records each
   migration that ran in `schema_migration_ledger` (the first run on an existing database

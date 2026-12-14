@@ -4,21 +4,21 @@
 # 1. Tests. GitHub Actions CI is turned off (2026-10-26, to save Actions minutes), so the
 #    suite runs locally. A push to staging requires either scripts/check.sh --staging
 #    (.git/harbor-checked/<sha>.staging) or scripts/check.sh (.git/harbor-checked/<sha>).
-#    A push to main requires the full suite (.git/harbor-checked/<sha>).
-# 2. Promotion. Nothing reaches main (production) unless it is already on origin/staging,
-#    and main only moves forward.
+#    A push to prod requires the full suite (.git/harbor-checked/<sha>).
+# 2. Promotion. Nothing reaches prod (production) unless it is already on origin/staging,
+#    and prod only moves forward.
 #
-# Legacy master receives the same local protection as main.
+# Legacy main and master receive the same local protection as prod.
 # Enable once per clone:
 #   git config core.hooksPath .githooks
 # Promote with a fast-forward of a checked staging commit:
-#   git push origin <sha>:main
+#   git push origin <sha>:prod
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
 checked_dir="$(git rev-parse --git-common-dir)/harbor-checked"
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/staging|refs/heads/main|refs/heads/master) ;;
+    refs/heads/staging|refs/heads/prod|refs/heads/main|refs/heads/master) ;;
     *) continue ;;
   esac
   branch=${remote_ref#refs/heads/}
@@ -35,13 +35,13 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
   fi
 
-  if [[ "$branch" = main || "$branch" = master ]]; then
+  if [[ "$branch" = prod || "$branch" = main || "$branch" = master ]]; then
     if [ ! -f "$checked_dir/$local_sha" ]; then
       echo "pre-push: refusing to push ${local_sha:0:7} to $branch: promotions to $branch require the full check." >&2
       echo "  Run scripts/check.sh (without --staging), then push the same commit." >&2
       exit 1
     fi
-    # Only staging is promoted into main: the commit must already be on origin/staging.
+    # Only staging is promoted into prod: the commit must already be on origin/staging.
     git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
     if ! git merge-base --is-ancestor "$local_sha" refs/remotes/origin/staging; then
       echo "pre-push: refusing to push ${local_sha:0:7} to $branch: it is not on origin/staging." >&2

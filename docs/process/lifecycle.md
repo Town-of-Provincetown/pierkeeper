@@ -14,21 +14,21 @@ Work moves from an idea to production in eight board columns. GitHub Issues (`To
 | 4. Approve refinement | A person | Reviews the refined issue and its Plan. Approves it, or sends it back to **refinement** or **backlog**. | **ready to build** |
 | 5. Build | Building agent | Takes an issue from **ready to build** that a person names. Follows and updates the Plan, writes tests, runs `scripts/check.sh --staging` (never full `scripts/check.sh`), merges a PR into `staging`, and comments with the merged commit ([git-and-release.md](git-and-release.md)). | **in progress**, then **staging review** |
 | 6. Verify | Independent verifying agent | Checks on `staging` (or at the GitHub commit for docs-only changes) that the build matches the issue. Posts one verification comment. | **ready to promote**, or back to **in progress** |
-| 7. Release | Arel | Approves and promotes `staging` to `main` by fast-forward ([git-and-release.md](git-and-release.md)). | **done** |
+| 7. Release | Arel | Approves and promotes `staging` to `prod` by fast-forward ([git-and-release.md](git-and-release.md)). | **done** |
 
 ## Board rules
 
 - **Build only from `ready to build`.** An issue enters **ready to build** only when it uses the short form, has a Plan, and is one block of work.
 - **A person picks the work.** An agent does not choose its own next issue, and does not take issues from **refinement review** by itself.
 - **Column reflects deployment:**
-  - **staging review** = merged into `staging`, not on `main`. Keep the issue open and remove its priority label (`P1`, `P2`, or `P3`).
-  - **ready to promote** = verified on `staging`, waiting for promotion to `main`.
-  - **done** = deployed to production (`main`). Only then close the issue. Check unpromoted work with `git log origin/main..origin/staging`.
+  - **staging review** = merged into `staging`, not on `prod`. Keep the issue open and remove its priority label (`P1`, `P2`, or `P3`).
+  - **ready to promote** = verified on `staging`, waiting for promotion to `prod`.
+  - **done** = deployed to production (`prod`). Only then close the issue. Check unpromoted work with `git log origin/prod..origin/staging`.
 - **Priority and area labels:** Every issue in **backlog**, **refinement**, **refinement review**, or **ready to build** has one priority (`P1` needed to launch, `P2` soon after launch, `P3` nice to have) and at least one area label (`security`, `data`, `billing`, `permits`, `maps`, `messaging`, `vessels`, `inventory`, `accounts`, `mobile`, `platform`). Sort **backlog**, **refinement**, **refinement review**, and **ready to build** by priority, then issue number.
 - **Source of truth:** Until an issue reaches **done**, the issue is the specification. After that, the code is the source of truth.
 - **Small fixes:** A bug fix or text change needs no design. The person or agent who files it in the short form can move it to **ready to build**.
 - **Promotions:** A promotion lists every issue it moves to **done**. Each listed issue must be in **ready to promote**, or the promotion must explain why not.
-- **Triage as you go:** Before filing or starting an issue, check `staging`. Close already-built work if it is on `main`, or move it to **staging review** if it is only on `staging`. Mark partly built work with `partly built` and narrow the issue to what remains.
+- **Triage as you go:** Before filing or starting an issue, check `staging`. Close already-built work if it is on `prod`, or move it to **staging review** if it is only on `staging`. Mark partly built work with `partly built` and narrow the issue to what remains.
 
 ## Verification
 

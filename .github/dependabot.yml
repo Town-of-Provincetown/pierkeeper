@@ -1,4 +1,4 @@
-# Dependabot opens pull requests INTO STAGING (never main): every change goes through staging
+# Dependabot opens pull requests INTO STAGING (never prod): every change goes through staging
 # first (AGENTS.md, "Hard rule"). Minor and patch updates are grouped into one PR per ecosystem
 # a week, so the queue stays short. Security updates are not grouped and open at once.
 version: 2
@@ -10,7 +10,7 @@ updates:
     open-pull-requests-limit: 5
     labels: [dependencies]
     # scs/postgresstore lives in a subfolder of the scs module and is pinned to an untagged
-    # commit; Dependabot mistakes it for scs v1.4.1, fails, and the failed check on main
+    # commit; Dependabot mistakes it for scs v1.4.1, fails, and the failed check on prod
     # makes Railway skip the production deploy. Update it with `go get -u ./...` instead.
     ignore:
       - dependency-name: github.com/alexedwards/scs/postgresstore

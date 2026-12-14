@@ -1,7 +1,7 @@
 # AI review: Claude reads each change and reports missing tests and security problems.
 #
 # It ADVISES; it never blocks. CI (ci.yml) is the gate. The review runs on every pull request
-# into staging or main and on every push to staging (contributors' agents often push there
+# into staging or prod and on every push to staging (contributors' agents often push there
 # directly). A pull request gets a comment; a push gets a comment on the commit.
 #
 # The agent has read-only tools and writes its findings to review.md; a plain step posts that
@@ -20,7 +20,7 @@ name: AI review
 # on:
 #   pull_request:
 #     types: [opened, synchronize, reopened, ready_for_review]
-#     branches: [staging, main]
+#     branches: [staging, prod]
 #   push:
 #     branches: [staging]
 on:
@@ -59,7 +59,7 @@ jobs:
           head="${PR_HEAD:-$GITHUB_SHA}"
           base="${PR_BASE:-$PUSH_BEFORE}"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/main "$head")
+            base=$(git merge-base origin/prod "$head")
           fi
           lines=$(git diff --numstat "$base...$head" | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
           { echo "base=$base"; echo "head=$head"; echo "lines=$lines"; } >> "$GITHUB_OUTPUT"
