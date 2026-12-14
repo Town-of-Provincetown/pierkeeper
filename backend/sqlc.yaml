@@ -165,6 +165,7 @@ sql:
       - "migrations/0165_remove_first_mfa.up.sql"
       - "migrations/0166_two_factor.up.sql"
       - "migrations/0167_two_factor_policy.up.sql"
+      - "migrations/0168_identity_table_preferences.up.sql"
     queries: "queries"
     gen:
       go:
