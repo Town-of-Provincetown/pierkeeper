@@ -1,0 +1,2168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Permit Details · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-glass-place {
+      background-color: rgba(251, 252, 251, 0.66);
+      -webkit-backdrop-filter: blur(26px) saturate(1.7);
+      backdrop-filter: blur(26px) saturate(1.7);
+      border: 1px solid rgba(217, 224, 224, 0.85);
+      color: var(--tl-abyss);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.92);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    /* Interactive controls */
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn-danger {
+      background-color: var(--tl-paper);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+      font-weight: 500;
+    }
+
+    .tl-btn-danger:hover:not(:disabled) {
+      background-color: #FBF0F6;
+      border-color: var(--tl-magenta);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .is-phone .tl-btn,
+    .is-phone .tl-touch {
+      min-height: 44px;
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .tl-input, .tl-select, .tl-textarea {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background-color: var(--tl-paper);
+      color: var(--tl-abyss);
+      font-size: 13.5px;
+      padding: 7px 11px;
+      min-height: 38px;
+    }
+
+    .is-phone .tl-input,
+    .is-phone .tl-select {
+      min-height: 44px;
+    }
+
+    .tl-input:focus-visible, .tl-select:focus-visible, .tl-textarea:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 1px;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* DetailsLayout */
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 22px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .is-phone .details-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .is-phone .details-col {
+      gap: 16px;
+    }
+
+    /* Banners */
+    .banner-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .state-banner {
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .state-banner-action {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-magenta);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .state-banner {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .state-banner .tl-btn {
+      width: 100%;
+    }
+    .state-banner-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    /* FactsBox */
+    .facts-box {
+      width: 100%;
+      min-width: 0;
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 248px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .is-phone .facts-box {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .facts-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .facts-dl {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      font-size: 13px;
+    }
+
+    .facts-dl > div {
+      display: inline-flex;
+      gap: 5px;
+      align-items: baseline;
+    }
+
+    .facts-dl dt {
+      color: var(--tl-muted);
+      font-weight: 400;
+    }
+
+    .facts-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    /* DetailsCard */
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .card-box-action {
+      border-left: 3px solid var(--tl-magenta);
+    }
+
+    .fields-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px 16px;
+    }
+
+    .is-phone .fields-dl {
+      gap: 12px 12px;
+    }
+
+    .fields-dl .span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-muted);
+      margin-bottom: 2px;
+    }
+
+    .field-value {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    /* Pills & Glyphs */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+    }
+
+    .subject-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .subject-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--tl-abyss);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .subject-pill:hover {
+      border-color: var(--tl-slate);
+      background: var(--tl-fog);
+    }
+
+    .is-phone .subject-pill {
+      min-height: 32px;
+    }
+
+    /* Logbook / RecordHistory */
+    .filter-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .filter-pill {
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--tl-slate);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .is-phone .filter-pill {
+      min-height: 40px;
+      padding: 6px 11px;
+    }
+
+    .filter-pill.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    .log-msg-card {
+      border-radius: 12px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-msg-hm {
+      border-left: 3px solid var(--tl-abyss);
+    }
+
+    .log-msg-unread {
+      border-color: #EBC3DA;
+      border-left: 3px solid var(--tl-magenta);
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+
+    .divide-rows > * + * {
+      border-top: 1px solid var(--tl-fog);
+      padding-top: 11px;
+      margin-top: 11px;
+    }
+
+    .inline-action-menu {
+      border-radius: 10px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-deep);
+      padding: 12px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qViewer = params.get("viewer");
+      var qPhase = params.get("phase");
+      var qState = params.get("state");
+      var qChrome = params.get("chrome");
+
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        viewer: (qViewer === "admin" || qViewer === "customer") ? qViewer : "admin",
+        phase: (qPhase === "application" || qPhase === "granted") ? qPhase : "application",
+        pageState: (qState === "normal" || qState === "loading" || qState === "error" || qState === "denied") ? qState : "normal",
+        hideChrome: qChrome === "0",
+
+        editingFields: false,
+        saveStatus: "idle",
+        fields: {
+          permitType: "Mooring permit",
+          period: "Oct 1, 2026 – Sep 30, 2027",
+          applied: "Sep 28, 2026",
+          location: "M-114",
+          kind: "New mooring",
+          approvedBy: "Dana Reyes",
+          commercial: false,
+          additionalDinghies: 0,
+          vhfCallsign: "",
+          harborSketchDoc: "Blue-Heron-sketch.pdf",
+          applicantNote: "Looking for a spot near the inner harbor floats if one opens up."
+        },
+
+        permitNumberDraft: "M-114",
+        hmTackWeight: "350",
+        hmInspectionMonths: "24",
+        specialConditionsDraft: "Maximum vessel LOA 26 ft on inner-field tackle. Report any ground-tackle drag within 24 hours.",
+        showGrantPrompt: false,
+        openPermitMenu: null, // null | "refund" | "revoke"
+        showEmailInvoice: false,
+        expandEmailTimeline: false,
+
+        logFilter: "all",
+        draftMessage: "",
+        askReply: true,
+        emailChannel: true,
+        paymentPaid: false,
+        renewRequested: false,
+        outstandingSubmitted: false,
+        toast: "",
+
+        extraMessages: []
+      };
+
+      function esc(v) {
+        return String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function isPhone() {
+        return state.viewport === "phone";
+      }
+
+      function isAdmin() {
+        return state.viewer === "admin";
+      }
+
+      function isGranted() {
+        return state.phase === "granted";
+      }
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        // lapses_soon
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderStateBadge(kind, label, needsAction, asPill) {
+        if (asPill) {
+          return '<span class="state-pill ' + (needsAction ? "state-pill-action" : "") + '">' +
+            renderGlyphSvg(kind, 14) +
+            '<span>' + esc(label) + '</span>' +
+            '</span>';
+        }
+        return '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;' +
+          (needsAction ? "color:" + C.magenta + ";font-weight:600;" : "color:" + C.slate + ";font-weight:500;") + '">' +
+          renderGlyphSvg(kind, 14) +
+          '<span>' + esc(label) + '</span>' +
+          '</span>';
+      }
+
+      function renderSubjectGlyph(kind) {
+        var inner = "";
+        if (kind === "person") {
+          inner = '<circle cx="6" cy="6" r="3.5" fill="currentColor" />';
+        } else if (kind === "vessel") {
+          inner = '<polygon points="6,1.5 10.5,6 6,10.5 1.5,6" fill="none" stroke="currentColor" stroke-width="1.5" />';
+        } else if (kind === "mooring") {
+          inner = '<circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="6" cy="6" r="1.4" fill="currentColor" />';
+        } else if (kind === "permit") {
+          inner = '<rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />';
+        } else if (kind === "application") {
+          inner = '<polygon points="6,1.5 10.5,6 6,10.5 1.5,6" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="6" cy="6" r="1.2" fill="currentColor" />';
+        } else {
+          inner = '<rect x="2" y="1.5" width="8" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.3" /><line x1="4" y1="4.5" x2="8" y2="4.5" stroke="currentColor" stroke-width="1.2" /><line x1="4" y1="7.5" x2="8" y2="7.5" stroke="currentColor" stroke-width="1.2" />';
+        }
+        return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex-shrink:0;color:' + C.slate + '">' + inner + '</svg>';
+      }
+
+      function renderSubjectPillsHtml(pills) {
+        // Respects #211 viewer boundary: customers have no /moorings/:id route
+        var visible = pills.filter(function (p) {
+          if (!isAdmin() && p.kind === "mooring") return false;
+          // Omit self scope (application / permit)
+          if (isGranted() && p.kind === "permit") return false;
+          if (!isGranted() && p.kind === "application") return false;
+          return true;
+        });
+        if (!visible.length) return "";
+        return '<div class="subject-pills" data-subject-pills="true">' +
+          visible.map(function (p) {
+            var kindName = p.kind === "person" ? "Person"
+              : p.kind === "vessel" ? "Vessel"
+              : p.kind === "mooring" ? "Mooring"
+              : p.kind === "invoice" ? "Invoice"
+              : p.kind === "permit" ? "Permit"
+              : "Application";
+            var isMono = p.kind === "mooring" || p.kind === "invoice" || p.kind === "permit" || p.kind === "application";
+            return '<button type="button" data-action="toast" data-msg="Opens ' + esc(kindName + ": " + p.label) + '" class="subject-pill tl-focus">' +
+              renderSubjectGlyph(p.kind) +
+              '<span style="color:' + C.muted + '">' + kindName + '</span>' +
+              '<span aria-hidden="true" style="color:' + C.muted + '">·</span>' +
+              '<span class="' + (isMono ? "tideline-mono" : "") + '" style="font-weight:600;color:' + C.abyss + '">' + esc(p.label) + '</span>' +
+              '</button>';
+          }).join("") +
+          '</div>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<ellipse cx="320" cy="430" rx="230" ry="120" fill="#D2E4EB" opacity="0.45" />' +
+          '<ellipse cx="1140" cy="360" rx="260" ry="145" fill="#D2E4EB" opacity="0.48" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<path d="M980 920 C1030 835 1110 780 1205 760 C1285 742 1345 690 1470 660 L1470 920 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderMiniChartSvg(isPlacement) {
+        var w = isPlacement ? 560 : 248;
+        var h = isPlacement ? 210 : 126;
+        var pinColor = isGranted() ? C.abyss : C.magenta;
+        var ringStroke = isGranted() ? C.abyss : C.magenta;
+        return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:' + h + 'px;display:block" aria-hidden="true">' +
+          '<rect width="' + w + '" height="' + h + '" fill="#F6F9F9" />' +
+          '<path d="M0 0 H' + w + ' V' + Math.round(h * 0.78) + ' C' + Math.round(w * 0.72) + ' ' + Math.round(h * 0.72) + ' ' + Math.round(w * 0.45) + ' ' + Math.round(h * 0.85) + ' ' + Math.round(w * 0.22) + ' ' + Math.round(h * 0.72) + ' C' + Math.round(w * 0.12) + ' ' + Math.round(h * 0.65) + ' 20 ' + Math.round(h * 0.58) + ' 0 ' + Math.round(h * 0.54) + ' Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M0 0 H' + Math.round(w * 0.46) + ' C' + Math.round(w * 0.4) + ' 18 ' + Math.round(w * 0.3) + ' 28 ' + Math.round(w * 0.2) + ' 32 C' + Math.round(w * 0.12) + ' 35 28 42 0 54 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1" />' +
+          '<rect x="' + Math.round(w * 0.16) + '" y="26" width="5" height="28" fill="#C6D0D1" />' +
+          '<line x1="0" y1="' + Math.round(h * 0.5) + '" x2="' + w + '" y2="' + Math.round(h * 0.5) + '" stroke="#D9E0E0" stroke-width="0.8" />' +
+          '<line x1="' + Math.round(w * 0.5) + '" y1="0" x2="' + Math.round(w * 0.5) + '" y2="' + h + '" stroke="#D9E0E0" stroke-width="0.8" />' +
+          '<path d="M' + Math.round(w * 0.34) + ' ' + Math.round(h * 0.34) + ' L' + Math.round(w * 0.78) + ' ' + Math.round(h * 0.28) + ' L' + Math.round(w * 0.84) + ' ' + Math.round(h * 0.78) + ' L' + Math.round(w * 0.40) + ' ' + Math.round(h * 0.84) + ' Z" fill="#D2E4EB" fill-opacity="0.45" stroke="#5F7075" stroke-width="1" stroke-dasharray="4 3" />' +
+          '<text x="' + (isPlacement ? Math.round(w * 0.44) : 112) + '" y="' + (h - 10) + '" font-size="' + (isPlacement ? 11 : 10.5) + '" font-style="italic" fill="#5F7075">' + (isPlacement ? 'Inner Mooring Field · Provincetown' : 'Provincetown Harbor') + '</text>' +
+          '<circle cx="' + Math.round(w * 0.44) + '" cy="' + Math.round(h * 0.52) + '" r="3.5" fill="#5F7075" opacity="0.6" />' +
+          '<circle cx="' + Math.round(w * 0.52) + '" cy="' + Math.round(h * 0.44) + '" r="3.5" fill="#FBFCFB" stroke="#0D1B1E" stroke-width="1.3" />' +
+          '<circle cx="' + Math.round(w * 0.71) + '" cy="' + Math.round(h * 0.48) + '" r="3.5" fill="#5F7075" opacity="0.6" />' +
+          '<circle cx="' + Math.round(w * 0.62) + '" cy="' + Math.round(h * 0.56) + '" r="' + (isPlacement ? 28 : 16) + '" fill="' + ringStroke + '" fill-opacity="0.1" stroke="' + ringStroke + '" stroke-width="1.4" stroke-dasharray="3 2" />' +
+          '<circle cx="' + Math.round(w * 0.62) + '" cy="' + Math.round(h * 0.56) + '" r="6" fill="' + pinColor + '" stroke="#FBFCFB" stroke-width="2" />' +
+          '<text x="' + (Math.round(w * 0.62) + 12) + '" y="' + (Math.round(h * 0.56) + 4) + '" font-size="12" font-weight="600" fill="' + C.abyss + '" class="tideline-mono">M-114</text>' +
+          (isPlacement
+            ? '<g transform="translate(' + (w - 86) + ', 10)">' +
+              '<rect width="76" height="24" rx="6" fill="#FBFCFB" stroke="#D9E0E0" />' +
+              '<text x="10" y="16" font-size="11" font-weight="600" fill="#3F5157">3D</text>' +
+              '<line x1="34" y1="4" x2="34" y2="20" stroke="#D9E0E0" />' +
+              '<text x="44" y="16" font-size="10.5" font-weight="500" fill="#3F5157">Chart</text>' +
+              '</g>'
+            : '') +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        return '<div class="proto-toolbar">' +
+          '<div class="proto-toolbar-inner">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-viewport" data-val="desktop" class="' + (state.viewport === "desktop" ? "active" : "") + '">Desktop (1440 px)</button>' +
+          '<button type="button" data-action="set-viewport" data-val="phone" class="' + (state.viewport === "phone" ? "active" : "") + '">Phone (390 px)</button>' +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Viewer</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-viewer" data-val="admin" class="' + (state.viewer === "admin" ? "active" : "") + '">Admin</button>' +
+          '<button type="button" data-action="set-viewer" data-val="customer" class="' + (state.viewer === "customer" ? "active" : "") + '">Customer</button>' +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Phase</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-phase" data-val="application" class="' + (state.phase === "application" ? "active" : "") + '">Application (2026-0005)</button>' +
+          '<button type="button" data-action="set-phase" data-val="granted" class="' + (state.phase === "granted" ? "active" : "") + '">Granted (M-114)</button>' +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">State</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-state" data-val="normal" class="' + (state.pageState === "normal" ? "active" : "") + '">Normal</button>' +
+          '<button type="button" data-action="set-state" data-val="loading" class="' + (state.pageState === "loading" ? "active" : "") + '">Loading</button>' +
+          '<button type="button" data-action="set-state" data-val="error" class="' + (state.pageState === "error" ? "active" : "") + '">Error</button>' +
+          '<button type="button" data-action="set-state" data-val="denied" class="' + (state.pageState === "denied" ? "active" : "") + '">Denied</button>' +
+          '</div></div>' +
+          '</div>' +
+          '<span class="tideline-mono" style="font-size:11.5px;color:' + C.muted + '">#241 · Permit Details · Tideline</span>' +
+          '</div></div>';
+      }
+
+      function renderBanners() {
+        var items = [];
+        if (!isGranted()) {
+          if (isAdmin()) {
+            items.push(
+              '<div class="state-banner state-banner-action" role="status">' +
+              '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+              renderStateBadge("asked_for", "Awaiting applicant", true, false) +
+              '<span style="font-weight:600;font-size:13.5px">Information requested · 2 outstanding items</span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">You can still review placement, grant conditionally, or send a follow-up in the Logbook.</div>' +
+              '</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+              '<button type="button" data-action="focus-grant" class="tl-btn tl-btn-primary tl-focus">Approve &amp; place mooring</button>' +
+              '</div></div>'
+            );
+          } else {
+            items.push(
+              '<div class="state-banner state-banner-action" role="status">' +
+              '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+              renderStateBadge("asked_for", "Needs your reply", true, false) +
+              '<span style="font-weight:600;font-size:13.5px">The harbormaster asked for 2 items before approval</span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Submit the missing items below or reply to the harbormaster.</div>' +
+              '</div></div>'
+            );
+          }
+        } else {
+          if (isAdmin()) {
+            items.push(
+              '<div class="state-banner state-banner-action" role="status">' +
+              '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+              renderStateBadge("lapses_soon", state.paymentPaid ? "Paid" : "$420.00 due", !state.paymentPaid, false) +
+              '<span style="font-weight:600;font-size:13.5px">Permit <span class="tideline-mono">#M-114</span> · Conditional · Expires <span class="tideline-tabular">Oct 31, 2026</span></span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Granted conditionally — holder profile missing emergency contact phone.</div>' +
+              '</div>' +
+              '<button type="button" data-action="toast" data-msg="Opens invoice INV-2026-0042" class="tl-btn tl-btn-secondary tl-focus">Open invoice</button>' +
+              '</div>'
+            );
+          } else {
+            var needsMoney = !state.paymentPaid;
+            items.push(
+              '<div class="state-banner state-banner-action" role="status">' +
+              '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+              renderStateBadge("lapses_soon", needsMoney ? "$420.00 due · Lapses soon" : "Lapses soon", true, false) +
+              '<span style="font-weight:600;font-size:13.5px">' +
+              (needsMoney ? "Balance due $420.00 and renewal open" : "Permit expires Oct 31, 2026 · renewal open") +
+              '</span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Pay your balance or renew below to keep mooring <span class="tideline-mono">M-114</span> for next season.</div>' +
+              '</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+              (needsMoney ? '<button type="button" data-action="pay-now" class="tl-btn tl-btn-primary tl-focus">Pay $420.00</button>' : '') +
+              '<button type="button" data-action="renew-now" class="tl-btn tl-btn-secondary tl-focus">Renew permit</button>' +
+              '</div></div>'
+            );
+          }
+        }
+        return '<div class="banner-stack">' + items.join("") + '</div>';
+      }
+
+      function renderFactsBox() {
+        var granted = isGranted();
+        var heading = granted
+          ? 'Permit <span class="tideline-mono">#M-114</span>'
+          : 'Application <span class="tideline-mono">2026-0005</span>';
+
+        var pills = [];
+        if (granted) {
+          pills.push(renderStateBadge("held", "Active", false, true));
+          pills.push(renderStateBadge("lapses_soon", "Lapses soon", true, true));
+          if (!state.paymentPaid) {
+            pills.push(renderStateBadge("lapses_soon", "$420.00 due", true, true));
+          } else {
+            pills.push(renderStateBadge("held", "Paid", false, true));
+          }
+          if (isAdmin()) {
+            pills.push(renderStateBadge("asked_for", "Conditional", true, true));
+          }
+        } else {
+          pills.push(renderStateBadge("asked_for", "Awaiting applicant", true, true));
+          pills.push(renderStateBadge("open", "Not billed", false, true));
+        }
+
+        var facts = [
+          { label: "Permit type", val: "Mooring permit", mono: false, tab: false },
+          { label: "Period", val: granted ? "Oct 1, 2025 – Oct 31, 2026" : "Oct 1, 2026 – Sep 30, 2027", mono: false, tab: true },
+          { label: "Vessel", val: "Blue Heron · 23 ft", mono: false, tab: true },
+          { label: granted ? "Mooring" : "Requested spot", val: "M-114", mono: true, tab: false },
+          { label: "Applied", val: "Sep 28, 2026", mono: false, tab: true }
+        ];
+
+        var contactHtml = isAdmin()
+          ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px">' +
+            '<span><span style="color:' + C.muted + '">Holder: </span><button type="button" data-action="toast" data-msg="Opens Person: Maria Costa" class="tl-link tl-focus">Maria Costa</button></span>' +
+            '<span><button type="button" data-action="toast" data-msg="Opens email composer to maria.costa@example.com" class="tl-link tl-focus">maria.costa@example.com</button></span>' +
+            '<span><a href="tel:+15085550142" class="tl-link tideline-tabular tl-focus">(508) 555-0142</a></span>' +
+            '</div>'
+          : '<div style="font-size:13px;color:' + C.slate + '">Issued by <strong style="color:' + C.abyss + '">Provincetown Harbor</strong> · Holder: Maria Costa</div>';
+
+        var chartBlock = '<figure style="margin:0;display:flex;flex-direction:column;gap:6px">' +
+          '<div style="border-radius:12px;border:1px solid ' + C.line + ';overflow:hidden">' +
+          renderMiniChartSvg(false) +
+          '</div>' +
+          '<figcaption style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:' + C.muted + '">' +
+          '<span>Mooring <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">M-114</span> · Inner Harbor</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens Harbor chart centered on M-114" class="tl-link tl-focus" style="font-size:12px">Open chart →</button>' +
+          '</figcaption></figure>';
+
+        return '<header class="facts-box" aria-label="Permit record overview">' +
+          '<div style="min-width:0;display:flex;flex-direction:column;gap:10px">' +
+          '<div class="facts-title-row">' +
+          '<h1 class="facts-h1">' + heading + '</h1>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Provincetown Harbor · ' + (granted ? "Granted permit" : "Application in review") + '</span>' +
+          '</div>' +
+          '<dl class="facts-dl">' +
+          facts.map(function (f) {
+            var cls = [f.mono ? "tideline-mono" : "", f.tab ? "tideline-tabular" : ""].filter(Boolean).join(" ");
+            return '<div><dt>' + esc(f.label) + '</dt><dd class="' + cls + '">' + esc(f.val) + '</dd></div>';
+          }).join("") +
+          '</dl>' +
+          contactHtml +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:2px">' + pills.join("") + '</div>' +
+          '</div>' +
+          chartBlock +
+          '</header>';
+      }
+
+      function renderFieldsBox() {
+        var f = state.fields;
+        var canEdit = isAdmin();
+        var granted = isGranted();
+
+        if (state.editingFields && canEdit) {
+          var statusText = state.saveStatus === "saving"
+            ? '<span style="font-size:12px;color:' + C.muted + '">Saving…</span>'
+            : state.saveStatus === "saved"
+              ? '<span style="font-size:12px;font-weight:600;color:' + C.abyss + '">Saved ✓</span>'
+              : '<span style="font-size:12px;color:' + C.muted + '">Changes autosave</span>';
+
+          return '<section class="card-section" aria-labelledby="sec-fields">' +
+            '<div class="card-header-row">' +
+            '<h2 id="sec-fields" class="card-heading">Permit details</h2>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            statusText +
+            '<button type="button" data-action="done-fields" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Done</button>' +
+            '</div></div>' +
+            '<div class="card-box">' +
+            '<form id="fields-edit-form" style="display:flex;flex-direction:column;gap:12px">' +
+            '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
+            '<label style="display:block"><span class="field-label" style="display:block">Commercial use</span>' +
+            '<select name="commercial" class="tl-select">' +
+            '<option value="false" ' + (!f.commercial ? "selected" : "") + '>No (false)</option>' +
+            '<option value="true" ' + (f.commercial ? "selected" : "") + '>Yes (true)</option>' +
+            '</select></label>' +
+            '<label style="display:block"><span class="field-label" style="display:block">Additional dinghies</span>' +
+            '<input name="additionalDinghies" type="number" min="0" value="' + esc(f.additionalDinghies) + '" class="tl-input tideline-tabular" /></label>' +
+            '<label style="display:block;grid-column:1 / -1"><span class="field-label" style="display:block">Emergency VHF callsign</span>' +
+            '<input name="vhfCallsign" placeholder="e.g. WDF4821" value="' + esc(f.vhfCallsign) + '" class="tl-input tideline-mono" /></label>' +
+            '</div>' +
+            '<div style="font-size:11.5px;color:' + C.muted + '">Autosaves with <span class="tideline-mono">useAutosave</span> + <span class="tideline-mono">SaveStatus</span>.</div>' +
+            '</form></div></section>';
+        }
+
+        function row(label, valueHtml, opts) {
+          opts = opts || {};
+          return '<div class="' + (opts.full ? "span-2" : "") + '">' +
+            '<div class="field-label">' + esc(label) + '</div>' +
+            '<dd class="field-value wrap-anywhere ' + (opts.mono ? "tideline-mono " : "") + (opts.tab ? "tideline-tabular" : "") + '">' + valueHtml + '</dd>' +
+            '</div>';
+        }
+
+        var commercialHtml = f.commercial ? 'Yes' : 'No';
+        var dinghiesHtml = '<span class="tideline-tabular">' + esc(f.additionalDinghies) + '</span>';
+        var vhfHtml = f.vhfCallsign
+          ? '<span class="tideline-mono">' + esc(f.vhfCallsign) + '</span>'
+          : '<span style="color:' + C.slate + ';font-weight:400">Unknown</span>' +
+            (canEdit ? ' <span aria-hidden="true" style="color:' + C.muted + '">·</span> <button type="button" data-action="edit-fields" class="tl-link tl-focus" style="font-size:13px">Add</button>' : '');
+
+        return '<section class="card-section" aria-labelledby="sec-fields">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-fields" class="card-heading">Permit details</h2>' +
+          (canEdit ? '<button type="button" data-action="edit-fields" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Edit</button>' : '') +
+          '</div>' +
+          '<div class="card-box">' +
+          '<dl class="fields-dl">' +
+          row("Permit type", esc(f.permitType)) +
+          row("Kind", esc(granted ? "Annual mooring" : f.kind)) +
+          row("Period", esc(granted ? "Oct 1, 2025 – Oct 31, 2026" : f.period), { tab: true }) +
+          row("Applied", esc(f.applied), { tab: true }) +
+          row("Mooring", esc(f.location), { mono: true }) +
+          (granted ? row("Approved by", esc(f.approvedBy)) : row("Estimated fee", "$420.00 / yr", { tab: true })) +
+          row("Commercial use", commercialHtml) +
+          row("Additional dinghies", dinghiesHtml) +
+          row("Emergency VHF callsign", vhfHtml, { full: true }) +
+          row("Harbor sketch", '<button type="button" data-action="toast" data-msg="Opens ' + esc(f.harborSketchDoc) + '" class="tl-link tl-focus">' + esc(f.harborSketchDoc) + '</button>', { full: true }) +
+          (isAdmin() ? row("Note from the applicant", '<span style="font-weight:400;color:' + C.slate + '">“' + esc(f.applicantNote) + '”</span>', { full: true }) : '') +
+          '</dl>' +
+          '</div></section>';
+      }
+
+      function renderConditionsCard() {
+        return '<section class="card-section" aria-labelledby="sec-conditions">' +
+          '<div class="card-header-row"><h2 id="sec-conditions" class="card-heading">Conditions</h2></div>' +
+          '<div class="card-box divide-rows">' +
+          '<div>' +
+          '<div class="field-label">Standard conditions</div>' +
+          '<p style="margin:3px 0 0;font-size:13px;color:' + C.abyss + '">1. Mooring tackle must be inspected every 24 months by an approved servicer.<br />2. Permit sticker must remain visible on the port bow.</p>' +
+          '</div>' +
+          '<div>' +
+          '<div class="field-label">Special conditions</div>' +
+          '<p style="margin:3px 0 0;font-size:13px;color:' + C.abyss + '">' + esc(state.specialConditionsDraft) + '</p>' +
+          '</div>' +
+          '</div></section>';
+      }
+
+      function renderApplicantAndVesselCards() {
+        var applicantCard = '<section class="card-section" aria-labelledby="sec-applicant">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-applicant" class="card-heading">Applicant</h2>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/users/maria-costa" class="tl-link tl-focus" style="font-size:12px">Open person →</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:11px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+          '<span style="font-size:14.5px;font-weight:600;color:' + C.abyss + '">Maria Costa</span>' +
+          renderStateBadge("held", "Account active", false, true) +
+          '</div>' +
+          '<dl class="fields-dl">' +
+          '<div class="span-2"><div class="field-label">Email</div><dd class="field-value wrap-anywhere">maria.costa@example.com <span style="font-size:11.5px;color:' + C.muted + ';font-weight:400">· verified</span></dd></div>' +
+          '<div><div class="field-label">Phone</div><dd class="field-value tideline-tabular">(508) 555-0142</dd></div>' +
+          '<div><div class="field-label">Customer since</div><dd class="field-value tideline-tabular">May 14, 2014</dd></div>' +
+          '</dl>' +
+          '<div style="border-radius:10px;border:1px solid #EBC3DA;background:#FBF0F6;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+          '<span style="font-size:12px;color:' + C.magentaHover + ';font-weight:500">Profile incomplete — missing: Emergency phone</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens inline ProfileForm for Maria Costa" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Fill in</button>' +
+          '</div>' +
+          '</div></section>';
+
+        var vesselCard = '<section class="card-section" aria-labelledby="sec-vessel">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-vessel" class="card-heading">Vessel</h2>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/vessels/blue-heron" class="tl-link tl-focus" style="font-size:12px">Open vessel →</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">' +
+          '<div>' +
+          '<div style="font-size:14.5px;font-weight:600;color:' + C.abyss + '">Blue Heron</div>' +
+          '<div style="font-size:12.5px;color:' + C.slate + '">2019 Sportsman 231 Heritage · <span class="tideline-tabular">23 ft</span></div>' +
+          '</div>' +
+          '<span class="state-pill">Owner</span>' +
+          '</div>' +
+          '<dl class="fields-dl">' +
+          '<div><div class="field-label">Registration</div><dd class="field-value tideline-mono">MS 4821 AB</dd></div>' +
+          '<div><div class="field-label">Draft</div><dd class="field-value tideline-tabular">1.8 ft</dd></div>' +
+          '<div class="span-2"><div class="field-label">Insurance</div><dd class="field-value">Harborline Mutual · <span class="tideline-mono">HL-2208841</span> · <span style="color:' + C.slate + ';font-weight:400">Valid to Jun 30, 2027</span></dd></div>' +
+          '</dl>' +
+          '</div></section>';
+
+        return applicantCard + vesselCard;
+      }
+
+      function renderInsuranceAndReviewCards() {
+        var insCard = '<section class="card-section" aria-labelledby="sec-insurance">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-insurance" class="card-heading">Insurance</h2>' +
+          '<button type="button" data-action="toast" data-msg="Opens /account/vessels" class="tl-link tl-focus" style="font-size:12px">Manage →</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+          '<span style="font-weight:600;color:' + C.abyss + '">Harborline Mutual</span>' +
+          renderStateBadge("held", "Valid to Jun 30, 2027", false, true) +
+          '</div>' +
+          '<dl class="fields-dl">' +
+          '<div><div class="field-label">Policy number</div><dd class="field-value tideline-mono">HL-2208841</dd></div>' +
+          '<div><div class="field-label">Liability limit</div><dd class="field-value tideline-tabular">$300,000</dd></div>' +
+          '</dl>' +
+          '<div><button type="button" data-action="toast" data-msg="Opens insurance certificate PDF" class="tl-link tl-focus" style="font-size:12.5px">View certificate →</button></div>' +
+          '</div></section>';
+
+        var reviewCard = !isGranted()
+          ? '<section class="card-section" aria-labelledby="sec-review-info">' +
+            '<div class="card-header-row"><h2 id="sec-review-info" class="card-heading">Review your information</h2></div>' +
+            '<div class="card-box divide-rows">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+            '<div><div style="font-weight:600;color:' + C.abyss + '">Vessel &amp; insurance</div><div style="font-size:12px;color:' + C.slate + '">Blue Heron · Powerboat · 23 ft · Harborline Mutual</div></div>' +
+            '<button type="button" data-action="toast" data-msg="Opens /account/vessels" class="tl-link tl-focus" style="font-size:12.5px">Edit boat &amp; insurance →</button>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+            '<div><div style="font-weight:600;color:' + C.abyss + '">Your contact details</div><div style="font-size:12px;color:' + C.slate + '">maria.costa@example.com · (508) 555-0142</div></div>' +
+            '<button type="button" data-action="toast" data-msg="Opens /account/profile" class="tl-link tl-focus" style="font-size:12.5px">Update →</button>' +
+            '</div>' +
+            '</div></section>'
+          : "";
+
+        return insCard + reviewCard;
+      }
+
+      function renderOutstandingRequirementsCard() {
+        if (isGranted()) return "";
+
+        if (isAdmin()) {
+          return '<section class="card-section" aria-labelledby="sec-outstanding">' +
+            '<div class="card-header-row">' +
+            '<h2 id="sec-outstanding" class="card-heading">Outstanding requirements</h2>' +
+            renderStateBadge("asked_for", "2 pending", true, true) +
+            '</div>' +
+            '<div class="card-box card-box-action">' +
+            '<p style="margin:0 0 8px;font-size:13px;color:' + C.slate + '">The applicant still needs to provide:</p>' +
+            '<ul style="margin:0;padding-left:18px;font-size:13px;color:' + C.abyss + ';display:flex;flex-direction:column;gap:4px">' +
+            '<li>Emergency contact phone number</li>' +
+            '<li>Coast Guard auxiliary safety inspection sticker</li>' +
+            '</ul>' +
+            '</div></section>';
+        }
+
+        if (state.outstandingSubmitted) {
+          return '<section class="card-section" aria-labelledby="sec-outstanding">' +
+            '<div class="card-header-row"><h2 id="sec-outstanding" class="card-heading">Outstanding requirements</h2></div>' +
+            '<div class="card-box">' +
+            renderStateBadge("held", "Submitted ✓", false, false) +
+            '<p style="margin:6px 0 0;font-size:13px;color:' + C.slate + '">Saved — thanks. The harbormaster will review your application.</p>' +
+            '</div></section>';
+        }
+
+        return '<section class="card-section" aria-labelledby="sec-outstanding">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-outstanding" class="card-heading">Outstanding requirements</h2>' +
+          renderStateBadge("asked_for", "Action needed", true, true) +
+          '</div>' +
+          '<div class="card-box card-box-action" style="display:flex;flex-direction:column;gap:12px">' +
+          '<p style="margin:0;font-size:13px;color:' + C.slate + '">Two items are needed before your permit can be approved.</p>' +
+          '<label style="display:block"><span class="field-label" style="display:block">Emergency contact phone *</span>' +
+          '<input type="tel" value="(508) 555-0199" class="tl-input tideline-tabular" /></label>' +
+          '<label style="display:block"><span class="field-label" style="display:block">USCG safety inspection sticker *</span>' +
+          '<input type="file" class="tl-input" style="padding:6px 10px;font-size:12.5px" /></label>' +
+          '<div><button type="button" data-action="submit-outstanding" class="tl-btn tl-btn-primary tl-focus">Submit requirements</button></div>' +
+          '</div></section>';
+      }
+
+      function renderAdminReviewCard() {
+        if (!isAdmin()) return "";
+
+        if (isGranted()) {
+          return '<section class="card-section" aria-labelledby="sec-review">' +
+            '<div class="card-header-row"><h2 id="sec-review" class="card-heading">Review &amp; placement</h2></div>' +
+            '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+            '<div style="font-size:13px;color:' + C.slate + '">Permit issued (<span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">#M-114</span>). Payments, refund, and revoke controls are below.</div>' +
+            '<div style="border-radius:12px;border:1px solid ' + C.line + ';overflow:hidden">' + renderMiniChartSvg(true) + '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:' + C.muted + '">' +
+            '<span>Assigned pin: <span class="tideline-mono" style="color:' + C.abyss + '">42.04912, -70.18345</span></span>' +
+            '<span>Swing radius <span class="tideline-tabular" style="font-weight:600;color:' + C.abyss + '">39 ft</span> · NOAA ENC (not for navigation)</span>' +
+            '</div></div></section>';
+        }
+
+        return '<section id="admin-review-section" class="card-section" aria-labelledby="sec-review">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-review" class="card-heading">Review &amp; decision</h2>' +
+          '<span style="font-size:12px;color:' + C.muted + '">Mooring application</span>' +
+          '</div>' +
+          '<div class="card-box card-box-action" style="display:flex;flex-direction:column;gap:14px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px">' +
+          '<label style="flex:1;min-width:190px;display:block">' +
+          '<span class="field-label" style="display:block">Permit number (required — the mooring’s name)</span>' +
+          '<input id="permit-num-input" type="text" value="' + esc(state.permitNumberDraft) + '" placeholder="e.g. M-114" class="tl-input tideline-mono" />' +
+          '</label>' +
+          '<button type="button" data-action="grant-permit" class="tl-btn tl-btn-primary tl-focus">Approve &amp; place mooring</button>' +
+          '<button type="button" data-action="toggle-grant-prompt" class="tl-btn tl-btn-secondary tl-focus">Grant conditionally</button>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+          '<button type="button" data-action="toast" data-msg="Sends proposed mooring location to applicant" class="tl-btn tl-btn-secondary tl-focus">Propose changes</button>' +
+          '<button type="button" data-action="toast" data-msg="Moves application 2026-0005 to Mooring waitlist" class="tl-btn tl-btn-secondary tl-focus">Waitlist</button>' +
+          '<button type="button" data-action="toast" data-msg="Opens reject confirmation" class="tl-btn tl-btn-danger tl-focus">Reject</button>' +
+          '</div>' +
+          (state.showGrantPrompt
+            ? '<div style="border-radius:10px;border:1px solid #EBC3DA;background:#FBF0F6;padding:12px;font-size:12.5px;color:' + C.magentaHover + ';display:flex;flex-direction:column;gap:8px">' +
+              '<div><strong>The applicant’s profile is incomplete.</strong> Grant conditionally (they must finish their profile to finalize the permit), or fill in their info first.</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+              '<button type="button" data-action="confirm-conditional-grant" class="tl-btn tl-btn-primary tl-focus">Confirm conditional grant</button>' +
+              '<button type="button" data-action="toggle-grant-prompt" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+              '</div></div>'
+            : '') +
+          '<div style="border-top:1px solid ' + C.fog + ';padding-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
+          '<label style="display:block"><span class="field-label" style="display:block">HM-assigned tackle weight (lb)</span><input type="number" value="' + esc(state.hmTackWeight) + '" class="tl-input tideline-tabular" /></label>' +
+          '<label style="display:block"><span class="field-label" style="display:block">Inspection interval (months)</span><input type="number" value="' + esc(state.hmInspectionMonths) + '" class="tl-input tideline-tabular" /></label>' +
+          '<label style="display:block;grid-column:1 / -1"><span class="field-label" style="display:block">Special conditions (optional)</span>' +
+          '<textarea rows="2" class="tl-textarea">' + esc(state.specialConditionsDraft) + '</textarea>' +
+          '<span style="display:block;margin-top:4px;font-size:11.5px;color:' + C.muted + '">Saved on this permit and included in the grant email.</span></label>' +
+          '</div>' +
+          '<div style="border-top:1px solid ' + C.fog + ';padding-top:12px;display:flex;flex-direction:column;gap:8px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">' +
+          '<span style="font-size:12.5px;font-weight:600;color:' + C.abyss + '">Placement map</span>' +
+          renderStateBadge("held", "Valid location · inside mooring field", false, false) +
+          '</div>' +
+          '<p style="margin:0;font-size:12px;color:' + C.slate + '">Drag the pin to move the mooring before granting. Placement is re-checked on grant.</p>' +
+          '<div style="border-radius:12px;border:1px solid ' + C.line + ';overflow:hidden">' + renderMiniChartSvg(true) + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:12px;color:' + C.muted + '">' +
+          '<span>Pin: <span class="tideline-mono" style="color:' + C.abyss + '">42.04912, -70.18345</span></span>' +
+          '<span>Swing circle <span class="tideline-tabular" style="color:' + C.abyss + '">39 ft</span> · NOAA ENC (not for navigation)</span>' +
+          '</div></div>' +
+          '</div></section>';
+      }
+
+      function renderRecordPermitPanel() {
+        if (!isAdmin()) return "";
+        var granted = isGranted();
+
+        var badge = !granted
+          ? renderStateBadge("open", "Not billed", false, true)
+          : state.paymentPaid
+            ? renderStateBadge("held", "Paid", false, true)
+            : renderStateBadge("lapses_soon", "$420.00 due", true, true);
+
+        var topInfo = !granted
+          ? '<p style="margin:0;font-size:13px;color:' + C.slate + '">Not a permit yet. Approving it issues the permit and raises its fee (<span class="tideline-tabular" style="font-weight:600;color:' + C.abyss + '">$420.00</span>).</p>'
+          : '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<div style="font-size:13px;color:' + C.slate + '">Permit <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">#M-114</span> · <span class="tideline-tabular">Oct 1, 2025 – Oct 31, 2026</span></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            (state.paymentPaid ? '<button type="button" data-action="toggle-permit-menu" data-val="refund" class="tl-btn tl-btn-secondary tl-focus">Refund</button>' : '') +
+            '<button type="button" data-action="toggle-permit-menu" data-val="revoke" class="tl-btn tl-btn-danger tl-focus">Revoke permit</button>' +
+            '</div></div>';
+
+        var actionMenuHtml = "";
+        if (granted && state.openPermitMenu === "revoke") {
+          actionMenuHtml = '<div class="inline-action-menu" role="region" aria-label="Revoke options">' +
+            '<div style="font-weight:600;font-size:13px;color:' + C.abyss + '">Revoke this permit?</div>' +
+            '<p style="margin:0;font-size:12px;color:' + C.slate + '">It ends the permit and frees mooring M-114. Anything still owed is cancelled.</p>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Revokes permit #M-114" class="tl-btn tl-btn-danger tl-focus">Revoke without refund</button>' +
+            '<button type="button" data-action="toggle-permit-menu" data-val="" class="tl-btn tl-btn-secondary tl-focus">Keep the permit</button>' +
+            '</div></div>';
+        }
+
+        var invoiceHtml = !granted
+          ? '<div style="border-radius:12px;border:1px solid ' + C.line + ';background:' + C.deep + ';padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/invoices/INV-2026-0018" class="tl-link tideline-mono tl-focus" style="font-weight:600">INV-2026-0018</button>' +
+            renderStateBadge("held", "Paid", false, true) +
+            '<span style="font-size:12.5px;color:' + C.slate + '">Application fee · Card •••• 4242</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:12px">' +
+            '<span class="tideline-tabular" style="font-weight:600;color:' + C.abyss + '">$25.00</span>' +
+            '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">Sep 28, 2026</span>' +
+            '<button type="button" data-action="toast" data-msg="Emails receipt for INV-2026-0018" class="tl-link tl-focus" style="font-size:12px">Email invoice</button>' +
+            '</div></div>'
+          : '<div style="border-radius:12px;border:1px solid ' + C.line + ';background:' + C.deep + ';padding:12px 14px;display:flex;flex-direction:column;gap:10px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/invoices/INV-2026-0042" class="tl-link tideline-mono tl-focus" style="font-weight:600">INV-2026-0042</button>' +
+            (state.paymentPaid ? renderStateBadge("held", "Paid", false, true) : renderStateBadge("lapses_soon", "Open", true, true)) +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            (!state.paymentPaid ? '<span class="tideline-tabular" style="font-weight:600;color:' + C.magenta + '">$420.00 due</span>' : '<span class="tideline-tabular" style="font-weight:600;color:' + C.abyss + '">$420.00</span>') +
+            '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">Oct 1, 2026</span>' +
+            '</div></div>' +
+            (!state.paymentPaid
+              ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+                '<select class="tl-select" style="width:auto;min-width:92px" aria-label="Payment method"><option>Check</option><option>Cash</option><option>Other</option></select>' +
+                '<input type="text" placeholder="$420.00 (all)" class="tl-input tideline-tabular" style="width:128px" aria-label="Amount paid" />' +
+                '<input type="text" placeholder="Reference" class="tl-input" style="width:116px" aria-label="Reference" />' +
+                '<button type="button" data-action="pay-now" class="tl-btn tl-btn-primary tl-focus">Record payment</button>' +
+                '<button type="button" data-action="toast" data-msg="Voids INV-2026-0042" class="tl-link tl-focus" style="font-size:12px;color:' + C.magentaHover + '">Void</button>' +
+                '</div>'
+              : '') +
+            '</div>';
+
+        return '<section class="card-section" aria-labelledby="sec-permit-panel">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-permit-panel" class="card-heading">Permit &amp; payments</h2>' +
+          badge +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          topInfo +
+          actionMenuHtml +
+          invoiceHtml +
+          '</div></section>';
+      }
+
+      function renderRenewPanel() {
+        if (isAdmin() || !isGranted()) return "";
+        if (state.renewRequested) {
+          return '<section class="card-section" aria-label="Permit renewal">' +
+            '<div class="card-header-row"><h2 class="card-heading">Renewal</h2></div>' +
+            '<div class="card-box">' +
+            renderStateBadge("held", "Renewed ✓", false, false) +
+            '<p style="margin:6px 0 0;font-size:13px;color:' + C.slate + '">Your harbormaster will assign your new permit number for the upcoming season.</p>' +
+            '</div></section>';
+        }
+        return '<section class="card-section" aria-labelledby="sec-renew">' +
+          '<div class="card-header-row"><h2 id="sec-renew" class="card-heading">Renewal</h2></div>' +
+          '<div class="card-box card-box-action" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">' +
+          '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px">' +
+          renderStateBadge("lapses_soon", "Lapses soon", true, false) +
+          '<p style="margin:0;font-size:13px;color:' + C.slate + '">Expires <strong class="tideline-tabular" style="color:' + C.abyss + '">Oct 31, 2026</strong>. Renewing extends your term; your harbormaster then assigns a new permit number.</p>' +
+          '</div>' +
+          '<button type="button" data-action="renew-now" class="tl-btn tl-btn-primary tl-focus">Renew</button>' +
+          '</div></section>';
+      }
+
+      function renderRecordCost() {
+        if (isAdmin()) return "";
+        var granted = isGranted();
+        var paid = state.paymentPaid;
+
+        return '<section class="card-section" aria-labelledby="sec-cost">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-cost" class="card-heading">Cost</h2>' +
+          (granted
+            ? (paid ? renderStateBadge("held", "Paid up", false, true) : renderStateBadge("lapses_soon", "$420.00 due", true, true))
+            : renderStateBadge("open", "Not billed yet", false, true)) +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid ' + C.fog + '">' +
+          '<div><div style="font-weight:600;color:' + C.abyss + '">' + (granted ? "Permit fee" : "Estimated cost") + '</div>' +
+          '<div class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">$18.26 per foot × 23 ft</div></div>' +
+          '<div class="tideline-tabular" style="font-weight:600;color:' + C.abyss + '">$420.00 / year</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">' +
+          '<span style="font-weight:600;color:' + C.slate + '">' + (granted ? (paid ? "Balance" : "Balance due") : "Nothing due yet") + '</span>' +
+          '<span class="tideline-tabular" style="font-size:20px;font-weight:700;color:' + (granted && !paid ? C.magenta : C.abyss) + '">' +
+          (granted ? (paid ? "Paid up — $0.00" : "$420.00") : "$0.00") +
+          '</span></div>' +
+          (granted
+            ? '<div style="border-radius:10px;border:1px solid ' + C.line + ';background:' + C.deep + ';padding:11px 13px;display:flex;flex-direction:column;gap:8px">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+              '<div><div style="font-weight:600;color:' + C.abyss + '">Mooring permit M-114 · Annual fee</div>' +
+              '<div style="font-size:12px;color:' + C.muted + '">Invoice <span class="tideline-mono" style="color:' + C.abyss + '">INV-2026-0042</span> · <button type="button" data-action="toast" data-msg="Opens /invoices/INV-2026-0042" class="tl-link tl-focus" style="font-size:12px">Open invoice →</button></div></div>' +
+              '<div style="display:flex;align-items:center;gap:8px"><span class="tideline-tabular" style="font-weight:600">$420.00</span>' +
+              (paid ? renderStateBadge("held", "Paid", false, true) : renderStateBadge("lapses_soon", "Open", true, true)) +
+              '</div></div>' +
+              (!paid
+                ? '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid ' + C.line + '">' +
+                  '<span style="font-size:12px;color:' + C.slate + '">Pay online by card or US bank account (ACH).</span>' +
+                  '<button type="button" data-action="pay-now" class="tl-btn tl-btn-primary tl-focus">Pay $420.00</button>' +
+                  '</div>'
+                : '') +
+              '</div>'
+            : '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">The harbormaster raises this fee when your application is approved. Application fee <span class="tideline-mono">INV-2026-0018</span> (<span class="tideline-tabular">$25.00</span>) is paid.</p>') +
+          '</div></section>';
+      }
+
+      function renderRecordHistory() {
+        var granted = isGranted();
+        var admin = isAdmin();
+
+        var recordSubjects = [
+          { kind: "person", label: "Maria Costa" },
+          { kind: "vessel", label: "Blue Heron" },
+          { kind: "mooring", label: "M-114" },
+          { kind: "invoice", label: granted ? "INV-2026-0042" : "INV-2026-0018" }
+        ];
+
+        var entries = state.extraMessages.concat([
+          {
+            id: "m1",
+            kind: "message",
+            category: "messages",
+            day: "Oct 20, 2026",
+            time: "2:14 PM",
+            author: "Harbormaster · Dana Reyes",
+            fromHM: true,
+            askedReply: !granted,
+            body: granted
+              ? "Your renewal window for mooring M-114 is open through Oct 31, 2026. Please verify your emergency phone number before renewing."
+              : "We inspected the requested position near M-114 and it meets swing clearance. Please upload your Coast Guard safety sticker and add an emergency phone number.",
+            subjects: [{ kind: "vessel", label: "Blue Heron" }, { kind: "mooring", label: "M-114" }],
+            email: { recipient: "maria.costa@example.com", stage: "Opened", at: "Oct 20, 2026, 2:19 PM" }
+          },
+          {
+            id: "e1",
+            kind: "event",
+            category: "status",
+            day: "Oct 20, 2026",
+            time: "2:14 PM",
+            summary: granted ? "Renewal notice queued for #M-114" : "Requested more information · status set to Awaiting applicant",
+            actor: "Harbormaster · Dana Reyes",
+            subjects: []
+          },
+          {
+            id: "m2",
+            kind: "message",
+            category: "messages",
+            day: "Oct 2, 2026",
+            time: "9:42 AM",
+            author: admin ? "Maria Costa" : "You",
+            fromHM: false,
+            askedReply: false,
+            body: "Thank you — I attached the harbor sketch for Blue Heron. Let me know if you need the policy certificate again.",
+            subjects: [{ kind: "vessel", label: "Blue Heron" }]
+          },
+          {
+            id: "e2",
+            kind: "event",
+            category: "payments",
+            day: "Sep 28, 2026",
+            time: "11:08 AM",
+            summary: granted ? "Issued invoice INV-2026-0042 · $420.00" : "Paid invoice INV-2026-0018 by card · $25.00",
+            actor: granted ? "System" : (admin ? "Maria Costa" : "You"),
+            subjects: [{ kind: "invoice", label: granted ? "INV-2026-0042" : "INV-2026-0018" }]
+          },
+          {
+            id: "e3",
+            kind: "event",
+            category: "status",
+            day: "Sep 28, 2026",
+            time: "11:05 AM",
+            summary: granted ? "Granted mooring permit #M-114" : "Submitted application 2026-0005 for Mooring permit",
+            actor: granted ? "Harbormaster · Dana Reyes" : (admin ? "Maria Costa" : "You"),
+            subjects: [{ kind: "mooring", label: "M-114" }]
+          }
+        ]);
+
+        var filtered = state.logFilter === "all"
+          ? entries
+          : entries.filter(function (e) {
+              if (state.logFilter === "emails") return !!e.email;
+              return e.category === state.logFilter;
+            });
+
+        var filters = [
+          { key: "all", label: "All" },
+          { key: "messages", label: "Messages" },
+          { key: "status", label: "Status" },
+          { key: "payments", label: "Payments" },
+          { key: "emails", label: "Emails" }
+        ];
+
+        var composerHtml = '<div style="border-radius:12px;border:1px solid ' + ( !admin && !granted ? C.magenta : C.line) + ';background:' + C.deep + ';padding:13px 14px;display:flex;flex-direction:column;gap:10px">' +
+          (!admin && !granted
+            ? '<div style="font-size:12.5px;font-weight:600;color:' + C.magenta + '">The harbormaster asked for more information. Reply below.</div>'
+            : '') +
+          '<form id="thread-composer-form" style="display:flex;flex-direction:column;gap:9px">' +
+          '<label style="display:block">' +
+          '<span class="field-label" style="display:block">' + (admin ? "Message to Maria Costa" : "Reply to the harbormaster") + '</span>' +
+          '<textarea id="thread-body-input" rows="3" placeholder="' + (admin ? "Write a message to the applicant…" : "Reply to the harbormaster…") + '" class="tl-textarea">' + esc(state.draftMessage) + '</textarea>' +
+          '</label>' +
+          (admin
+            ? '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:' + C.slate + ';cursor:pointer">' +
+              '<input type="checkbox" data-action="toggle-ask-reply" ' + (state.askReply ? "checked" : "") + ' style="width:16px;height:16px;accent-color:' + C.magenta + '" />' +
+              '<span>Ask for a reply (sets status to Awaiting applicant)</span>' +
+              '</label>'
+            : '') +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+          '<span style="font-size:12px;color:' + C.muted + '">' +
+          (admin
+            ? (state.askReply ? "The applicant receives a request for information through the permit workflow." : "The applicant receives the existing permit notification.")
+            : "Your reply goes to the harbormaster in the app.") +
+          '</span>' +
+          '<button type="submit" class="tl-btn tl-btn-primary tl-focus">' + (admin && state.askReply ? "Request reply" : "Send") + '</button>' +
+          '</div></form></div>';
+
+        var dayGroups = [];
+        var dayMap = {};
+        filtered.forEach(function (item) {
+          if (!dayMap[item.day]) {
+            dayMap[item.day] = [];
+            dayGroups.push({ day: item.day, items: dayMap[item.day] });
+          }
+          dayMap[item.day].push(item);
+        });
+
+        return '<section class="card-section" aria-labelledby="sec-logbook">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-logbook" class="card-heading">' + (admin ? "Logbook" : "Messages &amp; history") + '</h2>' +
+          (admin
+            ? '<div class="filter-group" role="group" aria-label="Filter the history">' +
+              filters.map(function (f) {
+                return '<button type="button" data-action="set-log-filter" data-val="' + f.key + '" class="filter-pill tl-focus ' + (state.logFilter === f.key ? "active" : "") + '">' + f.label + '</button>';
+              }).join("") +
+              '</div>'
+            : '') +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:14px">' +
+          renderSubjectPillsHtml(recordSubjects) +
+          composerHtml +
+          dayGroups.map(function (g) {
+            return '<div style="display:flex;flex-direction:column;gap:9px">' +
+              '<div style="font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:' + C.muted + '">' + esc(g.day) + '</div>' +
+              g.items.map(function (item) {
+                if (item.kind === "message") {
+                  return '<article class="log-msg-card ' + (item.fromHM ? "log-msg-hm" : "") + '">' +
+                    '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">' +
+                    '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+                    '<span style="font-weight:600;color:' + C.abyss + '">' + esc(item.author) + '</span>' +
+                    '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(item.time) + '</span>' +
+                    (item.askedReply ? renderStateBadge("asked_for", "Asked for a reply", true, false) : '') +
+                    '</div>' +
+                    renderSubjectPillsHtml(item.subjects || []) +
+                    '</div>' +
+                    '<p style="margin:0;font-size:13.5px;color:' + C.abyss + '">' + esc(item.body) + '</p>' +
+                    (admin && item.email
+                      ? '<div style="font-size:12px;color:' + C.slate + ';display:flex;flex-direction:column;gap:4px">' +
+                        '<button type="button" data-action="toggle-email-tl" class="tl-link tl-focus" style="align-self:flex-start;font-size:12px;color:' + C.slate + ';text-decoration:none">' +
+                        (state.expandEmailTimeline ? "▾ " : "▸ ") + '<strong style="color:' + C.abyss + '">' + esc(item.email.stage) + '</strong> · <span class="tideline-tabular" style="color:' + C.muted + '">' + esc(item.email.at) + '</span>' +
+                        '</button>' +
+                        (state.expandEmailTimeline
+                          ? '<div style="padding-left:14px;border-left:1px solid ' + C.line + ';display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:' + C.muted + '">' +
+                            '<div><strong style="color:' + C.abyss + '">Sent</strong> · Oct 20, 2026, 2:14 PM</div>' +
+                            '<div><strong style="color:' + C.abyss + '">Delivered</strong> · Oct 20, 2026, 2:14 PM</div>' +
+                            '<div><strong style="color:' + C.abyss + '">Opened</strong> · Oct 20, 2026, 2:19 PM</div>' +
+                            '</div>'
+                          : '') +
+                        '</div>'
+                      : '') +
+                    '</article>';
+                }
+                return '<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;padding:2px 4px">' +
+                  '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0">' +
+                  '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + ';min-width:58px">' + esc(item.time) + '</span>' +
+                  '<span style="font-size:13px;color:' + C.abyss + ';font-weight:500">' + esc(item.summary) + '</span>' +
+                  '<span style="font-size:12px;color:' + C.muted + '">· ' + esc(item.actor) + '</span>' +
+                  '</div>' +
+                  renderSubjectPillsHtml(item.subjects || []) +
+                  '</div>';
+              }).join("") +
+              '</div>';
+          }).join("") +
+          '</div></section>';
+      }
+
+      function renderSpecialState() {
+        if (state.pageState === "loading") {
+          return '<div class="facts-box" aria-busy="true">' +
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<h1 class="facts-h1">Loading permit…</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Reading permit record and history…</p>' +
+            '<div style="height:14px;width:240px;border-radius:6px;background:' + C.fog + '"></div>' +
+            '<div style="height:14px;width:180px;border-radius:6px;background:' + C.fog + '"></div>' +
+            '</div></div>';
+        }
+        if (state.pageState === "error") {
+          return '<div class="facts-box" role="alert">' +
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<h1 class="facts-h1">Permit details could not be loaded</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">The server did not respond. Check your connection and try again.</p>' +
+            '<div><button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-primary tl-focus">Try again</button></div>' +
+            '</div></div>';
+        }
+        if (state.pageState === "denied") {
+          return '<div class="facts-box" role="alert">' +
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<h1 class="facts-h1">' + (isAdmin() ? "Permit not found" : "This record belongs to another holder") + '</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">' +
+            (isAdmin()
+              ? "We couldn’t find that permit in Provincetown Harbor, or you don’t have access to it."
+              : "Your personal pages show only your own permits. Admins can open the record in the Console view.") +
+            '</p>' +
+            '<div><button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-secondary tl-focus">Back to record</button></div>' +
+            '</div></div>';
+        }
+        return null;
+      }
+
+      function renderInnerContent() {
+        var special = renderSpecialState();
+        var breadcrumb = isAdmin()
+          ? '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to /console/permits?tab=queue" class="tl-link tl-focus" style="font-size:13px">← Permits &amp; applications</button>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens holder Maria Costa" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Open holder</button>' +
+            '<button type="button" data-action="toast" data-msg="Opens mooring M-114" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Open mooring</button>' +
+            '</div></div>'
+          : '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to /applications" class="tl-link tl-focus" style="font-size:13px">← My permits &amp; applications</button>' +
+            '</div>';
+
+        if (special) {
+          return '<div class="main-pane-inner">' + breadcrumb + special + '</div>';
+        }
+
+        var leftCol = isAdmin()
+          ? renderFieldsBox() + renderConditionsCard() + renderApplicantAndVesselCards()
+          : renderFieldsBox() + renderConditionsCard() + renderInsuranceAndReviewCards();
+
+        var rightCol = isAdmin()
+          ? renderOutstandingRequirementsCard() + renderAdminReviewCard() + renderRecordPermitPanel() + renderRecordHistory()
+          : renderOutstandingRequirementsCard() + renderRenewPanel() + renderRecordCost() + renderRecordHistory();
+
+        return '<div class="main-pane-inner">' +
+          breadcrumb +
+          renderBanners() +
+          renderFactsBox() +
+          '<div class="details-grid" data-details-grid="two-column">' +
+          '<div class="details-col" data-details-column="left">' + leftCol + '</div>' +
+          '<div class="details-col" data-details-column="right">' + rightCol + '</div>' +
+          '</div></div>';
+      }
+
+      function renderViewerFooter() {
+        var role = isAdmin() ? "Provincetown Admin" : "Account holder (Customer)";
+        var caps = isAdmin()
+          ? ["review applications", "grant & place moorings", "record payments & refunds", "message applicant"]
+          : ["read own permit", "submit requirements", "pay balance & renew", "reply to harbormaster"];
+        return '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">' + role + '</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          caps.map(function (c) { return '<span class="cap-chip">' + esc(c) + '</span>'; }).join("") +
+          '</div></footer>';
+      }
+
+      function renderDesktop() {
+        if (!isAdmin()) {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">My permits &amp; applications</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            (isGranted() && !state.paymentPaid ? '<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("lapses_soon", 13) + ' $420.00 due</span>' : '') +
+            '<button type="button" data-action="toast" data-msg="Returns to live chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderInnerContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
+        var sidebarGroups = [
+          { h: "Helm Station", items: [{ l: "Logbook" }, { l: "Review Applications", b: 1 }, { l: "Messages", b: 1 }, { l: "Issue a permit" }, { l: "Sell" }] },
+          { h: "Manifest", items: [{ l: "People" }, { l: "Vessels" }, { l: "Moorings" }, { l: "Permits & applications", active: true }, { l: "Accounting" }] },
+          { h: "Engine Room", items: [{ l: "Harbor settings" }, { l: "Finances" }, { l: "Permits" }, { l: "Applicant fields" }] }
+        ];
+
+        return '<div style="position:relative;min-height:100vh">' +
+          '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil">' +
+          '<div class="desk-pill-wrap"><span class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">×</span> to return to chart</span></div>' +
+          '<div class="desk-sheet tideline-glass-desk">' +
+          '<header class="console-header">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          renderPierKeeperMark() +
+          '<span style="width:10px;height:10px;border-radius:999px;background:#0369a1;display:inline-block" title="Provincetown brand color"></span>' +
+          '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+          '<span style="border-radius:6px;background:' + C.abyss + ';color:' + C.paper + ';font-size:11px;font-weight:600;padding:2px 8px;letter-spacing:0.05em">CONSOLE</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Opens Issue a permit" class="tl-btn tl-btn-primary tl-btn-sm tl-focus">+ Issue a permit</button>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Dana Reyes</span>' +
+          '<button type="button" data-action="toast" data-msg="Returns to live chart" aria-label="Return to chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="padding:5px 9px">×</button>' +
+          '</div></header>' +
+          '<div class="console-body">' +
+          '<aside class="console-sidebar" aria-label="Console navigation">' +
+          sidebarGroups.map(function (g) {
+            return '<div><h3 class="sidebar-heading">' + esc(g.h) + '</h3><ul class="sidebar-list">' +
+              g.items.map(function (it) {
+                return '<li><button type="button" data-action="toast" data-msg="Opens ' + esc(it.l) + '" class="sidebar-item tl-focus ' + (it.active ? "active" : "") + '">' +
+                  '<span>' + esc(it.l) + '</span>' +
+                  (it.b ? '<span class="sidebar-badge tideline-tabular">' + it.b + '</span>' : '') +
+                  '</button></li>';
+              }).join("") +
+              '</ul></div>';
+          }).join("") +
+          '</aside>' +
+          '<main class="main-pane">' + renderInnerContent() + '</main>' +
+          '</div>' +
+          renderViewerFooter() +
+          '</div></div></div>';
+      }
+
+      function renderPhone() {
+        var granted = isGranted();
+        var title = granted ? "#M-114" : "2026-0005";
+        var backText = isAdmin() ? "← Permits" : "← My permits";
+
+        var special = renderSpecialState();
+        var bodyHtml = "";
+        if (special) {
+          bodyHtml = special;
+        } else {
+          var leftCol = isAdmin()
+            ? renderFieldsBox() + renderConditionsCard() + renderApplicantAndVesselCards()
+            : renderFieldsBox() + renderConditionsCard() + renderInsuranceAndReviewCards();
+
+          var rightCol = isAdmin()
+            ? renderOutstandingRequirementsCard() + renderAdminReviewCard() + renderRecordPermitPanel() + renderRecordHistory()
+            : renderOutstandingRequirementsCard() + renderRenewPanel() + renderRecordCost() + renderRecordHistory();
+
+          // Reading order on 390 px phone: StateBannerGroup -> FactsBox first -> Column A -> Column B
+          bodyHtml = renderBanners() +
+            renderFactsBox() +
+            '<div class="details-grid">' +
+            '<div class="details-col">' + leftCol + '</div>' +
+            '<div class="details-col">' + rightCol + '</div>' +
+            '</div>';
+        }
+
+        return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
+          '<div class="phone-device">' +
+          '<header class="phone-sticky-bar">' +
+          '<button type="button" data-action="toast" data-msg="Navigates back" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">' + backText + '</button>' +
+          '<span class="tideline-mono" style="font-weight:600;font-size:14px;color:' + C.abyss + '">' + title + '</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
+          '</header>' +
+          '<main class="phone-content">' + bodyHtml + '</main>' +
+          renderViewerFooter() +
+          '</div></div>';
+      }
+
+      function renderToast() {
+        if (!state.toast) return "";
+        return '<div role="status" style="position:fixed;bottom:16px;right:16px;z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
+          '<span>' + esc(state.toast) + '</span>' +
+          '<button type="button" data-action="clear-toast" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '</div>';
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        state.toast = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          state.toast = "";
+          render();
+        }, 3000);
+        render();
+      }
+
+      function render() {
+        var html = (state.hideChrome ? "" : renderToolbar()) +
+          (isPhone() ? renderPhone() : renderDesktop()) +
+          renderToast();
+        document.getElementById("app").innerHTML = html;
+        bindEvents();
+      }
+
+      function bindEvents() {
+        var threadInput = document.getElementById("thread-body-input");
+        if (threadInput) {
+          threadInput.addEventListener("input", function (e) {
+            state.draftMessage = e.target.value;
+          });
+        }
+
+        var threadForm = document.getElementById("thread-composer-form");
+        if (threadForm) {
+          threadForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var body = (state.draftMessage || "").trim();
+            if (!body) {
+              showToast("Write a message first.");
+              return;
+            }
+            state.extraMessages.unshift({
+              id: "msg-" + Date.now(),
+              kind: "message",
+              category: "messages",
+              day: "Today",
+              time: "Just now",
+              author: isAdmin() ? "Harbormaster · Dana Reyes" : "You",
+              fromHM: isAdmin(),
+              askedReply: isAdmin() && state.askReply,
+              body: body,
+              subjects: []
+            });
+            state.draftMessage = "";
+            showToast(isAdmin() && state.askReply ? "Requested more info — applicant notified." : "Message sent.");
+          });
+        }
+
+        var permitInput = document.getElementById("permit-num-input");
+        if (permitInput) {
+          permitInput.addEventListener("input", function (e) {
+            state.permitNumberDraft = e.target.value;
+          });
+        }
+
+        var editForm = document.getElementById("fields-edit-form");
+        if (editForm) {
+          var timer = null;
+          var save = function () {
+            var fd = new FormData(editForm);
+            state.fields.commercial = fd.get("commercial") === "true";
+            var n = Number(fd.get("additionalDinghies"));
+            state.fields.additionalDinghies = Number.isFinite(n) && n >= 0 ? n : 0;
+            state.fields.vhfCallsign = String(fd.get("vhfCallsign") || "").trim();
+            state.saveStatus = "saving";
+            render();
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function () {
+              state.saveStatus = "saved";
+              render();
+            }, 350);
+          };
+          editForm.addEventListener("change", save);
+        }
+
+        document.querySelectorAll("[data-action]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var act = el.getAttribute("data-action");
+            var val = el.getAttribute("data-val");
+            if (act === "set-viewport") { state.viewport = val; render(); }
+            else if (act === "set-viewer") { state.viewer = val; state.editingFields = false; render(); }
+            else if (act === "set-phase") { state.phase = val; state.openPermitMenu = null; render(); }
+            else if (act === "set-state") { state.pageState = val; render(); }
+            else if (act === "set-log-filter") { state.logFilter = val; render(); }
+            else if (act === "toggle-ask-reply") { state.askReply = !state.askReply; render(); }
+            else if (act === "toggle-email-tl") { state.expandEmailTimeline = !state.expandEmailTimeline; render(); }
+            else if (act === "edit-fields") { state.editingFields = true; state.saveStatus = "idle"; render(); }
+            else if (act === "done-fields") { state.editingFields = false; render(); }
+            else if (act === "toggle-grant-prompt") { state.showGrantPrompt = !state.showGrantPrompt; render(); }
+            else if (act === "grant-permit" || act === "confirm-conditional-grant") {
+              state.phase = "granted";
+              state.showGrantPrompt = false;
+              showToast("Permit #M-114 granted.");
+            }
+            else if (act === "toggle-permit-menu") {
+              state.openPermitMenu = state.openPermitMenu === val ? null : (val || null);
+              render();
+            }
+            else if (act === "pay-now") { state.paymentPaid = true; showToast("Payment of $420.00 recorded."); }
+            else if (act === "renew-now") { state.renewRequested = true; showToast("Renewed — harbormaster will assign your new permit number."); }
+            else if (act === "submit-outstanding") { state.outstandingSubmitted = true; showToast("Submitted requirements."); }
+            else if (act === "focus-grant") {
+              var rev = document.getElementById("admin-review-section");
+              if (rev) rev.scrollIntoView({ behavior: "smooth" });
+            }
+            else if (act === "toast") { showToast(el.getAttribute("data-msg") || ""); }
+            else if (act === "clear-toast") { state.toast = ""; render(); }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
