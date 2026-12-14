@@ -12,15 +12,15 @@ import (
 
 // TestMigration0168MooringSwingDepth verifies that migration 0168 adds
 // shallowest_swing_depth_m with a non-negative check, and rolls back cleanly.
-func TestMigration0168MooringSwingDepth(t *testing.T) {
+func TestMigration0169MooringSwingDepth(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dsn := testutil.RequirePostgis(t)
 	m, closeM := depthMigrator(t, dsn)
 	defer closeM()
 
-	if err := m.Migrate(167); err != nil && err != migrate.ErrNoChange {
-		t.Fatalf("migrate to 167: %v", err)
+	if err := m.Migrate(168); err != nil && err != migrate.ErrNoChange {
+		t.Fatalf("migrate to 168: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
@@ -33,8 +33,8 @@ func TestMigration0168MooringSwingDepth(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := m.Migrate(168); err != nil {
-		t.Fatalf("migrate 0168 up: %v", err)
+	if err := m.Migrate(169); err != nil {
+		t.Fatalf("migrate 0169 up: %v", err)
 	}
 
 	// Valid non-negative value succeeds; negative value fails the CHECK constraint.
@@ -51,8 +51,8 @@ func TestMigration0168MooringSwingDepth(t *testing.T) {
 		t.Fatal("negative shallowest_swing_depth_m was allowed")
 	}
 
-	if err := m.Migrate(167); err != nil {
-		t.Fatalf("migrate 0168 down: %v", err)
+	if err := m.Migrate(168); err != nil {
+		t.Fatalf("migrate 0169 down: %v", err)
 	}
 	var n int
 	if err := pool.QueryRow(ctx, `
@@ -65,7 +65,7 @@ func TestMigration0168MooringSwingDepth(t *testing.T) {
 		t.Fatalf("shallowest_swing_depth_m column still exists after down (%d)", n)
 	}
 
-	if err := m.Migrate(168); err != nil {
-		t.Fatalf("migrate 0168 up again: %v", err)
+	if err := m.Migrate(169); err != nil {
+		t.Fatalf("migrate 0169 up again: %v", err)
 	}
 }

@@ -54,6 +54,7 @@ grant harbor_app identity_factor_attempts DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_factors DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_merge_challenges DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_recovery_codes DELETE,INSERT,SELECT,UPDATE
+grant harbor_app identity_table_preferences DELETE,INSERT,SELECT,UPDATE
 grant harbor_app ingest_jobs DELETE,INSERT,SELECT,UPDATE
 grant harbor_app insurance_extractions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app insurance_policies DELETE,INSERT,SELECT,UPDATE
@@ -1047,6 +1048,21 @@ table identity_recovery_codes constraint identity_recovery_codes_identity_id_cod
 table identity_recovery_codes constraint identity_recovery_codes_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES identities(id) ON DELETE CASCADE
 table identity_recovery_codes constraint identity_recovery_codes_pkey PRIMARY KEY (id)
 table identity_recovery_codes rls=false forced=false
+table identity_table_preferences column identity_id uuid not null
+table identity_table_preferences column list_key text not null
+table identity_table_preferences column preferences jsonb not null
+table identity_table_preferences column schema_version integer not null default 1
+table identity_table_preferences column scope_key uuid not null default COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid) generated
+table identity_table_preferences column tenant_id uuid
+table identity_table_preferences column updated_at timestamp with time zone not null default now()
+table identity_table_preferences constraint identity_table_preferences_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES identities(id) ON DELETE CASCADE
+table identity_table_preferences constraint identity_table_preferences_list_key_check CHECK (char_length(list_key) >= 1 AND char_length(list_key) <= 64)
+table identity_table_preferences constraint identity_table_preferences_pkey PRIMARY KEY (identity_id, list_key, scope_key)
+table identity_table_preferences constraint identity_table_preferences_preferences_check CHECK (jsonb_typeof(preferences) = 'object'::text AND octet_length(preferences::text) <= 16384)
+table identity_table_preferences constraint identity_table_preferences_schema_version_check CHECK (schema_version >= 1)
+table identity_table_preferences constraint identity_table_preferences_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table identity_table_preferences index idx_identity_table_preferences_tenant CREATE INDEX idx_identity_table_preferences_tenant ON public.identity_table_preferences USING btree (tenant_id) WHERE (tenant_id IS NOT NULL)
+table identity_table_preferences rls=false forced=false
 table ingest_jobs column created_at timestamp with time zone not null default now()
 table ingest_jobs column error_message text not null default ''::text
 table ingest_jobs column id uuid not null default gen_random_uuid()
