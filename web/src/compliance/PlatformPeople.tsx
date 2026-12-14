@@ -19,6 +19,18 @@ import { StateGlyph, type TidelineState } from "../tideline/StateGlyph";
 import { Button } from "../ui/Button";
 import { PageShell } from "../ui/PageShell";
 import { SortableTable, type SortableTableColumn, type SortableTableView } from "../ui/SortableTable";
+import {
+  buildDefaultColumnPreferences,
+  readColumnPreferences,
+  readDensityPreference,
+  resetServerTablePreference,
+  saveServerTablePreference,
+  readServerTablePreferences,
+  type ColumnPreferenceDescriptor,
+  type TableColumnPreferences,
+  type TableDensity,
+  type TablePreferencePayload,
+} from "../ui/tablePreferences";
 import { TextField } from "../ui/TextField";
 import {
   selectClass,
@@ -39,6 +51,17 @@ type FormKind = "password" | "twofactor";
 type Pending = { id: string; kind: Kind };
 
 const roleLabel = { responsible: "responsible person", backup: "backup" } as const;
+const PLATFORM_ACCOUNTS_LIST_KEY = "platform-user-accounts";
+const PLATFORM_ACCOUNT_COLUMN_DESCRIPTORS: readonly ColumnPreferenceDescriptor[] = [
+  { key: "name", locked: true, defaultVisible: true },
+  { key: "email", locked: false, defaultVisible: true },
+  { key: "phone", locked: false, defaultVisible: true },
+  { key: "authorities", locked: false, defaultVisible: true },
+  { key: "role", locked: false, defaultVisible: true },
+  { key: "programRole", locked: false, defaultVisible: true },
+  { key: "status", locked: false, defaultVisible: true },
+  { key: "createdAt", locked: false, defaultVisible: true },
+];
 
 const VIEWS: readonly (SortableTableView<ViewKey> & { filter: Filter })[] = [
   { key: "all", filter: "", label: "All" },
@@ -164,7 +187,26 @@ export default function PlatformPeople() {
   const [replacementId, setReplacementId] = useState("");
   const [replacementError, setReplacementError] = useState<string | undefined>();
   const loadSeq = useRef(0);
+  const prefSeq = useRef(0);
   const panelRef = useRef<HTMLElement>(null);
+  const [serverPrefs, setServerPrefs] = useState<TablePreferencePayload | null>(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
+  const latestPrefsRef = useRef<TablePreferencePayload | null>(null);
+  const retryPrefRef = useRef<(() => Promise<void>) | null>(null);
+  const currentColumnsRef = useRef<TableColumnPreferences>(
+    readColumnPreferences(PLATFORM_ACCOUNTS_LIST_KEY, PLATFORM_ACCOUNT_COLUMN_DESCRIPTORS),
+  );
+  const currentDensityRef = useRef<TableDensity>(
+    readDensityPreference(PLATFORM_ACCOUNTS_LIST_KEY, "comfortable"),
+  );
+  const currentActiveViewRef = useRef<ViewKey>(filter || "all");
+  const initialFilterPresentRef = useRef(params.has("filter"));
+  const userTouchedViewRef = useRef(false);
+  const userEditedColumnsRef = useRef(false);
+  const userEditedDensityRef = useRef(false);
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+  currentActiveViewRef.current = filter || "all";
 
   useEffect(() => {
     setQuery(q);
@@ -254,6 +296,148 @@ export default function PlatformPeople() {
     if (np > 1) p.set("page", String(np));
     closePanel();
     setParams(p, options);
+  }
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  const loadPreferences = useCallback(async () => {
+    const seq = ++prefSeq.current;
+    try {
+      const items = await readServerTablePreferences();
+      if (seq !== prefSeq.current) return;
+      setPrefsError(null);
+      if (retryPrefRef.current === loadPreferences) {
+        retryPrefRef.current = null;
+      }
+      const match = items.find((item) => item.listKey === PLATFORM_ACCOUNTS_LIST_KEY && item.schemaVersion === 1);
+      if (!match) return;
+      if (userEditedColumnsRef.current || userEditedDensityRef.current || userTouchedViewRef.current) {
+        return;
+      }
+      const payload: TablePreferencePayload = {
+        schemaVersion: 1,
+        columns: match.columns,
+        density: match.density,
+        ...(match.activeView ? { activeView: match.activeView } : {}),
+        ...(match.savedViews ? { savedViews: match.savedViews } : {}),
+      };
+      latestPrefsRef.current = payload;
+      currentColumnsRef.current = payload.columns;
+      currentDensityRef.current = payload.density;
+      setServerPrefs(payload);
+
+      if (
+        !initialFilterPresentRef.current &&
+        !paramsRef.current.has("filter") &&
+        !userTouchedViewRef.current &&
+        payload.activeView &&
+        payload.activeView !== "all"
+      ) {
+        const matchedView = VIEWS.find((v) => v.key === payload.activeView);
+        if (matchedView && matchedView.filter !== "") {
+          currentActiveViewRef.current = matchedView.key;
+          goRef.current({ filter: matchedView.filter, page: 1 }, { replace: true });
+        }
+      }
+    } catch (err) {
+      if (seq !== prefSeq.current) return;
+      const message =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Could not load table preferences.";
+      setPrefsError(message);
+      retryPrefRef.current = loadPreferences;
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPreferences();
+  }, [loadPreferences]);
+
+  function buildPreferencePayload(overrides: Partial<TablePreferencePayload>): TablePreferencePayload {
+    return {
+      schemaVersion: 1,
+      columns: overrides.columns ?? currentColumnsRef.current,
+      density: overrides.density ?? currentDensityRef.current,
+      activeView: overrides.activeView ?? currentActiveViewRef.current,
+      ...(latestPrefsRef.current?.savedViews ? { savedViews: latestPrefsRef.current.savedViews } : {}),
+    };
+  }
+
+  async function persistToolbarPreference(payload: TablePreferencePayload, seq = ++prefSeq.current) {
+    try {
+      const saved = await saveServerTablePreference(PLATFORM_ACCOUNTS_LIST_KEY, payload);
+      if (seq !== prefSeq.current) return;
+      latestPrefsRef.current = {
+        schemaVersion: saved.schemaVersion,
+        columns: saved.columns,
+        density: saved.density,
+        ...(saved.activeView ? { activeView: saved.activeView } : {}),
+        ...(saved.savedViews ? { savedViews: saved.savedViews } : {}),
+      };
+      setPrefsError(null);
+      retryPrefRef.current = null;
+    } catch (err) {
+      if (seq !== prefSeq.current) return;
+      const message =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Could not save table preferences.";
+      setPrefsError(message);
+      retryPrefRef.current = () => persistToolbarPreference(payload);
+    }
+  }
+
+  async function handleColumnsSave(nextColumns: TableColumnPreferences) {
+    const seq = ++prefSeq.current;
+    userEditedColumnsRef.current = true;
+    currentColumnsRef.current = nextColumns;
+    const payload = buildPreferencePayload({ columns: nextColumns });
+    latestPrefsRef.current = payload;
+    setServerPrefs(payload);
+    const saved = await saveServerTablePreference(PLATFORM_ACCOUNTS_LIST_KEY, payload);
+    if (seq !== prefSeq.current) return;
+    latestPrefsRef.current = {
+      schemaVersion: saved.schemaVersion,
+      columns: saved.columns,
+      density: saved.density,
+      ...(saved.activeView ? { activeView: saved.activeView } : {}),
+      ...(saved.savedViews ? { savedViews: saved.savedViews } : {}),
+    };
+    setPrefsError(null);
+  }
+
+  async function handleColumnsReset() {
+    const seq = ++prefSeq.current;
+    userEditedColumnsRef.current = true;
+    currentColumnsRef.current = buildDefaultColumnPreferences(PLATFORM_ACCOUNT_COLUMN_DESCRIPTORS);
+    await resetServerTablePreference(PLATFORM_ACCOUNTS_LIST_KEY);
+    if (seq !== prefSeq.current) return;
+    latestPrefsRef.current = null;
+    setServerPrefs(null);
+    setPrefsError(null);
+  }
+
+  function handleDensityChange(nextDensity: TableDensity) {
+    const seq = ++prefSeq.current;
+    userEditedDensityRef.current = true;
+    currentDensityRef.current = nextDensity;
+    const payload = buildPreferencePayload({ density: nextDensity });
+    latestPrefsRef.current = payload;
+    setServerPrefs(payload);
+    void persistToolbarPreference(payload, seq);
+  }
+
+  function handleViewPreferenceChange(view: ViewKey) {
+    const seq = ++prefSeq.current;
+    userTouchedViewRef.current = true;
+    currentActiveViewRef.current = view;
+    const matched = VIEWS.find((v) => v.key === view);
+    go({ filter: matched?.filter ?? "", page: 1 });
+    const payload = buildPreferencePayload({ activeView: view });
+    latestPrefsRef.current = payload;
+    setServerPrefs(payload);
+    void persistToolbarPreference(payload, seq);
   }
 
   // run sends one action and reloads the list when it succeeds.
@@ -618,18 +802,21 @@ export default function PlatformPeople() {
       <div className={tidelineSurfaceClass}>
         <SortableTable
           label="User Accounts"
-          storageKey="platform-user-accounts"
+          storageKey={PLATFORM_ACCOUNTS_LIST_KEY}
           columns={columns}
           rows={rows}
           getRowId={(p) => p.id}
           getRowLabel={(p) => p.name}
           onRowOpen={(p) => toggleRow(p.id)}
+          serverPreferences={serverPrefs}
+          preferencesError={prefsError}
+          onRetryPreferences={() => void retryPrefRef.current?.()}
+          onColumnsSave={handleColumnsSave}
+          onColumnsReset={handleColumnsReset}
+          onDensityChange={handleDensityChange}
           views={VIEWS}
           activeView={activeView}
-          onViewChange={(view) => {
-            const matched = VIEWS.find((v) => v.key === view);
-            go({ filter: matched?.filter ?? "", page: 1 });
-          }}
+          onViewChange={handleViewPreferenceChange}
           searchValue={query}
           onSearchChange={(next) => {
             setQuery(next);

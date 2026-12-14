@@ -309,6 +309,37 @@ paths:
         "400": { description: invalid menu order, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: not authenticated }
         "403": { description: administrator required }
+  /admin/table-preferences:
+    get:
+      operationId: listTablePreferences
+      summary: List the signed-in administrator's personal table preferences for the current realm (#190)
+      responses:
+        "200": { description: personal table preferences, content: { application/json: { schema: { $ref: "#/components/schemas/TablePreferencesList" } } } }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+  /admin/table-preferences/{listKey}:
+    parameters:
+      - in: path
+        name: listKey
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 64 }
+    put:
+      operationId: saveTablePreference
+      summary: Save the signed-in administrator's personal preferences for one table (#190)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TablePreferenceInput" } } } }
+      responses:
+        "200": { description: saved table preference, content: { application/json: { schema: { $ref: "#/components/schemas/TablePreferenceRecord" } } } }
+        "400": { description: invalid table preference, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+    delete:
+      operationId: resetTablePreference
+      summary: Reset the signed-in administrator's personal preferences for one table to defaults (#190)
+      responses:
+        "204": { description: reset }
+        "400": { description: invalid list key, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /auth/verify-email:
     post:
       operationId: verifyEmail
@@ -6269,6 +6300,68 @@ components:
           uniqueItems: true
           description: "Personal layout with section:work (Helm Station), section:cargo (Manifest), section:setup (Engine Room), section:platform, section:compliance, admin destinations, and inventory:<municipality slug>:<root UUID> entries. Include all five markers. Legacy three- and four-marker and link-only orders remain accepted. Current municipality trees are validated. Previously saved entries for other municipalities remain hidden and unchanged. Empty restores defaults."
           items: { type: string, maxLength: 160 }
+    TableColumnPreferences:
+      type: object
+      additionalProperties: false
+      required: [order, hidden]
+      properties:
+        order:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 64 }
+        hidden:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 64 }
+    TableDensity:
+      type: string
+      enum: [comfortable, compact]
+    TableSavedView:
+      type: object
+      additionalProperties: false
+      required: [id, label, filters]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 40 }
+        label: { type: string, minLength: 1, maxLength: 40 }
+        filters:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: boolean
+    TablePreferenceInput:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, columns, density]
+      properties:
+        schemaVersion: { type: integer, format: int32 }
+        columns: { $ref: "#/components/schemas/TableColumnPreferences" }
+        density: { $ref: "#/components/schemas/TableDensity" }
+        activeView: { type: string, maxLength: 64 }
+        savedViews:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/TableSavedView" }
+    TablePreferenceRecord:
+      type: object
+      required: [listKey, schemaVersion, columns, density, updatedAt]
+      properties:
+        listKey: { type: string }
+        schemaVersion: { type: integer, format: int32 }
+        columns: { $ref: "#/components/schemas/TableColumnPreferences" }
+        density: { $ref: "#/components/schemas/TableDensity" }
+        activeView: { type: string }
+        savedViews:
+          type: array
+          items: { $ref: "#/components/schemas/TableSavedView" }
+        updatedAt: { type: string, format: date-time }
+    TablePreferencesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TablePreferenceRecord" }
     Membership:
       type: object
       required: [tenantId, slug, name, role, hasActivity]

@@ -1,9 +1,25 @@
+import type { components } from "@harbor/core";
+import { api } from "../auth/csrf";
+import { serverMessage } from "../lib/apiCall";
+
 export type TableDensity = "comfortable" | "compact";
 
 export interface TableColumnPreferences {
   order: string[];
   hidden: string[];
 }
+
+export type TableSavedViewPreference = components["schemas"]["TableSavedView"];
+
+export interface TablePreferencePayload {
+  schemaVersion: number;
+  columns: TableColumnPreferences;
+  density: TableDensity;
+  activeView?: string;
+  savedViews?: TableSavedViewPreference[];
+}
+
+export type TablePreferenceRecord = components["schemas"]["TablePreferenceRecord"];
 
 export interface ColumnPreferenceDescriptor {
   key: string;
@@ -121,6 +137,46 @@ export function writeColumnPreferences(
 ): void {
   if (!storageKey || typeof window === "undefined") return;
   window.localStorage.setItem(columnsStorageKey(storageKey), JSON.stringify(prefs));
+}
+
+export function clearColumnPreferences(storageKey: string | undefined): void {
+  if (!storageKey || typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(columnsStorageKey(storageKey));
+  } catch {
+    // Ignore storage access errors so column reset keeps working in memory.
+  }
+}
+
+export async function readServerTablePreferences(): Promise<TablePreferenceRecord[]> {
+  const res = await api.GET("/admin/table-preferences");
+  if (!res.response.ok || !res.data) {
+    throw new Error(serverMessage(res.error) ?? "Could not load table preferences.");
+  }
+  return (res.data.items ?? []).filter((item) => item.schemaVersion === 1);
+}
+
+export async function saveServerTablePreference(
+  listKey: string,
+  payload: TablePreferencePayload,
+): Promise<TablePreferenceRecord> {
+  const res = await api.PUT("/admin/table-preferences/{listKey}", {
+    params: { path: { listKey } },
+    body: payload,
+  });
+  if (!res.response.ok || !res.data) {
+    throw new Error(serverMessage(res.error) ?? "Could not save table preferences.");
+  }
+  return res.data;
+}
+
+export async function resetServerTablePreference(listKey: string): Promise<void> {
+  const res = await api.DELETE("/admin/table-preferences/{listKey}", {
+    params: { path: { listKey } },
+  });
+  if (!res.response.ok) {
+    throw new Error(serverMessage(res.error) ?? "Could not reset table preferences.");
+  }
 }
 
 export function moveColumnOrder(
