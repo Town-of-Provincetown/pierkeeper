@@ -4,24 +4,25 @@ import { fmtDateTime } from "./format";
 
 type EmailRecord = components["schemas"]["EmailRecord"];
 
-// Per-stage colors for the email timeline (full classnames so Tailwind keeps them). A reached
-// stage gets its color; pending stages + their leading line stay muted.
+// Per-stage Tideline styles for the email timeline (full classnames so Tailwind keeps them).
 const TL_COLORS: Record<string, { dot: string; line: string; text: string }> = {
-  sent: { dot: "bg-slate-400", line: "bg-slate-300", text: "text-slate-600" },
-  delivered: { dot: "bg-sky-500", line: "bg-sky-400", text: "text-sky-700" },
-  opened: { dot: "bg-blue-500", line: "bg-blue-400", text: "text-blue-700" },
-  clicked: { dot: "bg-emerald-500", line: "bg-emerald-400", text: "text-emerald-700" },
-  bounced: { dot: "bg-red-500", line: "bg-red-400", text: "text-red-700" },
+  sent: { dot: "bg-tideline-slate", line: "bg-tideline-line", text: "text-tideline-slate" },
+  delivered: { dot: "bg-tideline-abyss", line: "bg-tideline-line", text: "text-tideline-abyss" },
+  opened: { dot: "bg-tideline-abyss", line: "bg-tideline-line", text: "text-tideline-abyss" },
+  clicked: { dot: "bg-tideline-abyss", line: "bg-tideline-line", text: "text-tideline-abyss" },
+  bounced: { dot: "bg-tideline-magenta", line: "bg-tideline-magenta/40", text: "text-tideline-magenta-hover" },
 };
-const TL_PENDING = { dot: "bg-slate-200 ring-1 ring-slate-300", line: "bg-slate-200", text: "text-slate-400" };
+const TL_PENDING = {
+  dot: "bg-tideline-fog ring-1 ring-tideline-line",
+  line: "bg-tideline-line",
+  text: "text-tideline-muted",
+};
 
 // EmailStatusTimeline renders one sent email's lifecycle as a vertical dots-and-line timeline:
 // Sent → Delivered → Opened → Clicked (or Sent → Bounced). Stages that have happened are colored +
 // dated; pending stages are muted, so the harbormaster reads delivery at a glance. HM-only (this is
 // delivery telemetry). Compact enough to sit beside a message on desktop and stack below on mobile.
 export function EmailStatusTimeline({ rec }: { rec: EmailRecord }) {
-  // Collapsed by default: a one-line summary of the furthest stage reached + an expand caret.
-  // Clicking reveals the full Sent → Delivered → Opened → Clicked (or Sent → Bounced) timeline.
   const [open, setOpen] = useState(false);
   const clickedUrl = rec.events?.find((e) => e.type === "clicked" && e.clickedUrl)?.clickedUrl;
   type Stage = { key: string; label: string; at?: string | null; sub?: string | null; done: boolean };
@@ -36,7 +37,6 @@ export function EmailStatusTimeline({ rec }: { rec: EmailRecord }) {
         { key: "opened", label: rec.openCount > 1 ? `Opened ×${rec.openCount}` : "Opened", at: rec.lastOpenedAt, done: rec.openCount > 0 },
         { key: "clicked", label: rec.clickCount > 1 ? `Clicked ×${rec.clickCount}` : "Clicked", at: rec.lastClickedAt, sub: clickedUrl, done: rec.clickCount > 0 },
       ];
-  // The summary shows the furthest stage that has happened.
   const furthest = [...stages].reverse().find((s) => s.done) ?? stages[0];
   const fStyle = TL_COLORS[furthest.key] ?? TL_COLORS.sent;
 
@@ -46,18 +46,18 @@ export function EmailStatusTimeline({ rec }: { rec: EmailRecord }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="-mx-1 flex w-full items-center gap-1.5 rounded-sm px-1 py-0.5 text-left hover:bg-slate-100"
+        className="-mx-1 flex min-h-11 w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-7 sm:py-0.5 motion-reduce:transition-none"
       >
         <svg
           viewBox="0 0 16 16"
-          className={`h-3 w-3 shrink-0 text-slate-400 transition-transform ${open ? "rotate-90" : ""}`}
+          className={`h-3 w-3 shrink-0 text-tideline-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
           fill="currentColor"
-          aria-hidden
+          aria-hidden="true"
         >
           <path d="M6 4l4 4-4 4V4z" />
         </svg>
         <span className={`font-medium ${fStyle.text}`}>{furthest.label}</span>
-        {furthest.at && <span className="text-slate-400">{fmtDateTime(furthest.at)}</span>}
+        {furthest.at && <span className="tideline-tabular text-tideline-muted">{fmtDateTime(furthest.at)}</span>}
       </button>
       {open && (
         <ol className="mt-2">
@@ -74,8 +74,8 @@ export function EmailStatusTimeline({ rec }: { rec: EmailRecord }) {
                 </div>
                 <div className={last ? "" : "pb-2"}>
                   <div className={`font-medium leading-tight ${style.text}`}>{s.label}</div>
-                  {s.done && s.at && <div className="text-[11px] text-slate-400">{fmtDateTime(s.at)}</div>}
-                  {s.done && s.sub && <div className="text-[11px] text-slate-400 break-all">{s.sub}</div>}
+                  {s.done && s.at && <div className="tideline-tabular text-[11px] text-tideline-muted">{fmtDateTime(s.at)}</div>}
+                  {s.done && s.sub && <div className="text-[11px] text-tideline-muted break-all">{s.sub}</div>}
                 </div>
               </li>
             );

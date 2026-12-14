@@ -63,16 +63,23 @@ export function ThreadComposer({
 
   return (
     <MessageComposer
-        recipient={admin ? "the applicant" : "the harbormaster"}
-        body={draft}
-        onBodyChange={setDraft}
-        emphasize={emphasize}
-        sending={busy}
-        placeholder={admin ? "Write a message to the applicant…" : "Reply to the harbormaster…"}
-        bodyLabel={admin ? "Message to the applicant" : "Message to the harbormaster"}
-        askReply={admin ? { checked: asksReply, onChange: setAsksReply } : undefined}
-        note={admin ? asksReply ? "The applicant receives a request for information through the existing permit workflow." : "The applicant receives the existing permit notification." : "Your reply goes to the harbormaster in the app."}
-        onSend={() => void post(admin && asksReply ? "request-info" : "message")}
+      tideline
+      recipient={admin ? "the applicant" : "the harbormaster"}
+      body={draft}
+      onBodyChange={setDraft}
+      emphasize={emphasize}
+      sending={busy}
+      placeholder={admin ? "Write a message to the applicant…" : "Reply to the harbormaster…"}
+      bodyLabel={admin ? "Message to the applicant" : "Message to the harbormaster"}
+      askReply={admin ? { checked: asksReply, onChange: setAsksReply } : undefined}
+      note={
+        admin
+          ? asksReply
+            ? "Sets status to Awaiting applicant and notifies the applicant through the permit workflow."
+            : "The applicant receives the existing permit notification."
+          : "Your reply goes to the harbormaster in the app."
+      }
+      onSend={() => void post(admin && asksReply ? "request-info" : "message")}
     />
   );
 }
