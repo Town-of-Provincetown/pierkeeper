@@ -238,8 +238,9 @@ type MooringDepthSummary struct {
 	DepthM         *float64  `json:"depthM"`
 	Source         string    `json:"source"`
 	VerticalDatum  string    `json:"verticalDatum"`
-	SurveyDepthM   *float64  `json:"surveyDepthM"`
-	MeasuredDepthM *float64  `json:"measuredDepthM"`
+	SurveyDepthM          *float64  `json:"surveyDepthM"`
+	MeasuredDepthM        *float64  `json:"measuredDepthM"`
+	ShallowestSwingDepthM *float64  `json:"shallowestSwingDepthM"`
 }
 
 // MooringPhoto represents a physical evidence photo on a mooring.
@@ -1371,9 +1372,10 @@ func (s *Service) GetMooringDepthSummary(ctx context.Context, tid, mooringID uui
 	out := MooringDepthSummary{
 		MooringID:      mooringID,
 		VerticalDatum:  DepthDatumMLLW,
-		SurveyDepthM:   surveyDepth,
-		MeasuredDepthM: m.MeasuredDepthM,
-		Source:         DepthSourceUnknown,
+		SurveyDepthM:          surveyDepth,
+		MeasuredDepthM:        m.MeasuredDepthM,
+		ShallowestSwingDepthM: m.ShallowestSwingDepthM,
+		Source:                DepthSourceUnknown,
 	}
 	if surveyDepth != nil {
 		out.DepthM = surveyDepth

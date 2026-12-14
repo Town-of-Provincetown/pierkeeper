@@ -118,7 +118,7 @@ export default function AdminHarbor() {
   // The map, handed over by HarborMap once it has loaded (for the drawing controller and for
   // "save the current view as the start view").
   const { mapRef, ready: mapReady, onReady } = useEditorMap();
-  const mooringOptsRef = useRef({ status: "available", physicalState: "unknown" as MooringPhysicalState, ownerUserId: "", reservedRadiusM: "", ratedCapacityFt: "", draftFt: "" });
+  const mooringOptsRef = useRef({ status: "available", physicalState: "unknown" as MooringPhysicalState, ownerUserId: "", reservedRadiusM: "", ratedCapacityFt: "", draftFt: "", measuredDepthM: "", shallowestSwingDepthM: "" });
   const newHarborNameRef = useRef("");
 
   // The admin read of /map (every mooring status): the server decides by the session.
@@ -144,7 +144,7 @@ export default function AdminHarbor() {
   // Persistent step-by-step mapping guidance shown while drawing/editing a boundary.
   // Stays inline (NOT flashed) so it remains visible while the HM maps.
   const [hint, setHint] = useState("");
-  const [mooringOpts, setMooringOpts] = useState({ status: "available", physicalState: "unknown" as MooringPhysicalState, ownerUserId: "", reservedRadiusM: "", ratedCapacityFt: "", draftFt: "" });
+  const [mooringOpts, setMooringOpts] = useState({ status: "available", physicalState: "unknown" as MooringPhysicalState, ownerUserId: "", reservedRadiusM: "", ratedCapacityFt: "", draftFt: "", measuredDepthM: "", shallowestSwingDepthM: "" });
   const newRadiusManualRef = useRef(false);
   const newMooringErrors = useFormErrors();
   const [latlng, setLatLng] = useState({ lat: "", lng: "" });
@@ -358,11 +358,13 @@ export default function AdminHarbor() {
     reservedRadiusM: "",
     ratedCapacityFt: "",
     draftFt: "",
+    measuredDepthM: "",
+    shallowestSwingDepthM: "",
     label: "",
   });
   const mooringEditRef = useRef(mooringEdit);
   mooringEditRef.current = mooringEdit;
-  const editOriginalFlagsRef = useRef({ hadRatedCapacity: false, hadReservedRadius: false });
+  const editOriginalFlagsRef = useRef({ hadRatedCapacity: false, hadReservedRadius: false, hadMeasuredDepth: false, hadShallowestSwingDepth: false });
   const editRadiusManualRef = useRef(false);
   const [liveEditPoint, setLiveEditPoint] = useState<[number, number] | null>(null);
   const [liveValidation, setLiveValidation] = useState<MooringValidationPreview | null>(null);
@@ -520,6 +522,9 @@ export default function AdminHarbor() {
       const unclaimed = isUnclaimedMooring(m.status, m.ownerUserId);
       const trimmedRadius = m.reservedRadiusM.trim();
       const trimmedCap = m.ratedCapacityFt.trim();
+      const trimmedMeasured = m.measuredDepthM.trim();
+      const trimmedSwing = m.shallowestSwingDepthM.trim();
+      const manualDepthAllowed = !dataRef.current?.settings.hasDepthSurvey || liveValidation?.minDepthM == null;
       const body: Record<string, unknown> = {
         geom: geo(geom),
         status: m.status,
@@ -539,6 +544,18 @@ export default function AdminHarbor() {
           body.clearRatedCapacityFt = true;
         }
       }
+      if (manualDepthAllowed) {
+        if (trimmedMeasured) {
+          body.measuredDepthM = unitToMeters(Number(trimmedMeasured), unitRef.current);
+        } else if (editOriginalFlagsRef.current.hadMeasuredDepth) {
+          body.clearMeasuredDepthM = true;
+        }
+        if (trimmedSwing) {
+          body.shallowestSwingDepthM = unitToMeters(Number(trimmedSwing), unitRef.current);
+        } else if (editOriginalFlagsRef.current.hadShallowestSwingDepth) {
+          body.clearShallowestSwingDepthM = true;
+        }
+      }
       res = await api.PUT("/admin/moorings/{id}", {
         params: { path: { id } },
         body: body as never,
@@ -547,6 +564,8 @@ export default function AdminHarbor() {
         editOriginalFlagsRef.current = {
           hadRatedCapacity: unclaimed ? Boolean(trimmedCap) : editOriginalFlagsRef.current.hadRatedCapacity,
           hadReservedRadius: Boolean(trimmedRadius),
+          hadMeasuredDepth: manualDepthAllowed ? Boolean(trimmedMeasured) : editOriginalFlagsRef.current.hadMeasuredDepth,
+          hadShallowestSwingDepth: manualDepthAllowed ? Boolean(trimmedSwing) : editOriginalFlagsRef.current.hadShallowestSwingDepth,
         };
       }
     }
@@ -641,12 +660,22 @@ export default function AdminHarbor() {
     const unclaimed = isUnclaimedMooring(o.status, o.ownerUserId);
     const capTrim = o.ratedCapacityFt.trim();
     const radTrim = o.reservedRadiusM.trim();
+    const measuredTrim = o.measuredDepthM.trim();
+    const swingTrim = o.shallowestSwingDepthM.trim();
     if (unclaimed && capTrim !== "" && parsePositiveLoa(capTrim) === null) {
       newMooringErrors.setFieldError("ratedCapacityFt", "Enter a boat length greater than 0 and at most 1000 ft.");
       return false;
     }
     if (!validateNonNegNumber(radTrim, true)) {
       newMooringErrors.setFieldError("reservedRadius", "Enter a number that is 0 or more.");
+      return false;
+    }
+    if (!validateNonNegNumber(measuredTrim, true)) {
+      newMooringErrors.setFieldError("measuredDepthM", "Enter a number that is 0 or more.");
+      return false;
+    }
+    if (!validateNonNegNumber(swingTrim, true)) {
+      newMooringErrors.setFieldError("shallowestSwingDepthM", "Enter a number that is 0 or more.");
       return false;
     }
     const allowanceM = dataRef.current?.settings.mooringSwingAllowanceM ?? 5;
@@ -656,6 +685,7 @@ export default function AdminHarbor() {
       : loa != null
         ? swingRadiusFromLoaM(loa, allowanceM)
         : undefined;
+    const manualDepthAllowed = !dataRef.current?.settings.hasDepthSurvey || newValidation?.minDepthM == null;
     const res = await api.POST("/admin/moorings", {
       body: {
         geom: geo(geom),
@@ -664,6 +694,8 @@ export default function AdminHarbor() {
         ownerUserId: o.ownerUserId || undefined,
         reservedRadiusM: radiusMeters,
         ratedCapacityFt: loa ?? undefined,
+        measuredDepthM: manualDepthAllowed && measuredTrim !== "" ? unitToMeters(Number(measuredTrim), unitRef.current) : undefined,
+        shallowestSwingDepthM: manualDepthAllowed && swingTrim !== "" ? unitToMeters(Number(swingTrim), unitRef.current) : undefined,
         label: effectiveDrawNameRef.current,
       } as never,
     });
@@ -980,9 +1012,13 @@ export default function AdminHarbor() {
     const allowanceM = dataRef.current?.settings.mooringSwingAllowanceM ?? 5;
     const capNum = p.ratedCapacityFt != null ? Number(p.ratedCapacityFt) : null;
     const radNum = p.reservedRadiusM != null ? Number(p.reservedRadiusM) : null;
+    const measuredNum = p.measuredDepthM != null ? Number(p.measuredDepthM) : null;
+    const swingNum = p.shallowestSwingDepthM != null ? Number(p.shallowestSwingDepthM) : null;
     editOriginalFlagsRef.current = {
       hadRatedCapacity: capNum !== null,
       hadReservedRadius: radNum !== null,
+      hadMeasuredDepth: measuredNum !== null,
+      hadShallowestSwingDepth: swingNum !== null,
     };
     editRadiusManualRef.current =
       radNum !== null &&
@@ -997,6 +1033,8 @@ export default function AdminHarbor() {
       reservedRadiusM: radNum != null ? formatRadiusDisplay(radNum, unitRef.current) : "",
       ratedCapacityFt: capNum != null ? String(Number(capNum)) : "",
       draftFt: "",
+      measuredDepthM: measuredNum != null ? formatRadiusDisplay(measuredNum, unitRef.current) : "",
+      shallowestSwingDepthM: swingNum != null ? formatRadiusDisplay(swingNum, unitRef.current) : "",
       label: String(p.label ?? ""),
     };
     const geom = f.geometry as Geometry;
@@ -1331,21 +1369,28 @@ export default function AdminHarbor() {
       keelRef.current = converted;
     }
 
-    if (mooringOptsRef.current.reservedRadiusM.trim() !== "" && validateNonNegNumber(mooringOptsRef.current.reservedRadiusM, false)) {
-      const meters = unitToMeters(Number(mooringOptsRef.current.reservedRadiusM), prevUnit);
-      const converted = formatRadiusDisplay(meters, nextUnit);
-      const nextOpts = { ...mooringOptsRef.current, reservedRadiusM: converted };
-      setMooringOpts(nextOpts);
-      mooringOptsRef.current = nextOpts;
-    }
+    const convertField = (raw: string): string => {
+      if (raw.trim() === "" || !validateNonNegNumber(raw, false)) return raw;
+      return formatRadiusDisplay(unitToMeters(Number(raw), prevUnit), nextUnit);
+    };
 
-    if (mooringEditRef.current.reservedRadiusM.trim() !== "" && validateNonNegNumber(mooringEditRef.current.reservedRadiusM, false)) {
-      const meters = unitToMeters(Number(mooringEditRef.current.reservedRadiusM), prevUnit);
-      const converted = formatRadiusDisplay(meters, nextUnit);
-      const nextEdit = { ...mooringEditRef.current, reservedRadiusM: converted };
-      setMooringEdit(nextEdit);
-      mooringEditRef.current = nextEdit;
-    }
+    const nextOpts = {
+      ...mooringOptsRef.current,
+      reservedRadiusM: convertField(mooringOptsRef.current.reservedRadiusM),
+      measuredDepthM: convertField(mooringOptsRef.current.measuredDepthM),
+      shallowestSwingDepthM: convertField(mooringOptsRef.current.shallowestSwingDepthM),
+    };
+    setMooringOpts(nextOpts);
+    mooringOptsRef.current = nextOpts;
+
+    const nextEdit = {
+      ...mooringEditRef.current,
+      reservedRadiusM: convertField(mooringEditRef.current.reservedRadiusM),
+      measuredDepthM: convertField(mooringEditRef.current.measuredDepthM),
+      shallowestSwingDepthM: convertField(mooringEditRef.current.shallowestSwingDepthM),
+    };
+    setMooringEdit(nextEdit);
+    mooringEditRef.current = nextEdit;
 
     setDepthUnit(nextUnit);
     unitRef.current = nextUnit;
@@ -1745,6 +1790,52 @@ export default function AdminHarbor() {
                     depthUnit={depthUnit}
                   />
                 )}
+                {(!data?.settings.hasDepthSurvey || liveValidation?.minDepthM == null) && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Pin depth (MLLW, {depthUnit}, optional)
+                      <input
+                        className={`w-full min-w-0 border ${fieldBorder(editErrors.errors.measuredDepthM)} rounded-sm px-2 py-1 mt-0.5 font-normal`}
+                        value={mooringEdit.measuredDepthM}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const next = { ...mooringEdit, measuredDepthM: val };
+                          setMooringEdit(next);
+                          mooringEditRef.current = next;
+                          if (!validateNonNegNumber(val, true)) {
+                            editErrors.setFieldError("measuredDepthM", "Enter a number that is 0 or more.");
+                            return;
+                          }
+                          editErrors.clearField("measuredDepthM");
+                          editAutosave.schedule();
+                        }}
+                        onBlur={() => void editAutosave.flush()}
+                      />
+                      <FieldError msg={editErrors.errors.measuredDepthM} />
+                    </label>
+                    <label className="block text-xs font-medium text-slate-600">
+                      Shallowest swing depth (MLLW, {depthUnit}, optional)
+                      <input
+                        className={`w-full min-w-0 border ${fieldBorder(editErrors.errors.shallowestSwingDepthM)} rounded-sm px-2 py-1 mt-0.5 font-normal`}
+                        value={mooringEdit.shallowestSwingDepthM}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const next = { ...mooringEdit, shallowestSwingDepthM: val };
+                          setMooringEdit(next);
+                          mooringEditRef.current = next;
+                          if (!validateNonNegNumber(val, true)) {
+                            editErrors.setFieldError("shallowestSwingDepthM", "Enter a number that is 0 or more.");
+                            return;
+                          }
+                          editErrors.clearField("shallowestSwingDepthM");
+                          editAutosave.schedule();
+                        }}
+                        onBlur={() => void editAutosave.flush()}
+                      />
+                      <FieldError msg={editErrors.errors.shallowestSwingDepthM} />
+                    </label>
+                  </div>
+                )}
               </>
             )}
 
@@ -2033,6 +2124,44 @@ export default function AdminHarbor() {
                     validation={newLatLngValid ? newValidation : null}
                     depthUnit={depthUnit}
                   />
+                )}
+                {(!data?.settings.hasDepthSurvey || newValidation?.minDepthM == null) && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-xs text-slate-600">
+                      Pin depth (MLLW, {depthUnit}, optional)
+                      <input
+                        className={`w-full min-w-0 border ${fieldBorder(newMooringErrors.errors.measuredDepthM)} rounded-sm px-2 py-1 mt-0.5`}
+                        value={mooringOpts.measuredDepthM}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setMooringOpts({ ...mooringOpts, measuredDepthM: val });
+                          if (!validateNonNegNumber(val, true)) {
+                            newMooringErrors.setFieldError("measuredDepthM", "Enter a number that is 0 or more.");
+                          } else {
+                            newMooringErrors.clearField("measuredDepthM");
+                          }
+                        }}
+                      />
+                      <FieldError msg={newMooringErrors.errors.measuredDepthM} />
+                    </label>
+                    <label className="block text-xs text-slate-600">
+                      Shallowest swing depth (MLLW, {depthUnit}, optional)
+                      <input
+                        className={`w-full min-w-0 border ${fieldBorder(newMooringErrors.errors.shallowestSwingDepthM)} rounded-sm px-2 py-1 mt-0.5`}
+                        value={mooringOpts.shallowestSwingDepthM}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setMooringOpts({ ...mooringOpts, shallowestSwingDepthM: val });
+                          if (!validateNonNegNumber(val, true)) {
+                            newMooringErrors.setFieldError("shallowestSwingDepthM", "Enter a number that is 0 or more.");
+                          } else {
+                            newMooringErrors.clearField("shallowestSwingDepthM");
+                          }
+                        }}
+                      />
+                      <FieldError msg={newMooringErrors.errors.shallowestSwingDepthM} />
+                    </label>
+                  </div>
                 )}
                 <div className="mt-2 flex flex-wrap gap-1.5 items-end">
                   <label className="flex-1 min-w-0">Lat<input className="w-full min-w-0 border rounded-sm px-1 py-1" value={latlng.lat} onChange={(e) => setLatLng({ ...latlng, lat: e.target.value })} /></label>

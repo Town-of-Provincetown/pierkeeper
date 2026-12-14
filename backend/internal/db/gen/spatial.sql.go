@@ -170,7 +170,7 @@ func (q *Queries) CreateHarbor(ctx context.Context, arg CreateHarborParams) (Cre
 const createMooring = `-- name: CreateMooring :one
 INSERT INTO moorings (
   tenant_id, geom, reserved_radius_m, status, physical_state, owner_user_id, label,
-  use_class, season, rated_capacity_ft, transient_use, measured_depth_m, field_values
+  use_class, season, rated_capacity_ft, transient_use, measured_depth_m, shallowest_swing_depth_m, field_values
 )
 VALUES (
   $1, ST_SetSRID(ST_GeomFromGeoJSON($6), 4326), $2, $3,
@@ -181,43 +181,46 @@ VALUES (
   $10,
   $11,
   $12,
-  COALESCE($13::jsonb, '{}'::jsonb)
+  $13,
+  COALESCE($14::jsonb, '{}'::jsonb)
 )
 RETURNING id, ST_AsGeoJSON(geom)::text AS geom_json, reserved_radius_m, status, physical_state,
           owner_user_id, label, use_class, season, rated_capacity_ft,
-          transient_use, measured_depth_m, field_values
+          transient_use, measured_depth_m, shallowest_swing_depth_m, field_values
 `
 
 type CreateMooringParams struct {
-	TenantID        uuid.UUID   `json:"tenant_id"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	Geom            interface{} `json:"geom"`
-	PhysicalState   string      `json:"physical_state"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
+	TenantID              uuid.UUID   `json:"tenant_id"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	Geom                  interface{} `json:"geom"`
+	PhysicalState         string      `json:"physical_state"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
 }
 
 type CreateMooringRow struct {
-	ID              uuid.UUID   `json:"id"`
-	GeomJson        string      `json:"geom_json"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	PhysicalState   string      `json:"physical_state"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
+	ID                    uuid.UUID   `json:"id"`
+	GeomJson              string      `json:"geom_json"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	PhysicalState         string      `json:"physical_state"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
 }
 
 func (q *Queries) CreateMooring(ctx context.Context, arg CreateMooringParams) (CreateMooringRow, error) {
@@ -234,6 +237,7 @@ func (q *Queries) CreateMooring(ctx context.Context, arg CreateMooringParams) (C
 		arg.RatedCapacityFt,
 		arg.TransientUse,
 		arg.MeasuredDepthM,
+		arg.ShallowestSwingDepthM,
 		arg.FieldValues,
 	)
 	var i CreateMooringRow
@@ -250,6 +254,7 @@ func (q *Queries) CreateMooring(ctx context.Context, arg CreateMooringParams) (C
 		&i.RatedCapacityFt,
 		&i.TransientUse,
 		&i.MeasuredDepthM,
+		&i.ShallowestSwingDepthM,
 		&i.FieldValues,
 	)
 	return i, err
@@ -728,7 +733,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -738,26 +743,27 @@ WHERE m.id = $1 AND m.removed_at IS NULL
 `
 
 type GetMooringRow struct {
-	ID              uuid.UUID   `json:"id"`
-	GeomJson        string      `json:"geom_json"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	PhysicalState   string      `json:"physical_state"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	PermitNumber    string      `json:"permit_number"`
-	HolderName      string      `json:"holder_name"`
-	VesselName      string      `json:"vessel_name"`
-	VesselType      string      `json:"vessel_type"`
-	VesselLoaFt     *float64    `json:"vessel_loa_ft"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
-	OwnerName       *string     `json:"owner_name"`
-	OwnerEmail      *string     `json:"owner_email"`
+	ID                    uuid.UUID   `json:"id"`
+	GeomJson              string      `json:"geom_json"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	PhysicalState         string      `json:"physical_state"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	PermitNumber          string      `json:"permit_number"`
+	HolderName            string      `json:"holder_name"`
+	VesselName            string      `json:"vessel_name"`
+	VesselType            string      `json:"vessel_type"`
+	VesselLoaFt           *float64    `json:"vessel_loa_ft"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
+	OwnerName             *string     `json:"owner_name"`
+	OwnerEmail            *string     `json:"owner_email"`
 }
 
 func (q *Queries) GetMooring(ctx context.Context, id uuid.UUID) (GetMooringRow, error) {
@@ -781,6 +787,7 @@ func (q *Queries) GetMooring(ctx context.Context, id uuid.UUID) (GetMooringRow, 
 		&i.RatedCapacityFt,
 		&i.TransientUse,
 		&i.MeasuredDepthM,
+		&i.ShallowestSwingDepthM,
 		&i.FieldValues,
 		&i.OwnerName,
 		&i.OwnerEmail,
@@ -1258,7 +1265,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        m.removed_at
 FROM moorings m
 WHERE m.removed_at IS NOT NULL
@@ -1266,25 +1273,26 @@ ORDER BY m.removed_at DESC, m.created_at
 `
 
 type ListArchivedMooringsRow struct {
-	ID              uuid.UUID          `json:"id"`
-	GeomJson        string             `json:"geom_json"`
-	ReservedRadiusM *float64           `json:"reserved_radius_m"`
-	Status          string             `json:"status"`
-	PhysicalState   string             `json:"physical_state"`
-	OwnerUserID     pgtype.UUID        `json:"owner_user_id"`
-	Label           string             `json:"label"`
-	PermitNumber    string             `json:"permit_number"`
-	HolderName      string             `json:"holder_name"`
-	VesselName      string             `json:"vessel_name"`
-	VesselType      string             `json:"vessel_type"`
-	VesselLoaFt     *float64           `json:"vessel_loa_ft"`
-	UseClass        *string            `json:"use_class"`
-	Season          *string            `json:"season"`
-	RatedCapacityFt *float64           `json:"rated_capacity_ft"`
-	TransientUse    *bool              `json:"transient_use"`
-	MeasuredDepthM  *float64           `json:"measured_depth_m"`
-	FieldValues     []byte             `json:"field_values"`
-	RemovedAt       pgtype.Timestamptz `json:"removed_at"`
+	ID                    uuid.UUID          `json:"id"`
+	GeomJson              string             `json:"geom_json"`
+	ReservedRadiusM       *float64           `json:"reserved_radius_m"`
+	Status                string             `json:"status"`
+	PhysicalState         string             `json:"physical_state"`
+	OwnerUserID           pgtype.UUID        `json:"owner_user_id"`
+	Label                 string             `json:"label"`
+	PermitNumber          string             `json:"permit_number"`
+	HolderName            string             `json:"holder_name"`
+	VesselName            string             `json:"vessel_name"`
+	VesselType            string             `json:"vessel_type"`
+	VesselLoaFt           *float64           `json:"vessel_loa_ft"`
+	UseClass              *string            `json:"use_class"`
+	Season                *string            `json:"season"`
+	RatedCapacityFt       *float64           `json:"rated_capacity_ft"`
+	TransientUse          *bool              `json:"transient_use"`
+	MeasuredDepthM        *float64           `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64           `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte             `json:"field_values"`
+	RemovedAt             pgtype.Timestamptz `json:"removed_at"`
 }
 
 func (q *Queries) ListArchivedMoorings(ctx context.Context) ([]ListArchivedMooringsRow, error) {
@@ -1314,6 +1322,7 @@ func (q *Queries) ListArchivedMoorings(ctx context.Context) ([]ListArchivedMoori
 			&i.RatedCapacityFt,
 			&i.TransientUse,
 			&i.MeasuredDepthM,
+			&i.ShallowestSwingDepthM,
 			&i.FieldValues,
 			&i.RemovedAt,
 		); err != nil {
@@ -1559,7 +1568,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -1570,26 +1579,27 @@ ORDER BY m.created_at
 `
 
 type ListMooringsRow struct {
-	ID              uuid.UUID   `json:"id"`
-	GeomJson        string      `json:"geom_json"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	PhysicalState   string      `json:"physical_state"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	PermitNumber    string      `json:"permit_number"`
-	HolderName      string      `json:"holder_name"`
-	VesselName      string      `json:"vessel_name"`
-	VesselType      string      `json:"vessel_type"`
-	VesselLoaFt     *float64    `json:"vessel_loa_ft"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
-	OwnerName       *string     `json:"owner_name"`
-	OwnerEmail      *string     `json:"owner_email"`
+	ID                    uuid.UUID   `json:"id"`
+	GeomJson              string      `json:"geom_json"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	PhysicalState         string      `json:"physical_state"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	PermitNumber          string      `json:"permit_number"`
+	HolderName            string      `json:"holder_name"`
+	VesselName            string      `json:"vessel_name"`
+	VesselType            string      `json:"vessel_type"`
+	VesselLoaFt           *float64    `json:"vessel_loa_ft"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
+	OwnerName             *string     `json:"owner_name"`
+	OwnerEmail            *string     `json:"owner_email"`
 }
 
 // Active moorings across all tenure statuses and physical states. Used by the admin harbor
@@ -1621,6 +1631,7 @@ func (q *Queries) ListMoorings(ctx context.Context) ([]ListMooringsRow, error) {
 			&i.RatedCapacityFt,
 			&i.TransientUse,
 			&i.MeasuredDepthM,
+			&i.ShallowestSwingDepthM,
 			&i.FieldValues,
 			&i.OwnerName,
 			&i.OwnerEmail,
@@ -1640,7 +1651,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -1651,26 +1662,27 @@ ORDER BY m.created_at
 `
 
 type ListPublicMooringsRow struct {
-	ID              uuid.UUID   `json:"id"`
-	GeomJson        string      `json:"geom_json"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	PhysicalState   string      `json:"physical_state"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	PermitNumber    string      `json:"permit_number"`
-	HolderName      string      `json:"holder_name"`
-	VesselName      string      `json:"vessel_name"`
-	VesselType      string      `json:"vessel_type"`
-	VesselLoaFt     *float64    `json:"vessel_loa_ft"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
-	OwnerName       *string     `json:"owner_name"`
-	OwnerEmail      *string     `json:"owner_email"`
+	ID                    uuid.UUID   `json:"id"`
+	GeomJson              string      `json:"geom_json"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	PhysicalState         string      `json:"physical_state"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	PermitNumber          string      `json:"permit_number"`
+	HolderName            string      `json:"holder_name"`
+	VesselName            string      `json:"vessel_name"`
+	VesselType            string      `json:"vessel_type"`
+	VesselLoaFt           *float64    `json:"vessel_loa_ft"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
+	OwnerName             *string     `json:"owner_name"`
+	OwnerEmail            *string     `json:"owner_email"`
 }
 
 // The public-map mooring read: keeps expired, removed, and derelict moorings visible on the
@@ -1702,6 +1714,7 @@ func (q *Queries) ListPublicMoorings(ctx context.Context) ([]ListPublicMooringsR
 			&i.RatedCapacityFt,
 			&i.TransientUse,
 			&i.MeasuredDepthM,
+			&i.ShallowestSwingDepthM,
 			&i.FieldValues,
 			&i.OwnerName,
 			&i.OwnerEmail,
@@ -2042,7 +2055,7 @@ UPDATE moorings SET
 WHERE id = $2 AND removed_at IS NOT NULL
 RETURNING id, ST_AsGeoJSON(geom)::text AS geom_json, reserved_radius_m, status, physical_state,
           owner_user_id, label, use_class, season, rated_capacity_ft,
-          transient_use, measured_depth_m, field_values
+          transient_use, measured_depth_m, shallowest_swing_depth_m, field_values
 `
 
 type RestoreMooringParams struct {
@@ -2051,19 +2064,20 @@ type RestoreMooringParams struct {
 }
 
 type RestoreMooringRow struct {
-	ID              uuid.UUID   `json:"id"`
-	GeomJson        string      `json:"geom_json"`
-	ReservedRadiusM *float64    `json:"reserved_radius_m"`
-	Status          string      `json:"status"`
-	PhysicalState   string      `json:"physical_state"`
-	OwnerUserID     pgtype.UUID `json:"owner_user_id"`
-	Label           string      `json:"label"`
-	UseClass        *string     `json:"use_class"`
-	Season          *string     `json:"season"`
-	RatedCapacityFt *float64    `json:"rated_capacity_ft"`
-	TransientUse    *bool       `json:"transient_use"`
-	MeasuredDepthM  *float64    `json:"measured_depth_m"`
-	FieldValues     []byte      `json:"field_values"`
+	ID                    uuid.UUID   `json:"id"`
+	GeomJson              string      `json:"geom_json"`
+	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
+	Status                string      `json:"status"`
+	PhysicalState         string      `json:"physical_state"`
+	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
+	Label                 string      `json:"label"`
+	UseClass              *string     `json:"use_class"`
+	Season                *string     `json:"season"`
+	RatedCapacityFt       *float64    `json:"rated_capacity_ft"`
+	TransientUse          *bool       `json:"transient_use"`
+	MeasuredDepthM        *float64    `json:"measured_depth_m"`
+	ShallowestSwingDepthM *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues           []byte      `json:"field_values"`
 }
 
 func (q *Queries) RestoreMooring(ctx context.Context, arg RestoreMooringParams) (RestoreMooringRow, error) {
@@ -2082,6 +2096,7 @@ func (q *Queries) RestoreMooring(ctx context.Context, arg RestoreMooringParams) 
 		&i.RatedCapacityFt,
 		&i.TransientUse,
 		&i.MeasuredDepthM,
+		&i.ShallowestSwingDepthM,
 		&i.FieldValues,
 	)
 	return i, err
@@ -2540,40 +2555,44 @@ func (q *Queries) UpdateHarborInspectionSettings(ctx context.Context, arg Update
 
 const updateMooring = `-- name: UpdateMooring :execrows
 UPDATE moorings SET
-  geom              = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON($2::text), 4326), geom),
-  reserved_radius_m = CASE WHEN $3::boolean THEN NULL ELSE COALESCE($4, reserved_radius_m) END,
-  status            = COALESCE($5, status),
-  physical_state    = COALESCE($6, physical_state),
-  owner_user_id     = COALESCE($7, owner_user_id),
-  label             = COALESCE($8, label),
-  use_class         = CASE WHEN $9::boolean THEN NULL ELSE COALESCE($10, use_class) END,
-  season            = CASE WHEN $11::boolean THEN NULL ELSE COALESCE($12, season) END,
-  rated_capacity_ft = CASE WHEN $13::boolean THEN NULL ELSE COALESCE($14, rated_capacity_ft) END,
-  transient_use     = CASE WHEN $15::boolean THEN NULL ELSE COALESCE($16, transient_use) END,
-  measured_depth_m  = COALESCE($17, measured_depth_m),
-  field_values      = COALESCE($18::jsonb, field_values)
+  geom                     = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON($2::text), 4326), geom),
+  reserved_radius_m        = CASE WHEN $3::boolean THEN NULL ELSE COALESCE($4, reserved_radius_m) END,
+  status                   = COALESCE($5, status),
+  physical_state           = COALESCE($6, physical_state),
+  owner_user_id            = COALESCE($7, owner_user_id),
+  label                    = COALESCE($8, label),
+  use_class                = CASE WHEN $9::boolean THEN NULL ELSE COALESCE($10, use_class) END,
+  season                   = CASE WHEN $11::boolean THEN NULL ELSE COALESCE($12, season) END,
+  rated_capacity_ft        = CASE WHEN $13::boolean THEN NULL ELSE COALESCE($14, rated_capacity_ft) END,
+  transient_use            = CASE WHEN $15::boolean THEN NULL ELSE COALESCE($16, transient_use) END,
+  measured_depth_m         = CASE WHEN $17::boolean THEN NULL ELSE COALESCE($18, measured_depth_m) END,
+  shallowest_swing_depth_m = CASE WHEN $19::boolean THEN NULL ELSE COALESCE($20, shallowest_swing_depth_m) END,
+  field_values             = COALESCE($21::jsonb, field_values)
 WHERE id = $1 AND removed_at IS NULL
 `
 
 type UpdateMooringParams struct {
-	ID                   uuid.UUID   `json:"id"`
-	Geom                 *string     `json:"geom"`
-	ClearReservedRadiusM bool        `json:"clear_reserved_radius_m"`
-	ReservedRadiusM      *float64    `json:"reserved_radius_m"`
-	Status               *string     `json:"status"`
-	PhysicalState        *string     `json:"physical_state"`
-	OwnerUserID          pgtype.UUID `json:"owner_user_id"`
-	Label                *string     `json:"label"`
-	ClearUseClass        bool        `json:"clear_use_class"`
-	UseClass             *string     `json:"use_class"`
-	ClearSeason          bool        `json:"clear_season"`
-	Season               *string     `json:"season"`
-	ClearRatedCapacityFt bool        `json:"clear_rated_capacity_ft"`
-	RatedCapacityFt      *float64    `json:"rated_capacity_ft"`
-	ClearTransientUse    bool        `json:"clear_transient_use"`
-	TransientUse         *bool       `json:"transient_use"`
-	MeasuredDepthM       *float64    `json:"measured_depth_m"`
-	FieldValues          []byte      `json:"field_values"`
+	ID                         uuid.UUID   `json:"id"`
+	Geom                       *string     `json:"geom"`
+	ClearReservedRadiusM       bool        `json:"clear_reserved_radius_m"`
+	ReservedRadiusM            *float64    `json:"reserved_radius_m"`
+	Status                     *string     `json:"status"`
+	PhysicalState              *string     `json:"physical_state"`
+	OwnerUserID                pgtype.UUID `json:"owner_user_id"`
+	Label                      *string     `json:"label"`
+	ClearUseClass              bool        `json:"clear_use_class"`
+	UseClass                   *string     `json:"use_class"`
+	ClearSeason                bool        `json:"clear_season"`
+	Season                     *string     `json:"season"`
+	ClearRatedCapacityFt       bool        `json:"clear_rated_capacity_ft"`
+	RatedCapacityFt            *float64    `json:"rated_capacity_ft"`
+	ClearTransientUse          bool        `json:"clear_transient_use"`
+	TransientUse               *bool       `json:"transient_use"`
+	ClearMeasuredDepthM        bool        `json:"clear_measured_depth_m"`
+	MeasuredDepthM             *float64    `json:"measured_depth_m"`
+	ClearShallowestSwingDepthM bool        `json:"clear_shallowest_swing_depth_m"`
+	ShallowestSwingDepthM      *float64    `json:"shallowest_swing_depth_m"`
+	FieldValues                []byte      `json:"field_values"`
 }
 
 func (q *Queries) UpdateMooring(ctx context.Context, arg UpdateMooringParams) (int64, error) {
@@ -2594,7 +2613,10 @@ func (q *Queries) UpdateMooring(ctx context.Context, arg UpdateMooringParams) (i
 		arg.RatedCapacityFt,
 		arg.ClearTransientUse,
 		arg.TransientUse,
+		arg.ClearMeasuredDepthM,
 		arg.MeasuredDepthM,
+		arg.ClearShallowestSwingDepthM,
+		arg.ShallowestSwingDepthM,
 		arg.FieldValues,
 	)
 	if err != nil {

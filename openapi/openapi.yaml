@@ -6717,6 +6717,8 @@ components:
         season: { type: string, nullable: true }
         ratedCapacityFt: { type: number, nullable: true }
         transientUse: { type: boolean, nullable: true }
+        measuredDepthM: { type: number, nullable: true, minimum: 0, description: "Pin depth below MLLW in meters" }
+        shallowestSwingDepthM: { type: number, nullable: true, minimum: 0, description: "Shallowest depth across the swing circle below MLLW in meters" }
         fieldValues: { type: object, additionalProperties: true }
         removedAt: { type: string, format: date-time, nullable: true }
     RestoreMooringRequest:
@@ -6737,6 +6739,8 @@ components:
         season: { type: string, nullable: true }
         ratedCapacityFt: { type: number, nullable: true }
         transientUse: { type: boolean, nullable: true }
+        measuredDepthM: { type: number, nullable: true, minimum: 0, description: "Optional manual pin depth below MLLW in meters when no depth survey covers the mooring" }
+        shallowestSwingDepthM: { type: number, nullable: true, minimum: 0, description: "Optional manual shallowest swing depth below MLLW in meters when no depth survey covers the mooring" }
         fieldValues: { type: object, additionalProperties: true }
     MooringUpdate:
       type: object
@@ -6757,6 +6761,10 @@ components:
         clearRatedCapacityFt: { type: boolean, description: "true clears ratedCapacityFt to null" }
         transientUse: { type: boolean, nullable: true }
         clearTransientUse: { type: boolean, description: "true clears transientUse to null" }
+        measuredDepthM: { type: number, nullable: true, minimum: 0, description: "Optional manual pin depth below MLLW in meters" }
+        clearMeasuredDepthM: { type: boolean, description: "true clears measuredDepthM to null" }
+        shallowestSwingDepthM: { type: number, nullable: true, minimum: 0, description: "Optional manual shallowest swing depth below MLLW in meters" }
+        clearShallowestSwingDepthM: { type: boolean, description: "true clears shallowestSwingDepthM to null" }
         fieldValues: { type: object, additionalProperties: true }
     MooringInspectionResult:
       type: string

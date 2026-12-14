@@ -933,4 +933,85 @@ describe("AdminHarbor — unclaimed mooring boat size and live drag validation",
       window.dispatchEvent(new Event("resize"));
     }
   });
+
+  it("prompts for manual MLLW pin and shallowest swing depths when unsurveyed, validates, saves, and clears them", async () => {
+    const createdBodies: Array<Record<string, unknown>> = [];
+    const putBodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.get("*/api/v1/map", () =>
+        HttpResponse.json({
+          settings: {
+            defaultReservedRadiusM: 15,
+            mooringSwingAllowanceM: 5,
+            depthSafetyMarginM: 0.5,
+            depthUnit: "m",
+            hasDepthSurvey: false,
+            hasSonarSurvey: false,
+          },
+          moorings: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [-70.18, 42.05] },
+                properties: {
+                  id: "m1",
+                  label: "M-1",
+                  status: "available",
+                  physicalState: "unknown",
+                  measuredDepthM: 4.5,
+                  shallowestSwingDepthM: 3.2,
+                },
+              },
+            ],
+          },
+          harbors: { type: "FeatureCollection", features: [] },
+          restrictedAreas: { type: "FeatureCollection", features: [] },
+          mooringFields: { type: "FeatureCollection", features: [] },
+        }),
+      ),
+      http.post("*/api/v1/admin/moorings", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        createdBodies.push(body);
+        return HttpResponse.json({ id: "m-new", geom: body.geom, status: "available", physicalState: "unknown", fieldValues: {} });
+      }),
+      http.put("*/api/v1/admin/moorings/:id", async ({ request }) => {
+        putBodies.push((await request.json()) as Record<string, unknown>);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const { user } = renderWithProviders(<AdminHarbor />);
+    const pinInput = await screen.findByLabelText(/Pin depth \(MLLW, m, optional\)/i);
+    const swingInput = screen.getByLabelText(/Shallowest swing depth \(MLLW, m, optional\)/i);
+
+    await user.type(pinInput, "-1");
+    expect(screen.getByText("Enter a number that is 0 or more.")).toBeInTheDocument();
+    await user.clear(pinInput);
+    await user.type(pinInput, "5.2");
+    await user.type(swingInput, "4.1");
+    await user.type(screen.getByLabelText(/^Lat$/), "42.06");
+    await user.type(screen.getByLabelText(/^Lng$/), "-70.19");
+    await user.click(screen.getByRole("button", { name: /^Add$/ }));
+
+    await waitFor(() => expect(createdBodies).toHaveLength(1));
+    expect(createdBodies[0]).toMatchObject({
+      measuredDepthM: 5.2,
+      shallowestSwingDepthM: 4.1,
+    });
+
+    const moorings = await screen.findByText(/Moorings \(1\)/);
+    await user.click(within(moorings.parentElement!).getByRole("button", { name: /^edit$/i }));
+
+    const editPin = await screen.findByDisplayValue("4.5");
+    const editSwing = screen.getByDisplayValue("3.2");
+    await user.clear(editPin);
+    await user.clear(editSwing);
+    await user.click(screen.getByRole("button", { name: /^Done$/i }));
+
+    await waitFor(() => {
+      expect(putBodies.some((b) => b.clearMeasuredDepthM === true)).toBe(true);
+      expect(putBodies.some((b) => b.clearShallowestSwingDepthM === true)).toBe(true);
+    });
+  });
 });
