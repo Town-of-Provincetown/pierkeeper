@@ -453,6 +453,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			// multipart batch (1–10 files, one system entry + one owner email): hand-mounted;
 			// see handleAdminVesselPhotoBatch for the contract.
 			r.Post("/admin/vessels/{id}/photos/batch", server.handleAdminVesselPhotoBatch)
+			r.Post("/admin/vessels/{id}/photos/commit", si.CommitAdminVesselPhotoDrafts)
 			r.Patch("/admin/vessels/{id}/photos/{photoId}", si.UpdateAdminVesselPhoto)
 			r.Delete("/admin/vessels/{id}/photos/{photoId}", si.DeleteAdminVesselPhoto)
 			r.Get("/admin/vessels/{id}/photos/{photoId}/image", server.handleAdminVesselPhotoImage) // binary: hand-mounted

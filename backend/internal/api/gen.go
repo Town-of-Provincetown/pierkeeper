@@ -3202,6 +3202,42 @@ func (e ListAdminsParamsRole) Valid() bool {
 	}
 }
 
+// Defines values for DiscardAdminVesselPhotoDraftParamsPurpose.
+const (
+	DiscardAdminVesselPhotoDraftParamsPurposeGallery DiscardAdminVesselPhotoDraftParamsPurpose = "gallery"
+	DiscardAdminVesselPhotoDraftParamsPurposeMessage DiscardAdminVesselPhotoDraftParamsPurpose = "message"
+)
+
+// Valid indicates whether the value is a known member of the DiscardAdminVesselPhotoDraftParamsPurpose enum.
+func (e DiscardAdminVesselPhotoDraftParamsPurpose) Valid() bool {
+	switch e {
+	case DiscardAdminVesselPhotoDraftParamsPurposeGallery:
+		return true
+	case DiscardAdminVesselPhotoDraftParamsPurposeMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminVesselPhotoDraftParamsPurpose.
+const (
+	GetAdminVesselPhotoDraftParamsPurposeGallery GetAdminVesselPhotoDraftParamsPurpose = "gallery"
+	GetAdminVesselPhotoDraftParamsPurposeMessage GetAdminVesselPhotoDraftParamsPurpose = "message"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminVesselPhotoDraftParamsPurpose enum.
+func (e GetAdminVesselPhotoDraftParamsPurpose) Valid() bool {
+	switch e {
+	case GetAdminVesselPhotoDraftParamsPurposeGallery:
+		return true
+	case GetAdminVesselPhotoDraftParamsPurposeMessage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendFeedbackMultipartBodyKind.
 const (
 	SendFeedbackMultipartBodyKindIdea    SendFeedbackMultipartBodyKind = "idea"
@@ -3612,11 +3648,16 @@ type AdminVesselMessageInput struct {
 	// NotifyEmail Email the owner as well as saving in the app. Omitted preserves the existing email notification behavior. An explicit true requires email availability.
 	NotifyEmail *bool `json:"notifyEmail,omitempty"`
 
-	// PhotoDraftIds Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos.
+	// PhotoDraftIds Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos.
 	PhotoDraftIds *[]openapi_types.UUID `json:"photoDraftIds,omitempty"`
 
 	// PhotoIds this municipality's photos of this vessel, uploaded first (shared=false); they become shared with the owner
 	PhotoIds *[]openapi_types.UUID `json:"photoIds,omitempty"`
+}
+
+// AdminVesselPhotoBatch defines model for AdminVesselPhotoBatch.
+type AdminVesselPhotoBatch struct {
+	Photos []VesselPhoto `json:"photos"`
 }
 
 // AdminVesselType defines model for AdminVesselType.
@@ -4153,6 +4194,18 @@ type ClientErrorReport struct {
 	// Stack the stack trace, when there is one
 	Stack     *string `json:"stack,omitempty"`
 	UserAgent *string `json:"userAgent,omitempty"`
+}
+
+// CommitAdminVesselPhotosInput defines model for CommitAdminVesselPhotosInput.
+type CommitAdminVesselPhotosInput struct {
+	// Caption Optional caption applied to every photo in the batch.
+	Caption *string `json:"caption,omitempty"`
+
+	// PhotoDraftIds Ready private drafts belonging to this uploader, vessel, and municipality.
+	PhotoDraftIds []openapi_types.UUID `json:"photoDraftIds"`
+
+	// SharedWithOwner Whether the committed photos are shared with the vessel owner.
+	SharedWithOwner *bool `json:"sharedWithOwner,omitempty"`
 }
 
 // ComplianceDevice defines model for ComplianceDevice.
@@ -7660,7 +7713,7 @@ type VesselMessageInput struct {
 	// Body may be empty when photos are attached
 	Body *string `json:"body,omitempty"`
 
-	// PhotoDraftIds Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos.
+	// PhotoDraftIds Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos.
 	PhotoDraftIds *[]openapi_types.UUID `json:"photoDraftIds,omitempty"`
 
 	// PhotoIds the owner's own photos of this vessel, uploaded first
@@ -8219,6 +8272,24 @@ type SetMemberRoleJSONBody struct {
 	Role string `json:"role"`
 }
 
+// DiscardAdminVesselPhotoDraftParams defines parameters for DiscardAdminVesselPhotoDraft.
+type DiscardAdminVesselPhotoDraftParams struct {
+	// Purpose Use gallery when staging staff gallery uploads; defaults to message.
+	Purpose *DiscardAdminVesselPhotoDraftParamsPurpose `form:"purpose,omitempty" json:"purpose,omitempty"`
+}
+
+// DiscardAdminVesselPhotoDraftParamsPurpose defines parameters for DiscardAdminVesselPhotoDraft.
+type DiscardAdminVesselPhotoDraftParamsPurpose string
+
+// GetAdminVesselPhotoDraftParams defines parameters for GetAdminVesselPhotoDraft.
+type GetAdminVesselPhotoDraftParams struct {
+	// Purpose Use gallery when staging staff gallery uploads; defaults to message.
+	Purpose *GetAdminVesselPhotoDraftParamsPurpose `form:"purpose,omitempty" json:"purpose,omitempty"`
+}
+
+// GetAdminVesselPhotoDraftParamsPurpose defines parameters for GetAdminVesselPhotoDraft.
+type GetAdminVesselPhotoDraftParamsPurpose string
+
 // GetWaitlistParams defines parameters for GetWaitlist.
 type GetWaitlistParams struct {
 	PermitTypeId openapi_types.UUID `form:"permitTypeId" json:"permitTypeId"`
@@ -8681,6 +8752,9 @@ type CreateAdminVesselJSONRequestBody = AdminVesselInput
 
 // SendAdminVesselMessageJSONRequestBody defines body for SendAdminVesselMessage for application/json ContentType.
 type SendAdminVesselMessageJSONRequestBody = AdminVesselMessageInput
+
+// CommitAdminVesselPhotoDraftsJSONRequestBody defines body for CommitAdminVesselPhotoDrafts for application/json ContentType.
+type CommitAdminVesselPhotoDraftsJSONRequestBody = CommitAdminVesselPhotosInput
 
 // UpdateAdminVesselPhotoJSONRequestBody defines body for UpdateAdminVesselPhoto for application/json ContentType.
 type UpdateAdminVesselPhotoJSONRequestBody = VesselPhotoUpdate
@@ -9412,13 +9486,16 @@ type ServerInterface interface {
 	MarkAdminVesselThreadRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DiscardAdminVesselPhotoDraft Cancel an unpublished attachment without deleting a published photo
 	// (DELETE /admin/vessels/{id}/photo-drafts/{draftId})
-	DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID)
+	DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params DiscardAdminVesselPhotoDraftParams)
 	// GetAdminVesselPhotoDraft Read this uploader's private attachment state
 	// (GET /admin/vessels/{id}/photo-drafts/{draftId})
-	GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID)
+	GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params GetAdminVesselPhotoDraftParams)
 	// ListAdminVesselPhotos The owner's photos and this municipality's photos of a vessel (admin)
 	// (GET /admin/vessels/{id}/photos)
 	ListAdminVesselPhotos(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CommitAdminVesselPhotoDrafts Commit staged photo drafts into the vessel gallery (admin)
+	// (POST /admin/vessels/{id}/photos/commit)
+	CommitAdminVesselPhotoDrafts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DeleteAdminVesselPhoto Delete this municipality's photo (admin)
 	// (DELETE /admin/vessels/{id}/photos/{photoId})
 	DeleteAdminVesselPhoto(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, photoId openapi_types.UUID)
@@ -10958,19 +11035,25 @@ func (_ Unimplemented) MarkAdminVesselThreadRead(w http.ResponseWriter, r *http.
 
 // DiscardAdminVesselPhotoDraft Cancel an unpublished attachment without deleting a published photo
 // (DELETE /admin/vessels/{id}/photo-drafts/{draftId})
-func (_ Unimplemented) DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID) {
+func (_ Unimplemented) DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params DiscardAdminVesselPhotoDraftParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetAdminVesselPhotoDraft Read this uploader's private attachment state
 // (GET /admin/vessels/{id}/photo-drafts/{draftId})
-func (_ Unimplemented) GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID) {
+func (_ Unimplemented) GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params GetAdminVesselPhotoDraftParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // ListAdminVesselPhotos The owner's photos and this municipality's photos of a vessel (admin)
 // (GET /admin/vessels/{id}/photos)
 func (_ Unimplemented) ListAdminVesselPhotos(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CommitAdminVesselPhotoDrafts Commit staged photo drafts into the vessel gallery (admin)
+// (POST /admin/vessels/{id}/photos/commit)
+func (_ Unimplemented) CommitAdminVesselPhotoDrafts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -16669,8 +16752,24 @@ func (siw *ServerInterfaceWrapper) DiscardAdminVesselPhotoDraft(w http.ResponseW
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiscardAdminVesselPhotoDraftParams
+
+	// ------------- Optional query parameter "purpose" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "purpose", r.URL.Query(), &params.Purpose, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purpose"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DiscardAdminVesselPhotoDraft(w, r, id, draftId)
+		siw.Handler.DiscardAdminVesselPhotoDraft(w, r, id, draftId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16704,8 +16803,24 @@ func (siw *ServerInterfaceWrapper) GetAdminVesselPhotoDraft(w http.ResponseWrite
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminVesselPhotoDraftParams
+
+	// ------------- Optional query parameter "purpose" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "purpose", r.URL.Query(), &params.Purpose, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purpose"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAdminVesselPhotoDraft(w, r, id, draftId)
+		siw.Handler.GetAdminVesselPhotoDraft(w, r, id, draftId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16732,6 +16847,32 @@ func (siw *ServerInterfaceWrapper) ListAdminVesselPhotos(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminVesselPhotos(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitAdminVesselPhotoDrafts operation middleware
+func (siw *ServerInterfaceWrapper) CommitAdminVesselPhotoDrafts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitAdminVesselPhotoDrafts(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19947,6 +20088,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/vessels/{id}/photo-drafts/{draftId}", wrapper.GetAdminVesselPhotoDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/vessels/{id}/photos/commit", wrapper.CommitAdminVesselPhotoDrafts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/vessels/{id}/messages", wrapper.GetVesselThread)
@@ -30575,6 +30719,7 @@ func (response MarkAdminVesselThreadRead404Response) VisitMarkAdminVesselThreadR
 type DiscardAdminVesselPhotoDraftRequestObject struct {
 	Id      openapi_types.UUID `json:"id"`
 	DraftId openapi_types.UUID `json:"draftId"`
+	Params  DiscardAdminVesselPhotoDraftParams
 }
 
 type DiscardAdminVesselPhotoDraftResponseObject interface {
@@ -30616,6 +30761,7 @@ func (response DiscardAdminVesselPhotoDraft404Response) VisitDiscardAdminVesselP
 type GetAdminVesselPhotoDraftRequestObject struct {
 	Id      openapi_types.UUID `json:"id"`
 	DraftId openapi_types.UUID `json:"draftId"`
+	Params  GetAdminVesselPhotoDraftParams
 }
 
 type GetAdminVesselPhotoDraftResponseObject interface {
@@ -30712,6 +30858,81 @@ type ListAdminVesselPhotos404Response struct {
 func (response ListAdminVesselPhotos404Response) VisitListAdminVesselPhotosResponse(w http.ResponseWriter) error {
 	w.WriteHeader(404)
 	return nil
+}
+
+type CommitAdminVesselPhotoDraftsRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CommitAdminVesselPhotoDraftsJSONRequestBody
+}
+
+type CommitAdminVesselPhotoDraftsResponseObject interface {
+	VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error
+}
+
+type CommitAdminVesselPhotoDrafts201JSONResponse AdminVesselPhotoBatch
+
+func (response CommitAdminVesselPhotoDrafts201JSONResponse) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitAdminVesselPhotoDrafts400JSONResponse ErrorResponse
+
+func (response CommitAdminVesselPhotoDrafts400JSONResponse) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitAdminVesselPhotoDrafts401Response struct {
+}
+
+func (response CommitAdminVesselPhotoDrafts401Response) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type CommitAdminVesselPhotoDrafts403Response struct {
+}
+
+func (response CommitAdminVesselPhotoDrafts403Response) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type CommitAdminVesselPhotoDrafts404Response struct {
+}
+
+func (response CommitAdminVesselPhotoDrafts404Response) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type CommitAdminVesselPhotoDrafts409JSONResponse ErrorResponse
+
+func (response CommitAdminVesselPhotoDrafts409JSONResponse) VisitCommitAdminVesselPhotoDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type DeleteAdminVesselPhotoRequestObject struct {
@@ -35353,6 +35574,9 @@ type StrictServerInterface interface {
 	// ListAdminVesselPhotos The owner's photos and this municipality's photos of a vessel (admin)
 	// (GET /admin/vessels/{id}/photos)
 	ListAdminVesselPhotos(ctx context.Context, request ListAdminVesselPhotosRequestObject) (ListAdminVesselPhotosResponseObject, error)
+	// CommitAdminVesselPhotoDrafts Commit staged photo drafts into the vessel gallery (admin)
+	// (POST /admin/vessels/{id}/photos/commit)
+	CommitAdminVesselPhotoDrafts(ctx context.Context, request CommitAdminVesselPhotoDraftsRequestObject) (CommitAdminVesselPhotoDraftsResponseObject, error)
 	// DeleteAdminVesselPhoto Delete this municipality's photo (admin)
 	// (DELETE /admin/vessels/{id}/photos/{photoId})
 	DeleteAdminVesselPhoto(ctx context.Context, request DeleteAdminVesselPhotoRequestObject) (DeleteAdminVesselPhotoResponseObject, error)
@@ -41724,11 +41948,12 @@ func (sh *strictHandler) MarkAdminVesselThreadRead(w http.ResponseWriter, r *htt
 }
 
 // DiscardAdminVesselPhotoDraft operation middleware
-func (sh *strictHandler) DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID) {
+func (sh *strictHandler) DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params DiscardAdminVesselPhotoDraftParams) {
 	var request DiscardAdminVesselPhotoDraftRequestObject
 
 	request.Id = id
 	request.DraftId = draftId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.DiscardAdminVesselPhotoDraft(ctx, request.(DiscardAdminVesselPhotoDraftRequestObject))
@@ -41751,11 +41976,12 @@ func (sh *strictHandler) DiscardAdminVesselPhotoDraft(w http.ResponseWriter, r *
 }
 
 // GetAdminVesselPhotoDraft operation middleware
-func (sh *strictHandler) GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID) {
+func (sh *strictHandler) GetAdminVesselPhotoDraft(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, draftId openapi_types.UUID, params GetAdminVesselPhotoDraftParams) {
 	var request GetAdminVesselPhotoDraftRequestObject
 
 	request.Id = id
 	request.DraftId = draftId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetAdminVesselPhotoDraft(ctx, request.(GetAdminVesselPhotoDraftRequestObject))
@@ -41796,6 +42022,39 @@ func (sh *strictHandler) ListAdminVesselPhotos(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminVesselPhotosResponseObject); ok {
 		if err := validResponse.VisitListAdminVesselPhotosResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommitAdminVesselPhotoDrafts operation middleware
+func (sh *strictHandler) CommitAdminVesselPhotoDrafts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CommitAdminVesselPhotoDraftsRequestObject
+
+	request.Id = id
+
+	var body CommitAdminVesselPhotoDraftsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommitAdminVesselPhotoDrafts(ctx, request.(CommitAdminVesselPhotoDraftsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommitAdminVesselPhotoDrafts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommitAdminVesselPhotoDraftsResponseObject); ok {
+		if err := validResponse.VisitCommitAdminVesselPhotoDraftsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

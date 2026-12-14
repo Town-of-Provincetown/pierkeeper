@@ -3466,13 +3466,33 @@ export interface paths {
         /** Read this uploader's private attachment state */
         get: operations["getAdminVesselPhotoDraft"];
         /**
-         * Stage one private message attachment (multipart, hand-mounted)
+         * Stage one private attachment (multipart, hand-mounted)
          * @description An immutable, uploader-bound draft. It never appears in vessel photos or sends notifications. Reuse its UUID when retrying the same file.
          */
         put: operations["stageAdminVesselPhotoDraft"];
         post?: never;
         /** Cancel an unpublished attachment without deleting a published photo */
         delete: operations["discardAdminVesselPhotoDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/vessels/{id}/photos/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit staged photo drafts into the vessel gallery (admin)
+         * @description Promotes up to fifty ready private drafts into the vessel gallery in one transaction, writing one audit entry, one feed row, and at most one owner email.
+         */
+        post: operations["commitAdminVesselPhotoDrafts"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5087,10 +5107,24 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        CommitAdminVesselPhotosInput: {
+            /** @description Ready private drafts belonging to this uploader, vessel, and municipality. */
+            photoDraftIds: string[];
+            /** @description Optional caption applied to every photo in the batch. */
+            caption?: string;
+            /**
+             * @description Whether the committed photos are shared with the vessel owner.
+             * @default true
+             */
+            sharedWithOwner: boolean;
+        };
+        AdminVesselPhotoBatch: {
+            photos: components["schemas"]["VesselPhoto"][];
+        };
         VesselMessageInput: {
             /** @description may be empty when photos are attached */
             body?: string;
-            /** @description Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos. */
+            /** @description Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos. */
             photoDraftIds?: string[];
             /** @description the owner's own photos of this vessel, uploaded first */
             photoIds?: string[];
@@ -5098,7 +5132,7 @@ export interface components {
         AdminVesselMessageInput: {
             /** @description may be empty when photos are attached */
             body?: string;
-            /** @description Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos. */
+            /** @description Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos. */
             photoDraftIds?: string[];
             /** @description this municipality's photos of this vessel, uploaded first (shared=false); they become shared with the owner */
             photoIds?: string[];
@@ -19130,7 +19164,10 @@ export interface operations {
     };
     getAdminVesselPhotoDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Use gallery when staging staff gallery uploads; defaults to message. */
+                purpose?: "message" | "gallery";
+            };
             header?: never;
             path: {
                 id: string;
@@ -19181,7 +19218,10 @@ export interface operations {
     };
     stageAdminVesselPhotoDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Use gallery when staging staff gallery uploads; defaults to message. */
+                purpose?: "message" | "gallery";
+            };
             header?: never;
             path: {
                 id: string;
@@ -19279,7 +19319,10 @@ export interface operations {
     };
     discardAdminVesselPhotoDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Use gallery when staging staff gallery uploads; defaults to message. */
+                purpose?: "message" | "gallery";
+            };
             header?: never;
             path: {
                 id: string;
@@ -19316,6 +19359,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    commitAdminVesselPhotoDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitAdminVesselPhotosInput"];
+            };
+        };
+        responses: {
+            /** @description committed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVesselPhotoBatch"];
+                };
+            };
+            /** @description invalid drafts */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not used at this municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

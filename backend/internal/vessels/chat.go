@@ -33,7 +33,7 @@ const (
 	AuthorSystem = "system"
 
 	MaxMessageLen    = 5000
-	MaxMessagePhotos = 10
+	MaxMessagePhotos = 50
 	// MaxInlinePhotos is the most photos an email shows in place; the rest are counted.
 	MaxInlinePhotos = 5
 	// InlinePhotoSide and InlinePhotoQuality size an inline photo (JPEG).
