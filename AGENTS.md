@@ -30,8 +30,8 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move the
    issue to **staging review**, remove its priority label, and add a comment that names the
    merged commit.
-7. **Releases:** only `staging` goes to `prod`, by fast-forward. Arel approves and promotes.
-   Agents never push to `prod`.
+7. **Releases:** fast-forward `prod` to the checked commit on `staging`. GitHub account permissions,
+   active rulesets and required CI checks govern releases. See the [release procedure](docs/process/git-and-release.md).
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
