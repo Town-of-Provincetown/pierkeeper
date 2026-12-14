@@ -75,7 +75,14 @@ func (s *Server) handlePhotoDraftUpload(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	draft, err := s.vessels.StagePhotoDraft(r.Context(), tid, identity.IdentityID, vesselID, draftID, staff, vesselActor(identity), upload)
+	var (
+		draft vessels.PhotoDraft
+	)
+	if staff && r.URL.Query().Get("purpose") == "gallery" {
+		draft, err = s.vessels.StageGalleryPhotoDraft(r.Context(), tid, identity.IdentityID, vesselID, draftID, vesselActor(identity), upload)
+	} else {
+		draft, err = s.vessels.StagePhotoDraft(r.Context(), tid, identity.IdentityID, vesselID, draftID, staff, vesselActor(identity), upload)
+	}
 	if err != nil {
 		if st, msg := photoDraftRefusal(err); st != 0 {
 			writeJSON(w, st, apiError(msg, "file"))
@@ -88,12 +95,20 @@ func (s *Server) handlePhotoDraftUpload(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusCreated, photoDraftToAPI(draft))
 }
 
-func (s *Server) getPhotoDraft(ctx context.Context, vesselID, draftID uuid.UUID, staff bool) (VesselPhotoDraft, int, error) {
+func (s *Server) getPhotoDraft(ctx context.Context, vesselID, draftID uuid.UUID, staff, allowRemoved bool) (VesselPhotoDraft, int, error) {
 	tid, identity, status := photoDraftAuth(ctx, staff)
 	if status != 0 {
 		return VesselPhotoDraft{}, status, nil
 	}
-	draft, err := s.vessels.GetPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID, staff)
+	var (
+		draft vessels.PhotoDraft
+		err   error
+	)
+	if staff && allowRemoved {
+		draft, err = s.vessels.GetGalleryPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID)
+	} else {
+		draft, err = s.vessels.GetPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID, staff)
+	}
 	if err != nil {
 		st, _ := photoDraftRefusal(err)
 		if st == 0 {
@@ -107,7 +122,7 @@ func (s *Server) getPhotoDraft(ctx context.Context, vesselID, draftID uuid.UUID,
 	return photoDraftToAPI(draft), 0, nil
 }
 func (s *Server) GetVesselPhotoDraft(ctx context.Context, req GetVesselPhotoDraftRequestObject) (GetVesselPhotoDraftResponseObject, error) {
-	out, status, err := s.getPhotoDraft(ctx, req.Id, req.DraftId, false)
+	out, status, err := s.getPhotoDraft(ctx, req.Id, req.DraftId, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +140,8 @@ func (s *Server) GetVesselPhotoDraft(ctx context.Context, req GetVesselPhotoDraf
 	}
 }
 func (s *Server) GetAdminVesselPhotoDraft(ctx context.Context, req GetAdminVesselPhotoDraftRequestObject) (GetAdminVesselPhotoDraftResponseObject, error) {
-	out, status, err := s.getPhotoDraft(ctx, req.Id, req.DraftId, true)
+	allowRemoved := req.Params.Purpose != nil && *req.Params.Purpose == GetAdminVesselPhotoDraftParamsPurposeGallery
+	out, status, err := s.getPhotoDraft(ctx, req.Id, req.DraftId, true, allowRemoved)
 	if err != nil {
 		return nil, err
 	}
@@ -142,19 +158,24 @@ func (s *Server) GetAdminVesselPhotoDraft(ctx context.Context, req GetAdminVesse
 		return GetAdminVesselPhotoDraft404Response{}, nil
 	}
 }
-func (s *Server) discardPhotoDraft(ctx context.Context, vesselID, draftID uuid.UUID, staff bool) (int, error) {
+func (s *Server) discardPhotoDraft(ctx context.Context, vesselID, draftID uuid.UUID, staff, allowRemoved bool) (int, error) {
 	tid, identity, status := photoDraftAuth(ctx, staff)
 	if status != 0 {
 		return status, nil
 	}
-	err := s.vessels.DiscardPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID, staff)
+	var err error
+	if staff && allowRemoved {
+		err = s.vessels.DiscardGalleryPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID)
+	} else {
+		err = s.vessels.DiscardPhotoDraft(ctx, tid, identity.IdentityID, vesselID, draftID, staff)
+	}
 	if err != nil {
 		return 0, err
 	}
 	return 0, nil
 }
 func (s *Server) DiscardVesselPhotoDraft(ctx context.Context, req DiscardVesselPhotoDraftRequestObject) (DiscardVesselPhotoDraftResponseObject, error) {
-	status, err := s.discardPhotoDraft(ctx, req.Id, req.DraftId, false)
+	status, err := s.discardPhotoDraft(ctx, req.Id, req.DraftId, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +191,8 @@ func (s *Server) DiscardVesselPhotoDraft(ctx context.Context, req DiscardVesselP
 	}
 }
 func (s *Server) DiscardAdminVesselPhotoDraft(ctx context.Context, req DiscardAdminVesselPhotoDraftRequestObject) (DiscardAdminVesselPhotoDraftResponseObject, error) {
-	status, err := s.discardPhotoDraft(ctx, req.Id, req.DraftId, true)
+	allowRemoved := req.Params.Purpose != nil && *req.Params.Purpose == DiscardAdminVesselPhotoDraftParamsPurposeGallery
+	status, err := s.discardPhotoDraft(ctx, req.Id, req.DraftId, true, allowRemoved)
 	if err != nil {
 		return nil, err
 	}
@@ -184,4 +206,55 @@ func (s *Server) DiscardAdminVesselPhotoDraft(ctx context.Context, req DiscardAd
 	default:
 		return DiscardAdminVesselPhotoDraft404Response{}, nil
 	}
+}
+
+func commitPhotoDraftRefusal(err error) (status int, msg, field string, ok bool) {
+	switch {
+	case errors.Is(err, vessels.ErrNoBatchPhotos):
+		return 400, "Choose at least one photo to upload.", "photoDraftIds", true
+	case errors.Is(err, vessels.ErrTooManyDraftBatch):
+		return 400, "Send at most 50 photos at once.", "photoDraftIds", true
+	case errors.Is(err, vessels.ErrPhotoDraftNotFound), errors.Is(err, vessels.ErrPhotoDraftExpired), errors.Is(err, vessels.ErrPhotoDraftConflict):
+		return 400, "An attachment is no longer available. Remove it and add the photo again.", "photoDraftIds", true
+	case errors.Is(err, vessels.ErrTooManyPhotos):
+		return 400, "This vessel already has 50 photos. Delete one first.", "photoDraftIds", true
+	case errors.Is(err, vessels.ErrCaptionTooLong), errors.Is(err, vessels.ErrOwnerUnknown), errors.Is(err, vessels.ErrNotFound):
+		return photoRefusal(err)
+	}
+	return 0, "", "", false
+}
+
+func (s *Server) CommitAdminVesselPhotoDrafts(ctx context.Context, req CommitAdminVesselPhotoDraftsRequestObject) (CommitAdminVesselPhotoDraftsResponseObject, error) {
+	tid, id, st := adminChat(ctx)
+	switch st {
+	case 404:
+		return CommitAdminVesselPhotoDrafts404Response{}, nil
+	case 401:
+		return CommitAdminVesselPhotoDrafts401Response{}, nil
+	case 403:
+		return CommitAdminVesselPhotoDrafts403Response{}, nil
+	}
+	if req.Body == nil {
+		return CommitAdminVesselPhotoDrafts400JSONResponse(apiError("Send the photo drafts as JSON.", "photoDraftIds")), nil
+	}
+	shared := req.Body.SharedWithOwner == nil || *req.Body.SharedWithOwner
+	ps, err := s.vessels.CommitPhotoDraftsForTenant(ctx, tid, id.IdentityID, vesselActor(id), req.Id, vessels.GalleryDraftCommit{
+		DraftIDs: req.Body.PhotoDraftIds,
+		Caption:  strOrEmpty(req.Body.Caption),
+		Shared:   shared,
+	})
+	if err != nil {
+		st, msg, field, ok := commitPhotoDraftRefusal(err)
+		switch {
+		case !ok:
+			return nil, err
+		case st == 400:
+			return CommitAdminVesselPhotoDrafts400JSONResponse(apiError(msg, field)), nil
+		case st == 409:
+			return CommitAdminVesselPhotoDrafts409JSONResponse(apiError(msg, field)), nil
+		default:
+			return CommitAdminVesselPhotoDrafts404Response{}, nil
+		}
+	}
+	return CommitAdminVesselPhotoDrafts201JSONResponse(AdminVesselPhotoBatch{Photos: photosToAPI(ps)}), nil
 }

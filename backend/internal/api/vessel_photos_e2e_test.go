@@ -13,6 +13,8 @@ import (
 	"net/textproto"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 // uploadPhoto POSTs a multipart photo to path (an owner or an admin photo route).
@@ -742,5 +744,141 @@ func TestVesselPhotoBatchE2E(t *testing.T) {
 		if strings.Contains(m.Subject, "shared a photo") {
 			t.Fatalf("a private batch emails nothing: %s", m.Subject)
 		}
+	}
+}
+
+// TestVesselPhotoDraftCommitE2E stages >10 (12) photos one by one through photo-drafts?purpose=gallery
+// so server RAM stays bounded per request, then commits all 12 in one JSON request: 201 {photos},
+// ONE timeline entry, ONE feed row, ONE audit row, and ONE owner email with 5 inline photos and
+// the remaining count note.
+func TestVesselPhotoDraftCommitE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	ctx := context.Background()
+	const ptown = "ptown"
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+	const ownerEmail = "draft-commit@ptown.test"
+	owner := e.client(t, ptown)
+	owner.ensureCSRF()
+	if r := owner.post("/api/v1/auth/register", obj("email", ownerEmail, "password", "supersecret12")); r.StatusCode != 200 {
+		t.Fatalf("register: %d", r.StatusCode)
+	}
+	completeProfile(t, owner)
+	var types []struct {
+		Id string `json:"id"`
+	}
+	decode(t, owner.get("/api/v1/vessel-types"), &types)
+	var boat struct {
+		Id string `json:"id"`
+	}
+	r := owner.post("/api/v1/vessels", obj("vesselTypeId", types[0].Id, "name", "Twelve Wind", "lengthFt", 26, "commercial", false))
+	if r.StatusCode != 200 {
+		t.Fatalf("vessel: %d", r.StatusCode)
+	}
+	decode(t, r, &boat)
+	var member string
+	e.giveRecord(t, ownerEmail)
+	if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM users WHERE email=$1 AND tenant_id=$2`, ownerEmail, e.tenantID).Scan(&member); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.superPool.Exec(ctx, `INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, vessel_id, status)
+		SELECT $1, $2, id, 902, $3, 'submitted' FROM permit_types WHERE tenant_id=$1 AND spatial_mode='mooring'`, e.tenantID, member, boat.Id); err != nil {
+		t.Fatal(err)
+	}
+
+	commitPath := "/api/v1/admin/vessels/" + boat.Id + "/photos/commit"
+	jpeg := testJPEG(t, 1600, 900)
+
+	// Auth/CSRF/validation boundaries.
+	if r := owner.post(commitPath, obj("photoDraftIds", []string{uuid.NewString()})); r.StatusCode != 403 {
+		t.Fatalf("resident commit: %d", r.StatusCode)
+	}
+	if r := e.anon(t, ptown).post(commitPath, obj("photoDraftIds", []string{uuid.NewString()})); r.StatusCode != 401 && r.StatusCode != 403 {
+		t.Fatalf("anon commit: %d", r.StatusCode)
+	}
+	if _, f := refusalOf(t, admin.post(commitPath, obj("photoDraftIds", []string{})), 400); f != "photoDraftIds" {
+		t.Fatalf("empty commit field=%q", f)
+	}
+	tooMany := make([]string, 51)
+	for i := range tooMany {
+		tooMany[i] = uuid.NewString()
+	}
+	if msg, f := refusalOf(t, admin.post(commitPath, obj("photoDraftIds", tooMany)), 400); f != "photoDraftIds" || msg != "Send at most 50 photos at once." {
+		t.Fatalf("51 commit: %q %q", msg, f)
+	}
+
+	// Stage 12 drafts individually with ?purpose=gallery.
+	draftIDs := make([]string, 12)
+	for i := range draftIDs {
+		draftIDs[i] = uuid.NewString()
+		r := putPhotoDraft(admin, "/api/v1/admin/vessels/"+boat.Id+"/photo-drafts/"+draftIDs[i]+"?purpose=gallery", "image/jpeg", jpeg, true)
+		if r.StatusCode != 201 {
+			t.Fatalf("stage draft %d: %d", i, r.StatusCode)
+		}
+	}
+	var beforePhotos []photoJSON
+	decode(t, admin.get("/api/v1/admin/vessels/"+boat.Id+"/photos"), &beforePhotos)
+	if len(beforePhotos) != 0 {
+		t.Fatalf("drafts escaped before commit: %d", len(beforePhotos))
+	}
+
+	// Commit all 12 in one call.
+	r = admin.post(commitPath, obj("photoDraftIds", draftIDs, "caption", "Storm survey", "sharedWithOwner", true))
+	if r.StatusCode != 201 {
+		t.Fatalf("commit 12: %d", r.StatusCode)
+	}
+	var out struct {
+		Photos []photoJSON `json:"photos"`
+	}
+	decode(t, r, &out)
+	if len(out.Photos) != 12 {
+		t.Fatalf("committed photos = %d, want 12", len(out.Photos))
+	}
+	for _, p := range out.Photos {
+		if p.Caption != "Storm survey" || !p.SharedWithOwner || p.Source != "harbormaster" {
+			t.Fatalf("committed photo: %+v", p)
+		}
+	}
+
+	// One system entry, one audit row, one feed row, one owner email with 5 inline + 7 more note.
+	var sysBodies []string
+	rows, err := e.superPool.Query(ctx, `SELECT m.body FROM vessel_messages m JOIN vessel_threads th ON th.id = m.thread_id
+		WHERE th.vessel_id=$1 AND m.author_role='system'`, boat.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var b string
+		_ = rows.Scan(&b)
+		sysBodies = append(sysBodies, b)
+	}
+	rows.Close()
+	if len(sysBodies) != 1 || sysBodies[0] != "The harbormaster shared 12 photos." {
+		t.Fatalf("system entries: %v", sysBodies)
+	}
+	var audits, feedN int
+	if err := e.superPool.QueryRow(ctx, `SELECT count(*) FROM admin_audit_log WHERE action='vessel.photo.add' AND tenant_id=$1 AND target_user_id=$2`, e.tenantID, member).Scan(&audits); err != nil || audits != 1 {
+		t.Fatalf("audits=%d %v", audits, err)
+	}
+	if err := e.superPool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE kind='vessel.photo_added' AND vessel_id=$1`, boat.Id).Scan(&feedN); err != nil || feedN != 1 {
+		t.Fatalf("feedN=%d %v", feedN, err)
+	}
+	var mails int
+	for _, m := range e.mail.to(ownerEmail) {
+		if strings.Contains(m.Subject, "shared photos of Twelve Wind") {
+			mails++
+			if len(m.Inline) != 5 || m.Inline[4].ContentID != "p5" {
+				t.Fatalf("inline count = %d, want 5", len(m.Inline))
+			}
+			if !strings.Contains(m.HTMLBody, "There are 7 more photos on your vessel page.") {
+				t.Fatalf("missing remaining count note in email: %s", m.HTMLBody)
+			}
+		}
+	}
+	if mails != 1 {
+		t.Fatalf("owner emails = %d, want 1", mails)
 	}
 }

@@ -552,3 +552,214 @@ func TestVesselChatReviewFixes(t *testing.T) {
 		t.Fatal("the other municipality's timeline shows its own photo")
 	}
 }
+
+func TestVesselMessagesAndGalleryCommitAboveTenPhotos(t *testing.T) {
+	ctx, store, pool, tid, ownerIdentity, otherIdentity := setup(t)
+	blob, err := storage.New(config.Config{StagingDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := vessels.NewService(store).SetBlob(blob)
+	notes := &chatNotifier{}
+	svc.SetChatNotifier(notes)
+
+	kayak := typeIDBySlug(ctx, t, store, tid, "kayak")
+	vid, err := svc.Create(ctx, ownerIdentity, tid, vessels.VesselWrite{VesselTypeID: kayak, Name: "Batch Boat", LengthFt: 18})
+	if err != nil {
+		t.Fatal(err)
+	}
+	useVessel(ctx, t, pool, tid, ownerIdentity, vid, 1)
+	adminMember := seedAdmin(ctx, t, pool, tid, "batch-admin@chat.test")
+	var adminIdentity uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT identity_id FROM users WHERE id=$1`, adminMember).Scan(&adminIdentity); err != nil {
+		t.Fatal(err)
+	}
+	staff := vessels.Actor{UserID: &adminMember, IdentityID: &adminIdentity, Email: "batch-admin@chat.test"}
+	img := pngBytes(t, 1600, 1200)
+	up := vessels.PhotoUpload{ContentType: "image/png", Data: img}
+
+	// 1. Staff commits 12 gallery drafts in one transaction: 1 timeline entry, 1 audit row,
+	//    1 feed row, and 1 owner email with MaxInlinePhotos (5) inline and 7 more noted.
+	galleryDrafts := make([]uuid.UUID, 12)
+	for i := range galleryDrafts {
+		galleryDrafts[i] = uuid.New()
+		if _, err := svc.StageGalleryPhotoDraft(ctx, tid, adminIdentity, vid, galleryDrafts[i], staff, up); err != nil {
+			t.Fatalf("stage gallery draft %d: %v", i, err)
+		}
+	}
+	committed, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{
+		DraftIDs: galleryDrafts,
+		Caption:  "Storm prep",
+		Shared:   true,
+	})
+	if err != nil {
+		t.Fatalf("commit gallery drafts: %v", err)
+	}
+	if len(committed) != 12 {
+		t.Fatalf("committed = %d, want 12", len(committed))
+	}
+	for _, p := range committed {
+		if !p.SharedWithOwner || p.Caption != "Storm prep" {
+			t.Fatalf("committed photo: %+v", p)
+		}
+	}
+	svc.WaitChatEmails()
+	notes.mu.Lock()
+	if len(notes.owner) != 1 {
+		notes.mu.Unlock()
+		t.Fatalf("owner emails = %d, want 1", len(notes.owner))
+	}
+	em := notes.owner[0]
+	notes.mu.Unlock()
+	if em.Kind != vessels.EmailKindPhotosShared || em.PhotoCount != 12 || len(em.Inline) != vessels.MaxInlinePhotos || em.MorePhotos() != 7 {
+		t.Fatalf("gallery commit email: %+v", em)
+	}
+
+	var sysCount, auditCount, feedCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM vessel_messages m JOIN vessel_threads th ON th.id=m.thread_id WHERE th.vessel_id=$1 AND m.author_role='system'`, vid).Scan(&sysCount); err != nil || sysCount != 1 {
+		t.Fatalf("system messages = %d, %v", sysCount, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM admin_audit_log WHERE tenant_id=$1 AND action='vessel.photo.add' AND (detail->>'count')::int = 12`, tid).Scan(&auditCount); err != nil || auditCount != 1 {
+		t.Fatalf("audit rows = %d, %v", auditCount, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id=$1 AND kind='vessel.photo_added' AND vessel_id=$2`, tid, vid).Scan(&feedCount); err != nil || feedCount != 1 {
+		t.Fatalf("feed rows = %d, %v", feedCount, err)
+	}
+	tl, err := svc.Timeline(ctx, tid, vessels.ChatOwner(ownerIdentity), vid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photoMessages := 0
+	for _, entry := range tl {
+		if entry.Kind == vessels.TimelinePhotos {
+			t.Fatalf("committed system-shared photos must not duplicate as loose timeline photos: %+v", entry)
+		}
+		if entry.Kind == vessels.TimelineMessage && entry.Message != nil && len(entry.Message.Photos) == 12 {
+			photoMessages++
+		}
+	}
+	if photoMessages != 1 {
+		t.Fatalf("expected 1 timeline entry with 12 photos, got %d", photoMessages)
+	}
+
+	// 2. Staff commits 12 private gallery drafts: 1 timeline entry for staff, 0 for owner, 0 emails.
+	privDrafts := make([]uuid.UUID, 12)
+	for i := range privDrafts {
+		privDrafts[i] = uuid.New()
+		if _, err := svc.StageGalleryPhotoDraft(ctx, tid, adminIdentity, vid, privDrafts[i], staff, up); err != nil {
+			t.Fatalf("stage private gallery draft %d: %v", i, err)
+		}
+	}
+	privCommitted, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{
+		DraftIDs: privDrafts,
+		Caption:  "Private check",
+		Shared:   false,
+	})
+	if err != nil {
+		t.Fatalf("commit private drafts: %v", err)
+	}
+	if len(privCommitted) != 12 || privCommitted[0].SharedWithOwner {
+		t.Fatalf("private commit: %+v", privCommitted)
+	}
+	svc.WaitChatEmails()
+	notes.mu.Lock()
+	if len(notes.owner) != 1 {
+		notes.mu.Unlock()
+		t.Fatalf("private commit must not email owner: %d", len(notes.owner))
+	}
+	notes.mu.Unlock()
+	staffTL, err := svc.Timeline(ctx, tid, vessels.ChatStaff(&adminMember), vid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privGroups := 0
+	for _, entry := range staffTL {
+		if entry.Kind == vessels.TimelinePhotos && len(entry.Photos) == 12 {
+			privGroups++
+		}
+	}
+	if privGroups != 1 {
+		t.Fatalf("expected 1 private timeline group with 12 photos, got %d", privGroups)
+	}
+
+	// 3. Refusals on gallery draft commit: empty, >50, foreign draft, long caption, over 50 total.
+	if _, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{}); !errors.Is(err, vessels.ErrNoBatchPhotos) {
+		t.Fatalf("empty commit: %v", err)
+	}
+	if _, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{DraftIDs: make([]uuid.UUID, 51)}); !errors.Is(err, vessels.ErrTooManyDraftBatch) {
+		t.Fatalf("51 draft commit: %v", err)
+	}
+	if _, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{DraftIDs: []uuid.UUID{uuid.New()}, Caption: strings.Repeat("x", 301)}); !errors.Is(err, vessels.ErrCaptionTooLong) {
+		t.Fatalf("long caption commit: %v", err)
+	}
+	if _, err := svc.CommitPhotoDraftsForTenant(ctx, tid, otherIdentity, staff, vid, vessels.GalleryDraftCommit{DraftIDs: []uuid.UUID{uuid.New()}}); !errors.Is(err, vessels.ErrPhotoDraftNotFound) {
+		t.Fatalf("foreign commit: %v", err)
+	}
+
+	// 4. Owner and staff can each send >10 (12) photos in one vessel message via drafts,
+	//    and 51 photos in one message is refused.
+	ownerMsgDrafts := make([]uuid.UUID, 12)
+	for i := range ownerMsgDrafts {
+		ownerMsgDrafts[i] = uuid.New()
+		if _, err := svc.StagePhotoDraft(ctx, tid, ownerIdentity, vid, ownerMsgDrafts[i], false, vessels.Actor{}, up); err != nil {
+			t.Fatalf("stage owner msg draft %d: %v", i, err)
+		}
+	}
+	ownerMsg, err := svc.ReplyFromOwnerWithDrafts(ctx, tid, ownerIdentity, vid, "Twelve owner photos", nil, ownerMsgDrafts)
+	if err != nil || len(ownerMsg.Photos) != 12 {
+		t.Fatalf("owner 12-photo reply: %+v %v", ownerMsg, err)
+	}
+	staffMsgDrafts := make([]uuid.UUID, 12)
+	for i := range staffMsgDrafts {
+		staffMsgDrafts[i] = uuid.New()
+		if _, err := svc.StagePhotoDraft(ctx, tid, adminIdentity, vid, staffMsgDrafts[i], true, staff, up); err != nil {
+			t.Fatalf("stage staff msg draft %d: %v", i, err)
+		}
+	}
+	staffMsg, err := svc.SendFromStaffWithDrafts(ctx, tid, staff, vid, "Twelve staff photos", nil, true, nil, adminIdentity, staffMsgDrafts)
+	if err != nil || len(staffMsg.Photos) != 12 {
+		t.Fatalf("staff 12-photo send: %+v %v", staffMsg, err)
+	}
+	svc.WaitChatEmails()
+	notes.mu.Lock()
+	last := notes.owner[len(notes.owner)-1]
+	notes.mu.Unlock()
+	if last.Kind != vessels.EmailKindMessage || last.PhotoCount != 12 || len(last.Inline) != vessels.MaxInlinePhotos || last.MorePhotos() != 7 {
+		t.Fatalf("staff 12-photo email: %+v", last)
+	}
+	tooMany := make([]uuid.UUID, 51)
+	for i := range tooMany {
+		tooMany[i] = uuid.New()
+	}
+	if _, err := svc.SendFromStaffWithDrafts(ctx, tid, staff, vid, "Too many", nil, false, nil, adminIdentity, tooMany); !errors.Is(err, vessels.ErrTooManyMsgPhotos) {
+		t.Fatalf("51 msg photos: %v", err)
+	}
+
+	// 5. Removed vessel: StagePhotoDraft still refuses, while StageGalleryPhotoDraft + CommitPhotoDraftsForTenant succeeds without emailing.
+	if err := svc.Delete(ctx, ownerIdentity, vid); err != nil {
+		t.Fatal(err)
+	}
+	remDraft := uuid.New()
+	if _, err := svc.StagePhotoDraft(ctx, tid, adminIdentity, vid, remDraft, true, staff, up); !errors.Is(err, vessels.ErrVesselRemovedOwner) {
+		t.Fatalf("message draft on removed vessel: %v", err)
+	}
+	if _, err := svc.StageGalleryPhotoDraft(ctx, tid, adminIdentity, vid, remDraft, staff, up); err != nil {
+		t.Fatalf("gallery draft on removed vessel: %v", err)
+	}
+	notes.mu.Lock()
+	beforeRemoved := len(notes.owner)
+	notes.mu.Unlock()
+	if ps, err := svc.CommitPhotoDraftsForTenant(ctx, tid, adminIdentity, staff, vid, vessels.GalleryDraftCommit{
+		DraftIDs: []uuid.UUID{remDraft},
+		Shared:   true,
+	}); err != nil || len(ps) != 1 {
+		t.Fatalf("gallery commit on removed vessel: %v", err)
+	}
+	svc.WaitChatEmails()
+	notes.mu.Lock()
+	afterRemoved := len(notes.owner)
+	notes.mu.Unlock()
+	if afterRemoved != beforeRemoved {
+		t.Fatal("removed vessel gallery commit must not email owner")
+	}
+}

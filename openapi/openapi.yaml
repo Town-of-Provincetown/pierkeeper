@@ -3118,8 +3118,10 @@ paths:
       - { in: path, name: draftId, required: true, schema: { type: string, format: uuid } }
     put:
       operationId: stageAdminVesselPhotoDraft
-      summary: Stage one private message attachment (multipart, hand-mounted)
+      summary: Stage one private attachment (multipart, hand-mounted)
       description: An immutable, uploader-bound draft. It never appears in vessel photos or sends notifications. Reuse its UUID when retrying the same file.
+      parameters:
+        - { in: query, name: purpose, required: false, schema: { type: string, enum: [message, gallery] }, description: "Use gallery when staging staff gallery uploads; defaults to message." }
       requestBody:
         required: true
         content:
@@ -3143,6 +3145,8 @@ paths:
     get:
       operationId: getAdminVesselPhotoDraft
       summary: Read this uploader's private attachment state
+      parameters:
+        - { in: query, name: purpose, required: false, schema: { type: string, enum: [message, gallery] }, description: "Use gallery when staging staff gallery uploads; defaults to message." }
       responses:
         "200": { description: draft state, content: { application/json: { schema: { $ref: "#/components/schemas/VesselPhotoDraft" } } } }
         "401": { description: not authenticated }
@@ -3152,11 +3156,34 @@ paths:
     delete:
       operationId: discardAdminVesselPhotoDraft
       summary: Cancel an unpublished attachment without deleting a published photo
+      parameters:
+        - { in: query, name: purpose, required: false, schema: { type: string, enum: [message, gallery] }, description: "Use gallery when staging staff gallery uploads; defaults to message." }
       responses:
         "204": { description: discarded or already absent; published photos are unchanged }
         "401": { description: not authenticated }
         "403": { description: forbidden }
         "404": { description: vessel not found }
+  /admin/vessels/{id}/photos/commit:
+    post:
+      operationId: commitAdminVesselPhotoDrafts
+      summary: Commit staged photo drafts into the vessel gallery (admin)
+      description: >
+        Promotes up to fifty ready private drafts into the vessel gallery in one transaction,
+        writing one audit entry, one feed row, and at most one owner email.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommitAdminVesselPhotosInput" }
+      responses:
+        "201": { description: committed, content: { application/json: { schema: { $ref: "#/components/schemas/AdminVesselPhotoBatch" } } } }
+        "400": { description: invalid drafts, caption, or photo limit, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated }
+        "403": { description: forbidden }
+        "404": { description: not used at this municipality, or no municipality (the root) }
+        "409": { description: conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /vessels/{id}/messages:
     get:
       operationId: getVesselThread
@@ -4423,18 +4450,30 @@ components:
         id: { type: string, format: uuid }
         status: { type: string, enum: [processing, ready] }
         expiresAt: { type: string, format: date-time }
+    CommitAdminVesselPhotosInput:
+      type: object
+      required: [photoDraftIds]
+      properties:
+        photoDraftIds: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid }, description: "Ready private drafts belonging to this uploader, vessel, and municipality." }
+        caption: { type: string, maxLength: 300, description: "Optional caption applied to every photo in the batch." }
+        sharedWithOwner: { type: boolean, default: true, description: "Whether the committed photos are shared with the vessel owner." }
+    AdminVesselPhotoBatch:
+      type: object
+      required: [photos]
+      properties:
+        photos: { type: array, items: { $ref: "#/components/schemas/VesselPhoto" } }
     VesselMessageInput:
       type: object
       properties:
         body: { type: string, maxLength: 5000, description: "may be empty when photos are attached" }
-        photoDraftIds: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: "Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos." }
-        photoIds: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: "the owner's own photos of this vessel, uploaded first" }
+        photoDraftIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos." }
+        photoIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "the owner's own photos of this vessel, uploaded first" }
     AdminVesselMessageInput:
       type: object
       properties:
         body: { type: string, maxLength: 5000, description: "may be empty when photos are attached" }
-        photoDraftIds: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: "Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most ten photos." }
-        photoIds: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: "this municipality's photos of this vessel, uploaded first (shared=false); they become shared with the owner" }
+        photoDraftIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "Ready private drafts belonging to this uploader, vessel, municipality and owner/staff context. Together with photoIds, at most fifty photos." }
+        photoIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "this municipality's photos of this vessel, uploaded first (shared=false); they become shared with the owner" }
         asksReply: { type: boolean, description: "ask the owner to reply: the bell item stays until they do" }
         notifyEmail: { type: boolean, description: "Email the owner as well as saving in the app. Omitted preserves the existing email notification behavior. An explicit true requires email availability." }
     VesselMessage:

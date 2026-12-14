@@ -347,7 +347,9 @@ then it's **finalized** (locked).
 - **Web.** The shared **`DocumentField`** (`web/src/ui/DocumentField.tsx`, wired into `DynamicField`'s
   `document` case) is the upload control: a file picker (accept narrowed by the HM's accepted types) +
   optional expiry input, uploaded files shown as download links with a remove ✕ (disabled/explained
-  once finalized → 409). The HM builders render the shared **`DocumentConfigEditor`** (accepted types
+  once finalized → 409). When `config.multiple` is true, `DocumentField` accepts multiple files in
+  one selection and uploads two files at a time. It keeps valid uploads if a file fails and clears
+  the shared expiry date after the batch finishes. The HM builders render the shared **`DocumentConfigEditor`** (accepted types
   · expiry · multiple · instructions → the field's `config`) when a field's type is `document`. The
   apply/profile/vessel forms upload through `DocumentField`; the submit gate skips the string-presence
   check for documents (the server validates). The HM **`PermitRecord`** renders an applicant's

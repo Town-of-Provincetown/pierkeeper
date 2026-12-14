@@ -517,4 +517,58 @@ func TestVesselConversationsE2E(t *testing.T) {
 	if r := e.client(t, "").get("/api/v1/me/inbox"); r.StatusCode != 404 {
 		t.Fatalf("apex inbox: %d", r.StatusCode)
 	}
+
+	// 12. More than 10 photos (12) on a vessel message via drafts, and 51 rejected.
+	boat2 := newVessel(owner, "Dozen Knot")
+	link(e.tenantID.String(), ownerMember, mooringType, boat2)
+	staffDrafts := make([]string, 12)
+	for i := range staffDrafts {
+		staffDrafts[i] = uuid.NewString()
+		if r := putPhotoDraft(admin, "/api/v1/admin/vessels/"+boat2+"/photo-drafts/"+staffDrafts[i], "image/jpeg", jpeg, true); r.StatusCode != 201 {
+			t.Fatalf("stage staff draft %d: %d", i, r.StatusCode)
+		}
+	}
+	var mDozen convMsgJSON
+	r = admin.post("/api/v1/admin/vessels/"+boat2+"/messages", obj("body", "Twelve inspection photos", "photoDraftIds", staffDrafts))
+	if r.StatusCode != 201 {
+		t.Fatalf("staff 12-photo message: %d", r.StatusCode)
+	}
+	decode(t, r, &mDozen)
+	if len(mDozen.Photos) != 12 {
+		t.Fatalf("staff message photos = %d, want 12", len(mDozen.Photos))
+	}
+	var foundDozenMail bool
+	for _, m := range e.mail.to(ownerEmail) {
+		if m.Subject == "Provincetown harbormaster: a message about Dozen Knot" {
+			foundDozenMail = true
+			if len(m.Inline) != 5 || !strings.Contains(m.HTMLBody, "There are 7 more photos on your vessel page.") {
+				t.Fatalf("dozen mail inline=%d html=%s", len(m.Inline), m.HTMLBody)
+			}
+		}
+	}
+	if !foundDozenMail {
+		t.Fatal("missing 12-photo message email")
+	}
+	ownerDrafts := make([]string, 12)
+	for i := range ownerDrafts {
+		ownerDrafts[i] = uuid.NewString()
+		if r := putPhotoDraft(owner, "/api/v1/vessels/"+boat2+"/photo-drafts/"+ownerDrafts[i], "image/jpeg", jpeg, true); r.StatusCode != 201 {
+			t.Fatalf("stage owner draft %d: %d", i, r.StatusCode)
+		}
+	}
+	r = owner.post("/api/v1/vessels/"+boat2+"/messages", obj("body", "Twelve owner reply photos", "photoDraftIds", ownerDrafts))
+	if r.StatusCode != 201 {
+		t.Fatalf("owner 12-photo reply: %d", r.StatusCode)
+	}
+	decode(t, r, &mDozen)
+	if len(mDozen.Photos) != 12 {
+		t.Fatalf("owner reply photos = %d, want 12", len(mDozen.Photos))
+	}
+	tooMany := make([]string, 51)
+	for i := range tooMany {
+		tooMany[i] = uuid.NewString()
+	}
+	if msg, f := postRefusal(t, admin, "/api/v1/admin/vessels/"+boat2+"/messages", obj("body", "Too many", "photoDraftIds", tooMany), 400); f != "photoIds" || msg != "Send at most 50 photos in one message." {
+		t.Fatalf("51 msg photos: %q %q", msg, f)
+	}
 }

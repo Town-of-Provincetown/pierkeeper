@@ -93,6 +93,20 @@ func TestCheckMessage(t *testing.T) {
 	if _, err := checkMessage(strings.Repeat("é", MaxMessageLen), nil); err != nil {
 		t.Fatalf("at the limit (runes, not bytes): %v", err)
 	}
+	twelve := make([]uuid.UUID, 12)
+	for i := range twelve {
+		twelve[i] = uuid.New()
+	}
+	if _, err := checkMessage("x", twelve); err != nil {
+		t.Fatalf("12 photos should pass: %v", err)
+	}
+	fifty := make([]uuid.UUID, MaxMessagePhotos)
+	for i := range fifty {
+		fifty[i] = uuid.New()
+	}
+	if _, err := checkMessage("x", fifty); err != nil {
+		t.Fatalf("50 photos should pass: %v", err)
+	}
 	many := make([]uuid.UUID, MaxMessagePhotos+1)
 	if _, err := checkMessage("x", many); err != ErrTooManyMsgPhotos {
 		t.Fatalf("too many photos: %v", err)

@@ -423,3 +423,91 @@ it("shows truthful batch bytes and individual thumbnails without splitting the s
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(uploads.calls).toHaveLength(1);
 });
+
+it("uploads more than ten staff gallery photos via drafts and commits them in one batch", async () => {
+  const staged: string[] = [];
+  const committed: unknown[] = [];
+  let multipartBatches = 0;
+  mountHandlers(adminVessel, [
+    http.put("*/api/v1/admin/vessels/v1/photo-drafts/:draftId", ({ params, request }) => {
+      expect(new URL(request.url).searchParams.get("purpose")).toBe("gallery");
+      const id = String(params.draftId);
+      staged.push(id);
+      return HttpResponse.json({ id, status: "ready", expiresAt: "2099-01-01T00:00:00Z" }, { status: 201 });
+    }),
+    http.post("*/api/v1/admin/vessels/v1/photos/commit", async ({ request }) => {
+      const body = await request.json();
+      committed.push(body);
+      return HttpResponse.json({
+        photos: Array.from({ length: 12 }, (_, i) => ({ ...privatePhoto, id: `c-${i}`, sharedWithOwner: true, caption: "Storm survey" })),
+      }, { status: 201 });
+    }),
+    http.post("*/api/v1/admin/vessels/v1/photos/batch", () => {
+      multipartBatches++;
+      return HttpResponse.json({ photos: [] }, { status: 201 });
+    }),
+  ]);
+  const { user } = renderWithProviders(<VesselPage mode="admin" />, { route: "/console/vessels/v1", path: "/console/vessels/:id" });
+  await user.click(await screen.findByRole("button", { name: "Add photos" }));
+  const dialog = screen.getByRole("dialog", { name: "Add photos" });
+  const files = Array.from({ length: 12 }, (_, i) => new File([`p-${i}`], `survey-${i}.jpg`, { type: "image/jpeg" }));
+  await user.upload(within(dialog).getByLabelText("Choose photos to upload"), files);
+  await user.type(within(dialog).getByLabelText("Caption (optional)"), "Storm survey");
+  await user.click(within(dialog).getByRole("button", { name: "Add photos" }));
+  expect(await screen.findByText("12 photos added.")).toBeInTheDocument();
+  expect(multipartBatches).toBe(0);
+  expect(staged).toHaveLength(12);
+  expect(committed).toEqual([{ photoDraftIds: staged, caption: "Storm survey", sharedWithOwner: true }]);
+});
+
+it("retains ready staff drafts on partial failure, discards on removal, and rejects over 50 photos", async () => {
+  const staged: string[] = [];
+  const discarded: string[] = [];
+  const committed: unknown[] = [];
+  let failSecond = true;
+  mountHandlers(adminVessel, [
+    http.put("*/api/v1/admin/vessels/v1/photo-drafts/:draftId", ({ params }) => {
+      const id = String(params.draftId);
+      if (failSecond && staged.length === 1) {
+        failSecond = false;
+        return HttpResponse.json({ message: "Temporary storage error." }, { status: 503 });
+      }
+      staged.push(id);
+      return HttpResponse.json({ id, status: "ready", expiresAt: "2099-01-01T00:00:00Z" }, { status: 201 });
+    }),
+    http.get("*/api/v1/admin/vessels/v1/photo-drafts/:draftId", () => new HttpResponse(null, { status: 404 })),
+    http.delete("*/api/v1/admin/vessels/v1/photo-drafts/:draftId", ({ params }) => {
+      discarded.push(String(params.draftId));
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post("*/api/v1/admin/vessels/v1/photos/commit", async ({ request }) => {
+      const body = (await request.json()) as { photoDraftIds: string[] };
+      committed.push(body);
+      return HttpResponse.json({ photos: body.photoDraftIds.map((id) => ({ ...privatePhoto, id })) }, { status: 201 });
+    }),
+  ]);
+  const { user } = renderWithProviders(<VesselPage mode="admin" />, { route: "/console/vessels/v1", path: "/console/vessels/:id" });
+  await user.click(await screen.findByRole("button", { name: "Add photos" }));
+  const dialog = screen.getByRole("dialog", { name: "Add photos" });
+
+  // Selecting > 50 files is refused upfront.
+  const tooMany = Array.from({ length: 51 }, (_, i) => new File([`x-${i}`], `too-many-${i}.jpg`, { type: "image/jpeg" }));
+  await user.upload(within(dialog).getByLabelText("Choose photos to upload"), tooMany);
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Select at most 50 photos at once.");
+
+  // Selecting 12 files stages 11 and fails 1; retrying only uploads the 1 failed file, and removing 1 discards its draft.
+  const dozen = Array.from({ length: 12 }, (_, i) => new File([`d-${i}`], `dozen-${i}.jpg`, { type: "image/jpeg" }));
+  await user.upload(within(dialog).getByLabelText("Choose photos to upload"), dozen);
+  await user.click(within(dialog).getByRole("button", { name: "Add photos" }));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Add photos" })).toBeEnabled());
+  expect(within(dialog).getAllByRole("alert").some((el) => el.textContent?.includes("Temporary storage error."))).toBe(true);
+  expect(staged).toHaveLength(11);
+
+  await user.click(within(dialog).getByRole("button", { name: "Remove photo 1" }));
+  await waitFor(() => expect(discarded).toHaveLength(1));
+
+  await user.click(within(dialog).getByRole("button", { name: "Add photos" }));
+  expect(await screen.findByText("11 photos added.")).toBeInTheDocument();
+  expect(staged).toHaveLength(12);
+  expect(committed).toHaveLength(1);
+});

@@ -145,6 +145,87 @@ describe("Add vessel for an existing customer", () => {
     expect(screen.getByRole("button", { name: "Add vessel" })).toBeEnabled();
   });
 
+  it("uploads multiple documents for the customer and keeps Add vessel disabled until every upload finishes", async () => {
+    const docType: VesselType = { ...kayak, fields: [{ key: "registration_doc", label: "Registration document", type: "document", show: "always", requirement: "required_to_submit", config: { multiple: true } }] };
+    let posted: unknown;
+    let resolveFirst: (() => void) | undefined;
+    let resolveSecond: (() => void) | undefined;
+    const firstDone = new Promise<void>((resolve) => { resolveFirst = resolve; });
+    const secondDone = new Promise<void>((resolve) => { resolveSecond = resolve; });
+    let count = 0;
+    server.use(
+      http.post("*/api/v1/admin/users/jane/documents", async () => {
+        count += 1;
+        const n = count;
+        if (n === 1) {
+          await firstDone;
+          return HttpResponse.json({ id: "doc14", originalFilename: "registration.pdf" });
+        }
+        await secondDone;
+        return HttpResponse.json({ id: "doc15", originalFilename: "survey.pdf" });
+      }),
+      http.post("*/api/v1/admin/vessels", async ({ request }) => { posted = await request.json(); return HttpResponse.json(saved); }),
+    );
+    const { user } = setup([docType]); await choose(user);
+    await user.type(screen.getByLabelText(/Length \(ft\)/), "12");
+    await user.upload(screen.getByLabelText(/Registration document/), [
+      new File(["%PDF-1.4"], "registration.pdf", { type: "application/pdf" }),
+      new File(["%PDF-1.4"], "survey.pdf", { type: "application/pdf" }),
+    ]);
+
+    expect(screen.getByRole("button", { name: "Uploading…" })).toBeDisabled();
+    resolveSecond?.();
+    await screen.findByText("survey.pdf");
+    expect(screen.getByRole("button", { name: "Uploading…" })).toBeDisabled();
+
+    resolveFirst?.();
+    await screen.findByText("registration.pdf");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add vessel" })).toBeEnabled());
+
+    await user.click(screen.getByRole("button", { name: "Add vessel" }));
+    await screen.findByRole("heading", { name: "All vessels" });
+    expect(posted).toMatchObject({ customerUserId: "jane", fieldValues: { registration_doc: ["doc15", "doc14"] } });
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+  });
+
+  it("clears Uploading… and re-enables Add vessel when a conditional document field unmounts mid-upload", async () => {
+    const docType: VesselType = {
+      ...kayak,
+      fields: [
+        { key: "commercial_doc", label: "Commercial permit", type: "document", show: "commercial", requirement: "optional", config: { multiple: true } },
+      ],
+    };
+    let finish: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    server.use(
+      http.post("*/api/v1/admin/users/jane/documents", async () => {
+        await pending;
+        return HttpResponse.json({ id: "doc16", originalFilename: "commercial.pdf" });
+      }),
+    );
+
+    const { user } = setup([docType]);
+    await choose(user);
+
+    await user.click(screen.getByRole("checkbox", { name: /commercial/i }));
+    await user.upload(await screen.findByLabelText(/Commercial permit/), new File(["%PDF-1.4"], "commercial.pdf", { type: "application/pdf" }));
+    expect(screen.getByRole("button", { name: "Uploading…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change customer" })).toBeDisabled();
+
+    // Hide the conditional document field while its upload is still pending.
+    await user.click(screen.getByRole("checkbox", { name: /commercial/i }));
+    expect(screen.queryByLabelText(/Commercial permit/)).not.toBeInTheDocument();
+
+    finish?.();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add vessel" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Change customer" })).toBeEnabled();
+
+    // Re-showing the field later does not get stuck on Uploading….
+    await user.click(screen.getByRole("checkbox", { name: /commercial/i }));
+    await screen.findByLabelText(/Commercial permit/);
+    expect(screen.getByRole("button", { name: "Add vessel" })).toBeEnabled();
+  });
+
   it("offers a retry after a loading failure", async () => {
     const { user } = setup();
     server.use(http.get("*/api/v1/admin/users", () => HttpResponse.json({ message: "Customers unavailable." }, { status: 500 })));

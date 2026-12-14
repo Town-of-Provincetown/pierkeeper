@@ -49,15 +49,34 @@ export function DynamicField({
   onDocumentBusyChange?: (busy: boolean) => void;
 }) {
   const id = `${idPrefix}-${field.key}`;
+  if (field.type === "document") {
+    return (
+      <div className="block">
+        <label htmlFor={id} className="block text-slate-600 mb-1">
+          {field.label}
+          {field.required && <span className="text-red-500"> *</span>}
+        </label>
+        {field.config?.instructions && (
+          <span className="mb-1 block text-xs text-slate-400">{field.config.instructions}</span>
+        )}
+        <DocumentField
+          onBusyChange={onDocumentBusyChange}
+          customerUserId={documentCustomerUserId}
+          idPrefix={id}
+          value={value}
+          onChange={onChange}
+          config={field.config}
+          error={error}
+        />
+      </div>
+    );
+  }
   return (
     <label className="block">
       <span className="block text-slate-600 mb-1">
         {field.label}
         {field.required && field.type !== "boolean" && <span className="text-red-500"> *</span>}
       </span>
-      {field.config?.instructions && field.type === "document" && (
-        <span className="mb-1 block text-xs text-slate-400">{field.config.instructions}</span>
-      )}
       {field.type === "address" ? (
         <AddressInput
           idPrefix={id}
@@ -66,8 +85,6 @@ export function DynamicField({
           onBlur={onBlur}
           error={error}
         />
-      ) : field.type === "document" ? (
-        <DocumentField onBusyChange={onDocumentBusyChange} customerUserId={documentCustomerUserId} idPrefix={id} value={value} onChange={onChange} config={field.config} error={error} />
       ) : field.type === "select" ? (
         <select
           id={id}

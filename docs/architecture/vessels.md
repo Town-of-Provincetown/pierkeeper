@@ -368,8 +368,7 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   set the profile photo): `VesselCard` (My account passes
   `onHeroChanged`) use it; the admin area draws the plain `VesselAvatar`. The avatar sits
   BESIDE the card's expand button, never inside it (a button in a button is invalid HTML).
-  **`uploadPhoto.ts`** (`uploadVesselPhoto(mode, vesselId, file, {caption, shared})`) is the
-  ONE multipart upload call; it returns the server's message on a refusal. `VesselPhotos` is
+  **`uploadPhoto.ts`** (`uploadVesselPhoto`, `uploadAdminVesselPhotos`, `commitAdminVesselPhotoDrafts`) handles single uploads, 2–10 file multipart batches, and 11–50 file draft commits (`VESSEL_PHOTO_BATCH_MAX = 50`). It returns the server's message on a refusal. `VesselPhotos` is
   the photo manager in both modes (upload with a caption and, admin, "Share these with the owner";
   the source line: "Added by the {municipality} harbormaster" for the owner, "Shared with the
   owner" / "Not shared with the owner · {name}" for the admin; a dialog with the full image,

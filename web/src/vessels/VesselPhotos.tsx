@@ -9,7 +9,8 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { SaveStatus } from "../ui/SaveStatus";
 import { vesselPhotoUrl, type VesselMode } from "./photoUrl";
-import { BATCH_MAX, uploadAdminVesselPhotos, uploadVesselPhoto } from "./uploadPhoto";
+import { BATCH_MAX, VESSEL_PHOTO_BATCH_MAX, commitAdminVesselPhotoDrafts, uploadAdminVesselPhotos, uploadVesselPhoto } from "./uploadPhoto";
+import { discardPhotoDraft, uploadPhotoDraft } from "./uploadPhotoDraft";
 import { VesselPhotoViewer } from "./VesselPhotoViewer";
 import { PhotoUploadList, UploadProgress, type PhotoUploadItem } from "../ui/PhotoUploadList";
 import { usePhotoPreviews } from "../ui/usePhotoPreviews";
@@ -96,6 +97,33 @@ export function VesselPhotos({
   const invoker = useRef<HTMLElement | null>(null);
   const loadVersion = useRef(0);
   const dialogVersion = useRef(0);
+  const mounted = useRef(true);
+  const draftsRef = useRef(new Map<File, { draftId: string; ready: boolean; retry: boolean; expired?: boolean }>());
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
+  const discardStagedDrafts = useCallback((targets?: File[]) => {
+    if (mode !== "admin") {
+      draftsRef.current.clear();
+      return;
+    }
+    const list = targets ?? [...draftsRef.current.keys()];
+    for (const file of list) {
+      const entry = draftsRef.current.get(file);
+      if (entry) {
+        draftsRef.current.delete(file);
+        void discardPhotoDraft("admin", vesselId, entry.draftId, "gallery");
+      }
+    }
+  }, [mode, vesselId]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      uploadAbortRef.current?.abort();
+      discardStagedDrafts();
+    };
+  }, [discardStagedDrafts]);
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -186,6 +214,7 @@ export function VesselPhotos({
 
   function closeUpload() {
     if (uploading) return;
+    discardStagedDrafts();
     setUploadOpen(false);
     setFiles([]);
     setCaption("");
@@ -195,26 +224,100 @@ export function VesselPhotos({
   async function upload() {
     if (!files.length || uploading) return;
     setUploadError(null);
-    markFiles(files, { state: "queued", progress: undefined });
+    const useDraftCommit = mode === "admin" && (files.length > BATCH_MAX || files.some((file) => draftsRef.current.has(file)));
+    if (!useDraftCommit) {
+      markFiles(files, { state: "queued", progress: undefined });
+    }
     setUploading({ done: 0, total: files.length });
     let added = false;
     let complete = false;
     try {
-      if (mode === "admin" && files.length > 1) {
-        // One conversation entry and owner email per batch. Retry only files not yet saved.
-        for (let i = 0; i < files.length; i += BATCH_MAX) {
-          setUploading({ done: i, total: files.length });
-          const batch = files.slice(i, i + BATCH_MAX);
-          markFiles(batch, { state: "uploading", progress: undefined });
-          setBatchProgress({});
-          const up = await uploadAdminVesselPhotos(vesselId, batch, { caption, shared: !ownerUnknown && shared,
-            onProgress: (bytes) => setBatchProgress({ bytes }),
-            onProcessing: () => markFiles(batch, { state: "processing" }),
-          });
-          if (!up.ok) { markFiles(batch, { state: "error" }); setFiles(files.slice(i)); setUploadError(up.message); return; }
-          markFiles(batch, { state: "saved" });
-          added = true;
+      if (useDraftCommit) {
+        const CONCURRENCY = 2;
+        for (const file of files) {
+          const existing = draftsRef.current.get(file);
+          if (!existing || existing.expired) {
+            draftsRef.current.set(file, { draftId: crypto.randomUUID(), ready: false, retry: false });
+          }
         }
+        const initialReady = files.filter((file) => draftsRef.current.get(file)?.ready).length;
+        setUploading({ done: initialReady, total: files.length });
+        for (const file of files) {
+          const entry = draftsRef.current.get(file)!;
+          markFiles([file], entry.ready ? { state: "ready", error: undefined } : { state: "queued", progress: undefined, error: undefined });
+        }
+        const pending = files.filter((file) => !draftsRef.current.get(file)?.ready);
+        const controller = new AbortController();
+        uploadAbortRef.current = controller;
+        let cursor = 0;
+        let completed = initialReady;
+        let firstError: string | null = null;
+        const worker = async () => {
+          while (cursor < pending.length) {
+            if (controller.signal.aborted) return;
+            const file = pending[cursor++];
+            const entry = draftsRef.current.get(file)!;
+            if (mounted.current) markFiles([file], { state: "uploading", progress: undefined, error: undefined });
+            const res = await uploadPhotoDraft("admin", vesselId, entry.draftId, file, {
+              signal: controller.signal,
+              retry: entry.retry,
+              purpose: "gallery",
+              onProgress: (progress) => { if (mounted.current) markFiles([file], { progress }); },
+              onProcessing: () => { if (mounted.current) markFiles([file], { state: "processing" }); },
+            });
+            if (controller.signal.aborted || !mounted.current) return;
+            if (res.ok) {
+              entry.ready = true;
+              entry.retry = false;
+              entry.expired = false;
+              completed++;
+              markFiles([file], { state: "ready", error: undefined });
+            } else {
+              entry.ready = false;
+              entry.retry = !res.expired;
+              entry.expired = Boolean(res.expired);
+              if (res.expired) {
+                entry.draftId = crypto.randomUUID();
+                entry.retry = false;
+              }
+              firstError ??= res.message;
+              markFiles([file], { state: "error", error: res.message });
+            }
+            setUploading({ done: completed, total: files.length });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pending.length) }, () => worker()));
+        uploadAbortRef.current = null;
+        if (controller.signal.aborted || !mounted.current) return;
+        if (firstError || files.some((file) => !draftsRef.current.get(file)?.ready)) {
+          setUploadError(firstError ?? "Some photos could not be uploaded. Try again.");
+          return;
+        }
+        const photoDraftIds = files.map((file) => draftsRef.current.get(file)!.draftId);
+        const commit = await commitAdminVesselPhotoDrafts(vesselId, {
+          photoDraftIds,
+          caption,
+          sharedWithOwner: !ownerUnknown && shared,
+        });
+        if (!mounted.current) return;
+        if (!commit.ok) {
+          setUploadError(commit.message);
+          return;
+        }
+        draftsRef.current.clear();
+        markFiles(files, { state: "saved" });
+        added = true;
+      } else if (mode === "admin" && files.length > 1) {
+        // One conversation entry and owner email per batch (up to BATCH_MAX files).
+        markFiles(files, { state: "uploading", progress: undefined });
+        setBatchProgress({});
+        const up = await uploadAdminVesselPhotos(vesselId, files, { caption, shared: !ownerUnknown && shared,
+          onProgress: (bytes) => setBatchProgress({ bytes }),
+          onProcessing: () => markFiles(files, { state: "processing" }),
+        });
+        if (!up.ok) { markFiles(files, { state: "error" }); setUploadError(up.message); return; }
+        markFiles(files, { state: "saved" });
+        added = true;
       } else {
         for (let i = 0; i < files.length; i++) {
           setUploading({ done: i, total: files.length });
@@ -340,9 +443,22 @@ export function VesselPhotos({
       {photoLoadError && <div className="space-y-2"><p role="alert" className="text-sm text-red-700">Photos could not be loaded.</p><Button variant="secondary" size="sm" onClick={() => void load()}>Retry photos</Button></div>}
       {uploadOpen && <Dialog name="Add photos" title="Add photos" description="Choose photos of this vessel. Add a caption before uploading." busy={uploading !== null} onClose={closeUpload}>
         <form className="min-w-0 space-y-5" onSubmit={(event) => { event.preventDefault(); void upload(); }}>
-          <PhotoDropzone busy={uploading !== null} onFiles={(selected) => { setFiles(selected); setFileStates(new Map()); setUploadError(null); }} onError={setUploadError}>
-            <div className="mt-3"><PhotoUploadList items={previews.map((item) => ({ ...item, state: "selected", ...fileStates.get(item.file) }))} disabled={uploading !== null}
-              onRemove={(id) => setFiles(files.filter((_file, index) => previews[index]?.id !== id))} /></div>
+          <PhotoDropzone busy={uploading !== null} onFiles={(selected) => {
+            if (selected.length > VESSEL_PHOTO_BATCH_MAX) {
+              setUploadError(`Select at most ${VESSEL_PHOTO_BATCH_MAX} photos at once.`);
+              return;
+            }
+            discardStagedDrafts();
+            setFiles(selected);
+            setFileStates(new Map());
+            setUploadError(null);
+          }} onError={setUploadError}>
+            <div className="mt-3"><PhotoUploadList items={previews.map((item) => ({ ...item, state: "selected", ...fileStates.get(item.file) }))} disabled={uploading !== null} readyLabel={mode === "admin" ? "Ready to add" : "Ready to send"}
+              onRemove={(id) => {
+                const removed = files.filter((_file, index) => previews[index]?.id === id);
+                discardStagedDrafts(removed);
+                setFiles(files.filter((_file, index) => previews[index]?.id !== id));
+              }} /></div>
           </PhotoDropzone>
           {batchProgress && <div className="space-y-2"><p className="text-xs text-slate-600">These photos upload together. Progress below is for the whole batch.</p>
             <UploadProgress name="Batch upload progress" value={batchProgress.bytes ? Math.floor(batchProgress.bytes.loaded / batchProgress.bytes.total * 100) : undefined} /></div>}
@@ -360,7 +476,7 @@ export function VesselPhotos({
             Share these with the owner
           </label>}
           {ownerUnknown && <p className="text-sm text-slate-600">Photos stay private to this municipality while the owner is unknown.</p>}
-          {uploading && <p className="text-sm text-slate-600" role="status">Uploading {uploading.done + 1} of {uploading.total}…</p>}
+          {uploading && <p className="text-sm text-slate-600" role="status">{uploading.done >= uploading.total ? "Finishing upload…" : `Uploading ${uploading.done + 1} of ${uploading.total}…`}</p>}
           {uploadError && <p className="text-sm text-red-700" role="alert">{uploadError}</p>}
           <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" disabled={uploading !== null} className="min-h-10 disabled:opacity-50" onClick={closeUpload}>Cancel</Button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BATCH_MAX } from "./uploadPhoto";
+import { VESSEL_PHOTO_BATCH_MAX } from "./uploadPhoto";
 import type { VesselMode } from "./photoUrl";
 import { discardPhotoDraft, uploadPhotoDraft, type UploadBytes } from "./uploadPhotoDraft";
 
@@ -90,7 +90,7 @@ export function usePhotoDraftUploads(mode: VesselMode, vesselId: string, enabled
 
   function add(files: File[]): string | null {
     if (!allowed.current || locked.current) return "Wait until sending finishes before adding more photos.";
-    if (current.current.length + files.length > BATCH_MAX) return `Attach at most ${BATCH_MAX} photos to one message.`;
+    if (current.current.length + files.length > VESSEL_PHOTO_BATCH_MAX) return `Attach at most ${VESSEL_PHOTO_BATCH_MAX} photos to one message.`;
     const added: PhotoDraftItem[] = [];
     try {
       for (const file of files) {

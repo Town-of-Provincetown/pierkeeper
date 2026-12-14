@@ -507,11 +507,15 @@ func (s *Service) AddPhotoForTenant(ctx context.Context, tid uuid.UUID, actor Ac
 	return out, nil
 }
 
-// MaxBatchPhotos is the most photos one batch upload adds.
+// MaxBatchPhotos is the most photos one multipart batch upload adds.
 const MaxBatchPhotos = 10
 
-// ErrTooManyBatchPhotos: a batch upload has more than MaxBatchPhotos files.
-var ErrTooManyBatchPhotos = errors.New("too many photos in one upload")
+// Batch photo errors.
+var (
+	ErrNoBatchPhotos      = errors.New("choose at least one photo")
+	ErrTooManyBatchPhotos = errors.New("too many photos in one upload")
+	ErrTooManyDraftBatch  = errors.New("too many photos in one draft commit")
+)
 
 // photosAddedSentence is the feed sentence of a batch upload. Pure.
 func photosAddedSentence(vessel string, n int, shared bool) string {

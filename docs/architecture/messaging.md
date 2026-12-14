@@ -80,7 +80,7 @@ replies with text and photos. Each vessel has ONE timeline that both sides see.
 - **Sending (`vessels.Service`).** `SendFromStaff` (one tenant tx): the usage-link, the
   removed vessel (409 "The owner removed this vessel."), the town record of the owner (created in the same transaction when the owner has none; a blocked record → 409
   "The owner of this vessel is blocked in this town."), each photo must be this municipality's
-  harbormaster photo of THIS vessel (400 `field: photoIds`; ≤ 10) and becomes shared, the
+  harbormaster photo of THIS vessel (400 `field: photoIds`; ≤ 50 combined with `photoDraftIds`) and becomes shared, the
   message + links, `awaiting_owner = asksReply`, read for a sender with a town record, audit
   `vessel.message.send` `{vesselId, vesselName, photoIds, asksReply}`, feed
   `vessel.message_from_staff`. Empty body and no photos → 400 `field: body`.
@@ -139,13 +139,12 @@ replies with text and photos. Each vessel has ONE timeline that both sides see.
   owner reads omit `authorUserId` on staff and system messages. A message with no body and no
   photo the viewer may see is hidden. The owner's timeline shows only this municipality's
   harbormaster photos (and the owner's own).
-- **Sharing several photos at once:** `POST /admin/vessels/{id}/photos/batch` (hand-mounted
-  multipart, NOT in the spec: repeated `file` parts, 1–10; one `caption`; `shared`, default
-  true) → 201 `{photos}`; ONE tenant tx (`AddPhotosForTenant`), one audit row, one feed row,
-  and when shared ONE system entry ("The harbormaster shared N photos.") and ONE owner email.
-  Refusals `field: file` (none, > 10, too large 413, type 415, over 50 photos). The admin
-  photo uploader sends a multi-file selection through it (`uploadAdminVesselPhotos`, in batches of
-  `BATCH_MAX` = 10); a single file still uses the single route.
+- **Sharing several photos at once:**
+  - `POST /admin/vessels/{id}/photos/batch` (hand-mounted multipart, NOT in the spec: repeated `file` parts, 1–10; one `caption`; `shared`, default true) adds up to 10 files in one request.
+  - `POST /admin/vessels/{id}/photos/commit` (`CommitAdminVesselPhotoDrafts`, JSON: `photoDraftIds` 1–50, `caption`, `sharedWithOwner`, default true) promotes up to 50 staged gallery drafts (`PUT /admin/vessels/{id}/photo-drafts/{draftId}?purpose=gallery`) in one transaction.
+  - Both paths return `201 {photos}` and run in one tenant transaction. Both write one audit row, one feed row, and (when shared) one system entry (`"The harbormaster shared N photos."`) and at most one owner email.
+  - The owner email displays up to 5 inline photos (`MaxInlinePhotos = 5`) and states how many more photos appear on the vessel page.
+  - In `VesselPhotos.tsx`, staff upload 2–10 files with `uploadAdminVesselPhotos`. Staff upload 11–50 files through bounded concurrent drafts (`CONCURRENCY = 2`) and one `commitAdminVesselPhotoDrafts` call so server memory stays bounded per request. A single file uses `uploadVesselPhoto`.
 - **Web.** The vessel page has one **Logbook**, with the shared composer above its history.
   `VesselTimelineEntry` supplies message/photo/lifecycle rows; `VesselHistory` combines them with authorized activity.
   Photo thumbnails open the shared viewer. System entries stay muted; links use the viewer's own area.
