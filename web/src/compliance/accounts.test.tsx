@@ -1,10 +1,11 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders, screen, within, waitFor } from "../test/renderWithProviders";
 import { server, defaultMe } from "../test/server";
 import { RequireSuperAdmin } from "../auth/guards";
 import { registerShell, syncContextFromLocation } from "../tenant/context";
+import { columnsStorageKey } from "../ui/tablePreferences";
 import PlatformPeople from "./PlatformPeople";
 
 // User Accounts (#315, #418): full-width Tideline SortableTable, saved views, pagination,
@@ -22,6 +23,20 @@ function setViewportWidth(width: number) {
     fireEvent(window, new Event("resize"));
   });
 }
+beforeEach(() => {
+  server.use(
+    http.get(`${API}/admin/table-preferences`, () => HttpResponse.json({ items: [] })),
+    http.put(`${API}/admin/table-preferences/:listKey`, async ({ params, request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({
+        listKey: String(params.listKey),
+        ...body,
+        updatedAt: "2026-12-14T22:00:00Z",
+      });
+    }),
+    http.delete(`${API}/admin/table-preferences/:listKey`, () => new HttpResponse(null, { status: 204 })),
+  );
+});
 afterEach(() => {
   window.localStorage.clear();
   setViewportWidth(ORIGINAL_INNER_WIDTH);
@@ -438,5 +453,173 @@ describe("user accounts", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("button", { name: /Olive Ops/ })).toBeInTheDocument();
+  });
+
+  it("hydrates server table preferences and lets explicit URL ?filter= override saved activeView", async () => {
+    setViewportWidth(1440);
+    const seenPeopleQueries: string[] = [];
+    server.use(
+      http.get(`${API}/auth/me`, () => HttpResponse.json(ops)),
+      http.get(`${API}/admin/platform/people`, ({ request }) => {
+        const search = new URL(request.url).search;
+        seenPeopleQueries.push(search);
+        if (search.includes("filter=locked")) return HttpResponse.json(page([lee]));
+        if (search.includes("filter=super_users")) return HttpResponse.json(page([olive]));
+        return HttpResponse.json(page([olive, gus, lee]));
+      }),
+      http.get(`${API}/admin/table-preferences`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              listKey: "platform-user-accounts",
+              schemaVersion: 1,
+              columns: {
+                order: ["name", "status", "email", "phone", "authorities", "role", "programRole", "createdAt"],
+                hidden: ["phone", "authorities"],
+              },
+              density: "compact",
+              activeView: "locked",
+              updatedAt: "2026-12-14T22:00:00Z",
+            },
+          ],
+        }),
+      ),
+    );
+
+    // Without ?filter= in URL, saved activeView="locked" is applied automatically.
+    const first = render("/console/platform/people");
+    const table = await screen.findByRole("table", { name: "User Accounts" });
+    await waitFor(() => expect(table).toHaveAttribute("data-density", "compact"));
+    await waitFor(() => expect(seenPeopleQueries).toContain("?filter=locked"));
+    expect(screen.getByRole("tab", { name: "Locked" })).toHaveAttribute("aria-selected", "true");
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.replace(/[↑↓↕]/g, "").trim());
+    expect(headers).toEqual(["Name", "Status", "Email", "Role", "Program role", "Created"]);
+    first.unmount();
+
+    // With explicit ?filter=super_users in URL, URL takes precedence over saved activeView="locked".
+    render("/console/platform/people?filter=super_users");
+    const table2 = await screen.findByRole("table", { name: "User Accounts" });
+    await waitFor(() => expect(table2).toHaveAttribute("data-density", "compact"));
+    expect(screen.getByRole("tab", { name: "Superusers" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Locked" })).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("persists column, density, and view changes via PUT and resets columns via DELETE", async () => {
+    setViewportWidth(1440);
+    const puts: Array<{ listKey: string; body: Record<string, unknown> }> = [];
+    const deletes: string[] = [];
+    server.use(
+      http.get(`${API}/auth/me`, () => HttpResponse.json(ops)),
+      http.get(`${API}/admin/platform/people`, () => HttpResponse.json(page([olive, gus, lee]))),
+      http.put(`${API}/admin/table-preferences/:listKey`, async ({ params, request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        puts.push({ listKey: String(params.listKey), body });
+        return HttpResponse.json({
+          listKey: String(params.listKey),
+          ...body,
+          updatedAt: "2026-12-14T22:00:00Z",
+        });
+      }),
+      http.delete(`${API}/admin/table-preferences/:listKey`, ({ params }) => {
+        deletes.push(String(params.listKey));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const { user } = render();
+    await screen.findByRole("table", { name: "User Accounts" });
+
+    // Toggle Compact density -> PUT
+    await user.click(screen.getByRole("button", { name: "Compact" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].listKey).toBe("platform-user-accounts");
+    expect(puts[0].body.density).toBe("compact");
+
+    // Switch view tab -> PUT
+    await user.click(screen.getByRole("tab", { name: "Locked" }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1].body.activeView).toBe("locked");
+
+    // Hide Email column -> PUT
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel).getByRole("checkbox", { name: /Email/ }));
+    await waitFor(() => expect(puts).toHaveLength(3));
+    expect((puts[2].body.columns as { hidden: string[] }).hidden).toContain("email");
+    expect(window.localStorage.getItem(columnsStorageKey("platform-user-accounts"))).toBeTruthy();
+
+    // Reset to default -> Done -> DELETE (not PUT) and localStorage stays cleared.
+    await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(deletes).toEqual(["platform-user-accounts"]));
+    await user.click(within(panel).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(puts).toHaveLength(3);
+    expect(window.localStorage.getItem(columnsStorageKey("platform-user-accounts"))).toBeNull();
+
+    // Reset to default -> toggle column -> Done -> PUT IS called.
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel2 = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel2).getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(deletes).toHaveLength(2));
+    await user.click(within(panel2).getByRole("checkbox", { name: /Phone/ }));
+    await waitFor(() => expect(puts).toHaveLength(4));
+    await user.click(within(panel2).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(puts).toHaveLength(5));
+  });
+
+  it("shows inline error with Retry when loading, saving density, or resetting columns fails", async () => {
+    setViewportWidth(1440);
+    let failGet = true;
+    let failPut = true;
+    let failDelete = true;
+    server.use(
+      http.get(`${API}/auth/me`, () => HttpResponse.json(ops)),
+      http.get(`${API}/admin/platform/people`, () => HttpResponse.json(page([olive]))),
+      http.get(`${API}/admin/table-preferences`, () =>
+        failGet
+          ? HttpResponse.json({ message: "Could not load preferences." }, { status: 500 })
+          : HttpResponse.json({ items: [] }),
+      ),
+      http.put(`${API}/admin/table-preferences/:listKey`, async ({ params, request }) => {
+        if (failPut) {
+          return HttpResponse.json({ message: "Could not save density." }, { status: 500 });
+        }
+        const body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ listKey: String(params.listKey), ...body, updatedAt: "2026-12-14T22:00:00Z" });
+      }),
+      http.delete(`${API}/admin/table-preferences/:listKey`, () =>
+        failDelete
+          ? HttpResponse.json({ message: "Could not reset columns." }, { status: 500 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+    );
+
+    const { user } = render();
+    const loadAlert = await screen.findByRole("alert");
+    expect(loadAlert).toHaveTextContent("Could not load preferences.");
+
+    failGet = false;
+    await user.click(within(loadAlert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+
+    // Density save failure -> toolbar alert + Retry
+    await user.click(screen.getByRole("button", { name: "Compact" }));
+    const saveAlert = await screen.findByRole("alert");
+    expect(saveAlert).toHaveTextContent("Could not save density.");
+    failPut = false;
+    await user.click(within(saveAlert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+
+    // Column reset failure -> panel alert + Retry
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
+    const resetAlert = await within(panel).findByRole("alert");
+    expect(resetAlert).toHaveTextContent("Could not reset columns.");
+    failDelete = false;
+    await user.click(within(panel).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(panel).queryByRole("alert")).not.toBeInTheDocument());
   });
 });

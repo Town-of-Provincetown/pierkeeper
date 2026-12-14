@@ -68,6 +68,7 @@ grant harbor_app mooring_message_reads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_messages DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_photos DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_position_checks DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tenure_history DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_threads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app moorings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app oidc_signing_keys DELETE,INSERT,SELECT,UPDATE
@@ -1367,6 +1368,52 @@ table mooring_position_checks index idx_mooring_position_checks_geom CREATE INDE
 table mooring_position_checks index idx_mooring_position_checks_mooring CREATE INDEX idx_mooring_position_checks_mooring ON public.mooring_position_checks USING btree (tenant_id, mooring_id, observed_at DESC, created_at DESC)
 table mooring_position_checks policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table mooring_position_checks rls=true forced=true
+table mooring_tenure_history column application_id uuid
+table mooring_tenure_history column created_at timestamp with time zone not null default now()
+table mooring_tenure_history column end_reason text
+table mooring_tenure_history column ended_at timestamp with time zone
+table mooring_tenure_history column ended_by_identity_id uuid
+table mooring_tenure_history column ended_by_user_id uuid
+table mooring_tenure_history column ended_recorded_at timestamp with time zone
+table mooring_tenure_history column holder_user_id uuid not null
+table mooring_tenure_history column id uuid not null default gen_random_uuid()
+table mooring_tenure_history column mooring_id uuid not null
+table mooring_tenure_history column notes text not null default ''::text
+table mooring_tenure_history column permit_id uuid
+table mooring_tenure_history column recorded_at timestamp with time zone not null default now()
+table mooring_tenure_history column recorded_by_identity_id uuid
+table mooring_tenure_history column recorded_by_user_id uuid
+table mooring_tenure_history column source_kind text not null default 'unknown'::text
+table mooring_tenure_history column source_ref text
+table mooring_tenure_history column started_at timestamp with time zone
+table mooring_tenure_history column tenant_id uuid not null
+table mooring_tenure_history column updated_at timestamp with time zone not null default now()
+table mooring_tenure_history column vessel_id uuid
+table mooring_tenure_history constraint mooring_tenure_history_date_order_check CHECK (started_at IS NULL OR ended_at IS NULL OR ended_at >= started_at)
+table mooring_tenure_history constraint mooring_tenure_history_end_reason_check CHECK (end_reason IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tenure_history constraint mooring_tenure_history_end_reason_values_check CHECK (end_reason IS NULL OR (end_reason = ANY (ARRAY['renewed'::text, 'expired'::text, 'revoked'::text, 'released'::text, 'replaced'::text, 'superseded'::text, 'correction'::text, 'unknown'::text])))
+table mooring_tenure_history constraint mooring_tenure_history_ended_actor_check CHECK (ended_recorded_at IS NOT NULL OR ended_by_user_id IS NULL AND ended_by_identity_id IS NULL)
+table mooring_tenure_history constraint mooring_tenure_history_ended_by_identity_id_fkey FOREIGN KEY (ended_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tenure_history constraint mooring_tenure_history_ended_check CHECK (ended_at IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tenure_history constraint mooring_tenure_history_pkey PRIMARY KEY (id)
+table mooring_tenure_history constraint mooring_tenure_history_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tenure_history constraint mooring_tenure_history_source_kind_check CHECK (source_kind = ANY (ARRAY['grant'::text, 'renewal'::text, 'offer_accept'::text, 'counter_issue'::text, 'staff_entry'::text, 'document_evidence'::text, 'import_migration'::text, 'backfill'::text, 'unknown'::text]))
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_application_id_fkey FOREIGN KEY (tenant_id, application_id) REFERENCES permit_applications(tenant_id, id) ON DELETE SET NULL (application_id)
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_ended_by_user_id_fkey FOREIGN KEY (tenant_id, ended_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (ended_by_user_id)
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_holder_user_id_fkey FOREIGN KEY (tenant_id, holder_user_id) REFERENCES users(tenant_id, id) ON DELETE CASCADE
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_mooring_id_fkey FOREIGN KEY (tenant_id, mooring_id) REFERENCES moorings(tenant_id, id) ON DELETE CASCADE
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_permit_id_fkey FOREIGN KEY (tenant_id, permit_id) REFERENCES permits(tenant_id, id) ON DELETE SET NULL (permit_id)
+table mooring_tenure_history constraint mooring_tenure_history_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table mooring_tenure_history constraint mooring_tenure_history_vessel_id_fkey FOREIGN KEY (vessel_id) REFERENCES vessels(id) ON DELETE SET NULL
+table mooring_tenure_history index idx_mooring_tenure_active_mooring CREATE UNIQUE INDEX idx_mooring_tenure_active_mooring ON public.mooring_tenure_history USING btree (tenant_id, mooring_id) WHERE (ended_recorded_at IS NULL)
+table mooring_tenure_history index idx_mooring_tenure_history_holder CREATE INDEX idx_mooring_tenure_history_holder ON public.mooring_tenure_history USING btree (tenant_id, holder_user_id, recorded_at DESC)
+table mooring_tenure_history index idx_mooring_tenure_history_mooring CREATE INDEX idx_mooring_tenure_history_mooring ON public.mooring_tenure_history USING btree (tenant_id, mooring_id, ended_recorded_at, started_at DESC, recorded_at DESC)
+table mooring_tenure_history index idx_mooring_tenure_history_permit CREATE INDEX idx_mooring_tenure_history_permit ON public.mooring_tenure_history USING btree (tenant_id, permit_id) WHERE (permit_id IS NOT NULL)
+table mooring_tenure_history index idx_mooring_tenure_history_vessel CREATE INDEX idx_mooring_tenure_history_vessel ON public.mooring_tenure_history USING btree (tenant_id, vessel_id) WHERE (vessel_id IS NOT NULL)
+table mooring_tenure_history policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tenure_history rls=true forced=true
 table mooring_threads column awaiting_holder boolean not null default false
 table mooring_threads column created_at timestamp with time zone not null default now()
 table mooring_threads column holder_user_id uuid not null
@@ -1643,6 +1690,7 @@ table permit_applications constraint permit_applications_offered_mooring_id_fkey
 table permit_applications constraint permit_applications_permit_type_id_fkey FOREIGN KEY (permit_type_id) REFERENCES permit_types(id)
 table permit_applications constraint permit_applications_rejected_mooring_offers_check CHECK (rejected_mooring_offers >= 0)
 table permit_applications constraint permit_applications_status_check CHECK (status = ANY (ARRAY['submitted'::text, 'under_review'::text, 'approved'::text, 'granted'::text, 'rejected'::text, 'withdrawn'::text, 'proposed'::text, 'waitlisted'::text, 'offered'::text, 'awaiting_applicant'::text]))
+table permit_applications constraint permit_applications_tenant_id_id_key UNIQUE (tenant_id, id)
 table permit_applications constraint permit_applications_tenant_number_key UNIQUE (tenant_id, application_number)
 table permit_applications constraint permit_applications_vessel_id_fkey FOREIGN KEY (vessel_id) REFERENCES vessels(id) ON DELETE SET NULL
 table permit_applications index idx_mooring_applications_geom CREATE INDEX idx_mooring_applications_geom ON public.permit_applications USING gist (requested_point)
@@ -1748,6 +1796,7 @@ table permits constraint permits_permit_type_id_fkey FOREIGN KEY (permit_type_id
 table permits constraint permits_pkey PRIMARY KEY (id)
 table permits constraint permits_status_check CHECK (status = ANY (ARRAY['active'::text, 'expired'::text, 'revoked'::text]))
 table permits constraint permits_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table permits constraint permits_tenant_id_id_key UNIQUE (tenant_id, id)
 table permits index idx_permits_holder CREATE INDEX idx_permits_holder ON public.permits USING btree (holder_user_id)
 table permits index idx_permits_tenant CREATE INDEX idx_permits_tenant ON public.permits USING btree (tenant_id)
 table permits index idx_permits_type CREATE INDEX idx_permits_type ON public.permits USING btree (permit_type_id)

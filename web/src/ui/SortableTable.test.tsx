@@ -918,4 +918,185 @@ describe("SortableTable", () => {
     await user.click(within(panel).getByRole("checkbox", { name: /Joined/ }));
     expect(within(panel).getByRole("alert")).toHaveTextContent("QuotaExceededError");
   });
+
+  it("hydrates serverPreferences without clobbering in-flight edits and skips unsupported schemaVersion", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <SortableTable
+        label="People"
+        storageKey="people-hydrate"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        serverPreferences={null}
+      />,
+    );
+
+    // Unsupported schemaVersion != 1 is ignored cleanly.
+    rerender(
+      <SortableTable
+        label="People"
+        storageKey="people-hydrate"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        serverPreferences={{
+          schemaVersion: 2,
+          columns: { order: ["name", "status"], hidden: ["mooring"] },
+          density: "compact",
+        }}
+      />,
+    );
+    expect(screen.getByRole("table", { name: "People" })).toHaveAttribute("data-density", "comfortable");
+    expect(screen.getByRole("columnheader", { name: /Mooring/ })).toBeInTheDocument();
+
+    // Valid schemaVersion 1 hydrates columns and density.
+    rerender(
+      <SortableTable
+        label="People"
+        storageKey="people-hydrate"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        serverPreferences={{
+          schemaVersion: 1,
+          columns: {
+            order: ["name", "status", "mooring", "vessels", "balance", "joinedOn", "commercial"],
+            hidden: ["mooring"],
+          },
+          density: "compact",
+        }}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "People" });
+    expect(table).toHaveAttribute("data-density", "compact");
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.replace(/[↑↓↕]/g, "").trim());
+    expect(headers).toEqual(["Name", "Status", "Vessels", "Balance", "Joined", "Commercial"]);
+
+    // In-flight user edits on a fresh table are NOT clobbered when serverPreferences arrives later.
+    const { rerender: rerenderInflight } = render(
+      <SortableTable
+        label="People 2"
+        storageKey="people-inflight"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        serverPreferences={null}
+      />,
+    );
+    const secondToolbar = screen.getByRole("table", { name: "People 2" }).parentElement!.parentElement!;
+    await user.click(within(secondToolbar).getByRole("button", { name: "Compact" }));
+    await user.click(within(secondToolbar).getByRole("button", { name: "Columns" }));
+    const panel = within(secondToolbar).getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel).getByRole("checkbox", { name: /Joined/ }));
+
+    // Late hydration payload tries to set comfortable & hide Joined, but dirtyRef preserves user edits.
+    rerenderInflight(
+      <SortableTable
+        label="People 2"
+        storageKey="people-inflight"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        serverPreferences={{
+          schemaVersion: 1,
+          columns: {
+            order: ["name", "status", "mooring", "vessels", "balance", "joinedOn", "commercial"],
+            hidden: ["joinedOn", "commercial"],
+          },
+          density: "comfortable",
+        }}
+      />,
+    );
+    expect(within(secondToolbar).getByRole("table", { name: "People 2" })).toHaveAttribute(
+      "data-density",
+      "compact",
+    );
+    expect(within(secondToolbar).getByRole("columnheader", { name: /Joined/ })).toBeInTheDocument();
+  });
+
+  it("calls onColumnsReset (not onColumnsSave) and clears localStorage on Reset to default, with Retry on reset error", async () => {
+    const user = userEvent.setup();
+    const onColumnsSave = vi.fn(async () => undefined);
+    let failReset = true;
+    const onColumnsReset = vi.fn(async () => {
+      if (failReset) {
+        throw new Error("Could not reset table preferences.");
+      }
+    });
+
+    render(
+      <SortableTable
+        label="People"
+        storageKey="people-reset"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        onColumnsSave={onColumnsSave}
+        onColumnsReset={onColumnsReset}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel).getByRole("checkbox", { name: /Joined/ }));
+    await waitFor(() => expect(onColumnsSave).toHaveBeenCalledTimes(1));
+    expect(window.localStorage.getItem(columnsStorageKey("people-reset"))).toBeTruthy();
+
+    await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(onColumnsReset).toHaveBeenCalledTimes(1));
+    expect(onColumnsSave).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(columnsStorageKey("people-reset"))).toBeNull();
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Could not reset table preferences.");
+
+    failReset = false;
+    await user.click(within(panel).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(onColumnsReset).toHaveBeenCalledTimes(2));
+    expect(onColumnsSave).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(within(panel).queryByRole("alert")).not.toBeInTheDocument());
+
+    // Clicking Done right after Reset to default closes the panel WITHOUT calling onColumnsSave or writing localStorage.
+    await user.click(within(panel).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(onColumnsSave).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(columnsStorageKey("people-reset"))).toBeNull();
+
+    // Reset to default -> toggle a column -> Done SHOULD call onColumnsSave and persist to localStorage.
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel2 = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel2).getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(onColumnsReset).toHaveBeenCalledTimes(3));
+    expect(onColumnsSave).toHaveBeenCalledTimes(1);
+    await user.click(within(panel2).getByRole("checkbox", { name: /Joined/ }));
+    await waitFor(() => expect(onColumnsSave).toHaveBeenCalledTimes(2));
+    await user.click(within(panel2).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(onColumnsSave).toHaveBeenCalledTimes(3);
+    expect(window.localStorage.getItem(columnsStorageKey("people-reset"))).toBeTruthy();
+  });
+
+  it("renders toolbar-level preferencesError alert with Retry button", async () => {
+    const user = userEvent.setup();
+    const onRetryPreferences = vi.fn();
+
+    render(
+      <SortableTable
+        label="People"
+        storageKey="people-pref-error"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        preferencesError="Could not load table preferences."
+        onRetryPreferences={onRetryPreferences}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Could not load table preferences.");
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(onRetryPreferences).toHaveBeenCalledTimes(1);
+  });
 });

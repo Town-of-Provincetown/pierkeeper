@@ -125,7 +125,9 @@ var Kinds = map[string]Kind{
 	"person.claimed":            major(CategoryPeople), // password set
 	"person.profile_updated":    major(CategoryPeople),
 	"person.accounts_merged":    major(CategoryPeople),
-	"person.navigation_updated": major(CategoryPeople), // personal admin menu preferences
+	"person.navigation_updated":        major(CategoryPeople), // personal admin menu preferences
+	"person.table_preferences_updated": major(CategoryPeople), // personal table preferences saved (#190)
+	"person.table_preferences_reset":   major(CategoryPeople), // personal table preferences reset (#190)
 	"person.photo_updated":      minor(CategoryPeople), // their profile photo set or removed
 	"person.two_factor_removed": major(CategoryPeople), // a super user removed every second factor (#635)
 	"member.created":            major(CategoryPeople),

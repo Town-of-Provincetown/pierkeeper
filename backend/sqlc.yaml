@@ -166,7 +166,8 @@ sql:
       - "migrations/0166_two_factor.up.sql"
       - "migrations/0167_two_factor_policy.up.sql"
       - "migrations/0168_identity_table_preferences.up.sql"
-      - "migrations/0169_mooring_swing_depth.up.sql"
+      - "migrations/0169_mooring_tenure_history.up.sql"
+      - "migrations/0170_mooring_swing_depth.up.sql"
     queries: "queries"
     gen:
       go:
