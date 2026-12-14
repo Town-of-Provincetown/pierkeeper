@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import userEvent from "@testing-library/user-event";
 import PermitRecord from "./PermitRecord";
@@ -6,6 +6,8 @@ import { RecordHistory } from "./RecordHistory";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server, defaultMe } from "../test/server";
 import { useLocation } from "react-router";
+
+vi.mock("maplibre-gl", async () => (await import("../test/maplibreMock")).maplibreModule);
 
 // Shows the router state an invoice link passed, so a test can read it.
 function InvoiceStateProbe() {
@@ -165,19 +167,19 @@ describe("PermitRecord — personal view", () => {
     mountKey("KAYAK-1", grantedView);
     expect(await screen.findByText("#KAYAK-1")).toBeInTheDocument();
     expect(screen.getByText("active")).toBeInTheDocument();
-    expect(screen.getByText("Jan 1, 2026 – Dec 31, 2026")).toBeInTheDocument();
-    expect(screen.getByText(/Sea Breeze/)).toBeInTheDocument();
-    expect(screen.getByText(/28 ft/)).toBeInTheDocument();
-    expect(screen.getByText("Jane Boater")).toBeInTheDocument();
-    expect(screen.getByText("jane@x.test")).toBeInTheDocument(); // owner email (holder/admin)
+    expect(screen.getAllByText("Jan 1, 2026 – Dec 31, 2026").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sea Breeze/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/28 ft/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Jane Boater").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/jane@x\.test/).length).toBeGreaterThan(0); // owner email (holder/admin)
     expect(screen.getByText("Boss Admin")).toBeInTheDocument(); // approved by
-    expect(screen.getByText("Slot 1")).toBeInTheDocument();
+    expect(screen.getAllByText("Slot 1").length).toBeGreaterThan(0);
     // cost
     expect(screen.getByText("Kayak rack permit")).toBeInTheDocument();
-    expect(screen.getByText(/Balance due/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Balance due/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("$120.00").length).toBeGreaterThanOrEqual(2);
     // applied date + insurance + permit fee (the enrichments)
-    expect(screen.getByText("Applied")).toBeInTheDocument();
+    expect(screen.getAllByText("Applied").length).toBeGreaterThan(0);
     expect(screen.getByText("Insurance")).toBeInTheDocument();
     expect(screen.getByText("Acme Marine")).toBeInTheDocument();
     expect(screen.getByText("POL-123")).toBeInTheDocument();
@@ -294,8 +296,9 @@ describe("PermitRecord — personal view", () => {
       paymentState: "refunded",
       charges: [{ ...grantedView.charges[0], status: "refunded" }],
     });
-    expect(await screen.findByText("Refunded")).toBeInTheDocument();
-    expect(screen.getByText("Refunded in full")).toBeInTheDocument();
+    const cost = await screen.findByRole("region", { name: "Cost" });
+    expect(within(cost).getAllByText("Refunded").length).toBeGreaterThan(0);
+    expect(within(cost).getByText("Refunded in full")).toBeInTheDocument();
     expect(screen.queryByText(/Paid up/)).not.toBeInTheDocument();
   });
 
@@ -629,5 +632,178 @@ describe("PermitRecord — personal view", () => {
     expect(screen.queryByText("Hidden Staff")).toBeNull();
     expect(screen.queryByText("Denied Boat")).toBeNull();
     expect(screen.queryByRole("link", { name: /KAYAK-1/ })).toBeNull();
+  });
+
+  it("renders Tideline DetailsLayout, StateBannerGroup, FactsBox with LocationMap, FieldsBox fidelity, and zero nested forms on personal view", async () => {
+    server.use(
+      http.get("*/api/v1/map", () => HttpResponse.json({ settings: {} })),
+      http.get("*/api/v1/permits/view/MOOR-1", () =>
+        HttpResponse.json({
+          ...grantedView,
+          phase: "application",
+          permitId: null,
+          applicationId: "app-m1",
+          reference: "2026-0005",
+          permitNumber: "",
+          permitTypeName: "Mooring permit",
+          status: "awaiting_applicant",
+          conditional: true,
+          location: {
+            kind: "mooring",
+            label: "M-114",
+            point: JSON.stringify({ type: "Point", coordinates: [-70.18345, 42.04912] }),
+          },
+          fieldValues: { f_bool: false, f_num: 0, f_doc: "doc-7" },
+          outstanding: [{ fieldKey: "emergency_phone", label: "Emergency phone", type: "text" }],
+          charges: [],
+          balanceCents: 0,
+          paymentState: "unbilled",
+          insurance: null,
+          activity: [],
+        }),
+      ),
+      http.get("*/api/v1/apply/permit-types", () =>
+        HttpResponse.json([
+          {
+            id: "t-moor",
+            name: "Mooring permit",
+            fields: [
+              { id: "f_bool", label: "Commercial use", type: "boolean" },
+              { id: "f_num", label: "Additional dinghies", type: "number" },
+              { id: "f_opt", label: "Emergency VHF callsign", type: "text" },
+              { id: "f_doc", label: "Harbor sketch", type: "document" },
+            ],
+          },
+        ]),
+      ),
+    );
+
+    const { container } = renderWithProviders(<PermitRecord mode="personal" />, {
+      route: "/permits/MOOR-1",
+      path: "/permits/:key",
+    });
+
+    const header = await screen.findByRole("banner", { name: "Permit record overview" });
+    expect(screen.getByRole("main")).toHaveClass("tideline-surface", "tideline-type");
+    expect(header.querySelector(".tideline-mono")).toHaveTextContent("2026-0005");
+    expect(header.querySelector('svg[data-state="asked_for"][data-shape="halo-dot"]')).not.toBeNull();
+    expect(within(header).getByText("Conditional")).toBeInTheDocument();
+    expect(header.querySelector('[data-facts-chart="true"]')).not.toBeNull();
+    expect(within(header).getByRole("link", { name: /Open chart/i })).toHaveAttribute(
+      "href",
+      "/?lng=-70.18345&lat=42.04912",
+    );
+
+    const banners = screen.getByTestId("details-state-banners");
+    expect(banners.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(banners).getByText(/The harbormaster asked for 1 item before approval/)).toBeInTheDocument();
+
+    // Left 1/3 column precedes right 2/3 column.
+    const leftCol = container.querySelector('[data-details-column="left"]') as HTMLElement;
+    const rightCol = container.querySelector('[data-details-column="right"]') as HTMLElement;
+    expect(header.compareDocumentPosition(leftCol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(leftCol.compareDocumentPosition(rightCol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // FieldsBox keeps false ("No"), 0 ("0"), Unknown, and personal document link (/documents/doc-7).
+    const details = within(leftCol).getByRole("region", { name: "Permit details" });
+    expect(within(details).getByText("Commercial use")).toBeInTheDocument();
+    expect(within(details).getByText("No")).toBeInTheDocument();
+    expect(within(details).getByText("Additional dinghies")).toBeInTheDocument();
+    expect(within(details).getByText("0")).toBeInTheDocument();
+    expect(within(details).getByText("Emergency VHF callsign")).toBeInTheDocument();
+    expect(within(details).getByText("Unknown")).toBeInTheDocument();
+    expect(within(details).getByRole("link", { name: "View document" })).toHaveAttribute(
+      "href",
+      "/provincetown/api/v1/documents/doc-7",
+    );
+
+    // ReviewYourInfo sits in the left column with owner links.
+    const reviewInfo = within(leftCol).getByRole("region", { name: "Review your information" });
+    expect(within(reviewInfo).getByRole("link", { name: /Edit boat & insurance/ })).toHaveAttribute(
+      "href",
+      "/account/vessels",
+    );
+    expect(within(reviewInfo).getByRole("link", { name: /Update/ })).toHaveAttribute(
+      "href",
+      "/account/profile",
+    );
+
+    // Zero nested forms (OutstandingRequirements FormShell + ThreadComposer).
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+    // 44 px touch target on Submit requirements & Send.
+    expect(screen.getByRole("button", { name: "Submit requirements" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "Send" })).toHaveClass("min-h-11");
+  });
+
+  it("shows zero nested forms when InvoicePayPanel is open on a granted permit at 390 px", async () => {
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 390 });
+    try {
+      const view = { ...grantedView, charges: [{ ...grantedView.charges[0], invoiceId: "inv-5" }] };
+      server.use(
+        http.get("*/api/v1/permits/view/KAYAK-1", () => HttpResponse.json(view)),
+        http.get("*/api/v1/apply/permit-types", () => HttpResponse.json([])),
+        http.get("*/api/v1/invoices/inv-5", () =>
+          HttpResponse.json({
+            id: "inv-5",
+            reference: "2026-0005",
+            status: "open",
+            memo: "",
+            issuedAt: "2026-01-01T00:00:00Z",
+            totalCents: 12000,
+            balanceCents: 12000,
+            payable: true,
+            payments: [],
+          }),
+        ),
+      );
+      renderWithProviders(<PermitRecord mode="personal" />, {
+        route: "/permits/KAYAK-1",
+        path: "/permits/:key",
+      });
+      await screen.findByRole("button", { name: "Pay $120.00 online" });
+      expect(document.querySelectorAll("form form")).toHaveLength(0);
+      expect(screen.getByRole("button", { name: "Send" })).toHaveClass("min-h-11");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1024 });
+    }
+  });
+
+  it("renders StateBannerGroup with balance-due + renewal actions on granted personal view and retries on load error", async () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 10);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    let attempt = 0;
+    server.use(
+      http.get("*/api/v1/permits/view/KAYAK-1", () => {
+        attempt++;
+        if (attempt === 1) return new HttpResponse(null, { status: 500 });
+        return HttpResponse.json({
+          ...grantedView,
+          periodEnd: iso,
+          renewable: true,
+          renewableNow: true,
+          renewalGraceDays: 14,
+          activity: [],
+        });
+      }),
+      http.get("*/api/v1/apply/permit-types", () => HttpResponse.json([])),
+    );
+
+    const { user } = renderWithProviders(<PermitRecord mode="personal" />, {
+      route: "/permits/KAYAK-1",
+      path: "/permits/:key",
+    });
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByText("Permit details could not be loaded.")).toBeInTheDocument();
+    await user.click(retry);
+
+    const banners = await screen.findByTestId("details-state-banners");
+    expect(within(banners).getByText("Balance due $120.00 and renewal open")).toBeInTheDocument();
+    expect(within(banners).getByRole("button", { name: "Pay $120.00" })).toBeInTheDocument();
+    expect(within(banners).getByRole("button", { name: "Renew permit" })).toBeInTheDocument();
+    expect(document.title).toContain("Permit KAYAK-1");
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
   });
 });

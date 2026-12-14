@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { components } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
@@ -6,64 +6,106 @@ import { api } from "../auth/csrf";
 import { useAuth } from "../auth/AuthProvider";
 import { isTownAdmin } from "../auth/permissions";
 import { useBrand } from "../auth/ui";
+import { useFlash } from "../flash/FlashProvider";
+import { money, formatPeriod } from "../lib/format";
+import { parsePoint } from "../lib/geojson";
 import { useMapData } from "../map/useMapData";
-import { PageShell } from "../ui/PageShell";
-import { Card } from "../ui/Card";
-import { DetailRow } from "../ui/DetailRow";
+import { actionItemsChanged } from "../nav/useActionItems";
 import { VesselCard } from "../people/VesselCard";
-import { RecordPermitPanel } from "./RecordPermitPanel";
-import { RecordHistory } from "./RecordHistory";
 import type { SubjectKind, SubjectPill, SubjectScope } from "../activity/SubjectPills";
+import { DetailsCard, DetailsLayout } from "../tideline/DetailsLayout";
+import { FactsBox, type FactsBoxContact, type FactsBoxFact, type FactsBoxStatusItem } from "../tideline/FactsBox";
+import {
+  StateBannerGroup,
+  resolveMunicipalityLabel,
+  useDetailsCapabilities,
+  type StateBannerItem,
+} from "../tideline/StateBanner";
+import { stateForDomainStatus, type TidelineState } from "../tideline/StateGlyph";
 import { AdminReview, type HMField } from "./AdminReview";
 import { ApplicantCard } from "./ApplicantCard";
-import { RecordCost, RenewPanel, LocationMap } from "./RecordCost";
+import { LocationMap, RecordCost, RenewPanel, permitRenewalTiming } from "./RecordCost";
 import {
   InsuranceSection,
   OutstandingRequirements,
   RecordConditions,
   RecordDetails,
-  RecordHeader,
   ReviewYourInfo,
   type FieldDef,
+  type PermitTypeFieldDef,
 } from "./RecordDetails";
-import { parsePoint } from "../lib/geojson";
-import { actionItemsChanged } from "../nav/useActionItems";
+import { RecordHistory } from "./RecordHistory";
+import { RecordPermitPanel } from "./RecordPermitPanel";
+import { fmtDate } from "./format";
 
 type PermitView = components["schemas"]["PermitView"];
 type Detail = components["schemas"]["AdminApplicationDetail"];
 type ProfileField = components["schemas"]["ProfileField"];
-type TypeWithFields = { name?: string; fields?: (HMField & { hmAssigned?: boolean })[] };
+type TypeWithFields = { name?: string; fields?: (HMField & PermitTypeFieldDef & { hmAssigned?: boolean })[] };
 
 export type RecordMode = "personal" | "admin";
+
+const HEADER_LINK_BTN_CLASS =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3 py-1.5 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9 motion-reduce:transition-none";
+
+const INLINE_LINK_CLASS =
+  "font-medium text-tideline-abyss underline decoration-tideline-line underline-offset-3 transition-colors hover:text-tideline-magenta-hover hover:decoration-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta rounded-xs motion-reduce:transition-none";
+
+function paymentGlyph(
+  paymentState: PermitView["paymentState"],
+  balanceCents: number,
+): FactsBoxStatusItem | null {
+  if (!paymentState) return null;
+  switch (paymentState) {
+    case "open":
+      return { key: "payment", state: "lapses_soon", label: `${money(balanceCents)} due` };
+    case "paid":
+      return { key: "payment", state: "held", label: "Paid" };
+    case "refunded":
+      return { key: "payment", state: "in_grace", label: "Refunded" };
+    case "void":
+      return { key: "payment", state: "open", label: "Cancelled" };
+    default:
+      return { key: "payment", state: "open", label: "Not billed" };
+  }
+}
+
+function statusGlyphState(status: string): TidelineState {
+  return (
+    stateForDomainStatus(status) ??
+    (status === "expired" ? "in_grace" : status === "approved" ? "asked_for" : "open")
+  );
+}
 
 // PermitRecord is THE page for one permit record, at every stage from application to permit.
 // One page, two contexts, and the URL decides which (convention #20):
 //   personal (/permits/:key)       — the holder's own record: details, cost and payment,
 //                                    renewal, their correspondence and the activity.
-//   admin    (/admin/permits/:key, /admin/applications/:id)
+//   admin    (/console/permits/:key, /console/applications/:id)
 //                                  — the same record with the harbormaster's data and actions:
 //                                    the decision, the permit and its invoices, the applicant,
 //                                    the vessel, and email delivery in the History.
-// The sections both contexts share (header, details, and the History — messages and events as
-// one conversation) render once here; each context adds its own. In the personal view an admin who is not the holder sees
-// a notice with a link to the admin view, never the record.
 export default function PermitRecord({ mode }: { mode: RecordMode }) {
   const params = useParams();
   const key = params.key ?? params.id ?? "";
   const asAdmin = mode === "admin";
   const brand = useBrand();
+  const flash = useFlash();
   const { me } = useAuth();
+  const capabilities = useDetailsCapabilities();
+  const municipalityLabel = resolveMunicipalityLabel(capabilities);
 
   const [view, setView] = useState<PermitView | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [fieldDefs, setFieldDefs] = useState<Map<string, FieldDef>>(new Map());
+  const [permitTypes, setPermitTypes] = useState<TypeWithFields[]>([]);
   const [hmFields, setHmFields] = useState<HMField[]>([]);
   const [profileFields, setProfileFields] = useState<ProfileField[]>([]);
-  // The harbor, for the placement map (admin, a mooring) and the locator map.
   const { data: mapData } = useMapData();
-  const [loaded, setLoaded] = useState(false);
-  const [notFound, setNotFound] = useState(false);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [editingProfile, setEditingProfile] = useState(false);
+  const loadVersion = useRef(0);
+  const hasLoaded = useRef(false);
 
   const title = view
     ? view.phase === "granted"
@@ -75,59 +117,92 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
   usePageTitle(title);
 
   const isAdminHere = isTownAdmin(me);
-  // The server sends holderEmail to every viewer it lets in (the holder or an admin), so "the
-  // viewer is the holder" is one exact comparison. In the admin view nobody is the holder.
   const viewerIsHolder = !asAdmin && !!me && !!view?.holderEmail && me.email === view.holderEmail;
 
   const load = useCallback(async () => {
-    const res = await api.GET("/permits/view/{key}", { params: { path: { key } } });
-    if (!res.response.ok || !res.data) {
-      setNotFound(true);
-      setLoaded(true);
-      return;
-    }
-    const v = res.data;
-    setView(v);
-
-    const defs = new Map<string, FieldDef>();
-    const addDefs = (types: TypeWithFields[]) => {
-      for (const t of types) for (const f of t.fields ?? []) if (f.id) defs.set(f.id, { label: f.label, type: f.type });
+    const version = ++loadVersion.current;
+    const failed = (status?: number) => {
+      if (status === 403 || status === 404) {
+        setLoadState("missing");
+      } else if (hasLoaded.current) {
+        flash.error("Permit details could not be refreshed.");
+      } else {
+        setLoadState("error");
+      }
     };
 
-    if (!asAdmin) {
-      const { data: types } = await api.GET("/apply/permit-types");
-      addDefs((types ?? []) as TypeWithFields[]);
-      setFieldDefs(defs);
-      setLoaded(true);
-      return;
-    }
+    try {
+      const res = await api.GET("/permits/view/{key}", { params: { path: { key } } });
+      if (version !== loadVersion.current) return;
+      if (!res.response.ok || !res.data) {
+        failed(res.response.status);
+        return;
+      }
+      const v = res.data;
+      setView(v);
 
-    const appId = v.applicationId;
-    const [typesRes, profileRes, detailRes] = await Promise.all([
-      api.GET("/admin/permit-types"),
-      api.GET("/admin/profile-fields"),
-      appId ? api.GET("/admin/applications/{id}", { params: { path: { id: appId } } }) : Promise.resolve(null),
-    ]);
-    const types = (typesRes.data ?? []) as TypeWithFields[];
-    addDefs(types);
-    setFieldDefs(defs);
-    setProfileFields((profileRes.data?.fields as ProfileField[]) ?? []);
-    const d = detailRes?.data ?? null;
-    setDetail(d);
-    if (d) {
-      const myType = types.find((t) => t.name === d.permitTypeName);
-      setHmFields((myType?.fields ?? []).filter((f) => f.id && f.hmAssigned));
+      const defs = new Map<string, FieldDef>();
+      const addDefs = (types: TypeWithFields[]) => {
+        for (const t of types) {
+          for (const f of t.fields ?? []) {
+            if (f.id) defs.set(f.id, { label: f.label, type: f.type });
+          }
+        }
+      };
+
+      if (!asAdmin) {
+        const { data: types } = await api.GET("/apply/permit-types");
+        if (version !== loadVersion.current) return;
+        const typeList = (types ?? []) as TypeWithFields[];
+        addDefs(typeList);
+        setPermitTypes(typeList);
+        setFieldDefs(defs);
+        setDetail(null);
+        setHmFields([]);
+        hasLoaded.current = true;
+        setLoadState("ready");
+        return;
+      }
+
+      const appId = v.applicationId;
+      const [typesRes, profileRes, detailRes] = await Promise.all([
+        api.GET("/admin/permit-types"),
+        api.GET("/admin/profile-fields"),
+        appId ? api.GET("/admin/applications/{id}", { params: { path: { id: appId } } }) : Promise.resolve(null),
+      ]);
+      if (version !== loadVersion.current) return;
+      const types = (typesRes.data ?? []) as TypeWithFields[];
+      addDefs(types);
+      setPermitTypes(types);
+      setFieldDefs(defs);
+      setProfileFields((profileRes.data?.fields as ProfileField[]) ?? []);
+      const d = detailRes?.data ?? null;
+      setDetail(d);
+      if (d) {
+        const myType = types.find((t) => t.name === d.permitTypeName);
+        setHmFields((myType?.fields ?? []).filter((f) => f.id && f.hmAssigned));
+      } else {
+        setHmFields([]);
+      }
+      hasLoaded.current = true;
+      setLoadState("ready");
+    } catch {
+      if (version === loadVersion.current) failed();
     }
-    setLoaded(true);
-  }, [key, asAdmin]);
+  }, [asAdmin, flash, key]);
 
   useEffect(() => {
+    hasLoaded.current = false;
+    setLoadState("loading");
+    setView(null);
+    setDetail(null);
+    setEditingProfile(false);
     void load();
+    return () => {
+      ++loadVersion.current;
+    };
   }, [load]);
 
-  // Opening the record reads its messages: mark the thread read for the viewer, in the
-  // viewer's context, so the bell's unread-message item clears (and tell the bell at once).
-  // Only the holder marks their own; an admin marks their own admin read.
   const readAppId = view?.applicationId;
   const canMarkRead = !!readAppId && (asAdmin || viewerIsHolder);
   useEffect(() => {
@@ -138,46 +213,106 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
     void req.then(() => actionItemsChanged()).catch(() => {});
   }, [canMarkRead, readAppId, asAdmin, view?.activity?.length]);
 
+  const activeTypeFields = useMemo(() => {
+    const typeName = detail?.permitTypeName ?? view?.permitTypeName;
+    if (!typeName) return [] as PermitTypeFieldDef[];
+    const match = permitTypes.find((t) => t.name === typeName);
+    return match?.fields ?? [];
+  }, [detail?.permitTypeName, permitTypes, view?.permitTypeName]);
+
   const back = asAdmin
     ? { to: "/console/permits?tab=queue", label: "Permits & applications" }
     : { to: "/applications", label: "My permits & applications" };
 
-  if (!loaded) {
+  if (loadState === "loading") {
     return (
-      <PageShell title="Permit" backLink={back}>
-        <p className="text-slate-400">Loading…</p>
-      </PageShell>
+      <DetailsLayout
+        backLink={back}
+        factsBox={
+          <FactsBox
+            ariaLabel="Permit record overview"
+            status="loading"
+            title="Permit"
+            loadingMessage="Loading…"
+          />
+        }
+      />
     );
   }
 
-  if (notFound || !view) {
+  if (loadState === "missing") {
     return (
-      <PageShell title="Permit not found" backLink={back}>
-        <p className="text-slate-500">We couldn't find that permit, or you don't have access to it.</p>
-      </PageShell>
+      <DetailsLayout
+        backLink={back}
+        factsBox={
+          <FactsBox
+            ariaLabel="Permit record overview"
+            status="empty"
+            title="Permit not found"
+            emptyMessage="We couldn't find that permit, or you don't have access to it."
+          />
+        }
+      />
     );
   }
 
-  // The personal view of someone else's record: say so, and offer the admin view as a
-  // deliberate, labeled step instead of switching context on the click.
+  if (loadState === "error" || !view) {
+    return (
+      <DetailsLayout
+        backLink={back}
+        factsBox={
+          <FactsBox
+            ariaLabel="Permit record overview"
+            status="error"
+            title="Permit"
+            errorMessage="Permit details could not be loaded."
+            retryLabel="Try again"
+            onRetry={() => {
+              setLoadState("loading");
+              void load();
+            }}
+          />
+        }
+      />
+    );
+  }
+
+  // Personal view of someone else's record: offer the admin view without rendering record data.
   if (!asAdmin && isAdminHere && !viewerIsHolder) {
     const adminKey = view.permitNumber || view.applicationId || view.permitId;
     return (
-      <PageShell title={title} subtitle={view.permitTypeName} backLink={back}>
-        <div className="rounded-xl border bg-white p-6 text-sm text-slate-600 space-y-2">
-          <p>
-            This record belongs to {view.holderName || view.holderEmail}. Your personal pages show only your own permits.
-          </p>
-          <Link to={`/console/permits/${adminKey}`} className="inline-block font-medium hover:underline" style={{ color: brand }}>
-            Open it in the admin view →
-          </Link>
-        </div>
-      </PageShell>
+      <DetailsLayout
+        backLink={back}
+        factsBox={
+          <section
+            aria-label="Permit record access"
+            className="rounded-2xl border border-tideline-line bg-tideline-paper p-5 text-tideline-abyss space-y-2.5"
+          >
+            <h1 className="text-xl font-semibold tracking-tight text-tideline-abyss sm:text-[22px]">
+              {title}
+            </h1>
+            {view.permitTypeName && (
+              <p className="text-sm text-tideline-slate">{view.permitTypeName}</p>
+            )}
+            <p className="text-sm text-tideline-slate">
+              This record belongs to {view.holderName || view.holderEmail}. Your personal pages show only your own permits.
+            </p>
+            <Link
+              to={`/console/permits/${adminKey}`}
+              className="inline-flex min-h-11 items-center font-medium text-tideline-magenta underline decoration-tideline-magenta/40 underline-offset-3 hover:text-tideline-magenta-hover sm:min-h-0"
+            >
+              Open it in the admin view →
+            </Link>
+          </section>
+        }
+      />
     );
   }
 
   const granted = view.phase === "granted";
   const locPoint = parsePoint(view.location?.point);
+  const appRef = view.reference || detail?.reference || "";
+  const renewalTiming = permitRenewalTiming(view);
 
   const recordScope: SubjectScope | undefined = view.permitId
     ? { kind: "permit", id: view.permitId }
@@ -236,98 +371,467 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
     }
   }
 
-  return (
-    <PageShell title={title} subtitle={view.permitTypeName} backLink={back} maxWidth={asAdmin ? "max-w-4xl" : "max-w-2xl"}>
-      {/* An admin reading their own record can still open it as the harbormaster. */}
-      {!asAdmin && isAdminHere && viewerIsHolder && view.applicationId && (
-        <p className="mb-4 text-sm">
-          <Link to={`/console/permits/${view.permitNumber || view.applicationId}`} className="hover:underline" style={{ color: brand }}>
-            Open the admin view of this record →
+  // Banners
+  const banners: StateBannerItem[] = [];
+  const outstandingCount = view.outstanding?.length ?? 0;
+  const openInvoiceId = (view.charges ?? []).find((c) => c.status === "owed" && c.invoiceId)?.invoiceId;
+  const isPendingReview = detail && ["submitted", "under_review", "approved", "awaiting_applicant"].includes(detail.status);
+
+  if (!granted) {
+    if (asAdmin && (view.status === "awaiting_applicant" || outstandingCount > 0)) {
+      const isMooringApp = Boolean(detail?.kind);
+      banners.push({
+        id: "awaiting-applicant",
+        tone: "action",
+        role: "status",
+        glyphState: "asked_for",
+        glyphLabel: view.status === "awaiting_applicant" ? "Awaiting applicant" : "Outstanding items",
+        title:
+          outstandingCount > 0
+            ? `Information requested · ${outstandingCount} outstanding ${outstandingCount === 1 ? "item" : "items"}`
+            : "Awaiting applicant response",
+        description:
+          "You can still review placement, grant conditionally, or send a follow-up in the History.",
+        actions: isPendingReview
+          ? [
+              {
+                label: isMooringApp ? "Approve & place mooring" : "Approve & issue permit",
+                variant: "primary",
+                requiredCapability: "canIssuePermits",
+                onClick: () => document.getElementById("admin-review-section")?.scrollIntoView({ behavior: "smooth" }),
+              },
+            ]
+          : undefined,
+      });
+    } else if (!asAdmin && viewerIsHolder && (view.status === "awaiting_applicant" || outstandingCount > 0)) {
+      banners.push({
+        id: "needs-reply",
+        tone: "action",
+        role: "status",
+        glyphState: "asked_for",
+        glyphLabel: "Needs your reply",
+        title:
+          outstandingCount > 0
+            ? `The harbormaster asked for ${outstandingCount} ${outstandingCount === 1 ? "item" : "items"} before approval`
+            : "Information requested",
+        description: "Submit any missing items below or reply to the harbormaster in History.",
+      });
+    }
+  } else {
+    const balanceDue = view.paymentState === "open" && view.balanceCents > 0;
+    const renewUrgent = renewalTiming.isInGrace || renewalTiming.isLapsesSoon;
+    if (asAdmin && (view.conditional || balanceDue)) {
+      const titleParts = [
+        view.permitNumber ? `Permit #${view.permitNumber}` : "Permit",
+        view.conditional ? "Conditional" : null,
+        view.periodEnd ? `Expires ${fmtDate(view.periodEnd)}` : null,
+      ].filter(Boolean);
+      banners.push({
+        id: "granted-admin-status",
+        tone: "action",
+        role: "status",
+        glyphState: balanceDue ? "lapses_soon" : "asked_for",
+        glyphLabel: balanceDue ? `${money(view.balanceCents)} due` : "Conditional",
+        title: titleParts.join(" · "),
+        description: view.conditional
+          ? "Granted conditionally — the holder must finish their profile to finalize the permit."
+          : "Balance due on this permit.",
+        actions: openInvoiceId
+          ? [
+              {
+                label: "Open invoice",
+                to: `/console/invoices/${openInvoiceId}`,
+                variant: "secondary",
+              },
+            ]
+          : undefined,
+      });
+    } else if (!asAdmin && viewerIsHolder && (balanceDue || renewUrgent)) {
+      const glyphLabel = [
+        balanceDue ? `${money(view.balanceCents)} due` : null,
+        renewalTiming.isInGrace ? "In grace" : renewalTiming.isLapsesSoon ? "Lapses soon" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const bannerTitle =
+        balanceDue && renewUrgent
+          ? `Balance due ${money(view.balanceCents)} and renewal open`
+          : balanceDue
+            ? `Balance due ${money(view.balanceCents)}`
+            : renewalTiming.isInGrace
+              ? "Permit in grace period · renewal open"
+              : "Permit lapses soon · renewal open";
+      banners.push({
+        id: "granted-personal-action",
+        tone: "action",
+        role: "status",
+        glyphState: renewalTiming.isInGrace ? "in_grace" : "lapses_soon",
+        glyphLabel,
+        title: bannerTitle,
+        description: "Complete payment or renew below to keep your permit active.",
+        actions: [
+          ...(balanceDue
+            ? [
+                {
+                  label: `Pay ${money(view.balanceCents)}`,
+                  variant: "primary" as const,
+                  onClick: () => document.getElementById("record-cost")?.scrollIntoView({ behavior: "smooth" }),
+                },
+              ]
+            : []),
+          ...(renewUrgent
+            ? [
+                {
+                  label: "Renew permit",
+                  variant: balanceDue ? ("secondary" as const) : ("primary" as const),
+                  onClick: () => document.getElementById("record-renew")?.scrollIntoView({ behavior: "smooth" }),
+                },
+              ]
+            : []),
+        ],
+      });
+    }
+  }
+
+  // FactsBox facts
+  const facts: FactsBoxFact[] = [];
+  if (granted && view.permitNumber) {
+    facts.push({
+      key: "permitNumber",
+      label: "Permit #",
+      value: `#${view.permitNumber}`,
+      mono: true,
+    });
+  } else if (!granted && appRef) {
+    facts.push({
+      key: "reference",
+      label: "Reference",
+      value: appRef,
+      mono: true,
+    });
+  }
+  facts.push({
+    key: "permitType",
+    label: "Permit type",
+    value: view.permitTypeName,
+  });
+  if (view.periodStart || view.periodEnd) {
+    facts.push({
+      key: "period",
+      label: "Period",
+      value: formatPeriod(view.periodStart, view.periodEnd),
+      tabular: true,
+    });
+  }
+  const effectiveVesselName = view.vesselName || (asAdmin ? detail?.vessel?.name : undefined);
+  const effectiveVesselType = view.vesselType || (asAdmin ? detail?.vessel?.typeName : undefined);
+  const effectiveVesselLoa = view.vesselLoaFt ?? (asAdmin ? detail?.vessel?.lengthFt : undefined);
+  const vesselSub = [effectiveVesselType, effectiveVesselLoa != null ? `${effectiveVesselLoa} ft` : undefined]
+    .filter(Boolean)
+    .join(" · ");
+  if (effectiveVesselName || vesselSub) {
+    const vesselText = [effectiveVesselName, vesselSub].filter(Boolean).join(" · ");
+    facts.push({
+      key: "vessel",
+      label: "Vessel",
+      tabular: true,
+      value:
+        asAdmin && detail?.vessel?.id ? (
+          <>
+            <Link to={`/console/vessels/${detail.vessel.id}`} className={INLINE_LINK_CLASS}>
+              {effectiveVesselName || detail.vessel.name}
+            </Link>
+            {vesselSub ? <span className="text-tideline-slate">{` · ${vesselSub}`}</span> : null}
+          </>
+        ) : (
+          vesselText
+        ),
+    });
+  }
+  if (view.location && view.location.kind !== "none" && view.location.label) {
+    const locLabel = granted
+      ? view.location.kind === "mooring"
+        ? "Mooring"
+        : "Spot"
+      : view.location.kind === "mooring"
+        ? "Requested mooring"
+        : "Requested spot";
+    facts.push({
+      key: "location",
+      label: locLabel,
+      mono: true,
+      value:
+        asAdmin && detail?.mooringId && view.location.kind === "mooring" ? (
+          <Link to={`/console/moorings/${detail.mooringId}`} className={INLINE_LINK_CLASS}>
+            {view.location.label}
           </Link>
-        </p>
+        ) : (
+          view.location.label
+        ),
+    });
+  }
+  if (view.appliedAt) {
+    facts.push({
+      key: "applied",
+      label: "Applied",
+      value: fmtDate(view.appliedAt),
+      tabular: true,
+    });
+  }
+
+  const contacts: FactsBoxContact[] | undefined = asAdmin
+    ? [
+        ...(detail?.applicant || view.holderName || view.holderEmail
+          ? [
+              {
+                key: "holder",
+                label: "Holder",
+                text: detail?.applicant?.displayName || view.holderName || view.holderEmail || "Unknown",
+                kind: detail?.applicant?.userId ? ("link" as const) : ("text" as const),
+                to: detail?.applicant?.userId ? `/console/users/${detail.applicant.userId}` : undefined,
+              },
+            ]
+          : []),
+        ...(detail?.applicant?.email || view.holderEmail
+          ? [
+              {
+                key: "email",
+                text: detail?.applicant?.email || view.holderEmail || "",
+                kind: "email" as const,
+              },
+            ]
+          : []),
+        ...(detail?.applicant?.phone
+          ? [
+              {
+                key: "phone",
+                text: detail.applicant.phone,
+                kind: "phone" as const,
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
+  const statusGlyphs: FactsBoxStatusItem[] = [
+    {
+      key: "status",
+      state: statusGlyphState(view.status),
+      label: view.status.replace(/_/g, " "),
+    },
+  ];
+  if (view.conditional) {
+    statusGlyphs.push({ key: "conditional", state: "asked_for", label: "Conditional" });
+  }
+  if (renewalTiming.isInGrace) {
+    statusGlyphs.push({ key: "renewal", state: "in_grace", label: "In grace" });
+  } else if (renewalTiming.isLapsesSoon) {
+    statusGlyphs.push({ key: "renewal", state: "lapses_soon", label: "Lapses soon" });
+  }
+  const payGlyph = paymentGlyph(view.paymentState, view.balanceCents);
+  if (payGlyph) {
+    statusGlyphs.push(payGlyph);
+  }
+
+  const factsTitle = granted
+    ? view.permitNumber
+      ? `Permit #${view.permitNumber}`
+      : "Permit # pending"
+    : `Application ${appRef}`.trim();
+
+  const factsSubtitle = `${municipalityLabel} · ${
+    granted
+      ? "Granted permit"
+      : detail?.createdAt
+        ? `Submitted ${fmtDate(detail.createdAt)}`
+        : "Application in review"
+  }`;
+
+  const pageActions = asAdmin ? (
+    <>
+      {detail?.applicant?.userId && (
+        <Link to={`/console/users/${detail.applicant.userId}`} className={HEADER_LINK_BTN_CLASS}>
+          Open holder
+        </Link>
       )}
+      {detail?.mooringId && (
+        <Link to={`/console/moorings/${detail.mooringId}`} className={HEADER_LINK_BTN_CLASS}>
+          Open mooring
+        </Link>
+      )}
+    </>
+  ) : isAdminHere && viewerIsHolder && view.applicationId ? (
+    <Link
+      to={`/console/permits/${view.permitNumber || view.applicationId}`}
+      className={HEADER_LINK_BTN_CLASS}
+    >
+      Open the admin view of this record →
+    </Link>
+  ) : undefined;
 
-      <RecordHeader view={view} detail={detail} brand={brand} />
-
-      {asAdmin && detail && (
-        <AdminReview
-          detail={detail}
-          mapData={mapData}
-          hmFields={hmFields}
-          brand={brand}
-          onChanged={() => void load()}
-          onEditProfile={() => setEditingProfile(true)}
+  return (
+    <DetailsLayout
+      backLink={back}
+      actions={pageActions}
+      banner={
+        <StateBannerGroup
+          items={banners}
+          includeSupportBanner={asAdmin}
+          checkedFeatures={["messaging", "permits"]}
+          capabilities={capabilities}
         />
-      )}
-      {asAdmin && <RecordPermitPanel view={view} brand={brand} onChanged={load} />}
-
-      {view.phase === "application" && (view.outstanding?.length ?? 0) > 0 && (
-        <OutstandingRequirements
-          items={view.outstanding ?? []}
-          editable={viewerIsHolder}
-          brand={brand}
-          onSaved={() => void load()}
+      }
+      factsBox={
+        <FactsBox
+          ariaLabel="Permit record overview"
+          title={factsTitle}
+          subtitle={factsSubtitle}
+          facts={facts}
+          contacts={contacts}
+          contactSlot={
+            !asAdmin ? (
+              <div className="text-sm text-tideline-slate">
+                Issued by <span className="font-medium text-tideline-abyss">{municipalityLabel}</span>
+                {(view.holderName || view.holderEmail) && (
+                  <>
+                    {" · "}Holder:{" "}
+                    <span className="font-medium text-tideline-abyss">
+                      {view.holderName || view.holderEmail}
+                    </span>
+                    {view.holderName && view.holderEmail && (
+                      <span className="text-tideline-muted break-all">{` (${view.holderEmail})`}</span>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : undefined
+          }
+          statusGlyphs={statusGlyphs}
+          chart={
+            locPoint && capabilities.canViewChart ? (
+              <figure className="space-y-1.5">
+                <div className="overflow-hidden rounded-xl border border-tideline-line">
+                  <LocationMap lng={locPoint.lng} lat={locPoint.lat} brand={brand} data={mapData} />
+                </div>
+                <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs text-tideline-muted">
+                  <span className="tideline-mono font-medium text-tideline-abyss">
+                    {view.location?.label || "Permitted location"}
+                  </span>
+                  <Link
+                    to={`/?lng=${locPoint.lng}&lat=${locPoint.lat}`}
+                    className={INLINE_LINK_CLASS}
+                  >
+                    Open chart →
+                  </Link>
+                </figcaption>
+              </figure>
+            ) : undefined
+          }
         />
-      )}
-
-      <RecordDetails view={view} detail={detail} fieldDefs={fieldDefs} asAdmin={asAdmin} />
-      <RecordConditions view={view} />
-
-      {asAdmin && detail ? (
-        <div className="grid gap-5 md:grid-cols-2 mb-6">
-          <ApplicantCard
-            applicant={detail.applicant}
-            profileFields={profileFields}
-            editing={editingProfile}
-            onEdit={() => setEditingProfile(true)}
-            onCancel={() => setEditingProfile(false)}
-            onSaved={() => void load()}
-            brand={brand}
+      }
+      left={
+        <>
+          <RecordDetails
+            view={view}
+            detail={detail}
+            fieldDefs={fieldDefs}
+            permitTypeFields={activeTypeFields}
+            asAdmin={asAdmin}
           />
-          {detail.vessel ? (
-            <VesselCard v={detail.vessel} insurance={detail.vessel.insurance ?? null} mode={mode} defaultOpen />
+          <RecordConditions view={view} />
+          {asAdmin && detail ? (
+            <>
+              <ApplicantCard
+                applicant={detail.applicant}
+                profileFields={profileFields}
+                editing={editingProfile}
+                onEdit={() => setEditingProfile(true)}
+                onCancel={() => setEditingProfile(false)}
+                onSaved={() => void load()}
+                brand={brand}
+              />
+              {detail.vessel ? (
+                <VesselCard v={detail.vessel} insurance={detail.vessel.insurance ?? null} mode={mode} defaultOpen />
+              ) : (
+                <DetailsCard title="Vessel" headingId="vessel-snapshot-heading" className="space-y-2.5">
+                  <div className="text-sm font-semibold text-tideline-abyss">
+                    {detail.vesselSnapshot?.name || "—"}
+                  </div>
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                    {detail.vesselSnapshot?.type && (
+                      <div>
+                        <dt className="text-xs font-medium text-tideline-muted">Type</dt>
+                        <dd className="font-medium text-tideline-abyss">{detail.vesselSnapshot.type}</dd>
+                      </div>
+                    )}
+                    {detail.vesselSnapshot?.loaFt != null && (
+                      <div>
+                        <dt className="text-xs font-medium text-tideline-muted">LOA</dt>
+                        <dd className="tideline-tabular font-medium text-tideline-abyss">
+                          {detail.vesselSnapshot.loaFt} ft
+                        </dd>
+                      </div>
+                    )}
+                    {detail.vesselSnapshot?.draftFt != null && (
+                      <div>
+                        <dt className="text-xs font-medium text-tideline-muted">Draft</dt>
+                        <dd className="tideline-tabular font-medium text-tideline-abyss">
+                          {detail.vesselSnapshot.draftFt} ft
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <div className="text-xs text-tideline-muted">Submitted details (no linked vessel).</div>
+                </DetailsCard>
+              )}
+            </>
           ) : (
-            <Card className="p-4 space-y-2">
-              <h2 className="text-sm font-semibold text-slate-500">Vessel</h2>
-              <div className="font-medium text-slate-800">{detail.vesselSnapshot?.name || "—"}</div>
-              <dl className="text-sm space-y-1">
-                {detail.vesselSnapshot?.type && <DetailRow label="Type" value={detail.vesselSnapshot.type} />}
-                {detail.vesselSnapshot?.loaFt != null && <DetailRow label="LOA" value={`${detail.vesselSnapshot.loaFt} ft`} />}
-                {detail.vesselSnapshot?.draftFt != null && <DetailRow label="Draft" value={`${detail.vesselSnapshot.draftFt} ft`} />}
-              </dl>
-              <div className="text-xs text-slate-400">Submitted details (no linked vessel).</div>
-            </Card>
+            <>
+              <InsuranceSection view={view} asAdmin={asAdmin} viewerIsHolder={viewerIsHolder} />
+              {!asAdmin && view.phase === "application" && viewerIsHolder && (
+                <ReviewYourInfo view={view} brand={brand} />
+              )}
+            </>
           )}
-        </div>
-      ) : (
-        <InsuranceSection view={view} asAdmin={asAdmin} />
-      )}
-
-      {!asAdmin && view.phase === "application" && viewerIsHolder && <ReviewYourInfo view={view} brand={brand} />}
-
-      {!asAdmin && granted && locPoint && (
-        <section className="mb-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2">Location</h2>
-          <LocationMap lng={locPoint.lng} lat={locPoint.lat} brand={brand} data={mapData} />
-        </section>
-      )}
-
-      {!asAdmin && <RenewPanel view={view} brand={brand} onRenewed={() => void load()} />}
-      {!asAdmin && <RecordCost view={view} brand={brand} onPaid={() => void load()} />}
-
-      {/* One conversation: messages, status changes, payments, refunds and emails. */}
-      <RecordHistory
-        activity={view.activity ?? []}
-        mode={mode}
-        applicationId={view.applicationId}
-        viewerIsHolder={viewerIsHolder}
-        holderName={view.holderName}
-        awaitingApplicant={view.status === "awaiting_applicant"}
-        scope={recordScope}
-        omitIds={recordOmitIds}
-        subjects={recordSubjects}
-        onPosted={() => void load()}
-      />
-    </PageShell>
+        </>
+      }
+      right={
+        <>
+          {view.phase === "application" && (view.outstanding?.length ?? 0) > 0 && (
+            <OutstandingRequirements
+              items={view.outstanding ?? []}
+              editable={viewerIsHolder}
+              brand={brand}
+              onSaved={() => void load()}
+            />
+          )}
+          {asAdmin && detail && (
+            <AdminReview
+              detail={detail}
+              mapData={mapData}
+              hmFields={hmFields}
+              brand={brand}
+              onChanged={() => void load()}
+              onEditProfile={() => setEditingProfile(true)}
+            />
+          )}
+          {asAdmin && <RecordPermitPanel view={view} brand={brand} onChanged={load} />}
+          {!asAdmin && <RenewPanel view={view} brand={brand} onRenewed={() => void load()} />}
+          {!asAdmin && <RecordCost view={view} brand={brand} onPaid={() => void load()} />}
+          <RecordHistory
+            activity={view.activity ?? []}
+            mode={mode}
+            applicationId={view.applicationId}
+            viewerIsHolder={viewerIsHolder}
+            holderName={view.holderName}
+            awaitingApplicant={view.status === "awaiting_applicant"}
+            scope={recordScope}
+            omitIds={recordOmitIds}
+            subjects={recordSubjects}
+            onPosted={() => void load()}
+          />
+        </>
+      }
+    />
   );
 }

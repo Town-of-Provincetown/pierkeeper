@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import PermitRecord from "./PermitRecord";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
-import { server } from "../test/server";
+import { defaultMe, defaultTenant, server } from "../test/server";
 
 // jsdom can't initialize WebGL, so MapLibre's real Map constructor throws and crashes the
 // component (no error boundary). The mooring placement map is the documented jsdom carve-out
@@ -152,8 +152,8 @@ describe("PermitRecord — admin view", () => {
     expect((await screen.findAllByText("Jane Boater")).length).toBeGreaterThan(0);
     // The human-readable reference shows in the detail header.
     expect(screen.getByText(/Application 2026-0007/)).toBeInTheDocument();
-    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
-    expect(screen.getByText("555-1212")).toBeInTheDocument();
+    expect(screen.getAllByText("jane@example.com").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("555-1212").length).toBeGreaterThan(0);
 
     // View-user link points at the applicant's user detail page.
     const viewUser = screen.getByRole("link", { name: /view user/i });
@@ -682,5 +682,206 @@ describe("PermitRecord — admin view — the permit and its payments on the one
     const list = within(history).getByRole("list", { name: "History" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(4);
     expect(list.querySelectorAll("time.tideline-tabular")).toHaveLength(4);
+  });
+});
+
+describe("PermitRecord — admin view — Tideline Details shell, FieldsBox, banners, and phone layout", () => {
+  it("renders Tideline DetailsLayout (FactsBox first, 1/3 left / 2/3 right), StateGlyphs, LocationMap preview, and zero nested forms", async () => {
+    server.use(http.get("*/api/v1/map", () => HttpResponse.json({ settings: {} })));
+    const { container } = mountDetail(
+      {
+        ...detail,
+        kind: "point",
+        status: "awaiting_applicant",
+        mooringId: "moor-1",
+      },
+      {
+        ...applicationRecord,
+        status: "awaiting_applicant",
+        reference: "2026-0007",
+        location: {
+          kind: "mooring",
+          label: "M-114",
+          point: JSON.stringify({ type: "Point", coordinates: [-70.18345, 42.04912] }),
+        },
+        outstanding: [{ fieldKey: "emergency_phone", label: "Emergency phone", type: "text" }],
+      },
+    );
+
+    const header = await screen.findByRole("banner", { name: "Permit record overview" });
+    expect(screen.getByRole("main")).toHaveClass("tideline-surface", "tideline-type");
+    expect(within(header).getByRole("heading", { level: 1, name: /Application 2026-0007/ })).toBeInTheDocument();
+    expect(header.querySelector(".tideline-mono")).toHaveTextContent("2026-0007");
+    expect(header.querySelector('svg[data-state="asked_for"][data-shape="halo-dot"]')).not.toBeNull();
+    expect(header.querySelector('[data-facts-chart="true"]')).not.toBeNull();
+    expect(within(header).getByRole("link", { name: /Open chart/i })).toHaveAttribute(
+      "href",
+      "/?lng=-70.18345&lat=42.04912",
+    );
+    expect(within(header).getByRole("link", { name: "M-114" })).toHaveAttribute("href", "/console/moorings/moor-1");
+    expect(within(header).getByRole("link", { name: "Sea Otter" })).toHaveAttribute("href", "/console/vessels/v1");
+    expect(within(header).getByRole("link", { name: "Jane Boater" })).toHaveAttribute("href", "/console/users/u1");
+
+    // StateBannerGroup renders above FactsBox.
+    const banners = screen.getByTestId("details-state-banners");
+    expect(banners.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(banners).getByText(/Information requested · 1 outstanding item/)).toBeInTheDocument();
+
+    // 1/3 left, 2/3 right grid order (left before right on desktop & 390 px phone).
+    const grid = container.querySelector('[data-details-grid="two-column"]');
+    expect(grid).toHaveClass("grid-cols-1", "lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]");
+    const leftCol = container.querySelector('[data-details-column="left"]') as HTMLElement;
+    const rightCol = container.querySelector('[data-details-column="right"]') as HTMLElement;
+    expect(header.compareDocumentPosition(leftCol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(leftCol.compareDocumentPosition(rightCol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(within(leftCol).getByRole("heading", { level: 2, name: "Permit details" })).toBeInTheDocument();
+    expect(within(leftCol).getByRole("heading", { level: 2, name: "Applicant" })).toBeInTheDocument();
+    expect(within(leftCol).getAllByText("Sea Otter").length).toBeGreaterThan(0);
+    expect(within(leftCol).getByRole("link", { name: "Open →" })).toHaveAttribute("href", "/console/vessels/v1");
+
+    expect(within(rightCol).getByRole("heading", { level: 2, name: "Outstanding requirements" })).toBeInTheDocument();
+    expect(within(rightCol).getByRole("heading", { level: 2, name: "Review & decision" })).toBeInTheDocument();
+    expect(within(rightCol).getByRole("heading", { level: 2, name: "Placement" })).toBeInTheDocument();
+    expect(within(rightCol).getByRole("heading", { level: 2, name: "Permit & payments" })).toBeInTheDocument();
+    expect(within(rightCol).getByRole("heading", { level: 2, name: "History" })).toBeInTheDocument();
+
+    // No Arrange boxes and zero nested <form> elements.
+    expect(screen.queryByText(/arrange boxes/i)).not.toBeInTheDocument();
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+  });
+
+  it("preserves false ('No'), 0 ('0'), Unknown for absent configured fields, and admin document links in FieldsBox", async () => {
+    const richTypes = [
+      {
+        id: "t1",
+        name: "Kayak rack",
+        fields: [
+          { id: "f_bool", label: "Commercial use", type: "boolean" },
+          { id: "f_num", label: "Additional dinghies", type: "number" },
+          { id: "f_opt", label: "Emergency VHF callsign", type: "text" },
+          { id: "f_doc", label: "Harbor sketch", type: "document" },
+        ],
+      },
+    ];
+    server.use(
+      http.get("*/api/v1/permits/view/a1", () =>
+        HttpResponse.json({
+          ...applicationRecord,
+          fieldValues: { f_bool: false, f_num: 0, f_doc: "doc-99" },
+        }),
+      ),
+      http.get("*/api/v1/admin/applications/a1", () =>
+        HttpResponse.json({
+          ...detail,
+          fieldValues: { f_bool: false, f_num: 0, f_doc: "doc-99" },
+        }),
+      ),
+      http.get("*/api/v1/admin/permit-types", () => HttpResponse.json(richTypes)),
+      http.get("*/api/v1/admin/profile-fields", () => HttpResponse.json(profileSchema)),
+    );
+    renderWithProviders(<PermitRecord mode="admin" />, {
+      route: "/console/applications/a1",
+      path: "/console/applications/:id",
+    });
+
+    const details = await screen.findByRole("region", { name: "Permit details" });
+    expect(within(details).getByText("Commercial use")).toBeInTheDocument();
+    expect(within(details).getByText("No")).toBeInTheDocument();
+    expect(within(details).getByText("Additional dinghies")).toBeInTheDocument();
+    expect(within(details).getByText("0")).toBeInTheDocument();
+    expect(within(details).getByText("Emergency VHF callsign")).toBeInTheDocument();
+    expect(within(details).getByText("Unknown")).toBeInTheDocument();
+
+    const docLink = within(details).getByRole("link", { name: "View document" });
+    expect(docLink).toHaveAttribute("href", "/provincetown/api/v1/admin/documents/doc-99");
+  });
+
+  it("renders StateBannerGroup support banner and disabled-feature notice in admin mode", async () => {
+    server.use(
+      http.get("*/api/v1/auth/me", () =>
+        HttpResponse.json({ ...defaultMe, isPlatformAdmin: true, realm: "tenant", role: "user" }),
+      ),
+      http.get("*/api/v1/tenant", () =>
+        HttpResponse.json({
+          ...defaultTenant,
+          features: { chart: true, townSheet: true, messaging: false, waitlists: true, permits: true },
+        }),
+      ),
+    );
+    mountDetail();
+    const banners = await screen.findByTestId("details-state-banners");
+    expect(within(banners).getByText(/Support view · Provincetown Harbor/)).toBeInTheDocument();
+    expect(within(banners).getByText(/Messaging is off in Provincetown Harbor\./)).toBeInTheDocument();
+  });
+
+  it("renders 44 px (min-h-11) touch targets on phone (390 px) and an inline error state with Try again", async () => {
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 390 });
+    try {
+      let attempt = 0;
+      server.use(
+        http.get("*/api/v1/permits/view/a1", () => {
+          attempt++;
+          if (attempt === 1) return new HttpResponse(null, { status: 500 });
+          return HttpResponse.json(applicationRecord);
+        }),
+        http.get("*/api/v1/admin/applications/a1", () => HttpResponse.json(detail)),
+        http.get("*/api/v1/admin/permit-types", () => HttpResponse.json(permitTypes)),
+        http.get("*/api/v1/admin/profile-fields", () => HttpResponse.json(profileSchema)),
+      );
+      const { user } = renderWithProviders(<PermitRecord mode="admin" />, {
+        route: "/console/applications/a1",
+        path: "/console/applications/:id",
+      });
+
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      expect(screen.getByText("Permit details could not be loaded.")).toBeInTheDocument();
+      await user.click(retry);
+
+      await screen.findByRole("banner", { name: "Permit record overview" });
+      expect(screen.getByRole("button", { name: /approve & issue permit/i })).toHaveClass("min-h-11");
+      expect(screen.getByRole("button", { name: "Send" })).toHaveClass("min-h-11");
+      expect(document.querySelectorAll("form form")).toHaveLength(0);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1024 });
+    }
+  });
+
+  it("submits Propose changes, Waitlist, and Reject actions from AdminReview", async () => {
+    server.use(http.get("*/api/v1/map", () => HttpResponse.json({ settings: {} })));
+    const calls: string[] = [];
+    let proposedPoint: unknown = null;
+    server.use(
+      http.post("*/api/v1/admin/applications/a1/propose", async ({ request }) => {
+        const body = (await request.json()) as { point: unknown };
+        proposedPoint = body.point;
+        calls.push("propose");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/v1/admin/applications/a1/waitlist", () => {
+        calls.push("waitlist");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/v1/admin/applications/a1/reject", () => {
+        calls.push("reject");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const { user } = mountDetail({
+      ...detail,
+      kind: "point",
+      status: "submitted",
+      point: JSON.stringify({ type: "Point", coordinates: [-70.18345, 42.04912] }),
+    });
+
+    await screen.findByRole("button", { name: /propose changes/i });
+    await user.click(screen.getByRole("button", { name: /propose changes/i }));
+    await user.click(screen.getByRole("button", { name: /^waitlist$/i }));
+    await user.click(screen.getByRole("button", { name: /^reject$/i }));
+
+    await waitFor(() => expect(calls).toEqual(["propose", "waitlist", "reject"]));
+    expect(proposedPoint).toEqual({ type: "Point", coordinates: [-70.18345, 42.04912] });
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
   });
 });
