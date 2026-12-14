@@ -1,12 +1,11 @@
 # Request a mooring (Depth 2 Task)
 
-**Canvas (live, private until shared):** https://claude.ai/artifact/KjorFRFwPXD55wPVSqS7wb (`Layers.dc.html`)
 **Date:** Dec 7, 2026
 **Status:** Implementation brief for issue #346. Application code moves `/apply` to `TaskShell`.
-**Input:** `docs/designs/tideline/canvas/Layers.dc.html` (Depth 2 Task) and `docs/design-system/brief.md` (sections 3 and 4).
-**Design system:** Harbor Master (https://claude.ai/artifact/HE3JmkK3ETxKqyQEja5N3D) and `docs/design-system/`.
+**Input:** `docs/designs/tideline/screens/layers-desktop.png` (Depth 2 Task) and `docs/design-system/brief.md` (sections 3 and 4).
+**Design system:** `docs/design-system/`.
 
-This folder defines the Depth 2 frosted-glass task layout for requesting a mooring or permit. The visual specification comes from `docs/designs/tideline/canvas/Layers.dc.html`.
+This folder defines the Depth 2 frosted-glass task layout for requesting a mooring or permit. The visual specification comes from `docs/designs/tideline/README.md` (`screens/layers-desktop.png`).
 
 ## 1. Layout and depth
 
@@ -49,8 +48,8 @@ The task card opens with these elements in order:
 ## 5. Fits with
 
 - **Design brief (`docs/design-system/brief.md`):** Follows Depth 2 Frosted glass in section 4 and role terms (**Customer**, **Visitor**, **Admin**) in section 7.
-- **Tideline concept (`docs/designs/tideline/README.md`):** Adapts the Depth 2 task card from `Layers.dc.html` to wrap the shared `ApplyQuickForm`.
+- **Tideline concept (`docs/designs/tideline/README.md`):** Adapts the Depth 2 task card to wrap the shared `ApplyQuickForm`.
 
 ## 6. Changes
 
-- Dec 7, 2026: created Depth 2 Task design brief for `#346` from `Layers.dc.html` and `docs/design-system/brief.md`.
+- Dec 7, 2026: created Depth 2 Task design brief for `#346` from `docs/designs/tideline/` and `docs/design-system/brief.md`.

@@ -1,13 +1,10 @@
 # Vessel Detail Page (harbormaster view): design draft 1
 
-**Canvas (live, private until shared):** https://claude.ai/artifact/DnoHXwabpuL61RdqwB6pf3
 **Date:** Oct 26, 2026
 **Status:** Layout confirmed on October 26, 2026. The implementation decisions below qualify the original mockups.
 **Input:** the staging admin vessel page (`/admin/vessels/<id>` on provincetown.staging.harbormaster.boats). The mockup keeps the staging admin bar and side menu.
-**Design system:** Harbor Master (https://claude.ai/artifact/HE3JmkK3ETxKqyQEja5N3D and `docs/design-system/`).
+**Design system:** `docs/design-system/`.
 **Also in:** the shared drive brief `designs/vessel-details-page/`, listed on the "hmdb designs" hub.
-
-The `canvas/` folder holds a copy of the canvas source files. The live canvas is the working copy. Edit and comment there.
 
 ## Implementation decisions (#135)
 
@@ -181,14 +178,12 @@ The work remains local until the user requests a commit, push, pull request or d
 
 ## The screens
 
-| Artboard | File | What it shows |
-| --- | --- | --- |
-| Admin vessel page · desktop | `canvas/Main.dc.html` | The vessel *Blue Heron*. Header, a left column of facts (Vessel Details, Person Details, Permits, Insurance) and the Logbook on the right. |
-| Admin vessel page · phone | `canvas/Phone.dc.html` | The same page at 390 px. The facts come first, then the logbook. It renders `Main` with `phone` on. |
-| MessageComposer (component) | `canvas/MessageComposer.dc.html` | The one shared message box. |
-| Message composer · where it goes | `canvas/ComposerStates.dc.html` | Six uses of the composer on different pages and in different states. |
-
-`canvas/canvas.json` is the canvas index: where each artboard and note sits. The buttons, logbook filters and Send by choices work in Play mode on the live canvas.
+| Screen | What it shows |
+| --- | --- |
+| Admin vessel page · desktop | The vessel *Blue Heron*. Header, a left column of facts (Vessel Details, Person Details, Permits, Insurance) and the Logbook on the right. |
+| Admin vessel page · phone | The same page at 390 px. The facts come first, then the logbook. |
+| MessageComposer (component) | The one shared message box. |
+| Message composer · where it goes | Six uses of the composer on different pages and in different states. |
 
 ## The page in detail
 
@@ -294,4 +289,4 @@ All the data is sample data. That covers the vessel, the people, the addresses, 
 
 - Oct 26, 2026: first export to the shared drive (canvas version 1793046675-7f7e).
 - Oct 26, 2026: canvas heading renamed to "Vessel Detail Page" (canvas version 1793047029-8ab0).
-- Oct 26, 2026: copied into the repository at `docs/designs/vessel-details/`. The files in `canvas/` match canvas version 1793050162-a1ea.
+- Oct 26, 2026: copied into the repository at `docs/designs/vessel-details/`.
