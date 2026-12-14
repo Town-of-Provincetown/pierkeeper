@@ -140,7 +140,10 @@ describe("AdminFinances", () => {
     await startOnboarding(user);
     expect(await screen.findByRole("region", { name: "Bank account setup" })).toBeInTheDocument();
     expect(connects).toBe(1);
-    expect(connectMocks.initialize).toHaveBeenCalledWith(expect.objectContaining({ publishableKey: "pk_test_platform", fetchClientSecret: expect.any(Function) }));
+    // Connect.js starts in an effect one render after the region mounts: wait for it.
+    await waitFor(() =>
+      expect(connectMocks.initialize).toHaveBeenCalledWith(expect.objectContaining({ publishableKey: "pk_test_platform", fetchClientSecret: expect.any(Function) })),
+    );
     const initializeCall = connectMocks.initialize.mock.calls.at(-1)!;
     expect(await initializeCall[0].fetchClientSecret()).toBe("acct_1_secret_test");
     expect(await initializeCall[0].fetchClientSecret()).toBe("acct_1_secret_test");
@@ -372,7 +375,7 @@ describe("AdminFinances", () => {
     await user.click(await screen.findByRole("button", { name: /create "4300-CCFEE"/i }));
 
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(screen.getByText("Saved ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
     expect(puts[0]).toMatchObject({
       convenienceFeeMode: "pass_through",
       convenienceFeePercentBp: 300,
@@ -637,7 +640,7 @@ describe("AdminFinances", () => {
     expect(screen.getByText("Changes waiting to be saved")).toBeInTheDocument();
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2000 });
     expect(puts[0]).toMatchObject({ convenienceFeeFixedCents: 45 });
-    expect(screen.getByText("Saved ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
 
     // Failed save shows error and Retry button.
     failNext = true;

@@ -18,7 +18,7 @@ A person can do any step when an agent is not available.
 | 3. Refine | An agent, usually with a person | Checks the issue against the code on `staging`. Writes the body in the short form and adds the Plan. Breaks a large issue into smaller issues ([issues.md](issues.md)). | **ready to build** |
 | 4. Build | An agent | Takes the issue in **ready to build** that a person names. Follows the Plan in the issue, and updates the Plan when it changes. Writes tests for what the issue describes. Opens a pull request into `staging`, merges it into `staging`, and moves the issue to **staging review** ([git-and-release.md](git-and-release.md)). | **in progress**, then **staging review** |
 | 5. Verify | An agent that did not build it | Checks on staging that the build does what the issue says. Posts one comment with the result ([verifying.md](verifying.md)). | **ready to promote**, or back to **in progress** |
-| 6. Release | A Town repository administrator approves the release | The promotion pull request and the fast-forward ([git-and-release.md](git-and-release.md)). | **done** |
+| 6. Release | Account with release access in GitHub | Confirms required CI checks and fast-forwards `prod` to the verified commit on `staging` ([git-and-release.md](git-and-release.md)). | **done** |
 
 ## Rules
 

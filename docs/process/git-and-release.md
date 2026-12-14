@@ -16,7 +16,8 @@ same change as the code it describes (convention #12).
 ## Written guides only
 
 Start a task branch from the latest `origin/prod`. Check the diff and the links.
-With approval from a Town repository administrator, fast-forward `prod` to the documentation commit.
+Before fast-forwarding `prod` to the documentation commit, confirm that the account has access
+and that the change meets GitHub’s active rulesets and required checks.
 No application tests or staging deployment are necessary for these edits.
 Use the application process if any file changes runtime behavior, configuration or automation.
 
@@ -80,14 +81,19 @@ Convention #17 has the detail.
 
 ## Release: staging to prod
 
-A repository administrator for the Town of Provincetown approves each release.
-Record the approved scope and the checked commit. A contributor or agent can publish that commit with the administrator's authorization.
+**Release access.** GitHub determines who can update `prod` from the permissions of the
+account performing the action and the active branch rulesets. This applies to people and
+automation alike. Check the [repository rulesets](https://github.com/Town-of-Provincetown/pierkeeper/rules)
+and the pull request for required reviews, deployments and CI checks. These instructions
+describe the workflow and grant no access.
+
+Record the release scope and the exact checked commit in the promotion pull request.
 Use the following process for application releases.
 
 1. **Finish on staging.** Every commit of the release is on `origin/staging`, deployed to
    staging, and `scripts/check.sh` passed on the head commit.
-2. **Validate on staging** with the matching sections of `docs/prod-launch-checklist.md`, and
-   get the approval. The release of the account model (#263) also needs the data checks and
+2. **Validate on staging** with the matching sections of `docs/prod-launch-checklist.md`.
+   The release of the account model (#263) also needs the data checks and
    the town admin grants of section A0.
 3. **Open the promotion pull request:**
    `gh pr create --base prod --head staging --title "Release: <summary>"`. Its body lists
