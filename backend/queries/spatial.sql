@@ -166,7 +166,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -180,7 +180,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        m.removed_at
 FROM moorings m
 WHERE m.removed_at IS NOT NULL
@@ -191,7 +191,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -206,7 +206,7 @@ SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.sta
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
-       m.transient_use, m.measured_depth_m, m.field_values,
+       m.transient_use, m.measured_depth_m, m.shallowest_swing_depth_m, m.field_values,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name, ie.email AS owner_email
 FROM moorings m
   LEFT JOIN users u ON u.id = m.owner_user_id
@@ -218,7 +218,7 @@ ORDER BY m.created_at;
 -- name: CreateMooring :one
 INSERT INTO moorings (
   tenant_id, geom, reserved_radius_m, status, physical_state, owner_user_id, label,
-  use_class, season, rated_capacity_ft, transient_use, measured_depth_m, field_values
+  use_class, season, rated_capacity_ft, transient_use, measured_depth_m, shallowest_swing_depth_m, field_values
 )
 VALUES (
   $1, ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326), $2, $3,
@@ -229,26 +229,28 @@ VALUES (
   sqlc.narg(rated_capacity_ft),
   sqlc.narg(transient_use),
   sqlc.narg(measured_depth_m),
+  sqlc.narg(shallowest_swing_depth_m),
   COALESCE(sqlc.narg(field_values)::jsonb, '{}'::jsonb)
 )
 RETURNING id, ST_AsGeoJSON(geom)::text AS geom_json, reserved_radius_m, status, physical_state,
           owner_user_id, label, use_class, season, rated_capacity_ft,
-          transient_use, measured_depth_m, field_values;
+          transient_use, measured_depth_m, shallowest_swing_depth_m, field_values;
 
 -- name: UpdateMooring :execrows
 UPDATE moorings SET
-  geom              = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON(sqlc.narg(geom)::text), 4326), geom),
-  reserved_radius_m = CASE WHEN sqlc.arg(clear_reserved_radius_m)::boolean THEN NULL ELSE COALESCE(sqlc.narg(reserved_radius_m), reserved_radius_m) END,
-  status            = COALESCE(sqlc.narg(status), status),
-  physical_state    = COALESCE(sqlc.narg(physical_state), physical_state),
-  owner_user_id     = COALESCE(sqlc.narg(owner_user_id), owner_user_id),
-  label             = COALESCE(sqlc.narg(label), label),
-  use_class         = CASE WHEN sqlc.arg(clear_use_class)::boolean THEN NULL ELSE COALESCE(sqlc.narg(use_class), use_class) END,
-  season            = CASE WHEN sqlc.arg(clear_season)::boolean THEN NULL ELSE COALESCE(sqlc.narg(season), season) END,
-  rated_capacity_ft = CASE WHEN sqlc.arg(clear_rated_capacity_ft)::boolean THEN NULL ELSE COALESCE(sqlc.narg(rated_capacity_ft), rated_capacity_ft) END,
-  transient_use     = CASE WHEN sqlc.arg(clear_transient_use)::boolean THEN NULL ELSE COALESCE(sqlc.narg(transient_use), transient_use) END,
-  measured_depth_m  = COALESCE(sqlc.narg(measured_depth_m), measured_depth_m),
-  field_values      = COALESCE(sqlc.narg(field_values)::jsonb, field_values)
+  geom                     = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON(sqlc.narg(geom)::text), 4326), geom),
+  reserved_radius_m        = CASE WHEN sqlc.arg(clear_reserved_radius_m)::boolean THEN NULL ELSE COALESCE(sqlc.narg(reserved_radius_m), reserved_radius_m) END,
+  status                   = COALESCE(sqlc.narg(status), status),
+  physical_state           = COALESCE(sqlc.narg(physical_state), physical_state),
+  owner_user_id            = COALESCE(sqlc.narg(owner_user_id), owner_user_id),
+  label                    = COALESCE(sqlc.narg(label), label),
+  use_class                = CASE WHEN sqlc.arg(clear_use_class)::boolean THEN NULL ELSE COALESCE(sqlc.narg(use_class), use_class) END,
+  season                   = CASE WHEN sqlc.arg(clear_season)::boolean THEN NULL ELSE COALESCE(sqlc.narg(season), season) END,
+  rated_capacity_ft        = CASE WHEN sqlc.arg(clear_rated_capacity_ft)::boolean THEN NULL ELSE COALESCE(sqlc.narg(rated_capacity_ft), rated_capacity_ft) END,
+  transient_use            = CASE WHEN sqlc.arg(clear_transient_use)::boolean THEN NULL ELSE COALESCE(sqlc.narg(transient_use), transient_use) END,
+  measured_depth_m         = CASE WHEN sqlc.arg(clear_measured_depth_m)::boolean THEN NULL ELSE COALESCE(sqlc.narg(measured_depth_m), measured_depth_m) END,
+  shallowest_swing_depth_m = CASE WHEN sqlc.arg(clear_shallowest_swing_depth_m)::boolean THEN NULL ELSE COALESCE(sqlc.narg(shallowest_swing_depth_m), shallowest_swing_depth_m) END,
+  field_values             = COALESCE(sqlc.narg(field_values)::jsonb, field_values)
 WHERE id = $1 AND removed_at IS NULL;
 
 -- name: SetMooringMeasuredDepth :execrows
@@ -277,7 +279,7 @@ UPDATE moorings SET
 WHERE id = sqlc.arg(id) AND removed_at IS NOT NULL
 RETURNING id, ST_AsGeoJSON(geom)::text AS geom_json, reserved_radius_m, status, physical_state,
           owner_user_id, label, use_class, season, rated_capacity_ft,
-          transient_use, measured_depth_m, field_values;
+          transient_use, measured_depth_m, shallowest_swing_depth_m, field_values;
 
 -- name: CountMoorings :one
 SELECT COUNT(*) FROM moorings WHERE removed_at IS NULL;

@@ -7391,6 +7391,10 @@ export interface components {
             season?: string | null;
             ratedCapacityFt?: number | null;
             transientUse?: boolean | null;
+            /** @description Pin depth below MLLW in meters */
+            measuredDepthM?: number | null;
+            /** @description Shallowest depth across the swing circle below MLLW in meters */
+            shallowestSwingDepthM?: number | null;
             fieldValues: {
                 [key: string]: unknown;
             };
@@ -7414,6 +7418,10 @@ export interface components {
             season?: string | null;
             ratedCapacityFt?: number | null;
             transientUse?: boolean | null;
+            /** @description Optional manual pin depth below MLLW in meters when no depth survey covers the mooring */
+            measuredDepthM?: number | null;
+            /** @description Optional manual shallowest swing depth below MLLW in meters when no depth survey covers the mooring */
+            shallowestSwingDepthM?: number | null;
             fieldValues?: {
                 [key: string]: unknown;
             };
@@ -7443,6 +7451,14 @@ export interface components {
             transientUse?: boolean | null;
             /** @description true clears transientUse to null */
             clearTransientUse?: boolean;
+            /** @description Optional manual pin depth below MLLW in meters */
+            measuredDepthM?: number | null;
+            /** @description true clears measuredDepthM to null */
+            clearMeasuredDepthM?: boolean;
+            /** @description Optional manual shallowest swing depth below MLLW in meters */
+            shallowestSwingDepthM?: number | null;
+            /** @description true clears shallowestSwingDepthM to null */
+            clearShallowestSwingDepthM?: boolean;
             fieldValues?: {
                 [key: string]: unknown;
             };

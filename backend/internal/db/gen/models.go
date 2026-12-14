@@ -761,27 +761,28 @@ type Invoice struct {
 }
 
 type Mooring struct {
-	ID              uuid.UUID          `json:"id"`
-	TenantID        uuid.UUID          `json:"tenant_id"`
-	Geom            interface{}        `json:"geom"`
-	ReservedRadiusM *float64           `json:"reserved_radius_m"`
-	Status          string             `json:"status"`
-	OwnerUserID     pgtype.UUID        `json:"owner_user_id"`
-	Label           string             `json:"label"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	PermitNumber    string             `json:"permit_number"`
-	HolderName      string             `json:"holder_name"`
-	VesselName      string             `json:"vessel_name"`
-	VesselType      string             `json:"vessel_type"`
-	VesselLoaFt     *float64           `json:"vessel_loa_ft"`
-	PhysicalState   string             `json:"physical_state"`
-	UseClass        *string            `json:"use_class"`
-	Season          *string            `json:"season"`
-	RatedCapacityFt *float64           `json:"rated_capacity_ft"`
-	TransientUse    *bool              `json:"transient_use"`
-	FieldValues     []byte             `json:"field_values"`
-	MeasuredDepthM  *float64           `json:"measured_depth_m"`
-	RemovedAt       pgtype.Timestamptz `json:"removed_at"`
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	Geom                  interface{}        `json:"geom"`
+	ReservedRadiusM       *float64           `json:"reserved_radius_m"`
+	Status                string             `json:"status"`
+	OwnerUserID           pgtype.UUID        `json:"owner_user_id"`
+	Label                 string             `json:"label"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	PermitNumber          string             `json:"permit_number"`
+	HolderName            string             `json:"holder_name"`
+	VesselName            string             `json:"vessel_name"`
+	VesselType            string             `json:"vessel_type"`
+	VesselLoaFt           *float64           `json:"vessel_loa_ft"`
+	PhysicalState         string             `json:"physical_state"`
+	UseClass              *string            `json:"use_class"`
+	Season                *string            `json:"season"`
+	RatedCapacityFt       *float64           `json:"rated_capacity_ft"`
+	TransientUse          *bool              `json:"transient_use"`
+	FieldValues           []byte             `json:"field_values"`
+	MeasuredDepthM        *float64           `json:"measured_depth_m"`
+	RemovedAt             pgtype.Timestamptz `json:"removed_at"`
+	ShallowestSwingDepthM *float64           `json:"shallowest_swing_depth_m"`
 }
 
 type MooringField struct {

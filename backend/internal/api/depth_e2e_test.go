@@ -616,3 +616,164 @@ func TestUnclaimedMooringSizeAndLiveValidateE2E(t *testing.T) {
 		t.Fatalf("expected cleared ratedCapacityFt and reservedRadiusM, got %+v", cleared)
 	}
 }
+
+// TestUnclaimedMooringLowWaterDepths verifies Issue #22 end-to-end:
+// - Without a depth survey, manual measuredDepthM and shallowestSwingDepthM save, appear on
+//   /admin/moorings and /map, reject negative values (400 with field), and clear via clear* flags.
+// - With an active depth survey covering the mooring, create and update auto-store both the
+//   MLLW pin depth and the shallowest swing depth across the swing circle.
+func TestUnclaimedMooringLowWaterDepths(t *testing.T) {
+	e := setupMapAPI(t)
+	const ptown = "ptown"
+	ctx := context.Background()
+
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+
+	// 1. Unsurveyed mooring: negative depths return 400 with exact field.
+	pt := obj("type", "Point", "coordinates", []float64{-70.18, 42.05})
+	var errResp struct {
+		Field string `json:"field"`
+	}
+	if r := admin.post("/api/v1/admin/moorings", obj(
+		"geom", pt, "status", "available", "label", "D-BAD-1", "measuredDepthM", -1.2,
+	)); r.StatusCode != 400 {
+		t.Fatalf("negative measuredDepthM status = %d, want 400", r.StatusCode)
+	} else {
+		decode(t, r, &errResp)
+		if errResp.Field != "measuredDepthM" {
+			t.Fatalf("negative measuredDepthM field = %q, want measuredDepthM", errResp.Field)
+		}
+	}
+	if r := admin.post("/api/v1/admin/moorings", obj(
+		"geom", pt, "status", "available", "label", "D-BAD-2", "shallowestSwingDepthM", -0.5,
+	)); r.StatusCode != 400 {
+		t.Fatalf("negative shallowestSwingDepthM status = %d, want 400", r.StatusCode)
+	} else {
+		decode(t, r, &errResp)
+		if errResp.Field != "shallowestSwingDepthM" {
+			t.Fatalf("negative shallowestSwingDepthM field = %q, want shallowestSwingDepthM", errResp.Field)
+		}
+	}
+
+	// 2. Unsurveyed mooring: manual MLLW pin + shallowest swing depth save, read back, and clear.
+	var manual struct {
+		ID                    string   `json:"id"`
+		MeasuredDepthM        *float64 `json:"measuredDepthM"`
+		ShallowestSwingDepthM *float64 `json:"shallowestSwingDepthM"`
+	}
+	rManual := admin.post("/api/v1/admin/moorings", obj(
+		"geom", pt,
+		"status", "available",
+		"label", "D-MAN-1",
+		"reservedRadiusM", 12,
+		"measuredDepthM", 4.2,
+		"shallowestSwingDepthM", 3.1,
+	))
+	if rManual.StatusCode != 200 {
+		body, _ := io.ReadAll(rManual.Body)
+		t.Fatalf("create manual depth mooring: %d (%s)", rManual.StatusCode, body)
+	}
+	decode(t, rManual, &manual)
+	if manual.MeasuredDepthM == nil || math.Abs(*manual.MeasuredDepthM-4.2) > 1e-3 {
+		t.Fatalf("manual measuredDepthM = %v, want 4.2", manual.MeasuredDepthM)
+	}
+	if manual.ShallowestSwingDepthM == nil || math.Abs(*manual.ShallowestSwingDepthM-3.1) > 1e-3 {
+		t.Fatalf("manual shallowestSwingDepthM = %v, want 3.1", manual.ShallowestSwingDepthM)
+	}
+
+	// Verify /map exposes both depth fields.
+	var mapRes struct {
+		Moorings struct {
+			Features []struct {
+				Properties map[string]any `json:"properties"`
+			} `json:"features"`
+		} `json:"moorings"`
+	}
+	decode(t, admin.get("/api/v1/map"), &mapRes)
+	var found bool
+	for _, f := range mapRes.Moorings.Features {
+		if f.Properties["id"] == manual.ID {
+			found = true
+			if md, ok := f.Properties["measuredDepthM"].(float64); !ok || math.Abs(md-4.2) > 1e-3 {
+				t.Fatalf("/map measuredDepthM = %v, want 4.2", f.Properties["measuredDepthM"])
+			}
+			if sd, ok := f.Properties["shallowestSwingDepthM"].(float64); !ok || math.Abs(sd-3.1) > 1e-3 {
+				t.Fatalf("/map shallowestSwingDepthM = %v, want 3.1", f.Properties["shallowestSwingDepthM"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("mooring %s missing from /map", manual.ID)
+	}
+
+	// Clear both manual depths via PUT.
+	if r := putJSON(admin, "/api/v1/admin/moorings/"+manual.ID, obj(
+		"clearMeasuredDepthM", true,
+		"clearShallowestSwingDepthM", true,
+	)); r.StatusCode != 204 {
+		t.Fatalf("clear manual depths: %d", r.StatusCode)
+	}
+	var afterClear struct {
+		MeasuredDepthM        *float64 `json:"measuredDepthM"`
+		ShallowestSwingDepthM *float64 `json:"shallowestSwingDepthM"`
+	}
+	decode(t, admin.get("/api/v1/admin/moorings/"+manual.ID), &afterClear)
+	if afterClear.MeasuredDepthM != nil || afterClear.ShallowestSwingDepthM != nil {
+		t.Fatalf("expected cleared depths, got %+v", afterClear)
+	}
+
+	// 3. Ingest an active depth survey: deep fill = 2.55 m, shallow patch near (402003, 4655597) = 0.55 m.
+	svc := spatial.NewService(e.store)
+	tif := buildDepthGeoTIFF(t, e.superPool, 60, 60, 402000, 4655600, 1.0, -4.0, 6348,
+		&struct {
+			x0, y0, nx, ny int
+			val            float64
+		}{x0: 2, y0: 2, nx: 4, ny: 4, val: -2.0})
+	if _, err := svc.IngestDepthSurvey(ctx, e.tenantID, tif, "Survey", "NAVD88", -1.45); err != nil {
+		t.Fatalf("IngestDepthSurvey: %v", err)
+	}
+
+	// Pin at (402015, 4655585) is in deep water (2.55 m); 20m radius reaches the 0.55 m shallow patch.
+	surveyPt := utm6348ToGeoJSON(t, e.superPool, 402015.0, 4655585.0)
+	var surveyed struct {
+		ID                    string   `json:"id"`
+		MeasuredDepthM        *float64 `json:"measuredDepthM"`
+		ShallowestSwingDepthM *float64 `json:"shallowestSwingDepthM"`
+	}
+	rSurvey := admin.post("/api/v1/admin/moorings", obj(
+		"geom", surveyPt,
+		"status", "available",
+		"label", "D-SURV-1",
+		"reservedRadiusM", 20.0,
+	))
+	if rSurvey.StatusCode != 200 {
+		body, _ := io.ReadAll(rSurvey.Body)
+		t.Fatalf("create surveyed mooring: %d (%s)", rSurvey.StatusCode, body)
+	}
+	decode(t, rSurvey, &surveyed)
+	if surveyed.MeasuredDepthM == nil || math.Abs(*surveyed.MeasuredDepthM-2.55) > 0.05 {
+		t.Fatalf("surveyed pin measuredDepthM = %v, want ~2.55", surveyed.MeasuredDepthM)
+	}
+	if surveyed.ShallowestSwingDepthM == nil || math.Abs(*surveyed.ShallowestSwingDepthM-0.55) > 0.05 {
+		t.Fatalf("surveyed shallowestSwingDepthM = %v, want ~0.55", surveyed.ShallowestSwingDepthM)
+	}
+
+	// Shrink swing radius to 5m (stays in deep water): shallowestSwingDepthM updates to ~2.55 m.
+	if r := putJSON(admin, "/api/v1/admin/moorings/"+surveyed.ID, obj(
+		"reservedRadiusM", 5.0,
+	)); r.StatusCode != 204 {
+		t.Fatalf("shrink surveyed mooring radius: %d", r.StatusCode)
+	}
+	var resized struct {
+		MeasuredDepthM        *float64 `json:"measuredDepthM"`
+		ShallowestSwingDepthM *float64 `json:"shallowestSwingDepthM"`
+	}
+	decode(t, admin.get("/api/v1/admin/moorings/"+surveyed.ID), &resized)
+	if resized.ShallowestSwingDepthM == nil || math.Abs(*resized.ShallowestSwingDepthM-2.55) > 0.05 {
+		t.Fatalf("resized shallowestSwingDepthM = %v, want ~2.55", resized.ShallowestSwingDepthM)
+	}
+}

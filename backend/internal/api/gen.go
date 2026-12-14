@@ -8269,19 +8269,25 @@ type MethodTotal struct {
 
 // Mooring defines model for Mooring.
 type Mooring struct {
-	FieldValues     map[string]any       `json:"fieldValues"`
-	Geom            map[string]any       `json:"geom"`
-	Id              openapi_types.UUID   `json:"id"`
-	Label           *string              `json:"label,omitempty"`
+	FieldValues map[string]any     `json:"fieldValues"`
+	Geom        map[string]any     `json:"geom"`
+	Id          openapi_types.UUID `json:"id"`
+	Label       *string            `json:"label,omitempty"`
+
+	// MeasuredDepthM Pin depth below MLLW in meters
+	MeasuredDepthM  *float32             `json:"measuredDepthM,omitempty"`
 	OwnerUserId     *openapi_types.UUID  `json:"ownerUserId,omitempty"`
 	PhysicalState   MooringPhysicalState `json:"physicalState"`
 	RatedCapacityFt *float32             `json:"ratedCapacityFt,omitempty"`
 	RemovedAt       *time.Time           `json:"removedAt,omitempty"`
 	ReservedRadiusM *float32             `json:"reservedRadiusM,omitempty"`
 	Season          *string              `json:"season,omitempty"`
-	Status          string               `json:"status"`
-	TransientUse    *bool                `json:"transientUse,omitempty"`
-	UseClass        *string              `json:"useClass,omitempty"`
+
+	// ShallowestSwingDepthM Shallowest depth across the swing circle below MLLW in meters
+	ShallowestSwingDepthM *float32 `json:"shallowestSwingDepthM,omitempty"`
+	Status                string   `json:"status"`
+	TransientUse          *bool    `json:"transientUse,omitempty"`
+	UseClass              *string  `json:"useClass,omitempty"`
 }
 
 // MooringFieldDefinition defines model for MooringFieldDefinition.
@@ -8327,17 +8333,23 @@ type MooringFieldType string
 
 // MooringInput defines model for MooringInput.
 type MooringInput struct {
-	FieldValues     *map[string]any       `json:"fieldValues,omitempty"`
-	Geom            map[string]any        `json:"geom"`
-	Label           *string               `json:"label,omitempty"`
+	FieldValues *map[string]any `json:"fieldValues,omitempty"`
+	Geom        map[string]any  `json:"geom"`
+	Label       *string         `json:"label,omitempty"`
+
+	// MeasuredDepthM Optional manual pin depth below MLLW in meters when no depth survey covers the mooring
+	MeasuredDepthM  *float32              `json:"measuredDepthM,omitempty"`
 	OwnerUserId     *openapi_types.UUID   `json:"ownerUserId,omitempty"`
 	PhysicalState   *MooringPhysicalState `json:"physicalState,omitempty"`
 	RatedCapacityFt *float32              `json:"ratedCapacityFt,omitempty"`
 	ReservedRadiusM *float32              `json:"reservedRadiusM,omitempty"`
 	Season          *string               `json:"season,omitempty"`
-	Status          string                `json:"status"`
-	TransientUse    *bool                 `json:"transientUse,omitempty"`
-	UseClass        *string               `json:"useClass,omitempty"`
+
+	// ShallowestSwingDepthM Optional manual shallowest swing depth below MLLW in meters when no depth survey covers the mooring
+	ShallowestSwingDepthM *float32 `json:"shallowestSwingDepthM,omitempty"`
+	Status                string   `json:"status"`
+	TransientUse          *bool    `json:"transientUse,omitempty"`
+	UseClass              *string  `json:"useClass,omitempty"`
 }
 
 // MooringInspection defines model for MooringInspection.
@@ -8440,6 +8452,9 @@ type MooringPhysicalState string
 
 // MooringUpdate Partial update; omitted fields are left unchanged.
 type MooringUpdate struct {
+	// ClearMeasuredDepthM true clears measuredDepthM to null
+	ClearMeasuredDepthM *bool `json:"clearMeasuredDepthM,omitempty"`
+
 	// ClearRatedCapacityFt true clears ratedCapacityFt to null
 	ClearRatedCapacityFt *bool `json:"clearRatedCapacityFt,omitempty"`
 
@@ -8449,22 +8464,31 @@ type MooringUpdate struct {
 	// ClearSeason true clears season to null
 	ClearSeason *bool `json:"clearSeason,omitempty"`
 
+	// ClearShallowestSwingDepthM true clears shallowestSwingDepthM to null
+	ClearShallowestSwingDepthM *bool `json:"clearShallowestSwingDepthM,omitempty"`
+
 	// ClearTransientUse true clears transientUse to null
 	ClearTransientUse *bool `json:"clearTransientUse,omitempty"`
 
 	// ClearUseClass true clears useClass to null
-	ClearUseClass   *bool                 `json:"clearUseClass,omitempty"`
-	FieldValues     *map[string]any       `json:"fieldValues,omitempty"`
-	Geom            *map[string]any       `json:"geom,omitempty"`
-	Label           *string               `json:"label,omitempty"`
+	ClearUseClass *bool           `json:"clearUseClass,omitempty"`
+	FieldValues   *map[string]any `json:"fieldValues,omitempty"`
+	Geom          *map[string]any `json:"geom,omitempty"`
+	Label         *string         `json:"label,omitempty"`
+
+	// MeasuredDepthM Optional manual pin depth below MLLW in meters
+	MeasuredDepthM  *float32              `json:"measuredDepthM,omitempty"`
 	OwnerUserId     *openapi_types.UUID   `json:"ownerUserId,omitempty"`
 	PhysicalState   *MooringPhysicalState `json:"physicalState,omitempty"`
 	RatedCapacityFt *float32              `json:"ratedCapacityFt,omitempty"`
 	ReservedRadiusM *float32              `json:"reservedRadiusM,omitempty"`
 	Season          *string               `json:"season,omitempty"`
-	Status          *string               `json:"status,omitempty"`
-	TransientUse    *bool                 `json:"transientUse,omitempty"`
-	UseClass        *string               `json:"useClass,omitempty"`
+
+	// ShallowestSwingDepthM Optional manual shallowest swing depth below MLLW in meters
+	ShallowestSwingDepthM *float32 `json:"shallowestSwingDepthM,omitempty"`
+	Status                *string  `json:"status,omitempty"`
+	TransientUse          *bool    `json:"transientUse,omitempty"`
+	UseClass              *string  `json:"useClass,omitempty"`
 }
 
 // Municipality defines model for Municipality.

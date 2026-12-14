@@ -1445,6 +1445,7 @@ table moorings column rated_capacity_ft numeric(6,2)
 table moorings column removed_at timestamp with time zone
 table moorings column reserved_radius_m double precision
 table moorings column season text
+table moorings column shallowest_swing_depth_m double precision
 table moorings column status text not null default 'available'::text
 table moorings column tenant_id uuid not null
 table moorings column transient_use boolean
@@ -1458,6 +1459,7 @@ table moorings constraint moorings_owner_user_id_fkey FOREIGN KEY (owner_user_id
 table moorings constraint moorings_physical_state_check CHECK (physical_state = ANY (ARRAY['unknown'::text, 'planned'::text, 'set_in_service'::text, 'out_of_water'::text, 'damaged'::text, 'derelict'::text, 'removed'::text]))
 table moorings constraint moorings_pkey PRIMARY KEY (id)
 table moorings constraint moorings_rated_capacity_ft_check CHECK (rated_capacity_ft IS NULL OR rated_capacity_ft >= 0::numeric)
+table moorings constraint moorings_shallowest_swing_depth_m_check CHECK (shallowest_swing_depth_m IS NULL OR shallowest_swing_depth_m >= 0::double precision)
 table moorings constraint moorings_status_check CHECK (status = ANY (ARRAY['available'::text, 'applied_for'::text, 'assigned'::text, 'inactive'::text, 'expired_reserved'::text, 'expired'::text, 'removed'::text, 'derelict'::text]))
 table moorings constraint moorings_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table moorings constraint moorings_tenant_id_id_key UNIQUE (tenant_id, id)

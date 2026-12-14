@@ -65,9 +65,11 @@ func mooringToAPI(m spatial.Mooring) Mooring {
 		ReservedRadiusM: f32p(m.ReservedRadiusM),
 		UseClass:        m.UseClass,
 		Season:          m.Season,
-		RatedCapacityFt: f32p(m.RatedCapacityFt),
-		TransientUse:    m.TransientUse,
-		FieldValues:     fv,
+		RatedCapacityFt:       f32p(m.RatedCapacityFt),
+		TransientUse:          m.TransientUse,
+		MeasuredDepthM:        f32p(m.MeasuredDepthM),
+		ShallowestSwingDepthM: f32p(m.ShallowestSwingDepthM),
+		FieldValues:           fv,
 		RemovedAt:       m.RemovedAt,
 	}
 	if m.OwnerUserID != nil {
@@ -628,9 +630,11 @@ func (s *Server) CreateMooring(ctx context.Context, req CreateMooringRequestObje
 		PhysicalState:   physicalStatePtr(req.Body.PhysicalState),
 		UseClass:        req.Body.UseClass,
 		Season:          req.Body.Season,
-		RatedCapacityFt: f64p(req.Body.RatedCapacityFt),
-		TransientUse:    req.Body.TransientUse,
-		FieldValues:     req.Body.FieldValues,
+		RatedCapacityFt:       f64p(req.Body.RatedCapacityFt),
+		TransientUse:          req.Body.TransientUse,
+		MeasuredDepthM:        f64p(req.Body.MeasuredDepthM),
+		ShallowestSwingDepthM: f64p(req.Body.ShallowestSwingDepthM),
+		FieldValues:           req.Body.FieldValues,
 	}
 	m, err := s.spatial.CreateMooring(ctx, tid, marshalGeom(req.Body.Geom), f64p(req.Body.ReservedRadiusM), req.Body.Status, req.Body.OwnerUserId, strOrEmpty(req.Body.Label), extra)
 	if r, ok := structureFieldError(err); ok {
@@ -652,14 +656,18 @@ func (s *Server) UpdateMooring(ctx context.Context, req UpdateMooringRequestObje
 		PhysicalState:        physicalStatePtr(req.Body.PhysicalState),
 		UseClass:             req.Body.UseClass,
 		Season:               req.Body.Season,
-		RatedCapacityFt:      f64p(req.Body.RatedCapacityFt),
-		TransientUse:         req.Body.TransientUse,
-		FieldValues:          req.Body.FieldValues,
-		ClearUseClass:        req.Body.ClearUseClass != nil && *req.Body.ClearUseClass,
-		ClearSeason:          req.Body.ClearSeason != nil && *req.Body.ClearSeason,
-		ClearRatedCapacityFt: req.Body.ClearRatedCapacityFt != nil && *req.Body.ClearRatedCapacityFt,
-		ClearTransientUse:    req.Body.ClearTransientUse != nil && *req.Body.ClearTransientUse,
-		ClearReservedRadiusM: req.Body.ClearReservedRadiusM != nil && *req.Body.ClearReservedRadiusM,
+		RatedCapacityFt:            f64p(req.Body.RatedCapacityFt),
+		TransientUse:               req.Body.TransientUse,
+		MeasuredDepthM:             f64p(req.Body.MeasuredDepthM),
+		ShallowestSwingDepthM:      f64p(req.Body.ShallowestSwingDepthM),
+		FieldValues:                req.Body.FieldValues,
+		ClearUseClass:              req.Body.ClearUseClass != nil && *req.Body.ClearUseClass,
+		ClearSeason:                req.Body.ClearSeason != nil && *req.Body.ClearSeason,
+		ClearRatedCapacityFt:       req.Body.ClearRatedCapacityFt != nil && *req.Body.ClearRatedCapacityFt,
+		ClearTransientUse:          req.Body.ClearTransientUse != nil && *req.Body.ClearTransientUse,
+		ClearReservedRadiusM:       req.Body.ClearReservedRadiusM != nil && *req.Body.ClearReservedRadiusM,
+		ClearMeasuredDepthM:        req.Body.ClearMeasuredDepthM != nil && *req.Body.ClearMeasuredDepthM,
+		ClearShallowestSwingDepthM: req.Body.ClearShallowestSwingDepthM != nil && *req.Body.ClearShallowestSwingDepthM,
 	}
 	err := s.spatial.UpdateMooring(ctx, tid, req.Id, marshalGeomPtr(req.Body.Geom), f64p(req.Body.ReservedRadiusM), req.Body.Status, req.Body.OwnerUserId, req.Body.Label, extra)
 	if errors.Is(err, spatial.ErrMooringNotFound) {

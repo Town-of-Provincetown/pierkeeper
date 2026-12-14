@@ -427,6 +427,12 @@ func (s *Service) GetMap(ctx context.Context, tenantID uuid.UUID, asAdmin bool) 
 				if m.TransientUse != nil {
 					props["transientUse"] = *m.TransientUse
 				}
+				if m.MeasuredDepthM != nil {
+					props["measuredDepthM"] = *m.MeasuredDepthM
+				}
+				if m.ShallowestSwingDepthM != nil {
+					props["shallowestSwingDepthM"] = *m.ShallowestSwingDepthM
+				}
 			}
 			if asAdmin && len(m.FieldValues) > 0 {
 				props["fieldValues"] = m.FieldValues
@@ -556,11 +562,13 @@ type mapMooring struct {
 	VesselLoaFt     *float64
 	UseClass        *string
 	Season          *string
-	RatedCapacityFt *float64
-	TransientUse    *bool
-	FieldValues     map[string]any
-	OwnerName       *string
-	OwnerEmail      *string
+	RatedCapacityFt       *float64
+	TransientUse          *bool
+	MeasuredDepthM        *float64
+	ShallowestSwingDepthM *float64
+	FieldValues           map[string]any
+	OwnerName             *string
+	OwnerEmail            *string
 }
 
 // listMooringsForMap reads the tenant's moorings for the /map payload. Both ListMoorings and
@@ -579,6 +587,7 @@ func listMooringsForMap(ctx context.Context, q *gen.Queries, asAdmin bool) ([]ma
 				PermitNumber: m.PermitNumber, HolderName: m.HolderName, VesselName: m.VesselName,
 				VesselType: m.VesselType, VesselLoaFt: m.VesselLoaFt, UseClass: m.UseClass,
 				Season: m.Season, RatedCapacityFt: m.RatedCapacityFt, TransientUse: m.TransientUse,
+				MeasuredDepthM: m.MeasuredDepthM, ShallowestSwingDepthM: m.ShallowestSwingDepthM,
 				FieldValues: decodeProps(m.FieldValues), OwnerName: m.OwnerName, OwnerEmail: m.OwnerEmail,
 			}
 		}
@@ -596,6 +605,7 @@ func listMooringsForMap(ctx context.Context, q *gen.Queries, asAdmin bool) ([]ma
 			PermitNumber: m.PermitNumber, HolderName: m.HolderName, VesselName: m.VesselName,
 			VesselType: m.VesselType, VesselLoaFt: m.VesselLoaFt, UseClass: m.UseClass,
 			Season: m.Season, RatedCapacityFt: m.RatedCapacityFt, TransientUse: m.TransientUse,
+			MeasuredDepthM: m.MeasuredDepthM, ShallowestSwingDepthM: m.ShallowestSwingDepthM,
 			FieldValues: decodeProps(m.FieldValues), OwnerName: m.OwnerName, OwnerEmail: m.OwnerEmail,
 		}
 	}
@@ -637,27 +647,31 @@ type Mooring struct {
 	UseClass        *string        `json:"useClass,omitempty"`
 	Season          *string        `json:"season,omitempty"`
 	RatedCapacityFt *float64       `json:"ratedCapacityFt,omitempty"`
-	TransientUse    *bool          `json:"transientUse,omitempty"`
-	MeasuredDepthM  *float64       `json:"measuredDepthM,omitempty"`
-	FieldValues     map[string]any `json:"fieldValues"`
-	RemovedAt       *time.Time     `json:"removedAt,omitempty"`
+	TransientUse          *bool          `json:"transientUse,omitempty"`
+	MeasuredDepthM        *float64       `json:"measuredDepthM,omitempty"`
+	ShallowestSwingDepthM *float64       `json:"shallowestSwingDepthM,omitempty"`
+	FieldValues           map[string]any `json:"fieldValues"`
+	RemovedAt             *time.Time     `json:"removedAt,omitempty"`
 }
 
 // MooringFieldsInput holds the optional physical state, hybrid columns, and custom fields
 // accepted when creating or updating a mooring. Clear* flags explicitly reset nullable
 // hybrid columns to NULL on update while keeping false and 0 distinct from NULL.
 type MooringFieldsInput struct {
-	PhysicalState        *string
-	UseClass             *string
-	Season               *string
-	RatedCapacityFt      *float64
-	TransientUse         *bool
-	MeasuredDepthM       *float64
-	FieldValues          *map[string]any
-	ClearUseClass        bool
-	ClearSeason          bool
-	ClearRatedCapacityFt bool
-	ClearTransientUse    bool
+	PhysicalState              *string
+	UseClass                   *string
+	Season                     *string
+	RatedCapacityFt            *float64
+	TransientUse               *bool
+	MeasuredDepthM             *float64
+	ShallowestSwingDepthM      *float64
+	FieldValues                *map[string]any
+	ClearUseClass              bool
+	ClearSeason                bool
+	ClearRatedCapacityFt       bool
+	ClearTransientUse          bool
+	ClearMeasuredDepthM        bool
+	ClearShallowestSwingDepthM bool
 	ClearReservedRadiusM bool
 }
 
@@ -1185,10 +1199,20 @@ func validateMooringCoreWrite(status *string, radius *float64, extra MooringFiel
 	if extra.ClearTransientUse {
 		extra.TransientUse = nil
 	}
-	if extra.MeasuredDepthM != nil {
+	if extra.ClearMeasuredDepthM {
+		extra.MeasuredDepthM = nil
+	} else if extra.MeasuredDepthM != nil {
 		d := *extra.MeasuredDepthM
 		if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 {
 			return extra, invalidMooringField("measuredDepthM", "Measured depth must be 0 or more.")
+		}
+	}
+	if extra.ClearShallowestSwingDepthM {
+		extra.ShallowestSwingDepthM = nil
+	} else if extra.ShallowestSwingDepthM != nil {
+		d := *extra.ShallowestSwingDepthM
+		if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 {
+			return extra, invalidMooringField("shallowestSwingDepthM", "Shallowest swing depth must be 0 or more.")
 		}
 	}
 	return extra, nil
@@ -1214,7 +1238,7 @@ func (s *Service) ListMoorings(ctx context.Context, tid uuid.UUID) ([]Mooring, e
 				ID: m.ID, GeomJSON: m.GeomJson, ReservedRadiusM: m.ReservedRadiusM,
 				Status: m.Status, PhysicalState: m.PhysicalState, OwnerUserID: pgUUIDToStr(m.OwnerUserID), Label: m.Label,
 				UseClass: m.UseClass, Season: m.Season, RatedCapacityFt: m.RatedCapacityFt,
-				TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, FieldValues: decodeProps(m.FieldValues),
+				TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, ShallowestSwingDepthM: m.ShallowestSwingDepthM, FieldValues: decodeProps(m.FieldValues),
 			})
 		}
 		return e
@@ -1231,7 +1255,7 @@ func (s *Service) ListArchivedMoorings(ctx context.Context, tid uuid.UUID) ([]Mo
 				ID: m.ID, GeomJSON: m.GeomJson, ReservedRadiusM: m.ReservedRadiusM,
 				Status: m.Status, PhysicalState: m.PhysicalState, OwnerUserID: pgUUIDToStr(m.OwnerUserID), Label: m.Label,
 				UseClass: m.UseClass, Season: m.Season, RatedCapacityFt: m.RatedCapacityFt,
-				TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, FieldValues: decodeProps(m.FieldValues),
+				TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, ShallowestSwingDepthM: m.ShallowestSwingDepthM, FieldValues: decodeProps(m.FieldValues),
 				RemovedAt: pgTimestamptzPtr(m.RemovedAt),
 			})
 		}
@@ -1255,11 +1279,37 @@ func (s *Service) GetMooring(ctx context.Context, tid, id uuid.UUID) (Mooring, e
 			ID: m.ID, GeomJSON: m.GeomJson, ReservedRadiusM: m.ReservedRadiusM,
 			Status: m.Status, PhysicalState: m.PhysicalState, OwnerUserID: pgUUIDToStr(m.OwnerUserID), Label: m.Label,
 			UseClass: m.UseClass, Season: m.Season, RatedCapacityFt: m.RatedCapacityFt,
-			TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, FieldValues: decodeProps(m.FieldValues),
+			TransientUse: m.TransientUse, MeasuredDepthM: m.MeasuredDepthM, ShallowestSwingDepthM: m.ShallowestSwingDepthM, FieldValues: decodeProps(m.FieldValues),
 		}
 		return nil
 	})
 	return out, err
+}
+
+// sampleMooringSurveyDepths samples the active depth survey at the mooring pin and across
+// its swing circle. It returns covered=false when no active survey covers the point.
+func sampleMooringSurveyDepths(ctx context.Context, q *gen.Queries, tid uuid.UUID, geomJSON string, radius *float64) (bool, *float64, *float64, error) {
+	pinDepth, err := q.DepthAtPoint(ctx, geomJSON)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && pinDepth == nil) {
+		return false, nil, nil, nil
+	}
+	if err != nil {
+		return false, nil, nil, err
+	}
+	effRadius := 15.0
+	if radius != nil && *radius > 0 {
+		effRadius = *radius
+	} else if st, se := q.GetHarborSettings(ctx, tid); se == nil && st.DefaultReservedRadiusM > 0 {
+		effRadius = st.DefaultReservedRadiusM
+	}
+	vrow, err := q.ValidateMooringPoint(ctx, gen.ValidateMooringPointParams{
+		Point:           geomJSON,
+		CandidateRadius: effRadius,
+	})
+	if err != nil {
+		return false, nil, nil, err
+	}
+	return true, pinDepth, vrow.MinDepthM, nil
 }
 
 func (s *Service) CreateMooring(ctx context.Context, tid uuid.UUID, geomJSON string, radius *float64, status string, ownerID *uuid.UUID, label string, extra MooringFieldsInput) (Mooring, error) {
@@ -1280,6 +1330,12 @@ func (s *Service) CreateMooring(ctx context.Context, tid uuid.UUID, geomJSON str
 		if e != nil {
 			return e
 		}
+		if covered, pinDepth, swingDepth, se := sampleMooringSurveyDepths(ctx, q, tid, geomJSON, radius); se != nil {
+			return se
+		} else if covered {
+			clean.MeasuredDepthM = pinDepth
+			clean.ShallowestSwingDepthM = swingDepth
+		}
 		physicalState := "unknown"
 		if clean.PhysicalState != nil {
 			physicalState = *clean.PhysicalState
@@ -1291,7 +1347,7 @@ func (s *Service) CreateMooring(ctx context.Context, tid uuid.UUID, geomJSON str
 			TenantID: tid, Geom: geomJSON, ReservedRadiusM: radius, Status: status,
 			PhysicalState: physicalState, OwnerUserID: pgUUID(ownerID), Label: label,
 			UseClass: clean.UseClass, Season: clean.Season, RatedCapacityFt: clean.RatedCapacityFt,
-			TransientUse: clean.TransientUse, MeasuredDepthM: clean.MeasuredDepthM, FieldValues: fvBytes,
+			TransientUse: clean.TransientUse, MeasuredDepthM: clean.MeasuredDepthM, ShallowestSwingDepthM: clean.ShallowestSwingDepthM, FieldValues: fvBytes,
 		})
 		if e != nil {
 			return e
@@ -1300,7 +1356,7 @@ func (s *Service) CreateMooring(ctx context.Context, tid uuid.UUID, geomJSON str
 			ID: r.ID, GeomJSON: r.GeomJson, ReservedRadiusM: r.ReservedRadiusM,
 			Status: r.Status, PhysicalState: r.PhysicalState, OwnerUserID: pgUUIDToStr(r.OwnerUserID), Label: r.Label,
 			UseClass: r.UseClass, Season: r.Season, RatedCapacityFt: r.RatedCapacityFt,
-			TransientUse: r.TransientUse, MeasuredDepthM: r.MeasuredDepthM, FieldValues: decodeProps(r.FieldValues),
+			TransientUse: r.TransientUse, MeasuredDepthM: r.MeasuredDepthM, ShallowestSwingDepthM: r.ShallowestSwingDepthM, FieldValues: decodeProps(r.FieldValues),
 		}
 		return recordHarbor(ctx, q, tid, "added the mooring"+named(r.Label), map[string]any{"mooringId": r.ID, "status": r.Status, "physicalState": r.PhysicalState})
 	})
@@ -1333,13 +1389,41 @@ func (s *Service) UpdateMooring(ctx context.Context, tid, id uuid.UUID, geomJSON
 		if e != nil {
 			return e
 		}
+		if geomJSON != nil || radius != nil || extra.ClearReservedRadiusM {
+			cur, ce := q.GetMooring(ctx, id)
+			if errors.Is(ce, pgx.ErrNoRows) {
+				return ErrMooringNotFound
+			}
+			if ce != nil {
+				return ce
+			}
+			effGeom := cur.GeomJson
+			if geomJSON != nil {
+				effGeom = *geomJSON
+			}
+			effRadius := cur.ReservedRadiusM
+			if extra.ClearReservedRadiusM {
+				effRadius = nil
+			} else if radius != nil {
+				effRadius = radius
+			}
+			if covered, pinDepth, swingDepth, se := sampleMooringSurveyDepths(ctx, q, tid, effGeom, effRadius); se != nil {
+				return se
+			} else if covered {
+				clean.MeasuredDepthM = pinDepth
+				clean.ClearMeasuredDepthM = pinDepth == nil
+				clean.ShallowestSwingDepthM = swingDepth
+				clean.ClearShallowestSwingDepthM = swingDepth == nil
+			}
+		}
 		n, e := q.UpdateMooring(ctx, gen.UpdateMooringParams{
 			ID: id, Geom: geomJSON, ReservedRadiusM: radius, ClearReservedRadiusM: clean.ClearReservedRadiusM, Status: status,
 			PhysicalState: clean.PhysicalState, OwnerUserID: pgUUID(ownerID), Label: label,
 			UseClass: clean.UseClass, Season: clean.Season, RatedCapacityFt: clean.RatedCapacityFt,
-			TransientUse: clean.TransientUse, MeasuredDepthM: clean.MeasuredDepthM, FieldValues: fvBytes,
+			TransientUse: clean.TransientUse, MeasuredDepthM: clean.MeasuredDepthM, ShallowestSwingDepthM: clean.ShallowestSwingDepthM, FieldValues: fvBytes,
 			ClearUseClass: clean.ClearUseClass, ClearSeason: clean.ClearSeason,
 			ClearRatedCapacityFt: clean.ClearRatedCapacityFt, ClearTransientUse: clean.ClearTransientUse,
+			ClearMeasuredDepthM: clean.ClearMeasuredDepthM, ClearShallowestSwingDepthM: clean.ClearShallowestSwingDepthM,
 		})
 		if e != nil {
 			return e
@@ -1373,6 +1457,16 @@ func (s *Service) UpdateMooring(ctx context.Context, tid, id uuid.UUID, geomJSON
 			d["clearTransientUse"] = true
 		} else if clean.TransientUse != nil {
 			d["transientUse"] = *clean.TransientUse
+		}
+		if clean.ClearMeasuredDepthM {
+			d["clearMeasuredDepthM"] = true
+		} else if clean.MeasuredDepthM != nil {
+			d["measuredDepthM"] = *clean.MeasuredDepthM
+		}
+		if clean.ClearShallowestSwingDepthM {
+			d["clearShallowestSwingDepthM"] = true
+		} else if clean.ShallowestSwingDepthM != nil {
+			d["shallowestSwingDepthM"] = *clean.ShallowestSwingDepthM
 		}
 		if clean.ClearReservedRadiusM {
 			d["clearReservedRadiusM"] = true
@@ -1453,7 +1547,7 @@ func (s *Service) RestoreMooring(ctx context.Context, tid, id uuid.UUID, newLabe
 			ID: r.ID, GeomJSON: r.GeomJson, ReservedRadiusM: r.ReservedRadiusM,
 			Status: r.Status, PhysicalState: r.PhysicalState, OwnerUserID: pgUUIDToStr(r.OwnerUserID), Label: r.Label,
 			UseClass: r.UseClass, Season: r.Season, RatedCapacityFt: r.RatedCapacityFt,
-			TransientUse: r.TransientUse, MeasuredDepthM: r.MeasuredDepthM, FieldValues: decodeProps(r.FieldValues),
+			TransientUse: r.TransientUse, MeasuredDepthM: r.MeasuredDepthM, ShallowestSwingDepthM: r.ShallowestSwingDepthM, FieldValues: decodeProps(r.FieldValues),
 		}
 		if e := auditSpatialCtx(ctx, q, tid, "mooring.restore", map[string]any{"mooringId": r.ID, "label": r.Label}); e != nil {
 			return e
