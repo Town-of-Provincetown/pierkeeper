@@ -211,14 +211,10 @@ platform console) to that list. Each file runs in one project only.
   `@stripe/react-stripe-js` 8. We never used `payment_method_types` (removed in endive).
   Checkout now narrows with endive's **`allowed_payment_method_types`** (a closed list,
   `allowedMethodsFor`: card → `card`, `link`; bank → `us_bank_account`) instead of the open
-  `excluded_payment_method_types` denylist. A live check on staging's connected account
-  (2026-10-26) showed Stripe offering exactly those lists with both forms. The new Accounts
+  `excluded_payment_method_types` denylist. The new Accounts
   v2 capability state `rejected` is stored as `restricted` (`normalizeCapabilityStatus`): it
-  fails closed and the Finances page says to contact Stripe. A checkout attempt that was
-  started before this deploy and whose Stripe response was lost cannot be resumed (its
-  idempotency key now carries a different request); its session expires within 24 hours,
-  and the expiry webhook fails the attempt through `metadata.paymentId`.
-- **pnpm 12.26.0** (since December 8, 2026), declared as `packageManager` in the root `package.json` (Dependabot reads
+  fails closed and the Finances page says to contact Stripe.
+- **pnpm 12.26.0**, declared as `packageManager` in the root `package.json` (Dependabot reads
   it; without it Dependabot guessed pnpm 10).
 
 The **cross-tenant isolation test** (`internal/db/isolation_test.go`) is the gate:
