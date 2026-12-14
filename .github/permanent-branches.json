@@ -7,7 +7,7 @@
       "include": [
         "refs/heads/dev",
         "refs/heads/staging",
-        "refs/heads/main"
+        "refs/heads/prod"
       ],
       "exclude": []
     }

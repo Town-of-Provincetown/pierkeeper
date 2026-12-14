@@ -17,21 +17,21 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `main`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `prod`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
 3. **Run `scripts/check.sh --staging`** on the committed, clean tree. It must pass. Never run `scripts/check.sh` without `--staging` when deploying to `staging`.
 4. **Rebase on `origin/staging` before you push** (`git fetch origin && git rebase origin/staging`),
    then run `scripts/check.sh --staging` again. Never force-push a shared branch. Never use `--no-verify`.
-5. **Open and merge the pull request into `staging`, never `main`.** Fill in the template.
+5. **Open and merge the pull request into `staging`, never `prod`.** Fill in the template.
    Do not assign anyone. Do not request reviewers. After `scripts/check.sh --staging` passes on the
    rebased head commit, merge the pull request into `staging` yourself. Share the link.
 6. **Move the issue to staging review.** After the pull request merges into `staging`, move the
    issue to **staging review**, remove its priority label, and add a comment that names the
    merged commit.
-7. **Releases:** only `staging` goes to `main`, by fast-forward. Arel approves and promotes.
-   Agents never push to `main`.
+7. **Releases:** only `staging` goes to `prod`, by fast-forward. Arel approves and promotes.
+   Agents never push to `prod`.
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
@@ -41,7 +41,7 @@ area's file under `docs/` in the same change.
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
 is a defect to fix. Require the GitHub Actions job `Release checks`. `scripts/check.sh --staging` (for `staging`),
-`scripts/check.sh` (for `main` promotions only), and `.githooks/pre-push` are the gate (enable
+`scripts/check.sh` (for `prod` promotions only), and `.githooks/pre-push` are the gate (enable
 the hooks once per clone: `git config core.hooksPath .githooks`).
 
 **Secrets.** A real secret is never ignored: rotate it, then remove it. A gitleaks false

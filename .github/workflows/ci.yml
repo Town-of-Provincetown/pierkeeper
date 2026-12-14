@@ -11,9 +11,9 @@
 name: CI
 on:
   push:
-    branches: [dev, staging, main]
+    branches: [dev, staging, prod]
   pull_request:
-    branches: [dev, staging, main]
+    branches: [dev, staging, prod]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ concurrency:
   # A newer push to staging (or a PR) cancels the run of the older commit: Railway deploys
   # only the newest staging commit, so waiting for the older run only delays it (an 18-minute
   # wait on 2026-10-26). Railway skips the cancelled commit's deploy, which is correct
-  # because a newer commit replaces it. Never cancel a main run: the pre-push hook needs
+  # because a newer commit replaces it. Never cancel a prod run: the pre-push hook needs
   # CI green on the exact commit that is promoted.
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/staging' }}
 env:
@@ -257,10 +257,10 @@ jobs:
         run: |
           # Measured against the newest commit that passed CI (the changes job), so the lines of
           # a commit whose run was cancelled by a newer push are measured too. With no such
-          # commit, against main.
+          # commit, against prod.
           base="$BASE"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/main HEAD)
+            base=$(git merge-base origin/prod HEAD)
           fi
           args=()
           if [ "$BACKEND" = true ]; then args+=(-go coverage.out); fi
