@@ -4,10 +4,11 @@ import { api } from "../auth/csrf";
 import { apiCall } from "../lib/apiCall";
 import { formatPeriod, money } from "../lib/format";
 import { useFlash } from "../flash/FlashProvider";
-import { Card } from "../ui/Card";
 import { PaymentBadge } from "../ui/RecordCard";
 import { InvoiceRow } from "../invoice/InvoiceRow";
 import { PermitActions } from "../ui/PermitActions";
+import { DetailsCard } from "../tideline/DetailsLayout";
+import { StateGlyph } from "../tideline/StateGlyph";
 
 type PermitView = components["schemas"]["PermitView"];
 type Invoice = components["schemas"]["Invoice"];
@@ -19,18 +20,16 @@ type Invoice = components["schemas"]["Invoice"];
 // cancel). Data comes from the same PermitView the boater's page reads, plus each invoice.
 export function RecordPermitPanel({
   view,
-  brand,
   onChanged,
 }: {
   view: PermitView;
-  brand: string;
+  brand?: string;
   onChanged: () => Promise<void> | void;
 }) {
   const flash = useFlash();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [numberDraft, setNumberDraft] = useState("");
 
-  // One invoice per lifecycle event; read each one the record's charges point at.
   const invoiceIds = [...new Set((view.charges ?? []).map((c) => c.invoiceId).filter((x): x is string => !!x))];
   const idsKey = invoiceIds.join(",");
   const chargesKey = (view.charges ?? []).map((c) => `${c.id}:${c.status}`).join(",");
@@ -50,13 +49,18 @@ export function RecordPermitPanel({
   const permitId = view.permitId ?? undefined;
   const active = granted && view.status === "active";
   const pendingNumber = active && !view.permitNumber;
-  // What has been paid toward the permit fee (card processing fees excluded), for the refund.
-  const paidCents = (view.charges ?? []).filter((c) => c.status === "paid" && c.kind !== "convenience_fee").reduce((n, c) => n + c.amountCents, 0);
+  const paidCents = (view.charges ?? [])
+    .filter((c) => c.status === "paid" && c.kind !== "convenience_fee")
+    .reduce((n, c) => n + c.amountCents, 0);
 
   async function assignNumber() {
     if (!permitId || !numberDraft.trim()) return;
     await apiCall(
-      () => api.POST("/admin/permits/{id}/assign-number", { params: { path: { id: permitId } }, body: { permitNumber: numberDraft.trim() } }),
+      () =>
+        api.POST("/admin/permits/{id}/assign-number", {
+          params: { path: { id: permitId } },
+          body: { permitNumber: numberDraft.trim() },
+        }),
       {
         flash,
         success: "Permit number assigned.",
@@ -69,40 +73,41 @@ export function RecordPermitPanel({
   }
 
   return (
-    <Card className="p-4 mb-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-slate-500">Permit &amp; payments</h2>
-        <div className="flex items-center gap-2">
-          <PaymentBadge state={view.paymentState} balanceCents={view.balanceCents} />
-        </div>
-      </div>
-
+    <DetailsCard
+      title="Permit & payments"
+      headingId="permit-panel-heading"
+      action={<PaymentBadge state={view.paymentState} balanceCents={view.balanceCents} />}
+      className="space-y-4"
+    >
       {granted ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {/* The actions wrap onto this row; an open ActionMenu takes a full line below them.
-              The number, status and conditional flag are in the record header above. */}
-          {pendingNumber && <span className="font-medium text-amber-800">Permit number pending</span>}
+          {pendingNumber && (
+            <span className="inline-flex items-center rounded-full border border-tideline-magenta/30 bg-tideline-magenta/10 px-2 py-0.5">
+              <StateGlyph state="asked_for" label="Permit number pending" size="sm" />
+            </span>
+          )}
           {(view.periodStart || view.periodEnd) && (
-            <span className="text-slate-500">
+            <span className="tideline-tabular text-tideline-slate">
               {formatPeriod(view.periodStart, view.periodEnd)}
             </span>
           )}
           {pendingNumber && (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <input
                 value={numberDraft}
                 onChange={(e) => setNumberDraft(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void assignNumber(); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void assignNumber();
+                }}
                 placeholder="Permit number"
                 aria-label="Assign permit number"
-                className="rounded-sm border px-2 py-1 text-sm"
-                style={{ borderColor: brand }}
+                className="min-h-11 rounded-lg border border-tideline-line bg-tideline-paper px-3 py-1.5 tideline-mono text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9"
               />
               <button
+                type="button"
                 disabled={!numberDraft.trim()}
                 onClick={() => void assignNumber()}
-                className="rounded-sm border px-2 py-1 text-sm text-white disabled:opacity-40"
-                style={{ background: brand, borderColor: brand }}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-tideline-magenta px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-40 sm:min-h-9 motion-reduce:transition-none"
               >
                 Assign #
               </button>
@@ -119,21 +124,21 @@ export function RecordPermitPanel({
           )}
         </div>
       ) : (
-        <p className="text-sm text-slate-500">
+        <p className="tideline-tabular text-sm text-tideline-slate">
           Not a permit yet. Approving it issues the permit and raises its fee
           {view.estimatedFeeCents != null ? ` (${money(view.estimatedFeeCents)})` : ""}.
         </p>
       )}
 
       {invoices.length > 0 ? (
-        <ul className="space-y-2" aria-label="Invoices">
+        <ul className="space-y-2.5" aria-label="Invoices">
           {invoices.map((inv) => (
-            <InvoiceRow key={inv.id} invoice={inv} onChange={onChanged} />
+            <InvoiceRow key={inv.id} invoice={inv} onChange={onChanged} tideline />
           ))}
         </ul>
       ) : (
-        (view.charges ?? []).length === 0 && <p className="text-sm text-slate-400">No charges yet.</p>
+        (view.charges ?? []).length === 0 && <p className="text-sm text-tideline-muted">No charges yet.</p>
       )}
-    </Card>
+    </DetailsCard>
   );
 }

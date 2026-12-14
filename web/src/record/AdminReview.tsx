@@ -4,25 +4,43 @@ import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverField, serverMessage } from "../lib/apiCall";
 import { requiredAtSubmit } from "../lib/fieldRequirement";
-import { fieldBorder, FieldError } from "../lib/formErrors";
+import { FieldError } from "../lib/formErrors";
 import { geo, parsePoint, type Point } from "../lib/geojson";
 import { HarborMap } from "../map/HarborMap";
 import type { MapData } from "../map/useMapData";
-import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
-import { TextField } from "../ui/TextField";
 import { DynamicField, type DynField, type FieldKind } from "../ui/DynamicField";
+import { DetailsCard } from "../tideline/DetailsLayout";
+import { StateGlyph } from "../tideline/StateGlyph";
 
 type Detail = components["schemas"]["AdminApplicationDetail"];
 type ProposeRequest = components["schemas"]["ProposeRequest"];
 type AssignRequest = components["schemas"]["AssignRequest"];
 
 // A harbormaster-assigned field of the record's permit type (the harbormaster fills it at grant).
-export type HMField = { id?: string; label: string; type: string; requirement?: string; options?: string[]; config?: Record<string, unknown> };
+export type HMField = {
+  id?: string;
+  label: string;
+  type: string;
+  requirement?: string;
+  options?: string[];
+  config?: Record<string, unknown>;
+};
 
 // A mooring application has a non-empty kind (point / claim_existing); other permit types
 // have an empty kind and need no map.
 const isMooring = (d: Detail) => !!d.kind;
+
+const PRIMARY_BTN_CLASS =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-tideline-magenta px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-10 motion-reduce:transition-none";
+
+const SECONDARY_BTN_CLASS =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-10 motion-reduce:transition-none";
+
+const DANGER_BTN_CLASS =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#EBC3DA] bg-tideline-paper px-3.5 py-2 text-xs font-medium text-tideline-magenta-hover transition-colors hover:bg-[#FBF0F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-10 motion-reduce:transition-none";
+
+const HM_FIELDS_WRAPPER_CLASS =
+  "mt-3 space-y-3 border-t border-tideline-line pt-3 [&_label>span]:text-xs [&_label>span]:font-medium [&_label>span]:text-tideline-slate [&_input:not([type=checkbox]):not([type=file])]:min-h-11 [&_input:not([type=checkbox]):not([type=file])]:bg-tideline-paper [&_input:not([type=checkbox]):not([type=file])]:text-sm [&_input:not([type=checkbox]):not([type=file])]:text-tideline-abyss sm:[&_input:not([type=checkbox]):not([type=file])]:min-h-10 [&_textarea]:min-h-20 [&_textarea]:bg-tideline-paper [&_textarea]:text-sm [&_textarea]:text-tideline-abyss [&_select]:min-h-11 [&_select]:bg-tideline-paper [&_select]:text-sm [&_select]:text-tideline-abyss sm:[&_select]:min-h-10 [&_input]:focus-visible:outline-2 [&_input]:focus-visible:outline-offset-2 [&_input]:focus-visible:outline-tideline-magenta [&_textarea]:focus-visible:outline-2 [&_textarea]:focus-visible:outline-offset-2 [&_textarea]:focus-visible:outline-tideline-magenta [&_select]:focus-visible:outline-2 [&_select]:focus-visible:outline-offset-2 [&_select]:focus-visible:outline-tideline-magenta";
 
 // AdminReview is the harbormaster's decision on a pending record: Approve (the one terminal
 // action; for a mooring it places the mooring at the pin), Propose changes (moorings), Reject
@@ -62,17 +80,12 @@ export function AdminReview({
     if (data) setValidity(data as { valid: boolean; reasons: string[] });
   }, []);
 
-  // The mooring map starts at the requested point.
-  const requestedRef = useRef(proposed); // initial proposed = requested point (if any)
-  // Check the requested point once, when the record opens.
+  const requestedRef = useRef(proposed);
   useEffect(() => {
     const r = requestedRef.current;
     if (mooring && r) void validate(r.lng, r.lat);
   }, [mooring, validate]);
 
-  // The proposed pin + swing circle: a preview sized by the application's vessel LOA + the
-  // harbor's swing allowance, recolored by the live placement validity, checked while dragged.
-  // Preview only — the server is authoritative at grant.
   const loaFt = detail.vessel?.lengthFt ?? detail.vesselSnapshot?.loaFt ?? null;
   const radiusM = loaFt != null ? loaFt * 0.3048 + (mapData?.settings.mooringSwingAllowanceM ?? 5) : null;
   const movePin = (lng: number, lat: number) => {
@@ -80,9 +93,6 @@ export function AdminReview({
     void validate(lng, lat);
   };
 
-  // ── Actions ────────────────────────────────────────────────────────────────
-  // Simple, empty-body transitions each map to their own typed endpoint. (Approve is
-  // no longer a simple transition — it now grants directly; see `grant()`.)
   type SimpleVerb = "reject" | "waitlist";
   function simpleCall(verb: SimpleVerb) {
     switch (verb) {
@@ -98,7 +108,6 @@ export function AdminReview({
       flash,
       success: successMsg,
       errors: { 409: "That action isn't allowed from the current status." },
-      // Stay on the record: it is the one page for this permit at every stage.
       onSuccess: () => void load(),
     });
   }
@@ -121,11 +130,7 @@ export function AdminReview({
     });
   }
 
-  // Grant — mooring apps assign at the pin (optional moved point); non-mooring apps
-  // grant with just a permit number. `conditional` grants despite an incomplete
-  // applicant profile (the permit is flagged conditional, clearing when they finish).
   async function grant(conditional = false) {
-    // Every permit carries a number the HM assigns at grant (it's also the mooring's map name).
     if (!permit.trim()) {
       flash.error("Assign a permit number before granting.");
       return;
@@ -150,7 +155,6 @@ export function AdminReview({
       flash.success(
         conditional ? "Granted conditionally — the applicant must complete their profile." : "Permit granted.",
       );
-      // Stay on the record: the new permit number, its invoice and the activity appear here.
       void load();
       return;
     }
@@ -167,8 +171,6 @@ export function AdminReview({
       return;
     }
     if (response.status === 409) {
-      // A non-conditional grant on an incomplete profile is refused — surface the
-      // choice to grant conditionally or fill the applicant's info in first.
       if (!conditional && profileComplete === false) {
         setGrantPrompt(true);
         return;
@@ -180,81 +182,122 @@ export function AdminReview({
   }
 
   const status = detail.status;
-  // Pending = the harbormaster may still act. `approved` is kept only as the waitlist
-  // offer-accept landing state, but it is still actionable.
   const isPending = ["submitted", "under_review", "approved", "awaiting_applicant"].includes(status);
   const requestedText = proposed ? `${proposed.lat.toFixed(5)}, ${proposed.lng.toFixed(5)}` : null;
 
   return (
-    <>
-      {/* Action bar */}
-      <Card className="p-4 mb-5">
-        <div className="flex flex-wrap items-end gap-2">
-          {/* Pending statuses: Approve is the single terminal action (= grant). For a
-              mooring it places/assigns at the current pin (requested, or HM-dragged =
-              "approve with changes"); for a non-mooring it issues the permit with an
-              optional permit number. No separate Start-review / Approve-then-grant step. */}
-          {isPending && (
-            <>
-              <TextField
-                label={mooring ? "Permit number (required — the mooring's name)" : "Permit number (required)"}
-                value={permit}
-                onChange={(e) => setPermit(e.target.value)}
-                placeholder={mooring ? "e.g. M-2026-014" : "e.g. KR-2026-014"}
-              />
-              <Button onClick={() => void grant()}>
+    <div id="admin-review-section" className="space-y-6">
+      <DetailsCard
+        title={status === "granted" ? "Review & placement" : "Review & decision"}
+        headingId="admin-review-heading"
+        action={
+          <span className="text-xs text-tideline-muted">
+            {mooring ? "Mooring application" : "Application"}
+          </span>
+        }
+        className={isPending ? "border-tideline-line border-l-[3px] border-l-tideline-magenta space-y-4" : "space-y-4"}
+      >
+        {isPending ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2.5">
+              <label className="min-w-[190px] flex-1 block">
+                <span className="mb-1 block text-xs font-medium text-tideline-slate">
+                  {mooring ? "Permit number (required — the mooring's name)" : "Permit number (required)"}
+                </span>
+                <input
+                  type="text"
+                  value={permit}
+                  onChange={(e) => setPermit(e.target.value)}
+                  placeholder={mooring ? "e.g. M-2026-014" : "e.g. KR-2026-014"}
+                  className="min-h-11 w-full rounded-lg border border-tideline-line bg-tideline-paper px-3 py-2 tideline-mono text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-10"
+                />
+              </label>
+              <button type="button" onClick={() => void grant()} className={PRIMARY_BTN_CLASS}>
                 {mooring ? "Approve & place mooring" : "Approve & issue permit"}
-              </Button>
+              </button>
               {profileComplete === false && (
-                <Button variant="secondary" onClick={() => void grant(true)}>Grant conditionally</Button>
+                <button type="button" onClick={() => void grant(true)} className={SECONDARY_BTN_CLASS}>
+                  Grant conditionally
+                </button>
               )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
               {mooring && (
-                <Button variant="secondary" onClick={() => void propose()}>Propose changes</Button>
+                <button type="button" onClick={() => void propose()} className={SECONDARY_BTN_CLASS}>
+                  Propose changes
+                </button>
               )}
-              <Button variant="secondary" onClick={() => void simpleAction("reject", "Rejected.")}>Reject</Button>
               {(status === "submitted" || status === "under_review") && (
-                <Button variant="secondary" onClick={() => void simpleAction("waitlist", "Moved to the waitlist.")}>
+                <button
+                  type="button"
+                  onClick={() => void simpleAction("waitlist", "Moved to the waitlist.")}
+                  className={SECONDARY_BTN_CLASS}
+                >
                   Waitlist
-                </Button>
+                </button>
               )}
-            </>
-          )}
-          {status === "granted" && (
-            <span className="text-sm text-slate-500">Permit issued. Its number, payments and revoke are below.</span>
-          )}
-          {status === "proposed" && (
-            <span className="text-sm text-slate-500">Proposed — awaiting the applicant's response.</span>
-          )}
-        </div>
+              <button
+                type="button"
+                onClick={() => void simpleAction("reject", "Rejected.")}
+                className={DANGER_BTN_CLASS}
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        ) : status === "granted" ? (
+          <p className="text-sm text-tideline-slate">
+            Permit issued. Its number, payments and revoke are below.
+          </p>
+        ) : status === "proposed" ? (
+          <p className="text-sm text-tideline-slate">
+            Proposed — awaiting the applicant's response.
+          </p>
+        ) : (
+          <p className="text-sm text-tideline-slate">
+            Status: <span className="font-medium text-tideline-abyss">{status.replace(/_/g, " ")}</span>.
+          </p>
+        )}
+
         {isPending && hmFields.length > 0 && (
-          <div className="mt-3 space-y-2 border-t pt-3">
-            <p className="text-sm font-medium text-slate-700">Harbormaster-assigned fields</p>
-            {hmFields.map((f) => (
-              <DynamicField
-                key={f.id}
-                field={{
-                  key: f.id!,
-                  label: f.label,
-                  type: f.type as FieldKind,
-                  required: requiredAtSubmit(f.requirement),
-                  options: f.options ?? undefined,
-                  config: f.config as DynField["config"],
-                }}
-                value={hmValues[f.id!]}
-                onChange={(v) => setHmValues((prev) => ({ ...prev, [f.id!]: v }))}
-                idPrefix="hm-field"
-              />
-            ))}
+          <div className={HM_FIELDS_WRAPPER_CLASS}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-tideline-muted">
+              Harbormaster-assigned fields
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {hmFields.map((f) => (
+                <DynamicField
+                  key={f.id}
+                  field={{
+                    key: f.id!,
+                    label: f.label,
+                    type: f.type as FieldKind,
+                    required: requiredAtSubmit(f.requirement),
+                    options: f.options ?? undefined,
+                    config: f.config as DynField["config"],
+                  }}
+                  value={hmValues[f.id!]}
+                  onChange={(v) => setHmValues((prev) => ({ ...prev, [f.id!]: v }))}
+                  idPrefix="hm-field"
+                />
+              ))}
+            </div>
           </div>
         )}
+
         {isPending && (
-          <div className="mt-3 border-t pt-3">
+          <div className="border-t border-tideline-line pt-3">
             <label className="block">
-              <span className="block text-sm font-medium text-slate-700 mb-1">Special conditions (optional)</span>
+              <span className="mb-1 block text-xs font-medium text-tideline-slate">
+                Special conditions (optional)
+              </span>
               <textarea
                 id="grant-specialConditions"
                 rows={3}
-                className={`w-full rounded-lg border px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-slate-400 ${fieldBorder(specialConditionsError ?? undefined)}`}
+                className={`w-full rounded-lg border bg-tideline-paper px-3 py-2 text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
+                  specialConditionsError ? "border-tideline-magenta" : "border-tideline-line"
+                }`}
                 value={specialConditions}
                 onChange={(e) => {
                   setSpecialConditions(e.target.value);
@@ -263,60 +306,85 @@ export function AdminReview({
                 placeholder="Add conditions specific to this permit"
               />
               <FieldError msg={specialConditionsError ?? undefined} />
-              <span className="block text-xs text-slate-500 mt-1">
+              <span className="mt-1 block text-xs text-tideline-muted">
                 Saved on this permit and included in the grant email.
               </span>
             </label>
           </div>
         )}
+
         {grantPrompt && (
-          <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-medium">The applicant's profile is incomplete.</p>
-            <p className="mt-0.5">
+          <div className="rounded-xl border border-[#EBC3DA] bg-[#FBF0F6] p-3.5 text-sm text-tideline-magenta-hover">
+            <p className="font-semibold">The applicant's profile is incomplete.</p>
+            <p className="mt-0.5 text-xs">
               Grant conditionally (they must finish their profile to finalize the permit), or fill in
               their info below first.
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button onClick={() => { setGrantPrompt(false); void grant(true); }}>Grant conditionally</Button>
-              <Button
-                variant="secondary"
-                onClick={() => { setGrantPrompt(false); onEditProfile(); }}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGrantPrompt(false);
+                  void grant(true);
+                }}
+                className={PRIMARY_BTN_CLASS}
+              >
+                Grant conditionally
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGrantPrompt(false);
+                  onEditProfile();
+                }}
+                className={SECONDARY_BTN_CLASS}
               >
                 Fill in their info
-              </Button>
+              </button>
             </div>
           </div>
         )}
-      </Card>
+      </DetailsCard>
 
-      {/* Placement map (mooring apps only) */}
       {mooring && (
-        <Card className="mb-5 p-4 space-y-3">
-          <h2 className="text-sm font-semibold text-slate-500">Placement</h2>
-          <p className="text-xs text-slate-400">
+        <DetailsCard
+          title="Placement"
+          headingId="placement-heading"
+          action={
+            validity ? (
+              <StateGlyph
+                state={validity.valid ? "held" : "lapses_soon"}
+                label={validity.valid ? "✓ valid location" : `✗ ${validity.reasons.join(", ") || "invalid"}`}
+                size="sm"
+              />
+            ) : undefined
+          }
+          className="space-y-3"
+        >
+          <p className="text-xs text-tideline-slate">
             {detail.point
               ? "Drag the pin to move the mooring before granting. Placement is re-checked on grant."
               : "This is a claim of an existing mooring; granting keeps its location."}
           </p>
-          <HarborMap
-            size="panel"
-            height={420}
-            data={mapData}
-            brand={brand}
-            admin
-            focus={requestedRef.current}
-            pin={proposed ? { lng: proposed.lng, lat: proposed.lat, radiusM, valid: validity?.valid ?? null } : null}
-            onPinMove={movePin}
-          />
-          {requestedText && <p className="text-xs text-slate-500">Pin: {requestedText}</p>}
-          {validity && (
-            <div className={`text-xs ${validity.valid ? "text-green-600" : "text-red-600"}`}>
-              {validity.valid ? "✓ valid location" : `✗ ${validity.reasons.join(", ") || "invalid"}`}
-            </div>
+          <div className="overflow-hidden rounded-xl border border-tideline-line">
+            <HarborMap
+              size="panel"
+              height={420}
+              data={mapData}
+              brand={brand}
+              admin
+              focus={requestedRef.current}
+              pin={proposed ? { lng: proposed.lng, lat: proposed.lat, radiusM, valid: validity?.valid ?? null } : null}
+              onPinMove={movePin}
+            />
+          </div>
+          {requestedText && (
+            <p className="text-xs text-tideline-muted">
+              Pin: <span className="tideline-mono text-tideline-abyss">{requestedText}</span>
+            </p>
           )}
-        </Card>
+        </DetailsCard>
       )}
-
-    </>
+    </div>
   );
 }
