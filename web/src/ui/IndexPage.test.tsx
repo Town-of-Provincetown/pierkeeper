@@ -1,0 +1,700 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { Link, useLocation, useNavigate } from "react-router";
+import { server } from "../test/server";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { StateGlyph, type TidelineState } from "../tideline/StateGlyph";
+import { useListDetail } from "../lib/useListDetail";
+import {
+  DirectoryRequestError,
+  resolveReturnTo,
+  toDirectoryApiQuery,
+  useAbortableDirectoryFetch,
+  useIndexUrlState,
+  type IndexUrlConfig,
+} from "../lib/indexUrlState";
+import { IndexPage, type DirectoryPageMeta, type IndexPageView } from "./IndexPage";
+import type { SortableTableColumn } from "./SortableTable";
+import type { TablePreferencePayload } from "./tablePreferences";
+
+interface DirectoryPerson {
+  id: string;
+  name: string;
+  email: string;
+  mooring: string;
+  balanceCents: number;
+  state: TidelineState;
+  stateLabel: string;
+}
+
+type ViewKey = "all" | "holders" | "waiting";
+type SortKey = "name" | "balance";
+
+const API = `${window.location.origin}/provincetown/api/v1`;
+const ORIGINAL_INNER_WIDTH = window.innerWidth;
+
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, "innerWidth", {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  act(() => {
+    fireEvent(window, new Event("resize"));
+  });
+}
+
+function makePeopleFixture(count = 58): DirectoryPerson[] {
+  return Array.from({ length: count }, (_, idx) => {
+    const num = idx + 1;
+    const padded = String(num).padStart(2, "0");
+    const isHolder = num % 2 === 0;
+    const isWaiting = num % 3 === 0;
+    return {
+      id: `person-${padded}`,
+      name: `Harbor Person ${padded}`,
+      email: `person${padded}@provincetown.example`,
+      mooring: isHolder ? `M-${100 + num}` : "",
+      balanceCents: num * 1250,
+      state: isHolder ? "held" : isWaiting ? "asked_for" : "open",
+      stateLabel: isHolder ? "Holder" : isWaiting ? "Waiting" : "Open",
+    };
+  });
+}
+
+const ALL_PEOPLE = makePeopleFixture(58);
+
+const URL_CONFIG: IndexUrlConfig<ViewKey, SortKey, "status"> = {
+  views: ["all", "holders", "waiting"],
+  defaultView: "all",
+  sorts: {
+    name: { defaultDir: "asc" },
+    balance: { defaultDir: "desc" },
+  },
+  defaultSort: "name",
+  defaultDir: "asc",
+  filters: {
+    status: { values: ["held", "asked_for", "open"] },
+  },
+};
+
+const VIEWS: readonly IndexPageView<ViewKey>[] = [
+  { key: "all", label: "All" },
+  { key: "holders", label: "Holders" },
+  { key: "waiting", label: "Waiting" },
+];
+
+const COLUMNS: readonly SortableTableColumn<DirectoryPerson>[] = [
+  {
+    key: "name",
+    label: "Name",
+    locked: true,
+    sortable: true,
+    render: (p) => p.name,
+  },
+  {
+    key: "mooring",
+    label: "Mooring",
+    sortable: false,
+    render: (p) =>
+      p.mooring ? (
+        <span className="tideline-mono">{p.mooring}</span>
+      ) : (
+        <span className="text-tideline-muted">—</span>
+      ),
+  },
+  {
+    key: "balance",
+    label: "Balance",
+    sortable: true,
+    initialSortDirection: "desc",
+    tabular: true,
+    align: "right",
+    render: (p) => `$${(p.balanceCents / 100).toFixed(2)}`,
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortable: false,
+    render: (p) => <StateGlyph state={p.state} label={p.stateLabel} size="sm" />,
+  },
+];
+
+interface DirectoryHarnessProps {
+  onAddPerson?: () => void;
+  onExport?: () => void;
+  serverPreferences?: TablePreferencePayload | null;
+  preferencesError?: string | null;
+  onRetryPreferences?: () => void;
+  onColumnsSave?: (prefs: { order: string[]; hidden: string[] }) => void | Promise<void>;
+  onColumnsReset?: () => void | Promise<void>;
+  onDensityChange?: (next: "comfortable" | "compact") => void;
+}
+
+function PeopleDirectoryHarness({
+  onAddPerson = () => {},
+  onExport = () => {},
+  serverPreferences,
+  preferencesError,
+  onRetryPreferences,
+  onColumnsSave,
+  onColumnsReset,
+  onDensityChange,
+}: DirectoryHarnessProps) {
+  const urlState = useIndexUrlState(URL_CONFIG);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const query = toDirectoryApiQuery(urlState.state, { pageSize: 25 });
+
+  const { data, loading, error, forbidden, retry } = useAbortableDirectoryFetch(
+    async (qObj, signal) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(qObj)) {
+        if (Array.isArray(v)) v.forEach((item) => qs.append(k, item));
+        else qs.set(k, String(v));
+      }
+      const res = await fetch(`${API}/admin/people/directory?${qs.toString()}`, { signal });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new DirectoryRequestError(
+          body?.message ?? "Could not load people directory.",
+          res.status,
+        );
+      }
+      return (await res.json()) as { items: DirectoryPerson[]; meta: DirectoryPageMeta };
+    },
+    query,
+  );
+
+  return (
+    <div>
+      <div data-testid="current-url">{location.pathname + location.search}</div>
+      <button type="button" onClick={() => navigate(-1)} className="sr-only">
+        Back
+      </button>
+      <button type="button" onClick={() => navigate(1)} className="sr-only">
+        Forward
+      </button>
+      <IndexPage<DirectoryPerson, ViewKey>
+        title="People"
+        subtitle="Harbor customers, permit holders, and waitlisted applicants."
+        storageKey="people"
+        items={data?.items ?? []}
+        meta={data?.meta ?? null}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        getRowLabel={(p) => p.name}
+        getRowHref={(p) => urlState.getDetailHref(`/console/people/${p.id}`)}
+        views={VIEWS}
+        activeView={urlState.state.view}
+        onViewChange={(v) => urlState.setView(v)}
+        searchValue={urlState.state.q}
+        onSearchChange={(q) => urlState.setQuery(q)}
+        searchPlaceholder="Search name or email"
+        filters={
+          <label>
+            <span className="sr-only">Status filter</span>
+            <select
+              aria-label="Status filter"
+              value={(urlState.state.filters.status as string | undefined) ?? ""}
+              onChange={(e) => urlState.setFilter("status", e.target.value || null)}
+              className="min-h-10 rounded-lg border border-tideline-line bg-tideline-paper px-2.5 py-1.5 text-sm text-tideline-abyss"
+            >
+              <option value="">All statuses</option>
+              <option value="held">Holder</option>
+              <option value="asked_for">Waiting</option>
+              <option value="open">Open</option>
+            </select>
+          </label>
+        }
+        toolbarExtras={
+          <span className="text-xs text-tideline-slate" data-testid="toolbar-extra">
+            25 per page
+          </span>
+        }
+        sort={{ key: urlState.state.sort, direction: urlState.state.dir }}
+        onSortChange={(next) => urlState.setSort(next)}
+        onPageChange={(page) => urlState.setPage(page)}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        forbidden={forbidden}
+        forbiddenAction={{ to: "/console/permits", label: "Back to permits" }}
+        primaryAction={{ label: "Add person", onClick: onAddPerson }}
+        exportAction={{ label: "Export", onClick: onExport }}
+        serverPreferences={serverPreferences}
+        preferencesError={preferencesError}
+        onRetryPreferences={onRetryPreferences}
+        onColumnsSave={onColumnsSave}
+        onColumnsReset={onColumnsReset}
+        onDensityChange={onDensityChange}
+        renderPhoneCard={(p) => (
+          <div className="rounded-xl border border-tideline-line bg-tideline-paper p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                to={urlState.getDetailHref(`/console/people/${p.id}`)}
+                className="font-semibold text-tideline-abyss hover:text-tideline-magenta"
+              >
+                {p.name}
+              </Link>
+              <StateGlyph state={p.state} label={p.stateLabel} size="sm" />
+            </div>
+            <div className="mt-1 flex items-center justify-between text-xs text-tideline-slate">
+              <span className="tideline-mono">{p.mooring || "—"}</span>
+              <span className="tideline-tabular">${(p.balanceCents / 100).toFixed(2)}</span>
+            </div>
+          </div>
+        )}
+      />
+    </div>
+  );
+}
+
+function PersonDetailStub() {
+  const { key } = useListDetail("/console/people", "id");
+  const location = useLocation();
+  const returnPath = resolveReturnTo({
+    searchParams: location.search,
+    state: location.state,
+    fallback: "/console/people",
+  });
+  return (
+    <div>
+      <h1>Person {key}</h1>
+      <Link to={returnPath}>Back to people</Link>
+    </div>
+  );
+}
+
+function installPeopleDirectoryApi(
+  options: {
+    delayByQuery?: Record<string, number>;
+    statusOverride?: number;
+  } = {},
+) {
+  const seenQueries: string[] = [];
+  server.use(
+    http.get(`${API}/admin/people/directory`, async ({ request }) => {
+      const url = new URL(request.url);
+      seenQueries.push(url.search);
+
+      if (options.statusOverride && options.statusOverride >= 400) {
+        return HttpResponse.json(
+          { message: options.statusOverride === 403 ? "Forbidden" : "Server error" },
+          { status: options.statusOverride },
+        );
+      }
+
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const delayMs = options.delayByQuery?.[q] ?? 0;
+      if (delayMs > 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, delayMs);
+          request.signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+      }
+
+      const view = (url.searchParams.get("view") ?? "all") as ViewKey;
+      const status = url.searchParams.get("status") ?? "";
+      const sort = (url.searchParams.get("sort") ?? "name") as SortKey;
+      const dir = url.searchParams.get("dir") ?? "asc";
+      const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+      const pageSize = 25;
+
+      const holdersCount = ALL_PEOPLE.filter((p) => p.state === "held").length;
+      const waitingCount = ALL_PEOPLE.filter((p) => p.state === "asked_for").length;
+
+      let filtered = ALL_PEOPLE.filter((p) => {
+        if (view === "holders" && p.state !== "held") return false;
+        if (view === "waiting" && p.state !== "asked_for") return false;
+        if (status && p.state !== status) return false;
+        if (q && !p.name.toLowerCase().includes(q) && !p.email.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+
+      filtered = [...filtered].sort((a, b) => {
+        const cmp =
+          sort === "balance"
+            ? a.balanceCents - b.balanceCents
+            : a.name.localeCompare(b.name);
+        return dir === "desc" ? -cmp : cmp;
+      });
+
+      const total = filtered.length;
+      const start = (page - 1) * pageSize;
+      const items = filtered.slice(start, start + pageSize);
+      const from = items.length > 0 ? start + 1 : 0;
+      const to = items.length > 0 ? start + items.length : 0;
+
+      const meta: DirectoryPageMeta = {
+        page,
+        pageSize,
+        total,
+        from,
+        to,
+        view,
+        sort,
+        dir: dir === "desc" ? "desc" : "asc",
+        viewCounts: {
+          all: ALL_PEOPLE.length,
+          holders: holdersCount,
+          waiting: waitingCount,
+        },
+      };
+
+      return HttpResponse.json({ items, meta });
+    }),
+  );
+  return seenQueries;
+}
+
+describe("IndexPage", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    setViewportWidth(1440);
+  });
+
+  afterEach(() => {
+    setViewportWidth(ORIGINAL_INNER_WIDTH);
+    vi.restoreAllMocks();
+  });
+
+  it("renders Tideline shell, #C8197C CTA, desktop-only Export, server viewCounts, 25-row pagination, and URL-backed sort/view/returnTo at 1440 px", async () => {
+    setViewportWidth(1440);
+    const seen = installPeopleDirectoryApi();
+    const onAddPerson = vi.fn();
+    const onExport = vi.fn();
+
+    const { user, container } = renderWithProviders(<></>, {
+      route: "/console/people",
+      routes: [
+        {
+          path: "/console/people",
+          element: <PeopleDirectoryHarness onAddPerson={onAddPerson} onExport={onExport} />,
+        },
+        {
+          path: "/console/people/:id",
+          element: <PersonDetailStub />,
+        },
+      ],
+    });
+
+    // Outer Tideline surface & typography + usePageTitle.
+    expect(await screen.findByRole("heading", { name: "People", level: 1 })).toBeInTheDocument();
+    expect(container.querySelector(".tideline-surface.tideline-type")).not.toBeNull();
+    await waitFor(() => expect(document.title).toBe("People · Provincetown Harbor"));
+
+    // Total badge + primary Chart-magenta CTA + desktop-only Export button.
+    expect(screen.getByLabelText("Total 58")).toHaveClass("tideline-tabular");
+    const addBtn = screen.getByRole("button", { name: "Add person" });
+    expect(addBtn).toHaveClass("bg-tideline-magenta", "min-h-11");
+    await user.click(addBtn);
+    expect(onAddPerson).toHaveBeenCalledTimes(1);
+
+    const exportBtn = screen.getByRole("button", { name: "Export" });
+    expect(exportBtn).toHaveClass("hidden", "md:inline-flex");
+    await user.click(exportBtn);
+    expect(onExport).toHaveBeenCalledTimes(1);
+
+    // Server viewCounts hydrated onto tabs.
+    const tablist = screen.getByRole("tablist", { name: "Saved views" });
+    expect(within(tablist).getByRole("tab", { name: /All/ })).toHaveTextContent("All58");
+    expect(within(tablist).getByRole("tab", { name: /Holders/ })).toHaveTextContent("Holders29");
+    expect(within(tablist).getByRole("tab", { name: /Waiting/ })).toHaveTextContent("Waiting10");
+
+    // Page 1 shows rows 1–25 and StateGlyph badges.
+    const table = await screen.findByRole("table", { name: "People" });
+    expect(within(table).getAllByRole("row")).toHaveLength(26); // 1 header + 25 rows
+    expect(within(table).getByText("Harbor Person 01")).toBeInTheDocument();
+    expect(within(table).queryByText("Harbor Person 26")).not.toBeInTheDocument();
+    expect(table.querySelector('svg[data-state="held"][data-shape="dot"]')).not.toBeNull();
+
+    const pagination = screen.getByRole("navigation", { name: "Pagination" });
+    const rangeLabel = within(pagination).getByText("Showing 1–25 of 58");
+    expect(rangeLabel).toHaveClass("tideline-tabular");
+    expect(within(pagination).getByText("Page 1 of 3")).toHaveClass("tideline-tabular");
+    const prevBtn = within(pagination).getByRole("button", { name: "Previous" });
+    const nextBtn = within(pagination).getByRole("button", { name: "Next" });
+    expect(prevBtn).toBeDisabled();
+    expect(prevBtn).toHaveClass("min-h-11");
+    expect(nextBtn).toBeEnabled();
+    expect(nextBtn).toHaveClass("min-h-11");
+
+    // Page 2 -> Showing 26–50 of 58
+    await user.click(nextBtn);
+    expect(await screen.findByText("Showing 26–50 of 58")).toBeInTheDocument();
+    expect(within(pagination).getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Harbor Person 26")).toBeInTheDocument();
+    expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?page=2");
+
+    // Page 3 -> Showing 51–58 of 58, Next disabled
+    await user.click(within(pagination).getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Showing 51–58 of 58")).toBeInTheDocument();
+    expect(within(pagination).getByText("Page 3 of 3")).toBeInTheDocument();
+    expect(within(pagination).getByRole("button", { name: "Next" })).toBeDisabled();
+
+    // Open a detail row on page 3 and return -> restores exact page 3 state!
+    await user.click(screen.getByRole("link", { name: "Harbor Person 51" }));
+    expect(await screen.findByRole("heading", { name: "Person person-51" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Back to people" }));
+    expect(await screen.findByText("Showing 51–58 of 58")).toBeInTheDocument();
+    expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?page=3");
+
+    // Clicking Balance sort header updates URL (default dir=desc omitted canonically) and resets page to 1.
+    await user.click(within(screen.getByRole("table", { name: "People" })).getByRole("button", { name: /Balance/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?sort=balance"),
+    );
+    expect(await screen.findByText("Showing 1–25 of 58")).toBeInTheDocument();
+    expect(screen.getByText("Harbor Person 58")).toBeInTheDocument();
+
+    // Switching view tab resets page to 1 and keeps server viewCounts.
+    const currentTablist = screen.getByRole("tablist", { name: "Saved views" });
+    await user.click(within(currentTablist).getByRole("tab", { name: /Holders/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?view=holders&sort=balance"),
+    );
+    expect(await screen.findByText("Showing 1–25 of 29")).toBeInTheDocument();
+    expect(seen.some((s) => s.includes("view=holders"))).toBe(true);
+  });
+
+  it("renders stacked phone cards and hides desktop-only Export and Columns at 390 px", async () => {
+    setViewportWidth(390);
+    installPeopleDirectoryApi();
+
+    renderWithProviders(<PeopleDirectoryHarness />, {
+      route: "/console/people",
+      path: "/console/people",
+    });
+
+    const list = await screen.findByRole("list", { name: "People" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(25);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
+
+    const addBtn = screen.getByRole("button", { name: "Add person" });
+    expect(addBtn).toHaveClass("bg-tideline-magenta", "min-h-11");
+  });
+
+  it("renders the 403 permission screen without any table rows or crashing", async () => {
+    installPeopleDirectoryApi({ statusOverride: 403 });
+
+    renderWithProviders(<></>, {
+      route: "/console/people",
+      routes: [
+        { path: "/console/people", element: <PeopleDirectoryHarness /> },
+        { path: "/console/permits", element: <h1>Permits Queue</h1> },
+      ],
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Access denied");
+    expect(alert).toHaveTextContent("You do not have permission to view this directory.");
+    expect(alert.querySelector('svg[data-state="lapses_soon"]')).not.toBeNull();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+
+    const backLink = screen.getByRole("link", { name: "Back to permits" });
+    expect(backLink).toHaveClass("min-h-11");
+    expect(backLink).toHaveAttribute("href", "/console/permits");
+  });
+
+  it("shows inline error with Retry and recovers on retry", async () => {
+    let fail = true;
+    server.use(
+      http.get(`${API}/admin/people/directory`, () => {
+        if (fail) {
+          return HttpResponse.json({ message: "Database temporarily unavailable." }, { status: 500 });
+        }
+        return HttpResponse.json({
+          items: ALL_PEOPLE.slice(0, 25),
+          meta: {
+            page: 1,
+            pageSize: 25,
+            total: 58,
+            from: 1,
+            to: 25,
+            view: "all",
+            sort: "name",
+            dir: "asc",
+            viewCounts: { all: 58, holders: 29, waiting: 10 },
+          },
+        });
+      }),
+    );
+
+    const { user } = renderWithProviders(<PeopleDirectoryHarness />, {
+      route: "/console/people",
+      path: "/console/people",
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Database temporarily unavailable.");
+
+    fail = false;
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Harbor Person 01")).toBeInTheDocument();
+  });
+
+  it("wires #190 server preferences, preference error retry, density, and column callbacks", async () => {
+    setViewportWidth(1440);
+    installPeopleDirectoryApi();
+
+    const onColumnsSave = vi.fn(async () => {});
+    const onColumnsReset = vi.fn(async () => {});
+    const onDensityChange = vi.fn();
+    const onRetryPreferences = vi.fn();
+    const serverPreferences: TablePreferencePayload = {
+      schemaVersion: 1,
+      columns: {
+        order: ["name", "balance", "mooring", "status"],
+        hidden: ["mooring"],
+      },
+      density: "compact",
+    };
+
+    const { user } = renderWithProviders(
+      <PeopleDirectoryHarness
+        serverPreferences={serverPreferences}
+        preferencesError="Could not save column preferences."
+        onRetryPreferences={onRetryPreferences}
+        onColumnsSave={onColumnsSave}
+        onColumnsReset={onColumnsReset}
+        onDensityChange={onDensityChange}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+
+    const table = await screen.findByRole("table", { name: "People" });
+    await waitFor(() => expect(table).toHaveAttribute("data-density", "compact"));
+    expect(within(table).queryByRole("columnheader", { name: /Mooring/ })).not.toBeInTheDocument();
+
+    // Preference alert + Retry button.
+    const prefAlert = screen.getByRole("alert");
+    expect(prefAlert).toHaveTextContent("Could not save column preferences.");
+    await user.click(within(prefAlert).getByRole("button", { name: "Retry" }));
+    expect(onRetryPreferences).toHaveBeenCalledTimes(1);
+
+    // Density toggle invokes callback.
+    await user.click(screen.getByRole("button", { name: "Comfortable" }));
+    expect(onDensityChange).toHaveBeenCalledWith("comfortable");
+
+    // Columns chooser save & reset invoke #190 callbacks.
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = screen.getByRole("region", { name: "Choose columns" });
+    await user.click(within(panel).getByRole("checkbox", { name: /Mooring/ }));
+    expect(onColumnsSave).toHaveBeenCalledWith({
+      order: ["name", "balance", "mooring", "status"],
+      hidden: [],
+    });
+
+    await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
+    expect(onColumnsReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels stale out-of-order search responses and restores filter/page state on History Back", async () => {
+    setViewportWidth(1440);
+    installPeopleDirectoryApi({
+      delayByQuery: {
+        "person 01": 120,
+      },
+    });
+
+    const { user } = renderWithProviders(<PeopleDirectoryHarness />, {
+      route: "/console/people?view=holders",
+      path: "/console/people",
+    });
+
+    expect(await screen.findByText("Showing 1–25 of 29")).toBeInTheDocument();
+
+    // Push a page=2 entry, then push a status filter entry (which resets page to 1).
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Showing 26–29 of 29")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status filter" }), "held");
+    await waitFor(() =>
+      expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?view=holders&status=held"),
+    );
+
+    // Typing uses replace:true on the current entry while out-of-order search responses cancel cleanly.
+    const search = screen.getByRole("searchbox", { name: "Search People" });
+    await user.type(search, "person 01");
+    await user.clear(search);
+    await user.type(search, "person 02");
+
+    await waitFor(() => expect(screen.getByText("Harbor Person 02")).toBeInTheDocument());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(screen.getByText("Harbor Person 02")).toBeInTheDocument();
+    expect(screen.queryByText("Harbor Person 01")).not.toBeInTheDocument();
+
+    // Navigating History Back restores page 2 of holders view cleanly.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("Showing 26–29 of 29")).toBeInTheDocument();
+    expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?view=holders&page=2");
+  });
+
+  it("supports link CTAs, loading Export, hideTable map mode, and default /console 403 fallback", async () => {
+    setViewportWidth(1440);
+    renderWithProviders(
+      <IndexPage
+        title="Moorings"
+        items={ALL_PEOPLE.slice(0, 2)}
+        meta={{
+          page: 1,
+          pageSize: 25,
+          total: 2,
+          from: 1,
+          to: 2,
+          view: "all",
+          sort: "name",
+          dir: "asc",
+          viewCounts: { all: 2 },
+        }}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        headerBadge={{ state: "open", label: "2 open" }}
+        primaryAction={{ label: "New mooring", to: "/console/moorings/new" }}
+        exportAction={{ label: "Export CSV", loading: true }}
+        hideTable
+      >
+        <div data-testid="map-view">Map canvas</div>
+      </IndexPage>,
+      { route: "/console/moorings", path: "/console/moorings" },
+    );
+
+    const ctaLink = await screen.findByRole("link", { name: "New mooring" });
+    expect(ctaLink).toHaveAttribute("href", "/console/moorings/new");
+    expect(ctaLink).toHaveClass("bg-tideline-magenta", "min-h-11");
+
+    const exportBtn = screen.getByRole("button", { name: "Exporting…" });
+    expect(exportBtn).toBeDisabled();
+    expect(exportBtn).toHaveClass("hidden", "md:inline-flex");
+
+    expect(screen.getByText("2 open")).toBeInTheDocument();
+    expect(screen.getByTestId("map-view")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+
+    renderWithProviders(
+      <IndexPage
+        title="Moorings"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        forbidden
+      />,
+      { route: "/console/moorings", path: "/console/moorings" },
+    );
+    const fallbackLink = await screen.findByRole("link", { name: "Back to console" });
+    expect(fallbackLink).toHaveAttribute("href", "/console");
+  });
+});
