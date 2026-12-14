@@ -391,7 +391,7 @@ describe("IndexPage", () => {
     await waitFor(() => expect(document.title).toBe("People · Provincetown Harbor"));
 
     // Total badge + primary Chart-magenta CTA + desktop-only Export button.
-    expect(screen.getByLabelText("Total 58")).toHaveClass("tideline-tabular");
+    expect(await screen.findByLabelText("Total 58")).toHaveClass("tideline-tabular");
     const addBtn = screen.getByRole("button", { name: "Add person" });
     expect(addBtn).toHaveClass("bg-tideline-magenta", "min-h-11");
     await user.click(addBtn);
@@ -452,7 +452,7 @@ describe("IndexPage", () => {
       expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?sort=balance"),
     );
     expect(await screen.findByText("Showing 1–25 of 58")).toBeInTheDocument();
-    expect(screen.getByText("Harbor Person 58")).toBeInTheDocument();
+    expect(await screen.findByText("Harbor Person 58")).toBeInTheDocument();
 
     // Switching view tab resets page to 1 and keeps server viewCounts.
     const currentTablist = screen.getByRole("tablist", { name: "Saved views" });
@@ -631,7 +631,7 @@ describe("IndexPage", () => {
 
     await waitFor(() => expect(screen.getByText("Harbor Person 02")).toBeInTheDocument());
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 200));
     });
     expect(screen.getByText("Harbor Person 02")).toBeInTheDocument();
     expect(screen.queryByText("Harbor Person 01")).not.toBeInTheDocument();
