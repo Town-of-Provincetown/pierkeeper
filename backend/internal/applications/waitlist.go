@@ -53,6 +53,9 @@ func (s *Service) Waitlist(ctx context.Context, tenantID, appID, admin uuid.UUID
 	var toEmail, typeName string
 	var feeInvoiceID uuid.UUID // invoice wrapping the waitlist fee (uuid.Nil = no fee)
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplicationForAdmin(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -237,6 +240,9 @@ func (s *Service) AcceptOffer(ctx context.Context, tenantID, appID, userID uuid.
 	var to string
 	var exactMooring bool
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplicationForAdmin(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -280,6 +286,9 @@ func (s *Service) acceptFreedMooringOffer(ctx context.Context, tenantID, appID, 
 	var grantInvoiceID uuid.UUID // invoice wrapping the grant's permit fee (uuid.Nil = $0)
 	var grantedConds permitConditions
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplicationForAdmin(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -309,13 +318,17 @@ func (s *Service) acceptFreedMooringOffer(ctx context.Context, tenantID, appID, 
 			reservedRadius = &r
 		}
 		// Assign the freed mooring to the new holder with an EMPTY permit number (pending).
-		if e := q.AssignExistingMooring(ctx, gen.AssignExistingMooringParams{
+		n, e := q.AssignExistingMooring(ctx, gen.AssignExistingMooringParams{
 			ID: mid, OwnerUserID: pgUUID(&userID),
 			PermitNumber: "", HolderName: holderName,
 			VesselName: app.VesselName, VesselType: app.VesselType, VesselLoaFt: app.VesselLoaFt,
 			ReservedRadiusM: reservedRadius,
-		}); e != nil {
+		})
+		if e != nil {
 			return e
+		}
+		if n == 0 {
+			return ErrIllegalTransition
 		}
 		// Point the application at the inherited mooring and clear the offer pointer.
 		if e := q.SetApplicationMooring(ctx, gen.SetApplicationMooringParams{ID: appID, MooringID: pgUUID(&mid)}); e != nil {
@@ -339,8 +352,11 @@ func (s *Service) acceptFreedMooringOffer(ctx context.Context, tenantID, appID, 
 			return e
 		}
 		conditional := !profile.ProfileComplete(pschema, pvalues)
-		permitID, e := s.grantPermit(ctx, q, tenantID, app, gi.BillingPeriod, gi.ExpirationMode, int(gi.ExpirationIntervalMonths), "", &mid, nil, conditional, app.FieldValues, gi.StandardConditions, "")
+		permitID, issuedAt, e := s.grantPermit(ctx, q, tenantID, app, gi.BillingPeriod, gi.ExpirationMode, int(gi.ExpirationIntervalMonths), "", &mid, nil, conditional, app.FieldValues, gi.StandardConditions, "")
 		if e != nil {
+			return e
+		}
+		if e := recordMooringTenureGrant(ctx, q, tenantID, mid, app.UserID, permitID, &appID, app.VesselID, issuedAt, issuedAt, "offer_accept", userID); e != nil {
 			return e
 		}
 		grantedPermitID = permitID

@@ -124,10 +124,27 @@ FROM permit_applications a JOIN permit_types pt ON pt.id = a.permit_type_id
 WHERE a.user_id = $1 ORDER BY a.created_at DESC;
 
 -- name: ClaimMooringIfAvailable :one
-UPDATE moorings SET status = 'applied_for' WHERE id = $1 AND status = 'available' AND removed_at IS NULL RETURNING id;
+UPDATE moorings SET status = 'applied_for'
+WHERE moorings.id = $1
+  AND moorings.status = 'available'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
+RETURNING moorings.id;
 
 -- name: ReleaseMooring :exec
-UPDATE moorings SET status = 'available' WHERE id = $1 AND status = 'applied_for' AND removed_at IS NULL;
+UPDATE moorings SET status = 'available'
+WHERE moorings.id = $1
+  AND moorings.status = 'applied_for'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  );
 
 -- name: GetApplicationForAdmin :one
 SELECT a.id, a.user_id, a.kind, a.status, a.mooring_id, a.mooring_field_id, a.note,
@@ -196,17 +213,24 @@ VALUES ($1, ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326), 'assigned', $2
         sqlc.narg(reserved_radius_m))
 RETURNING id;
 
--- name: AssignExistingMooring :exec
+-- name: AssignExistingMooring :execrows
 -- reserved_radius_m partial-update: COALESCE leaves the existing value when the grant carries
 -- no sized radius (nil), else stamps the swing radius sized from the vessel LOA.
 -- label: the permit number is the mooring's name on the map — set it from $3 when one was
 -- assigned (non-empty), else keep the existing label.
+-- Guarded against double-assignment when an active tenure interval already exists.
 UPDATE moorings SET status = 'assigned', owner_user_id = $2,
        permit_number = $3, holder_name = $4, vessel_name = $5, vessel_type = $6,
        vessel_loa_ft = sqlc.narg(vessel_loa_ft),
        reserved_radius_m = COALESCE(sqlc.narg(reserved_radius_m), reserved_radius_m),
-       label = CASE WHEN $3 <> '' THEN $3 ELSE label END
-WHERE id = $1 AND removed_at IS NULL;
+       label = CASE WHEN $3 <> '' THEN $3 ELSE moorings.label END
+WHERE moorings.id = $1
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  );
 
 -- name: CreateAppliedForMooring :one
 -- A point application reserves a placeholder mooring at the requested point AT SUBMIT (status
@@ -219,23 +243,38 @@ VALUES ($1, ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326), 'applied_for',
         sqlc.narg(reserved_radius_m))
 RETURNING id;
 
--- name: AssignPointMooring :exec
+-- name: AssignPointMooring :execrows
 -- Flip a point application's applied_for placeholder mooring to 'assigned' AND move its geom to
 -- the final point (the HM may have dragged the pin at grant). reserved_radius_m COALESCEs:
 -- leaves the existing value when the grant carries no sized radius (nil), else stamps the swing
 -- radius sized from the vessel LOA.
+-- Guarded against double-assignment when an active tenure interval already exists.
 UPDATE moorings SET status = 'assigned',
        geom = ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326),
        owner_user_id = $2, permit_number = $3, holder_name = $4,
        vessel_name = $5, vessel_type = $6, vessel_loa_ft = sqlc.narg(vessel_loa_ft),
        reserved_radius_m = COALESCE(sqlc.narg(reserved_radius_m), reserved_radius_m),
-       label = CASE WHEN $3 <> '' THEN $3 ELSE label END
-WHERE id = $1 AND removed_at IS NULL;
+       label = CASE WHEN $3 <> '' THEN $3 ELSE moorings.label END
+WHERE moorings.id = $1
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  );
 
 -- name: DeleteAppliedForMooring :exec
 -- Soft-delete a point application's placeholder mooring on reject/withdraw. Guarded to
--- active status 'applied_for' so an already-granted (assigned) mooring is never removed.
-UPDATE moorings SET removed_at = now() WHERE id = $1 AND status = 'applied_for' AND removed_at IS NULL;
+-- active status 'applied_for' and no active tenure so an already-granted mooring is never removed.
+UPDATE moorings SET removed_at = now()
+WHERE moorings.id = $1
+  AND moorings.status = 'applied_for'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  );
 
 -- ---------- expiration engine (slice 3a) ----------
 
@@ -257,7 +296,7 @@ LEFT JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 WHERE p.status = 'active' AND p.period_end IS NOT NULL;
 
--- name: ExpirePermit :exec
+-- name: ExpirePermit :execrows
 -- Flip an ACTIVE permit to 'expired'. Guarded to status='active' so a re-run of the sweep
 -- (idempotent) never double-expires; 0 rows affected when already expired/revoked.
 UPDATE permits SET status = 'expired' WHERE id = $1 AND status = 'active';

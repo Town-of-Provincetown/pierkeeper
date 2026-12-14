@@ -119,6 +119,27 @@ func (s *Service) RenewPermit(ctx context.Context, tenantID, holder, permitID uu
 			return mapRenewPermitErr(e)
 		}
 
+		// Record the renewal tenure transition atomically in mooring_tenure_history (closing the
+		// prior interval as 'renewed' and opening the new 'renewal' term) without touching
+		// moorings.physical_state.
+		if p.MooringID.Valid {
+			mid := uuid.UUID(p.MooringID.Bytes)
+			if _, e := s.restoreReservedMooring(ctx, q, p.MooringID); e != nil {
+				return e
+			}
+			now := time.Now().UTC()
+			if e := closeMooringTenureForPermit(ctx, q, mid, permitID, *endPtr, now, "renewed", holder); e != nil {
+				return e
+			}
+			ptc, e := q.GetPermitTenureContext(ctx, permitID)
+			if e != nil {
+				return e
+			}
+			if e := recordMooringTenureGrant(ctx, q, tenantID, mid, holder, permitID, pgUUIDPtr(p.ApplicationID), ptc.VesselID, *endPtr, now, "renewal", holder); e != nil {
+				return mapRenewPermitErr(e)
+			}
+		}
+
 		// Raise the renewal permit_fee charge (offline; 'owed') for the new term, snapshotting the
 		// type price + GL code — same shape as the grant charge, wrapped in a fresh system
 		// invoice (emailed post-commit). Skip a free ($0) type.
@@ -201,7 +222,11 @@ func mapRenewPermitErr(err error) error {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return ErrNotRenewable
+	case errors.Is(err, ErrIllegalTransition):
+		return ErrNotRenewable
 	case pgerr.IsConstraint(err, "permits_active_unit_key"):
+		return ErrNotRenewable
+	case pgerr.IsConstraint(err, constraintActiveMooringTenure):
 		return ErrNotRenewable
 	}
 	return err

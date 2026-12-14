@@ -14,7 +14,12 @@ import (
 
 const closeActiveMooringTenure = `-- name: CloseActiveMooringTenure :execrows
 UPDATE mooring_tenure_history
-SET ended_at             = $1,
+SET ended_at             = CASE
+        WHEN $1::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND $1::timestamptz < started_at THEN started_at
+        ELSE $1::timestamptz
+    END,
     ended_recorded_at    = COALESCE($2::timestamptz, now()),
     end_reason           = $3,
     ended_by_user_id     = $4,
@@ -54,9 +59,64 @@ func (q *Queries) CloseActiveMooringTenure(ctx context.Context, arg CloseActiveM
 	return result.RowsAffected(), nil
 }
 
+const closeActiveMooringTenureForPermit = `-- name: CloseActiveMooringTenureForPermit :execrows
+UPDATE mooring_tenure_history
+SET ended_at             = CASE
+        WHEN $1::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND $1::timestamptz < started_at THEN started_at
+        ELSE $1::timestamptz
+    END,
+    ended_recorded_at    = COALESCE($2::timestamptz, now()),
+    end_reason           = $3,
+    ended_by_user_id     = $4,
+    ended_by_identity_id = $5,
+    notes                = CASE
+        WHEN $6::text <> '' THEN $6
+        ELSE notes
+    END,
+    updated_at           = now()
+WHERE mooring_id = $7
+  AND ended_recorded_at IS NULL
+  AND (permit_id = $8 OR permit_id IS NULL)
+`
+
+type CloseActiveMooringTenureForPermitParams struct {
+	EndedAt           pgtype.Timestamptz `json:"ended_at"`
+	EndedRecordedAt   pgtype.Timestamptz `json:"ended_recorded_at"`
+	EndReason         *string            `json:"end_reason"`
+	EndedByUserID     pgtype.UUID        `json:"ended_by_user_id"`
+	EndedByIdentityID pgtype.UUID        `json:"ended_by_identity_id"`
+	Notes             string             `json:"notes"`
+	MooringID         uuid.UUID          `json:"mooring_id"`
+	PermitID          pgtype.UUID        `json:"permit_id"`
+}
+
+func (q *Queries) CloseActiveMooringTenureForPermit(ctx context.Context, arg CloseActiveMooringTenureForPermitParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeActiveMooringTenureForPermit,
+		arg.EndedAt,
+		arg.EndedRecordedAt,
+		arg.EndReason,
+		arg.EndedByUserID,
+		arg.EndedByIdentityID,
+		arg.Notes,
+		arg.MooringID,
+		arg.PermitID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const closeMooringTenureByID = `-- name: CloseMooringTenureByID :execrows
 UPDATE mooring_tenure_history
-SET ended_at             = $1,
+SET ended_at             = CASE
+        WHEN $1::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND $1::timestamptz < started_at THEN started_at
+        ELSE $1::timestamptz
+    END,
     ended_recorded_at    = COALESCE($2::timestamptz, now()),
     end_reason           = $3,
     ended_by_user_id     = $4,
@@ -397,6 +457,41 @@ func (q *Queries) GetMooringTenureByID(ctx context.Context, id uuid.UUID) (GetMo
 		&i.VesselLengthFt,
 	)
 	return i, err
+}
+
+const getPermitTenureContext = `-- name: GetPermitTenureContext :one
+SELECT p.id, p.mooring_id, pa.vessel_id
+FROM permits p
+LEFT JOIN permit_applications pa ON pa.id = p.application_id
+WHERE p.id = $1
+`
+
+type GetPermitTenureContextRow struct {
+	ID        uuid.UUID   `json:"id"`
+	MooringID pgtype.UUID `json:"mooring_id"`
+	VesselID  pgtype.UUID `json:"vessel_id"`
+}
+
+func (q *Queries) GetPermitTenureContext(ctx context.Context, permitID uuid.UUID) (GetPermitTenureContextRow, error) {
+	row := q.db.QueryRow(ctx, getPermitTenureContext, permitID)
+	var i GetPermitTenureContextRow
+	err := row.Scan(&i.ID, &i.MooringID, &i.VesselID)
+	return i, err
+}
+
+const hasActiveMooringTenure = `-- name: HasActiveMooringTenure :one
+SELECT EXISTS (
+    SELECT 1 FROM mooring_tenure_history
+    WHERE mooring_id = $1
+      AND ended_recorded_at IS NULL
+)::bool
+`
+
+func (q *Queries) HasActiveMooringTenure(ctx context.Context, mooringID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveMooringTenure, mooringID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const listMooringTenureHistory = `-- name: ListMooringTenureHistory :many

@@ -3,6 +3,7 @@ package applications
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,16 @@ func (s *Service) RevokePermit(ctx context.Context, tenantID, permitID, admin uu
 		}
 		if e := q.RevokePermit(ctx, permitID); e != nil {
 			return e
+		}
+		ptc, e := q.GetPermitTenureContext(ctx, permitID)
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return e
+		}
+		if e == nil && ptc.MooringID.Valid {
+			now := time.Now().UTC()
+			if ce := closeMooringTenureForPermit(ctx, q, uuid.UUID(ptc.MooringID.Bytes), permitID, now, now, "revoked", admin); ce != nil {
+				return ce
+			}
 		}
 		if e := recordPermitFeed(ctx, q, tenantID, permitID, "permit.revoked", feed.ActorStaff, feed.Member(admin),
 			func(actor, holder string, p feed.Permit) string {
