@@ -68,7 +68,7 @@ Other workflows retain their own triggers.
 - **`.githooks/pre-push`** checks direct local pushes to `staging`, `prod` and legacy branches `main` and `master`. It accepts
   either a staging pass or a full pass for `staging`, and requires a full pass for `prod`.
   It refreshes `origin/staging` even in single-branch clones and checks that the proposed
-  commit is on staging. It rejects deletions and non-fast-forward updates on all three branches.
+  commit is on staging. It rejects deletions and non-fast-forward updates on all four branches.
   It does not check feature-branch
   pushes. Contributors must run `scripts/check.sh --staging` (never
   full `scripts/check.sh` for a `staging` deploy) on the clean, rebased pull request head commit
