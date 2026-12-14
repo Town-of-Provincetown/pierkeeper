@@ -8,13 +8,13 @@ Work moves from an idea to production in eight board columns. GitHub Issues (`To
 
 | Stage | Owner | What happens | Column after |
 |---|---|---|---|
-| 1. Idea | Anyone (usually Pete) | Files an idea or feedback in the tracker, or opens a GitHub issue in the short form ([issues.md](issues.md)). | **backlog** |
+| 1. Idea | Anyone | Files an idea or feedback in the tracker, or opens a GitHub issue in the short form ([issues.md](issues.md)). | **backlog** |
 | 2. Context | A person, or a design agent | Adds missing context. For a UI page, creates the design and puts screens in `docs/designs/<feature>/` ([design-handoff.md](design-handoff.md)). | **refinement** |
 | 3. Refine | An agent | Checks the issue against `staging`. Rewrites the body in the short form, adds the **Plan**, and splits large work ([issues.md](issues.md)). | **refinement review** |
 | 4. Approve refinement | A person | Reviews the refined issue and its Plan. Approves it, or sends it back to **refinement** or **backlog**. | **ready to build** |
 | 5. Build | Building agent | Takes an issue from **ready to build** that a person names. Follows and updates the Plan, writes tests, runs `scripts/check.sh --staging` (never full `scripts/check.sh`), merges a PR into `staging`, and comments with the merged commit ([git-and-release.md](git-and-release.md)). | **in progress**, then **staging review** |
 | 6. Verify | Independent verifying agent | Checks on `staging` (or at the GitHub commit for docs-only changes) that the build matches the issue. Posts one verification comment. | **ready to promote**, or back to **in progress** |
-| 7. Release | Arel | Approves and promotes `staging` to `prod` by fast-forward ([git-and-release.md](git-and-release.md)). | **done** |
+| 7. Release | Account with release access in GitHub | Confirms required CI checks and fast-forwards `prod` to the verified commit on `staging` ([git-and-release.md](git-and-release.md)). | **done** |
 
 ## Board rules
 
@@ -60,7 +60,7 @@ Verify after the change reaches `origin/staging` and the issue is in **staging r
 - Read only on staging unless a check requires a test record; put `(test)` in any test record name and list it in the comment.
 - Never post screenshots showing real personal data.
 - Describe failures clearly (page, width, expected design or issue rule, and what you saw).
-- Check only what the issue specifies; file unrelated bugs separately. If the issue or design is wrong and the build is right, Pete decides.
+- Check only what the issue specifies; file unrelated bugs separately. If the issue or design is wrong and the build is right, ask the person responsible for the issue to resolve the discrepancy.
 - Do not commit screenshots to the repository; save them in `designs/<feature>/verification/<date>/` on the shared drive when available.
 
 ```markdown

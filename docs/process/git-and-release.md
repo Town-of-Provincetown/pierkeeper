@@ -104,13 +104,15 @@ Convention #17 has the detail.
 has no exceptions: features, fixes, urgent hotfixes, docs, configuration, dependency updates
 and reverts all take the same path. A change that reaches `prod` another way is a defect.
 
-**Arel approves and promotes.** Pete's work needs Arel's approval. Arel's own work needs no
-other approval. An agent never promotes without that approval.
+**Release access.** GitHub determines who can update `prod` from the permissions of the
+account performing the action and the active branch rulesets. This applies to people and
+automation alike. Check the [repository rulesets](https://github.com/Town-of-Provincetown/pierkeeper/rules)
+and the pull request for required reviews, deployments and CI checks. These instructions
+describe the workflow and grant no access.
 
 1. **Finish on staging.** Every commit of the release is on `origin/staging`, deployed to
    staging, and `scripts/check.sh` (full mode) passed on the head commit.
-2. **Validate on staging** with the matching sections of `docs/prod-launch-checklist.md`, and
-   get the approval. For documentation-only changes, verify the merged GitHub commit
+2. **Validate on staging** with the matching sections of `docs/prod-launch-checklist.md`. For documentation-only changes, verify the merged GitHub commit
    (`docs/process/lifecycle.md#verification`).
 3. **Open the promotion pull request:**
    `gh pr create --base prod --head staging --title "Release: <summary>"`. Its body lists
@@ -136,7 +138,8 @@ Other rules:
   what runs.
 - **`staging` always contains `prod`.** If `prod` has a commit that `staging` lacks,
   merge `prod` into `staging` first.
-- **Production access.** GitHub applies the Production Access ruleset to `prod`. The team on the bypass list can bypass every rule in that ruleset. Always verify the staging deployment and Release checks for the approved commit.
+- **Before promotion**, confirm that the exact commit passed `Release checks` and staging verification.
+  Verify the effective rules on `prod` in GitHub, including any applicable exceptions.
 - **Keep staging and production separate:** databases, buckets, credentials, Stripe modes
   and variables are never interchangeable.
 
