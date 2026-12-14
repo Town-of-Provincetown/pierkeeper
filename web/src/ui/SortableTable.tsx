@@ -12,6 +12,7 @@ import { useIsPhone } from "../lib/useIsPhone";
 import { SortableTableColumnsPanel, type ColumnChooserItem } from "./SortableTableColumns";
 import {
   buildDefaultColumnPreferences,
+  clearColumnPreferences,
   readColumnPreferences,
   readDensityPreference,
   resolveColumnPreferences,
@@ -20,9 +21,16 @@ import {
   type ColumnPreferenceDescriptor,
   type TableColumnPreferences,
   type TableDensity,
+  type TablePreferencePayload,
 } from "./tablePreferences";
 
-export type { TableColumnPreferences, TableDensity } from "./tablePreferences";
+export type {
+  TableColumnPreferences,
+  TableDensity,
+  TablePreferencePayload,
+  TablePreferenceRecord,
+  TableSavedViewPreference,
+} from "./tablePreferences";
 
 export type SortDirection = "asc" | "desc";
 
@@ -133,6 +141,14 @@ export interface SortableTableProps<T, V extends string = string> {
   showColumnsChooser?: boolean;
   /** Optional persistence callback for column choices (runs alongside localStorage). */
   onColumnsSave?: (prefs: TableColumnPreferences) => void | Promise<void>;
+  /** Optional persistence callback for resetting column choices to defaults. */
+  onColumnsReset?: () => void | Promise<void>;
+  /** Optional server-hydrated table preferences (`schemaVersion === 1` applied cleanly; others ignored). */
+  serverPreferences?: TablePreferencePayload | null;
+  /** Inline toolbar-level error message for preference load/save/reset failures. */
+  preferencesError?: string | null;
+  /** Retry handler shown alongside `preferencesError`. */
+  onRetryPreferences?: () => void;
 
   /** Enable desktop row selection checkboxes and bulk action bar. */
   selectable?: boolean;
@@ -317,6 +333,10 @@ function SortableTableInner<T, V extends string = string>({
   toolbarEnd,
   showColumnsChooser = true,
   onColumnsSave,
+  onColumnsReset,
+  serverPreferences,
+  preferencesError = null,
+  onRetryPreferences,
   selectable = false,
   selectedIds,
   defaultSelectedIds = [],
@@ -372,6 +392,9 @@ function SortableTableInner<T, V extends string = string>({
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [columnsSaveError, setColumnsSaveError] = useState<string | null>(null);
   const [savingColumns, setSavingColumns] = useState(false);
+  const columnsDirtyRef = useRef(false);
+  const densityDirtyRef = useRef(false);
+  const lastColumnsActionRef = useRef<"save" | "reset">("save");
 
   // Sync column preferences when storageKey or column definitions change.
   const prevStorageKeyRef = useRef(storageKey);
@@ -380,6 +403,9 @@ function SortableTableInner<T, V extends string = string>({
     if (prevStorageKeyRef.current !== storageKey) {
       prevStorageKeyRef.current = storageKey;
       prevDescriptorSigRef.current = descriptorSignature;
+      columnsDirtyRef.current = false;
+      densityDirtyRef.current = false;
+      lastColumnsActionRef.current = "save";
       setColumnPrefs(readColumnPreferences(storageKey, columnDescriptors));
       setColumnsSaveError(null);
       return;
@@ -413,9 +439,32 @@ function SortableTableInner<T, V extends string = string>({
     setInternalDensity(readDensityPreference(storageKey, defaultDensity));
   }, [storageKey, defaultDensity]);
 
+  // Hydrate column & density preferences from the server without clobbering in-flight user edits.
+  useEffect(() => {
+    if (!serverPreferences || serverPreferences.schemaVersion !== 1) return;
+    if (!columnsDirtyRef.current && serverPreferences.columns) {
+      const resolved = resolveColumnPreferences(columnDescriptors, serverPreferences.columns);
+      setColumnPrefs(resolved);
+      try {
+        writeColumnPreferences(storageKey, resolved);
+      } catch {
+        // Ignore storage quota errors during background hydration.
+      }
+    }
+    if (
+      !densityDirtyRef.current &&
+      density === undefined &&
+      (serverPreferences.density === "comfortable" || serverPreferences.density === "compact")
+    ) {
+      setInternalDensity(serverPreferences.density);
+      writeDensityPreference(storageKey, serverPreferences.density);
+    }
+  }, [serverPreferences, storageKey, columnDescriptors, density]);
+
   const activeDensity = density ?? internalDensity;
 
   function changeDensity(next: TableDensity) {
+    densityDirtyRef.current = true;
     if (density === undefined) {
       setInternalDensity(next);
     }
@@ -540,31 +589,38 @@ function SortableTableInner<T, V extends string = string>({
     [columns, descriptorByKey],
   );
 
+  function handleColumnsAsync(
+    maybePromise: void | Promise<void> | undefined,
+    fallbackMessage: string,
+  ): boolean | Promise<boolean> {
+    if (maybePromise && typeof (maybePromise as Promise<void>).then === "function") {
+      setSavingColumns(true);
+      return (maybePromise as Promise<void>)
+        .then(() => {
+          setColumnsSaveError(null);
+          return true;
+        })
+        .catch((err: unknown) => {
+          const message =
+            err instanceof Error && err.message.trim()
+              ? err.message
+              : fallbackMessage;
+          setColumnsSaveError(message);
+          return false;
+        })
+        .finally(() => {
+          setSavingColumns(false);
+        });
+    }
+    setColumnsSaveError(null);
+    return true;
+  }
+
   function persistColumnPreferences(next: TableColumnPreferences): boolean | Promise<boolean> {
+    lastColumnsActionRef.current = "save";
     try {
       writeColumnPreferences(storageKey, next);
-      const maybePromise = onColumnsSave?.(next);
-      if (maybePromise && typeof (maybePromise as Promise<void>).then === "function") {
-        setSavingColumns(true);
-        return (maybePromise as Promise<void>)
-          .then(() => {
-            setColumnsSaveError(null);
-            return true;
-          })
-          .catch((err: unknown) => {
-            const message =
-              err instanceof Error && err.message.trim()
-                ? err.message
-                : "Could not save column choices.";
-            setColumnsSaveError(message);
-            return false;
-          })
-          .finally(() => {
-            setSavingColumns(false);
-          });
-      }
-      setColumnsSaveError(null);
-      return true;
+      return handleColumnsAsync(onColumnsSave?.(next), "Could not save column choices.");
     } catch (err) {
       const message =
         err instanceof Error && err.message.trim()
@@ -575,19 +631,51 @@ function SortableTableInner<T, V extends string = string>({
     }
   }
 
+  function persistColumnReset(defaults: TableColumnPreferences): boolean | Promise<boolean> {
+    lastColumnsActionRef.current = "reset";
+    clearColumnPreferences(storageKey);
+    const maybePromise = onColumnsReset ? onColumnsReset() : onColumnsSave?.(defaults);
+    return handleColumnsAsync(maybePromise, "Could not reset column choices.");
+  }
+
   function handleColumnsChange(next: TableColumnPreferences) {
+    columnsDirtyRef.current = true;
     const resolved = resolveColumnPreferences(columnDescriptors, next);
     setColumnPrefs(resolved);
     void persistColumnPreferences(resolved);
   }
 
   function handleColumnsReset() {
+    columnsDirtyRef.current = true;
     const defaults = buildDefaultColumnPreferences(columnDescriptors);
     setColumnPrefs(defaults);
-    void persistColumnPreferences(defaults);
+    void persistColumnReset(defaults);
+  }
+
+  function retryColumnsAction() {
+    if (lastColumnsActionRef.current === "reset") {
+      void persistColumnReset(buildDefaultColumnPreferences(columnDescriptors));
+      return;
+    }
+    void persistColumnPreferences(columnPrefs);
   }
 
   function handleColumnsDone() {
+    if (lastColumnsActionRef.current === "reset") {
+      if (!columnsSaveError) {
+        setColumnsOpen(false);
+        return;
+      }
+      const result = persistColumnReset(buildDefaultColumnPreferences(columnDescriptors));
+      if (typeof result === "boolean") {
+        if (result) setColumnsOpen(false);
+        return;
+      }
+      void result.then((ok) => {
+        if (ok) setColumnsOpen(false);
+      });
+      return;
+    }
     const result = persistColumnPreferences(columnPrefs);
     if (typeof result === "boolean") {
       if (result) setColumnsOpen(false);
@@ -870,6 +958,24 @@ function SortableTableInner<T, V extends string = string>({
         </div>
       )}
 
+      {preferencesError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          <span>{preferencesError}</span>
+          {onRetryPreferences && (
+            <button
+              type="button"
+              onClick={onRetryPreferences}
+              className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
       {!isPhone && showColumnsChooser && columnsOpen && (
         <SortableTableColumnsPanel
           panelId={columnsPanelId}
@@ -881,7 +987,7 @@ function SortableTableInner<T, V extends string = string>({
           onChange={handleColumnsChange}
           onReset={handleColumnsReset}
           onDone={() => void handleColumnsDone()}
-          onRetrySave={() => void persistColumnPreferences(columnPrefs)}
+          onRetrySave={retryColumnsAction}
           onCancelClose={handleColumnsCancelClose}
         />
       )}

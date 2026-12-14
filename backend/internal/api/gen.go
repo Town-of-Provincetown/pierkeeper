@@ -3377,6 +3377,24 @@ func (e Strength) Valid() bool {
 	}
 }
 
+// Defines values for TableDensity.
+const (
+	Comfortable TableDensity = "comfortable"
+	Compact     TableDensity = "compact"
+)
+
+// Valid indicates whether the value is a known member of the TableDensity enum.
+func (e TableDensity) Valid() bool {
+	switch e {
+	case Comfortable:
+		return true
+	case Compact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TestLoginUserGroup.
 const (
 	TestLoginUserGroupAdmin         TestLoginUserGroup = "admin"
@@ -10281,6 +10299,58 @@ type SurveyLayerResult struct {
 	Kind         string `json:"kind"`
 }
 
+// TableColumnPreferences defines model for TableColumnPreferences.
+type TableColumnPreferences struct {
+	Hidden []string `json:"hidden"`
+	Order  []string `json:"order"`
+}
+
+// TableDensity defines model for TableDensity.
+type TableDensity string
+
+// TablePreferenceInput defines model for TablePreferenceInput.
+type TablePreferenceInput struct {
+	ActiveView    *string                `json:"activeView,omitempty"`
+	Columns       TableColumnPreferences `json:"columns"`
+	Density       TableDensity           `json:"density"`
+	SavedViews    *[]TableSavedView      `json:"savedViews,omitempty"`
+	SchemaVersion int32                  `json:"schemaVersion"`
+}
+
+// TablePreferenceRecord defines model for TablePreferenceRecord.
+type TablePreferenceRecord struct {
+	ActiveView    *string                `json:"activeView,omitempty"`
+	Columns       TableColumnPreferences `json:"columns"`
+	Density       TableDensity           `json:"density"`
+	ListKey       string                 `json:"listKey"`
+	SavedViews    *[]TableSavedView      `json:"savedViews,omitempty"`
+	SchemaVersion int32                  `json:"schemaVersion"`
+	UpdatedAt     time.Time              `json:"updatedAt"`
+}
+
+// TablePreferencesList defines model for TablePreferencesList.
+type TablePreferencesList struct {
+	Items []TablePreferenceRecord `json:"items"`
+}
+
+// TableSavedView defines model for TableSavedView.
+type TableSavedView struct {
+	Filters map[string]TableSavedView_Filters_AdditionalProperties `json:"filters"`
+	Id      string                                                 `json:"id"`
+	Label   string                                                 `json:"label"`
+}
+
+// TableSavedViewFilters0 defines model for TableSavedView.Filters.0.
+type TableSavedViewFilters0 = string
+
+// TableSavedViewFilters1 defines model for TableSavedView.Filters.1.
+type TableSavedViewFilters1 = bool
+
+// TableSavedView_Filters_AdditionalProperties defines model for TableSavedView.filters.AdditionalProperties.
+type TableSavedView_Filters_AdditionalProperties struct {
+	union json.RawMessage
+}
+
 // Tenant defines model for Tenant.
 type Tenant struct {
 	Features            *AuthorityFeatures `json:"features,omitempty"`
@@ -12746,6 +12816,9 @@ type ImportSurveyLayerJSONRequestBody = SurveyLayerInput
 // RestoreSurveyLayerJSONRequestBody defines body for RestoreSurveyLayer for application/json ContentType.
 type RestoreSurveyLayerJSONRequestBody = RestoreSurveyLayerRequest
 
+// SaveTablePreferenceJSONRequestBody defines body for SaveTablePreference for application/json ContentType.
+type SaveTablePreferenceJSONRequestBody = TablePreferenceInput
+
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = CreateMunicipalityRequest
 
@@ -12997,6 +13070,94 @@ type ReplyToVesselThreadJSONRequestBody = VesselMessageInput
 
 // UpdateVesselPhotoJSONRequestBody defines body for UpdateVesselPhoto for application/json ContentType.
 type UpdateVesselPhotoJSONRequestBody = VesselPhotoUpdate
+
+// AsTableSavedViewFilters0 returns the union data inside the TableSavedView_Filters_AdditionalProperties as a TableSavedViewFilters0
+func (t TableSavedView_Filters_AdditionalProperties) AsTableSavedViewFilters0() (TableSavedViewFilters0, error) {
+	var body TableSavedViewFilters0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTableSavedViewFilters0 overwrites any union data inside the TableSavedView_Filters_AdditionalProperties as the provided TableSavedViewFilters0
+func (t *TableSavedView_Filters_AdditionalProperties) FromTableSavedViewFilters0(v TableSavedViewFilters0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTableSavedViewFilters0 performs a merge with any union data inside the TableSavedView_Filters_AdditionalProperties, using the provided TableSavedViewFilters0
+func (t *TableSavedView_Filters_AdditionalProperties) MergeTableSavedViewFilters0(v TableSavedViewFilters0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTableSavedViewFilters1 returns the union data inside the TableSavedView_Filters_AdditionalProperties as a TableSavedViewFilters1
+func (t TableSavedView_Filters_AdditionalProperties) AsTableSavedViewFilters1() (TableSavedViewFilters1, error) {
+	var body TableSavedViewFilters1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTableSavedViewFilters1 overwrites any union data inside the TableSavedView_Filters_AdditionalProperties as the provided TableSavedViewFilters1
+func (t *TableSavedView_Filters_AdditionalProperties) FromTableSavedViewFilters1(v TableSavedViewFilters1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTableSavedViewFilters1 performs a merge with any union data inside the TableSavedView_Filters_AdditionalProperties, using the provided TableSavedViewFilters1
+func (t *TableSavedView_Filters_AdditionalProperties) MergeTableSavedViewFilters1(v TableSavedViewFilters1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON boolean, with nothing around it, is taken as one; anything else is a string.
+func (t *TableSavedView_Filters_AdditionalProperties) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if _, ok := value.(bool); ok {
+			t.union = append(json.RawMessage(nil), text...)
+			return nil
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *TableSavedView_Filters_AdditionalProperties) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t TableSavedView_Filters_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TableSavedView_Filters_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -13669,6 +13830,15 @@ type ServerInterface interface {
 	// ListArchivedSurveyLayers List archived survey display layer snapshots (admin)
 	// (GET /admin/survey-layers/archived)
 	ListArchivedSurveyLayers(w http.ResponseWriter, r *http.Request)
+	// ListTablePreferences List the signed-in administrator's personal table preferences for the current realm (#190)
+	// (GET /admin/table-preferences)
+	ListTablePreferences(w http.ResponseWriter, r *http.Request)
+	// ResetTablePreference Reset the signed-in administrator's personal preferences for one table to defaults (#190)
+	// (DELETE /admin/table-preferences/{listKey})
+	ResetTablePreference(w http.ResponseWriter, r *http.Request, listKey string)
+	// SaveTablePreference Save the signed-in administrator's personal preferences for one table (#190)
+	// (PUT /admin/table-preferences/{listKey})
+	SaveTablePreference(w http.ResponseWriter, r *http.Request, listKey string)
 	// ListTenants List municipalities (super-admin only)
 	// (GET /admin/tenants)
 	ListTenants(w http.ResponseWriter, r *http.Request)
@@ -15667,6 +15837,24 @@ func (_ Unimplemented) RestoreSurveyLayer(w http.ResponseWriter, r *http.Request
 // ListArchivedSurveyLayers List archived survey display layer snapshots (admin)
 // (GET /admin/survey-layers/archived)
 func (_ Unimplemented) ListArchivedSurveyLayers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTablePreferences List the signed-in administrator's personal table preferences for the current realm (#190)
+// (GET /admin/table-preferences)
+func (_ Unimplemented) ListTablePreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetTablePreference Reset the signed-in administrator's personal preferences for one table to defaults (#190)
+// (DELETE /admin/table-preferences/{listKey})
+func (_ Unimplemented) ResetTablePreference(w http.ResponseWriter, r *http.Request, listKey string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveTablePreference Save the signed-in administrator's personal preferences for one table (#190)
+// (PUT /admin/table-preferences/{listKey})
+func (_ Unimplemented) SaveTablePreference(w http.ResponseWriter, r *http.Request, listKey string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22740,6 +22928,72 @@ func (siw *ServerInterfaceWrapper) ListArchivedSurveyLayers(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListTablePreferences operation middleware
+func (siw *ServerInterfaceWrapper) ListTablePreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTablePreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetTablePreference operation middleware
+func (siw *ServerInterfaceWrapper) ResetTablePreference(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "listKey" -------------
+	var listKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "listKey", chi.URLParam(r, "listKey"), &listKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "listKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetTablePreference(w, r, listKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveTablePreference operation middleware
+func (siw *ServerInterfaceWrapper) SaveTablePreference(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "listKey" -------------
+	var listKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "listKey", chi.URLParam(r, "listKey"), &listKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "listKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveTablePreference(w, r, listKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTenants operation middleware
 func (siw *ServerInterfaceWrapper) ListTenants(w http.ResponseWriter, r *http.Request) {
 
@@ -28704,6 +28958,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/admin/navigation", wrapper.SaveAdminNavigation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/table-preferences", wrapper.ListTablePreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/table-preferences/{listKey}", wrapper.ResetTablePreference)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/admin/table-preferences/{listKey}", wrapper.SaveTablePreference)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/verify-email", wrapper.VerifyEmail)
@@ -42067,6 +42330,142 @@ func (response ListArchivedSurveyLayers403Response) VisitListArchivedSurveyLayer
 	return nil
 }
 
+type ListTablePreferencesRequestObject struct {
+}
+
+type ListTablePreferencesResponseObject interface {
+	VisitListTablePreferencesResponse(w http.ResponseWriter) error
+}
+
+type ListTablePreferences200JSONResponse TablePreferencesList
+
+func (response ListTablePreferences200JSONResponse) VisitListTablePreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTablePreferences401Response struct {
+}
+
+func (response ListTablePreferences401Response) VisitListTablePreferencesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListTablePreferences403Response struct {
+}
+
+func (response ListTablePreferences403Response) VisitListTablePreferencesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ResetTablePreferenceRequestObject struct {
+	ListKey string `json:"listKey"`
+}
+
+type ResetTablePreferenceResponseObject interface {
+	VisitResetTablePreferenceResponse(w http.ResponseWriter) error
+}
+
+type ResetTablePreference204Response struct {
+}
+
+func (response ResetTablePreference204Response) VisitResetTablePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetTablePreference400JSONResponse ErrorResponse
+
+func (response ResetTablePreference400JSONResponse) VisitResetTablePreferenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTablePreference401Response struct {
+}
+
+func (response ResetTablePreference401Response) VisitResetTablePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ResetTablePreference403Response struct {
+}
+
+func (response ResetTablePreference403Response) VisitResetTablePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SaveTablePreferenceRequestObject struct {
+	ListKey string `json:"listKey"`
+	Body    *SaveTablePreferenceJSONRequestBody
+}
+
+type SaveTablePreferenceResponseObject interface {
+	VisitSaveTablePreferenceResponse(w http.ResponseWriter) error
+}
+
+type SaveTablePreference200JSONResponse TablePreferenceRecord
+
+func (response SaveTablePreference200JSONResponse) VisitSaveTablePreferenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveTablePreference400JSONResponse ErrorResponse
+
+func (response SaveTablePreference400JSONResponse) VisitSaveTablePreferenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveTablePreference401Response struct {
+}
+
+func (response SaveTablePreference401Response) VisitSaveTablePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type SaveTablePreference403Response struct {
+}
+
+func (response SaveTablePreference403Response) VisitSaveTablePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
 type ListTenantsRequestObject struct {
 }
 
@@ -54341,6 +54740,15 @@ type StrictServerInterface interface {
 	// ListArchivedSurveyLayers List archived survey display layer snapshots (admin)
 	// (GET /admin/survey-layers/archived)
 	ListArchivedSurveyLayers(ctx context.Context, request ListArchivedSurveyLayersRequestObject) (ListArchivedSurveyLayersResponseObject, error)
+	// ListTablePreferences List the signed-in administrator's personal table preferences for the current realm (#190)
+	// (GET /admin/table-preferences)
+	ListTablePreferences(ctx context.Context, request ListTablePreferencesRequestObject) (ListTablePreferencesResponseObject, error)
+	// ResetTablePreference Reset the signed-in administrator's personal preferences for one table to defaults (#190)
+	// (DELETE /admin/table-preferences/{listKey})
+	ResetTablePreference(ctx context.Context, request ResetTablePreferenceRequestObject) (ResetTablePreferenceResponseObject, error)
+	// SaveTablePreference Save the signed-in administrator's personal preferences for one table (#190)
+	// (PUT /admin/table-preferences/{listKey})
+	SaveTablePreference(ctx context.Context, request SaveTablePreferenceRequestObject) (SaveTablePreferenceResponseObject, error)
 	// ListTenants List municipalities (super-admin only)
 	// (GET /admin/tenants)
 	ListTenants(ctx context.Context, request ListTenantsRequestObject) (ListTenantsResponseObject, error)
@@ -61537,6 +61945,89 @@ func (sh *strictHandler) ListArchivedSurveyLayers(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListArchivedSurveyLayersResponseObject); ok {
 		if err := validResponse.VisitListArchivedSurveyLayersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTablePreferences operation middleware
+func (sh *strictHandler) ListTablePreferences(w http.ResponseWriter, r *http.Request) {
+	var request ListTablePreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTablePreferences(ctx, request.(ListTablePreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTablePreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTablePreferencesResponseObject); ok {
+		if err := validResponse.VisitListTablePreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetTablePreference operation middleware
+func (sh *strictHandler) ResetTablePreference(w http.ResponseWriter, r *http.Request, listKey string) {
+	var request ResetTablePreferenceRequestObject
+
+	request.ListKey = listKey
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetTablePreference(ctx, request.(ResetTablePreferenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetTablePreference")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetTablePreferenceResponseObject); ok {
+		if err := validResponse.VisitResetTablePreferenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveTablePreference operation middleware
+func (sh *strictHandler) SaveTablePreference(w http.ResponseWriter, r *http.Request, listKey string) {
+	var request SaveTablePreferenceRequestObject
+
+	request.ListKey = listKey
+
+	var body SaveTablePreferenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveTablePreference(ctx, request.(SaveTablePreferenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveTablePreference")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveTablePreferenceResponseObject); ok {
+		if err := validResponse.VisitSaveTablePreferenceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

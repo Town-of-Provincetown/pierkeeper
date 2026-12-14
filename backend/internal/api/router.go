@@ -332,6 +332,9 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireStaffOrPlatform)
 			r.Put("/admin/navigation", si.SaveAdminNavigation)
+			r.Get("/admin/table-preferences", si.ListTablePreferences)
+			r.Put("/admin/table-preferences/{listKey}", si.SaveTablePreference)
+			r.Delete("/admin/table-preferences/{listKey}", si.ResetTablePreference)
 			r.Get("/admin/roles", si.ListRoles)
 			r.Get("/admin/users", si.ListAdmins)
 			r.Post("/admin/users", si.CreateAdmin)

@@ -370,6 +370,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/table-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the signed-in administrator's personal table preferences for the current realm (#190) */
+        get: operations["listTablePreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/table-preferences/{listKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the signed-in administrator's personal preferences for one table (#190) */
+        put: operations["saveTablePreference"];
+        post?: never;
+        /** Reset the signed-in administrator's personal preferences for one table to defaults (#190) */
+        delete: operations["resetTablePreference"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/verify-email": {
         parameters: {
             query?: never;
@@ -6816,6 +6853,41 @@ export interface components {
             /** @description Personal layout with section:work (Helm Station), section:cargo (Manifest), section:setup (Engine Room), section:platform, section:compliance, admin destinations, and inventory:<municipality slug>:<root UUID> entries. Include all five markers. Legacy three- and four-marker and link-only orders remain accepted. Current municipality trees are validated. Previously saved entries for other municipalities remain hidden and unchanged. Empty restores defaults. */
             order: string[];
         };
+        TableColumnPreferences: {
+            order: string[];
+            hidden: string[];
+        };
+        /** @enum {string} */
+        TableDensity: "comfortable" | "compact";
+        TableSavedView: {
+            id: string;
+            label: string;
+            filters: {
+                [key: string]: string | boolean;
+            };
+        };
+        TablePreferenceInput: {
+            /** Format: int32 */
+            schemaVersion: number;
+            columns: components["schemas"]["TableColumnPreferences"];
+            density: components["schemas"]["TableDensity"];
+            activeView?: string;
+            savedViews?: components["schemas"]["TableSavedView"][];
+        };
+        TablePreferenceRecord: {
+            listKey: string;
+            /** Format: int32 */
+            schemaVersion: number;
+            columns: components["schemas"]["TableColumnPreferences"];
+            density: components["schemas"]["TableDensity"];
+            activeView?: string;
+            savedViews?: components["schemas"]["TableSavedView"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TablePreferencesList: {
+            items: components["schemas"]["TablePreferenceRecord"][];
+        };
         Membership: {
             /** Format: uuid */
             tenantId: string;
@@ -13248,6 +13320,132 @@ export interface operations {
                 };
             };
             /** @description invalid menu order */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTablePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description personal table preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablePreferencesList"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveTablePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TablePreferenceInput"];
+            };
+        };
+        responses: {
+            /** @description saved table preference */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablePreferenceRecord"];
+                };
+            };
+            /** @description invalid table preference */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetTablePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid list key */
             400: {
                 headers: {
                     [name: string]: unknown;

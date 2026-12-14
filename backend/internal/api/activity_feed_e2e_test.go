@@ -57,10 +57,12 @@ func strv(p *string) string {
 // notCovered lists the catalog kinds that no activity e2e test writes, with the reason. Keep
 // it short and honest: a new kind needs a test, or a line here that says why not.
 var notCovered = map[string]string{
-	"person.signed_up":     "no code writes it since 2026-11-09: sign-up makes no town record. The kind stays so old rows still render",
-	"two_factor.policy_updated": "TestTwoFactorPolicySettings (two_factor_policy_e2e_test.go) writes it and checks the row and its audit row",
-	"person.two_factor_removed": "TestTwoFactorVisibilityAndRemoval (two_factor_visibility_e2e_test.go) writes it and checks the row has no reason",
-	"system.survey_ingest": "needs the GDAL command-line tools and a GeoTIFF; the ingest worker tests cover the job, not the feed row",
+	"person.signed_up":                 "no code writes it since 2026-11-09: sign-up makes no town record. The kind stays so old rows still render",
+	"two_factor.policy_updated":        "TestTwoFactorPolicySettings (two_factor_policy_e2e_test.go) writes it and checks the row and its audit row",
+	"person.two_factor_removed":        "TestTwoFactorVisibilityAndRemoval (two_factor_visibility_e2e_test.go) writes it and checks the row has no reason",
+	"person.table_preferences_updated": "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
+	"person.table_preferences_reset":   "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
+	"system.survey_ingest":             "needs the GDAL command-line tools and a GeoTIFF; the ingest worker tests cover the job, not the feed row",
 }
 
 // TestActivityFeedE2E is the walk-through from the spec. Each step drives the real endpoint
