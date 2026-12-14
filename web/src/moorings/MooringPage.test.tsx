@@ -131,12 +131,11 @@ describe("MooringPage", () => {
 
   it("renders loading state first and then ready Mooring fields in Tideline DetailsLayout", async () => {
     let resolveMooring!: (res: HttpResponse<typeof sampleMooring>) => void;
+    const mooringResponse = new Promise<HttpResponse<typeof sampleMooring>>((resolve) => {
+      resolveMooring = resolve;
+    });
     server.use(
-      http.get("*/api/v1/admin/moorings/:id", () =>
-        new Promise<HttpResponse<typeof sampleMooring>>((resolve) => {
-          resolveMooring = resolve;
-        }),
-      ),
+      http.get("*/api/v1/admin/moorings/:id", () => mooringResponse),
       http.get("*/api/v1/map", () =>
         HttpResponse.json({
           settings: {
