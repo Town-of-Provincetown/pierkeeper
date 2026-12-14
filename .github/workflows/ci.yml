@@ -102,7 +102,7 @@ jobs:
       # from nothing each run. The key changes only with go.sum, so a normal run restores the
       # compiled dependencies and saves nothing.
       - name: Restore the Go build cache of this shard
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/go-build
@@ -114,7 +114,7 @@ jobs:
       # downloaded .deb files in the Actions cache, so a run downloads only packages that
       # changed. The key is fixed: apt reuses each cached file whose version still matches.
       - name: Restore the cached test-tool packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/apt-archives
           key: apt-gdal-${{ runner.os }}-${{ runner.arch }}-v1
