@@ -82,6 +82,7 @@ grant harbor_app permit_applications DELETE,INSERT,SELECT,UPDATE
 grant harbor_app permit_type_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app permit_type_inventory DELETE,INSERT,SELECT,UPDATE
 grant harbor_app permit_types DELETE,INSERT,SELECT,UPDATE
+grant harbor_app permit_vessels DELETE,INSERT,SELECT,UPDATE
 grant harbor_app permits DELETE,INSERT,SELECT,UPDATE
 grant harbor_app person_message_reads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app person_messages DELETE,INSERT,SELECT,UPDATE
@@ -1772,6 +1773,34 @@ table permit_types index idx_permit_types_tenant CREATE INDEX idx_permit_types_t
 table permit_types index permit_types_tenant_slug_key CREATE UNIQUE INDEX permit_types_tenant_slug_key ON public.permit_types USING btree (tenant_id, slug) WHERE (removed_at IS NULL)
 table permit_types policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table permit_types rls=true forced=true
+table permit_vessels column created_at timestamp with time zone not null default now()
+table permit_vessels column id uuid not null default gen_random_uuid()
+table permit_vessels column is_primary boolean not null default false
+table permit_vessels column permit_id uuid not null
+table permit_vessels column removed_at timestamp with time zone
+table permit_vessels column requested_by_identity_id uuid
+table permit_vessels column requested_by_user_id uuid
+table permit_vessels column review_note text not null default ''::text
+table permit_vessels column reviewed_at timestamp with time zone
+table permit_vessels column reviewed_by_identity_id uuid
+table permit_vessels column reviewed_by_user_id uuid
+table permit_vessels column status text not null default 'pending_approval'::text
+table permit_vessels column tenant_id uuid not null
+table permit_vessels column vessel_id uuid not null
+table permit_vessels constraint permit_vessels_permit_id_fkey FOREIGN KEY (permit_id) REFERENCES permits(id) ON DELETE CASCADE
+table permit_vessels constraint permit_vessels_pkey PRIMARY KEY (id)
+table permit_vessels constraint permit_vessels_requested_by_identity_id_fkey FOREIGN KEY (requested_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table permit_vessels constraint permit_vessels_requested_by_user_id_fkey FOREIGN KEY (requested_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+table permit_vessels constraint permit_vessels_reviewed_by_identity_id_fkey FOREIGN KEY (reviewed_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table permit_vessels constraint permit_vessels_reviewed_by_user_id_fkey FOREIGN KEY (reviewed_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+table permit_vessels constraint permit_vessels_status_check CHECK (status = ANY (ARRAY['pending_approval'::text, 'approved'::text, 'rejected'::text, 'removed'::text]))
+table permit_vessels constraint permit_vessels_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table permit_vessels constraint permit_vessels_vessel_id_fkey FOREIGN KEY (vessel_id) REFERENCES vessels(id) ON DELETE CASCADE
+table permit_vessels index idx_permit_vessels_active_pair CREATE UNIQUE INDEX idx_permit_vessels_active_pair ON public.permit_vessels USING btree (tenant_id, permit_id, vessel_id) WHERE (status = ANY (ARRAY['pending_approval'::text, 'approved'::text]))
+table permit_vessels index idx_permit_vessels_permit CREATE INDEX idx_permit_vessels_permit ON public.permit_vessels USING btree (tenant_id, permit_id, status, created_at)
+table permit_vessels index idx_permit_vessels_vessel CREATE INDEX idx_permit_vessels_vessel ON public.permit_vessels USING btree (tenant_id, vessel_id, status)
+table permit_vessels policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table permit_vessels rls=true forced=true
 table permits column application_id uuid
 table permits column conditional boolean not null default false
 table permits column created_at timestamp with time zone not null default now()

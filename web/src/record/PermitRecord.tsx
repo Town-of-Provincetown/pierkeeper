@@ -12,6 +12,7 @@ import { parsePoint } from "../lib/geojson";
 import { useMapData } from "../map/useMapData";
 import { actionItemsChanged } from "../nav/useActionItems";
 import { VesselCard } from "../people/VesselCard";
+import { PermitVesselsPanel } from "./PermitVesselsPanel";
 import type { SubjectKind, SubjectPill, SubjectScope } from "../activity/SubjectPills";
 import { DetailsCard, DetailsLayout } from "../tideline/DetailsLayout";
 import { FactsBox, type FactsBoxContact, type FactsBoxFact, type FactsBoxStatusItem } from "../tideline/FactsBox";
@@ -739,6 +740,7 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
             asAdmin={asAdmin}
           />
           <RecordConditions view={view} />
+          <PermitVesselsPanel view={view} asAdmin={asAdmin} viewerIsHolder={viewerIsHolder} brand={brand} onChanged={load} />
           {asAdmin && detail ? (
             <>
               <ApplicantCard

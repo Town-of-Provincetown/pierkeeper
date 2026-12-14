@@ -428,10 +428,18 @@ func permitRecordToAPI(rec applications.PermitRecord, charges []billing.Charge, 
 		HolderName:       rec.HolderName,
 		HolderEmail:      rec.HolderEmail,
 		ApprovedByName:   rec.ApprovedByName,
-		VesselName:       rec.VesselName,
-		VesselType:       rec.VesselType,
-		WaitlistPosition: rec.WaitlistPosition,
-		WaitlistSize:     rec.WaitlistSize,
+		VesselName:        rec.VesselName,
+		VesselType:        rec.VesselType,
+		EffectiveMaxLoaFt: f32p(rec.EffectiveMaxLoaFt),
+		WaitlistPosition:  rec.WaitlistPosition,
+		WaitlistSize:      rec.WaitlistSize,
+	}
+	if len(rec.Vessels) > 0 {
+		vs := make([]PermitVessel, 0, len(rec.Vessels))
+		for _, pv := range rec.Vessels {
+			vs = append(vs, permitVesselToAPI(pv))
+		}
+		out.Vessels = &vs
 	}
 	if rec.Phase == "granted" {
 		out.Renewable = &rec.Renewable

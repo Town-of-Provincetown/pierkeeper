@@ -1,0 +1,277 @@
+package api_test
+
+import (
+	"io"
+	"math"
+	"testing"
+
+	"github.com/arelenglish/harbor_master/backend/internal/spatial"
+)
+
+// TestPermitVesselsE2E verifies Issue #23 end-to-end:
+// - 0-vessel unclaimed mooring, 1-vessel granted per_foot mooring permit
+// - Customer/Admin "Add vessel to permit" creates pending_approval (no swing/fee effect)
+// - Admin approve updates mooring swing circle & per-foot fee from largest approved vessel
+// - Spatial conflict on approve returns 400 and leaves link pending
+// - Admin reject and remove recalculate swing circle & fee from remaining approved vessels
+func TestPermitVesselsE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	const ptown = "ptown"
+
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+
+	// Seed a mooring field covering (-70.18, 42.05) and an unclaimed (0-vessel) mooring.
+	field := obj("type", "Polygon", "coordinates", [][][]float64{{
+		{-70.190, 42.045}, {-70.170, 42.045}, {-70.170, 42.055}, {-70.190, 42.055}, {-70.190, 42.045},
+	}})
+	if r := admin.post("/api/v1/admin/mooring-fields", obj("name", "Field", "geom", field)); r.StatusCode != 200 {
+		t.Fatalf("create field: %d", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/moorings", obj(
+		"geom", obj("type", "Point", "coordinates", []float64{-70.180, 42.050}),
+		"status", "available",
+		"label", "M-UNCLAIMED",
+	)); r.StatusCode != 200 {
+		t.Fatalf("create unclaimed mooring: %d", r.StatusCode)
+	}
+
+	// Use the built-in Mooring permit type and configure it as per_foot ($10/ft).
+	var pts []struct {
+		ID          string `json:"id"`
+		SpatialMode string `json:"spatialMode"`
+	}
+	decode(t, admin.get("/api/v1/admin/permit-types"), &pts)
+	var mooringTypeID string
+	for _, p := range pts {
+		if p.SpatialMode == "mooring" {
+			mooringTypeID = p.ID
+			break
+		}
+	}
+	if mooringTypeID == "" {
+		t.Fatal("built-in mooring permit type not found")
+	}
+	if rPT := putJSON(admin, "/api/v1/admin/permit-types/"+mooringTypeID, obj(
+		"name", "Mooring",
+		"priceCents", 1000,
+		"pricingMode", "per_foot",
+		"requiresVessel", true,
+		"glCodeId", glCodeID(t, admin, "4000-MOORING"),
+		"active", true,
+		"billingPeriod", "seasonal",
+		"spatialMode", "mooring",
+	)); rPT.StatusCode != 200 {
+		body, _ := io.ReadAll(rPT.Body)
+		t.Fatalf("update mooring permit type: %d (%s)", rPT.StatusCode, body)
+	}
+	pt := struct{ ID string }{ID: mooringTypeID}
+
+	// Register holder and stranger.
+	holder := e.client(t, ptown)
+	holder.ensureCSRF()
+	if r := holder.post("/api/v1/auth/register", obj("email", "holder23@x.test", "password", "supersecret12")); r.StatusCode != 200 && r.StatusCode != 201 {
+		t.Fatalf("register holder: %d", r.StatusCode)
+	}
+	completeProfile(t, holder)
+
+	stranger := e.client(t, ptown)
+	stranger.ensureCSRF()
+	if r := stranger.post("/api/v1/auth/register", obj("email", "stranger23@x.test", "password", "supersecret12")); r.StatusCode != 200 && r.StatusCode != 201 {
+		t.Fatalf("register stranger: %d", r.StatusCode)
+	}
+
+	// Fetch active vessel type.
+	var vtypes []struct {
+		ID string `json:"id"`
+	}
+	decode(t, holder.get("/api/v1/vessel-types"), &vtypes)
+	if len(vtypes) == 0 {
+		t.Fatal("expected at least one vessel type")
+	}
+
+	createVessel := func(name string, loa float64) string {
+		var v struct {
+			ID string `json:"id"`
+		}
+		r := holder.post("/api/v1/vessels", obj(
+			"vesselTypeId", vtypes[0].ID,
+			"name", name,
+			"lengthFt", loa,
+			"commercial", false,
+		))
+		if r.StatusCode != 200 {
+			body, _ := io.ReadAll(r.Body)
+			t.Fatalf("create vessel %s: %d (%s)", name, r.StatusCode, body)
+		}
+		decode(t, r, &v)
+		return v.ID
+	}
+
+	v25 := createVessel("Skiff 25", 25)
+	v40 := createVessel("Cruiser 40", 40)
+	v18 := createVessel("Dinghy 18", 18)
+	v90 := createVessel("Yacht 90", 90)
+
+	// Holder applies for a mooring at (-70.181, 42.050) with v25.
+	var app struct {
+		ID string `json:"id"`
+	}
+	rApp := holder.post("/api/v1/applications", obj(
+		"permitTypeId", pt.ID,
+		"vesselId", v25,
+		"kind", "point",
+		"point", obj("type", "Point", "coordinates", []float64{-70.181, 42.050}),
+	))
+	if rApp.StatusCode != 200 {
+		body, _ := io.ReadAll(rApp.Body)
+		t.Fatalf("apply: %d (%s)", rApp.StatusCode, body)
+	}
+	decode(t, rApp, &app)
+
+	if r := admin.post("/api/v1/admin/applications/"+app.ID+"/grant", obj("permitNumber", "M-23-1")); r.StatusCode != 204 {
+		body, _ := io.ReadAll(r.Body)
+		t.Fatalf("grant: %d (%s)", r.StatusCode, body)
+	}
+
+	type permitView struct {
+		PermitID          string   `json:"permitId"`
+		EffectiveMaxLoaFt *float64 `json:"effectiveMaxLoaFt"`
+		EstimatedFeeCents *int     `json:"estimatedFeeCents"`
+		Vessels           []struct {
+			ID          string   `json:"id"`
+			VesselID    string   `json:"vesselId"`
+			VesselName  string   `json:"vesselName"`
+			VesselLoaFt *float64 `json:"vesselLoaFt"`
+			Status      string   `json:"status"`
+			IsPrimary   bool     `json:"isPrimary"`
+		} `json:"vessels"`
+	}
+	var pv permitView
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	if len(pv.Vessels) != 1 || pv.Vessels[0].Status != "approved" || !pv.Vessels[0].IsPrimary {
+		t.Fatalf("expected 1 primary approved vessel, got %+v", pv.Vessels)
+	}
+	if pv.EffectiveMaxLoaFt == nil || *pv.EffectiveMaxLoaFt != 25 {
+		t.Fatalf("effectiveMaxLoaFt = %v, want 25", pv.EffectiveMaxLoaFt)
+	}
+	if pv.EstimatedFeeCents == nil || *pv.EstimatedFeeCents != 25000 {
+		t.Fatalf("estimatedFeeCents = %v, want 25000", pv.EstimatedFeeCents)
+	}
+
+	// Stranger cannot request adding a vessel (404).
+	if r := stranger.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v40)); r.StatusCode != 404 {
+		t.Fatalf("stranger add vessel status = %d, want 404", r.StatusCode)
+	}
+
+	// Holder requests adding v40 -> pending_approval (does not change effectiveMaxLoaFt or fee).
+	var link40 struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	rAdd40 := holder.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v40))
+	if rAdd40.StatusCode != 200 {
+		body, _ := io.ReadAll(rAdd40.Body)
+		t.Fatalf("request add v40: %d (%s)", rAdd40.StatusCode, body)
+	}
+	decode(t, rAdd40, &link40)
+	if link40.Status != "pending_approval" {
+		t.Fatalf("link40 status = %q, want pending_approval", link40.Status)
+	}
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	if *pv.EffectiveMaxLoaFt != 25 || *pv.EstimatedFeeCents != 25000 {
+		t.Fatalf("pending vessel must not alter fee/LOA, got LOA=%v fee=%v", *pv.EffectiveMaxLoaFt, *pv.EstimatedFeeCents)
+	}
+
+	// Admin approves v40 -> mooring swing circle and per-foot fee update to 40 ft.
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link40.ID+"/approve", obj()); r.StatusCode != 200 {
+		body, _ := io.ReadAll(r.Body)
+		t.Fatalf("approve v40: %d (%s)", r.StatusCode, body)
+	}
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	if *pv.EffectiveMaxLoaFt != 40 || *pv.EstimatedFeeCents != 40000 {
+		t.Fatalf("after approve v40: LOA=%v fee=%v, want 40 / 40000", *pv.EffectiveMaxLoaFt, *pv.EstimatedFeeCents)
+	}
+
+	// Verify mooring reservedRadiusM updated to SwingRadiusM(40, DefaultSwingAllowanceM).
+	checkMooringRadius := func(wantLoa float64) {
+		t.Helper()
+		var moorings []struct {
+			PermitNumber    string   `json:"permitNumber"`
+			ReservedRadiusM *float64 `json:"reservedRadiusM"`
+			Status          string   `json:"status"`
+		}
+		var mapRes struct {
+			Moorings struct {
+				Features []struct {
+					Properties struct {
+						PermitNumber    string   `json:"permitNumber"`
+						ReservedRadiusM *float64 `json:"reservedRadiusM"`
+					} `json:"properties"`
+				} `json:"features"`
+			} `json:"moorings"`
+		}
+		_ = moorings
+		decode(t, admin.get("/api/v1/map"), &mapRes)
+		wantR := spatial.SwingRadiusM(wantLoa, spatial.DefaultSwingAllowanceM)
+		for _, f := range mapRes.Moorings.Features {
+			if f.Properties.PermitNumber == "M-23-1" {
+				if f.Properties.ReservedRadiusM == nil || math.Abs(*f.Properties.ReservedRadiusM-wantR) > 0.05 {
+					t.Fatalf("mooring reservedRadiusM = %v, want ~%v (LOA %v)", f.Properties.ReservedRadiusM, wantR, wantLoa)
+				}
+				return
+			}
+		}
+		t.Fatal("mooring M-23-1 not found on /map")
+	}
+	checkMooringRadius(40)
+
+	// Approve smaller v18 -> largest approved vessel remains 40 ft.
+	var link18 struct {
+		ID string `json:"id"`
+	}
+	decode(t, admin.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v18)), &link18)
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link18.ID+"/approve", obj()); r.StatusCode != 200 {
+		t.Fatalf("approve v18: %d", r.StatusCode)
+	}
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	if *pv.EffectiveMaxLoaFt != 40 || *pv.EstimatedFeeCents != 40000 {
+		t.Fatalf("smaller v18 should keep 40 ft, got LOA=%v fee=%v", *pv.EffectiveMaxLoaFt, *pv.EstimatedFeeCents)
+	}
+	checkMooringRadius(40)
+
+	// Neighbor mooring 25m away blocks approving a 90 ft vessel (400 spatial refusal).
+	if r := admin.post("/api/v1/admin/moorings", obj(
+		"geom", obj("type", "Point", "coordinates", []float64{-70.1813, 42.050}),
+		"status", "available",
+		"label", "M-NEIGHBOR",
+		"reservedRadiusM", 10,
+	)); r.StatusCode != 200 {
+		t.Fatalf("create neighbor mooring: %d", r.StatusCode)
+	}
+	var link90 struct {
+		ID string `json:"id"`
+	}
+	decode(t, holder.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v90)), &link90)
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link90.ID+"/approve", obj()); r.StatusCode != 400 {
+		t.Fatalf("approve conflicting v90 status = %d, want 400", r.StatusCode)
+	}
+
+	// Admin rejects v90.
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link90.ID+"/reject", obj("reviewNote", "Too large for mooring spacing")); r.StatusCode != 200 {
+		t.Fatalf("reject v90: %d", r.StatusCode)
+	}
+
+	// Admin removes v40 -> recalculates back to 25 ft (between v25 and v18).
+	if r := admin.del("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link40.ID); r.StatusCode != 204 {
+		t.Fatalf("remove v40: %d", r.StatusCode)
+	}
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	if *pv.EffectiveMaxLoaFt != 25 || *pv.EstimatedFeeCents != 25000 {
+		t.Fatalf("after remove v40: LOA=%v fee=%v, want 25 / 25000", *pv.EffectiveMaxLoaFt, *pv.EstimatedFeeCents)
+	}
+	checkMooringRadius(25)
+}

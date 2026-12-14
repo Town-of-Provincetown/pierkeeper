@@ -168,6 +168,7 @@ sql:
       - "migrations/0168_identity_table_preferences.up.sql"
       - "migrations/0169_mooring_tenure_history.up.sql"
       - "migrations/0170_mooring_swing_depth.up.sql"
+      - "migrations/0171_permit_vessels.up.sql"
     queries: "queries"
     gen:
       go:

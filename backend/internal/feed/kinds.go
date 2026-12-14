@@ -72,6 +72,10 @@ var Kinds = map[string]Kind{
 	"permit.revoked":             major(CategoryPermits),
 	"permit.renewed":             major(CategoryPermits),
 	"permit.number_assigned":     major(CategoryPermits),
+	"permit.vessel_requested":    major(CategoryPermits),
+	"permit.vessel_approved":     major(CategoryPermits),
+	"permit.vessel_rejected":     major(CategoryPermits),
+	"permit.vessel_removed":      major(CategoryPermits),
 	"permit.expired":             minor(CategoryPermits), // the system
 	"permit.conditional_cleared": minor(CategoryPermits), // the system
 

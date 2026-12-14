@@ -149,6 +149,18 @@ func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID
 	if err != nil {
 		return uuid.Nil, mapCreatePermitErr(err)
 	}
+	if mooringID != nil && app.VesselID.Valid {
+		if _, err := q.CreatePermitVessel(ctx, gen.CreatePermitVesselParams{
+			TenantID:          tid,
+			PermitID:          id,
+			VesselID:          app.VesselID.Bytes,
+			Status:            "approved",
+			IsPrimary:         true,
+			RequestedByUserID: pgtype.UUID{Bytes: app.UserID, Valid: true},
+		}); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	return id, nil
 }
 

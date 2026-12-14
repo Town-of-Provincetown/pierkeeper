@@ -1135,6 +1135,23 @@ type PermitTypeInventory struct {
 	NodeID       uuid.UUID `json:"node_id"`
 }
 
+type PermitVessel struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	PermitID              uuid.UUID          `json:"permit_id"`
+	VesselID              uuid.UUID          `json:"vessel_id"`
+	Status                string             `json:"status"`
+	IsPrimary             bool               `json:"is_primary"`
+	RequestedByUserID     pgtype.UUID        `json:"requested_by_user_id"`
+	RequestedByIdentityID pgtype.UUID        `json:"requested_by_identity_id"`
+	ReviewedByUserID      pgtype.UUID        `json:"reviewed_by_user_id"`
+	ReviewedByIdentityID  pgtype.UUID        `json:"reviewed_by_identity_id"`
+	ReviewNote            string             `json:"review_note"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	ReviewedAt            pgtype.Timestamptz `json:"reviewed_at"`
+	RemovedAt             pgtype.Timestamptz `json:"removed_at"`
+}
+
 type PersonMessage struct {
 	ID               uuid.UUID          `json:"id"`
 	TenantID         uuid.UUID          `json:"tenant_id"`
