@@ -12562,9 +12562,58 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
         };
+        /**
+         * @description Sort direction for paged harbormaster directory endpoints (#165).
+         * @enum {string}
+         */
+        DirectorySortDir: "asc" | "desc";
+        /** @description Server-computed record count for one saved view tab (#160, #165). */
+        DirectoryViewCount: {
+            key: string;
+            count: number;
+        };
+        /** @description Shared pagination window metadata for paged directory endpoints (#165). */
+        DirectoryPagination: {
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description 1-based index of the first row on this page, or 0 when empty. */
+            from: number;
+            /** @description 1-based index of the last row on this page, or 0 when empty. */
+            to: number;
+        };
+        /** @description Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165). */
+        DirectoryPageMeta: {
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description 1-based index of the first row on this page, or 0 when empty. */
+            from: number;
+            /** @description 1-based index of the last row on this page, or 0 when empty. */
+            to: number;
+            view: string;
+            sort: string;
+            dir: components["schemas"]["DirectorySortDir"];
+            viewCounts: {
+                [key: string]: number;
+            };
+        };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description 1-based page number (default 1). */
+        DirectoryPageParam: number;
+        /** @description Rows per page (1 to 100, default 25). */
+        DirectoryPageSizeParam: number;
+        /** @description Case-insensitive search query (trimmed, max 200 characters). */
+        DirectoryQueryParam: string;
+        /** @description Allowlisted saved view tab key. */
+        DirectoryViewParam: string;
+        /** @description Allowlisted sort field key. */
+        DirectorySortParam: string;
+        /** @description Sort direction (asc or desc). */
+        DirectoryDirParam: components["schemas"]["DirectorySortDir"];
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
