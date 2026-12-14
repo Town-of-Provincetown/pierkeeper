@@ -655,6 +655,16 @@ type IdentityRecoveryCode struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
+type IdentityTablePreference struct {
+	IdentityID    uuid.UUID          `json:"identity_id"`
+	ListKey       string             `json:"list_key"`
+	TenantID      pgtype.UUID        `json:"tenant_id"`
+	ScopeKey      uuid.UUID          `json:"scope_key"`
+	SchemaVersion int32              `json:"schema_version"`
+	Preferences   []byte             `json:"preferences"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IngestJob struct {
 	ID           uuid.UUID          `json:"id"`
 	TenantID     uuid.UUID          `json:"tenant_id"`
