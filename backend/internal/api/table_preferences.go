@@ -62,7 +62,7 @@ var (
 				"actions",
 			},
 			Views:      []string{"all", "holders", "waiting", "balance_due", "no_account", "organizations"},
-			FilterKeys: []string{"q", "view", "holds", "account"},
+			FilterKeys: []string{"q", "view", "holds", "account", "kind", "residency"},
 		},
 	}
 

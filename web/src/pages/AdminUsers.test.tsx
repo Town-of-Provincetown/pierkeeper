@@ -726,7 +726,11 @@ describe("AdminUsers People IndexPage (#199)", () => {
     const table = await screen.findByRole("table", { name: "People" });
     await waitFor(() => expect(table).toHaveAttribute("data-density", "compact"));
     // Hydrated activeView="holders" applied when URL had no view param.
-    expect(within(screen.getByRole("tablist", { name: "Saved views" })).getByRole("tab", { name: /Holders/ })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("tablist", { name: "Saved views" })).getByRole("tab", { name: /Holders/ }),
+      ).toHaveAttribute("aria-selected", "true"),
+    );
     // Hidden residency column is absent, visible Preferred contact column is shown with Schema pending.
     expect(within(table).queryByRole("columnheader", { name: "Residency" })).not.toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "Preferred contact" })).toBeInTheDocument();
@@ -745,6 +749,77 @@ describe("AdminUsers People IndexPage (#199)", () => {
     const panel = screen.getByRole("region", { name: "Choose columns" });
     await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
     await waitFor(() => expect(deletedKey).toBe("people"));
+  });
+
+  it("keeps ?view= URL parameter precedence over saved server activeView preference", async () => {
+    const queries: URLSearchParams[] = [];
+    const holder = makeItem({
+      ...aBoater,
+      id: "u-holder",
+      displayName: "Holder Hannah",
+    });
+    const waiter = makeItem({
+      id: "u-waiter",
+      displayName: "Waiter Will",
+      email: "waiter@provincetown.example",
+      holds: [
+        {
+          id: "wl-1",
+          kind: "waitlisted",
+          label: "2026-0099",
+          permitTypeName: "Mooring waitlist",
+          href: "/console/permits/wl-1",
+        },
+      ],
+    });
+
+    installDirectoryHandlers(() => [holder, waiter], {
+      captureQueries: queries,
+      prefs: [
+        {
+          listKey: "people",
+          schemaVersion: 1,
+          columns: {
+            order: ["name", "residency", "contact", "holds", "vessels", "balance", "account", "twoFactor", "customerSince", "mailingAddress", "preferredContact", "actions"],
+            hidden: [],
+          },
+          density: "comfortable",
+          activeView: "holders",
+          updatedAt: "2026-12-14T10:00:00Z",
+        },
+      ],
+    });
+
+    renderWithProviders(<AdminUsers />, {
+      route: "/console/users?view=waiting",
+      path: "/console/users",
+    });
+
+    expect(await screen.findByText("Waiter Will")).toBeInTheDocument();
+    expect(screen.queryByText("Holder Hannah")).not.toBeInTheDocument();
+    const waitingTab = within(screen.getByRole("tablist", { name: "Saved views" })).getByRole("tab", { name: /Waiting/ });
+    await waitFor(() => expect(waitingTab).toHaveAttribute("aria-selected", "true"));
+    expect(queries.length).toBeGreaterThan(0);
+    expect(queries.every((q) => q.get("view") === "waiting")).toBe(true);
+  });
+
+  it("renders IndexPage 403 access denied state when /admin/people/directory returns 403", async () => {
+    server.use(
+      http.get(`${API}/admin/table-preferences`, () => HttpResponse.json({ items: [] })),
+      http.get(`${API}/admin/people/directory`, () =>
+        HttpResponse.json({ message: "Admin access required." }, { status: 403 }),
+      ),
+    );
+
+    renderWithProviders(<AdminUsers />, {
+      route: "/console/users",
+      path: "/console/users",
+    });
+
+    expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
+    expect(screen.getByText("You do not have permission to view this directory.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to console" })).toHaveAttribute("href", "/console");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("leads with the name and the photo, and keeps contact details in the row", async () => {

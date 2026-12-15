@@ -592,7 +592,7 @@ func TestPeopleDirectoryE2E(t *testing.T) {
 		t.Fatalf("wellfleet total=%d, want 2", wfPage.Meta.Total)
 	}
 
-	// 9. Canonical "people" table preferences work end-to-end.
+	// 9. Canonical "people" table preferences work end-to-end (including all FilterKeys).
 	r = adminTown.do(http.MethodPut, "/api/v1/admin/table-preferences/people", map[string]any{
 		"schemaVersion": 1,
 		"columns": map[string]any{
@@ -601,6 +601,19 @@ func TestPeopleDirectoryE2E(t *testing.T) {
 		},
 		"density":    "compact",
 		"activeView": "holders",
+		"savedViews": []map[string]any{
+			{
+				"id":    "waiting-individuals",
+				"label": "Waiting individuals",
+				"filters": map[string]any{
+					"view":      "waiting",
+					"holds":     "waitlisted",
+					"account":   "active",
+					"kind":      "individual",
+					"residency": "unknown",
+				},
+			},
+		},
 	})
 	r.Body.Close()
 	if r.StatusCode != http.StatusOK {

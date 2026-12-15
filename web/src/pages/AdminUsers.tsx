@@ -958,6 +958,7 @@ function TenantPeopleDirectory() {
     <>
       <IndexPage<PeopleDirectoryItem, PeopleViewKey>
         title="People"
+        pageTitle={false}
         subtitle="Harbor customers, permit holders, waitlisted applicants, and staff."
         storageKey={PEOPLE_LIST_KEY}
         primaryAction={
