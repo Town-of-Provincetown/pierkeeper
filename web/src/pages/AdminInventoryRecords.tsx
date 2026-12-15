@@ -760,7 +760,7 @@ export default function AdminInventoryRecords() {
       columns={columns}
       getRowId={(item) => item.id}
       getRowLabel={(item) => item.title}
-      getRowHref={(item) => `/console/inventory/${rootSlugOrId}?node=${item.id}`}
+      getRowHref={(item) => urlState.getDetailHref(`/console/inventory-records/${encodeURIComponent(rootId)}/${encodeURIComponent(item.id)}`)}
       views={VIEWS}
       activeView={urlState.state.view}
       onViewChange={(view) => urlState.setView(view)}
@@ -798,7 +798,7 @@ export default function AdminInventoryRecords() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link
-                  to={`/console/inventory/${rootSlugOrId}?node=${item.id}`}
+                  to={urlState.getDetailHref(`/console/inventory-records/${encodeURIComponent(rootId)}/${encodeURIComponent(item.id)}`)}
                   className="inline-flex min-h-11 items-center font-semibold text-tideline-abyss hover:text-tideline-magenta break-words"
                 >
                   {item.title}

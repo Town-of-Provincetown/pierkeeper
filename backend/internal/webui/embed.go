@@ -158,6 +158,7 @@ var routeTable = []route{
 	{[]string{"console", "profile-fields"}, "Applicant info", "Harbor administration — {M}."},
 	{[]string{"console", "finances"}, "Finances", "Harbor administration — {M}."},
 	{[]string{"console", "inventory-records", ":rootId"}, "Location records", "Browse location records in {M}."},
+	{[]string{"console", "inventory-records", ":rootId", ":unitId"}, "Spot details", "View spot details in {M}."},
 	{[]string{"console", "inventory"}, "Locations", "Harbor administration — {M}."},
 	{[]string{"console", "inventory", "import"}, "Import spots", "Harbor administration — {M}."}, // before :slug (first match wins)
 	{[]string{"console", "inventory", ":slug"}, "Locations", "Harbor administration — {M}."},

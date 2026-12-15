@@ -128,6 +128,7 @@ func TestRouteMetaMatcher(t *testing.T) {
 		{"/console/vessel-types", "Vessel types", true},
 		{"/console/vessel-types/powerboat", "Vessel types", true},
 		{"/console/inventory-records/abc-123", "Location records", true},
+		{"/console/inventory-records/abc-123/def-456", "Spot details", true},
 		{"/console/inventory", "Locations", true},
 		{"/console/inventory/abc-123", "Locations", true},
 		{"/console/inventory/kayak-racks", "Locations", true},

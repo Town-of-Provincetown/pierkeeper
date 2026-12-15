@@ -548,6 +548,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/inventory/nodes/{id}/restore", si.RestoreInventoryNode)
 			r.Post("/admin/inventory/nodes/{id}/photos", server.handleUploadInventoryNodePhoto)
 			r.Get("/admin/inventory/nodes/{id}/photos", si.ListAdminInventoryNodePhotos)
+			r.Get("/admin/inventory/nodes/{id}/detail", si.GetInventoryPlaceDetail)
 			r.Patch("/admin/inventory/photos/{photoId}", si.UpdateInventoryPhoto)
 			r.Delete("/admin/inventory/photos/{photoId}", si.DeleteInventoryPhoto)
 			r.Post("/admin/inventory/photos/{photoId}/restore", si.RestoreInventoryPhoto)

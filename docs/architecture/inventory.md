@@ -451,3 +451,16 @@ Moorings are NOT inventory; they keep their own model (see "Geospatial / maps").
   `AdminInventory` can prompt for a new link or code in `RestoreConflictDialog`. Both `delete` and
   `restore` write `admin_audit_log` and Logbook `setup.inventory` rows.
   Tests: `db/migrate_0158_test.go`, `api/inventory_soft_delete_e2e_test.go`, and `pages/AdminInventory.test.tsx`.
+- **Place details (issue #221).** Staff open spots and shared locations at
+  `/console/inventory-records/:rootId/:unitId` (`PlacePage.tsx` on `DetailsLayout`, registered in
+  `webui/embed.go` `routeTable` and `App.tsx`). `GET /api/v1/admin/inventory/nodes/{id}/detail`
+  (`directory_inventory.go`) returns the unit hierarchy, own or inherited map point, traits,
+  photos (`attachments.EntityInventoryNode`), active and past permits with holders, pending
+  applications, linked vessels, and `activity_feed` entries. The back link keeps directory filters
+  via `returnTo`. Staff edit traits inline with `FieldsBox` autosave (`PATCH /admin/inventory/nodes/{id}`)
+  while keeping `0` and `false` values, and send messages when one active holder exists. A `403`
+  response shows an isolated `Access denied` view linking `/available`. Public routes stay free of
+  holder data.
+  Tests: `api/directory_inventory_e2e_test.go` (`TestInventoryPlaceDetailPreDBGuards`,
+  `TestInventoryPlaceDetailE2E`) and `web/src/inventory/PlacePage.test.tsx`.
+

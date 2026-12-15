@@ -247,6 +247,7 @@ export const handlers = [
       },
     }),
   ),
+  http.get(`${API}/admin/inventory/nodes/:id/detail`, () => new HttpResponse(null, { status: 404 })),
   http.get(`${API}/admin/users/:id/profile`, () => HttpResponse.json({ fields: [], values: {} })),
   // An empty thread the viewer may write in by default; the vessel tests register their own.
   ...(["vessels", "admin/vessels"] as const).flatMap((base) => [

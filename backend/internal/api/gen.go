@@ -8261,6 +8261,114 @@ type InventoryPhoto struct {
 // InventoryPhotoScope defines model for InventoryPhotoScope.
 type InventoryPhotoScope string
 
+// InventoryPlaceActivityItem defines model for InventoryPlaceActivityItem.
+type InventoryPlaceActivityItem struct {
+	ActorName     string              `json:"actorName"`
+	ApplicationId *openapi_types.UUID `json:"applicationId,omitempty"`
+	Category      string              `json:"category"`
+	Id            int64               `json:"id"`
+	Kind          string              `json:"kind"`
+	PermitId      *openapi_types.UUID `json:"permitId,omitempty"`
+	RecordedAt    time.Time           `json:"recordedAt"`
+	Summary       string              `json:"summary"`
+}
+
+// InventoryPlaceAncestor defines model for InventoryPlaceAncestor.
+type InventoryPlaceAncestor struct {
+	Active         bool               `json:"active"`
+	Code           string             `json:"code"`
+	Id             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
+	SharesLocation bool               `json:"sharesLocation"`
+}
+
+// InventoryPlaceApplication defines model for InventoryPlaceApplication.
+type InventoryPlaceApplication struct {
+	ApplicantEmail    string              `json:"applicantEmail"`
+	ApplicantName     string              `json:"applicantName"`
+	ApplicantUserId   openapi_types.UUID  `json:"applicantUserId"`
+	ApplicationId     openapi_types.UUID  `json:"applicationId"`
+	ApplicationNumber int                 `json:"applicationNumber"`
+	CreatedAt         time.Time           `json:"createdAt"`
+	PermitTypeId      openapi_types.UUID  `json:"permitTypeId"`
+	PermitTypeName    string              `json:"permitTypeName"`
+	Status            string              `json:"status"`
+	VesselId          *openapi_types.UUID `json:"vesselId,omitempty"`
+	VesselName        *string             `json:"vesselName,omitempty"`
+}
+
+// InventoryPlaceDetail defines model for InventoryPlaceDetail.
+type InventoryPlaceDetail struct {
+	ActivePermits       []InventoryPlacePermit             `json:"activePermits"`
+	Activity            []InventoryPlaceActivityItem       `json:"activity"`
+	Node                InventoryPlaceNode                 `json:"node"`
+	PastPermits         []InventoryPlacePermit             `json:"pastPermits"`
+	PendingApplications []InventoryPlaceApplication        `json:"pendingApplications"`
+	PermitTypes         []InventoryRecordsPermitTypeOption `json:"permitTypes"`
+	Root                InventoryRecordsRootSummary        `json:"root"`
+	TraitDefs           []InventoryTraitDef                `json:"traitDefs"`
+	Vessels             []InventoryPlaceVessel             `json:"vessels"`
+}
+
+// InventoryPlaceNode defines model for InventoryPlaceNode.
+type InventoryPlaceNode struct {
+	Active              bool                     `json:"active"`
+	Ancestors           []InventoryPlaceAncestor `json:"ancestors"`
+	AvailableCount      int                      `json:"availableCount"`
+	Capacity            int                      `json:"capacity"`
+	Code                string                   `json:"code"`
+	EffectiveActive     bool                     `json:"effectiveActive"`
+	Geom                *map[string]any          `json:"geom,omitempty"`
+	GpsMissing          bool                     `json:"gpsMissing"`
+	GpsSource           InventoryRecordGpsSource `json:"gpsSource"`
+	HeldCount           int                      `json:"heldCount"`
+	Id                  openapi_types.UUID       `json:"id"`
+	InheritedFromName   *string                  `json:"inheritedFromName,omitempty"`
+	Kind                string                   `json:"kind"`
+	MarkerPoint         *[]float64               `json:"markerPoint,omitempty"`
+	Name                string                   `json:"name"`
+	ParentId            *openapi_types.UUID      `json:"parentId,omitempty"`
+	PathLabel           string                   `json:"pathLabel"`
+	Photos              []InventoryPhoto         `json:"photos"`
+	RetiredAncestorName *string                  `json:"retiredAncestorName,omitempty"`
+	RetiredByAncestor   bool                     `json:"retiredByAncestor"`
+	RootId              openapi_types.UUID       `json:"rootId"`
+	Status              InventoryRecordStatus    `json:"status"`
+	Title               string                   `json:"title"`
+	Traits              map[string]any           `json:"traits"`
+	Unlimited           bool                     `json:"unlimited"`
+}
+
+// InventoryPlacePermit defines model for InventoryPlacePermit.
+type InventoryPlacePermit struct {
+	Conditional    bool                `json:"conditional"`
+	HolderEmail    string              `json:"holderEmail"`
+	HolderName     string              `json:"holderName"`
+	HolderPhone    string              `json:"holderPhone"`
+	HolderUserId   openapi_types.UUID  `json:"holderUserId"`
+	PeriodEnd      *openapi_types.Date `json:"periodEnd,omitempty"`
+	PeriodStart    *openapi_types.Date `json:"periodStart,omitempty"`
+	PermitId       openapi_types.UUID  `json:"permitId"`
+	PermitNumber   string              `json:"permitNumber"`
+	PermitTypeId   openapi_types.UUID  `json:"permitTypeId"`
+	PermitTypeName string              `json:"permitTypeName"`
+	Status         string              `json:"status"`
+	VesselId       *openapi_types.UUID `json:"vesselId,omitempty"`
+	VesselLengthFt *float64            `json:"vesselLengthFt,omitempty"`
+	VesselName     *string             `json:"vesselName,omitempty"`
+	VesselTypeName *string             `json:"vesselTypeName,omitempty"`
+}
+
+// InventoryPlaceVessel defines model for InventoryPlaceVessel.
+type InventoryPlaceVessel struct {
+	Id           openapi_types.UUID `json:"id"`
+	LengthFt     *float64           `json:"lengthFt,omitempty"`
+	Name         string             `json:"name"`
+	PermitId     openapi_types.UUID `json:"permitId"`
+	PermitNumber string             `json:"permitNumber"`
+	TypeName     string             `json:"typeName"`
+}
+
 // InventoryRecordGpsSource defines model for InventoryRecordGpsSource.
 type InventoryRecordGpsSource string
 
@@ -14539,6 +14647,9 @@ type ServerInterface interface {
 	// UpdateInventoryNode Rename, reorder, reshape, retire or restore, change traits, or move a node (admin)
 	// (PATCH /admin/inventory/nodes/{id})
 	UpdateInventoryNode(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetInventoryPlaceDetail Full Spot or Location Details view for an inventory unit (#221)
+	// (GET /admin/inventory/nodes/{id}/detail)
+	GetInventoryPlaceDetail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DuplicateInventoryNode Copy a node and everything under it, with new ids and no permits (admin)
 	// (POST /admin/inventory/nodes/{id}/duplicate)
 	DuplicateInventoryNode(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -16215,6 +16326,12 @@ func (_ Unimplemented) DeleteInventoryNode(w http.ResponseWriter, r *http.Reques
 // UpdateInventoryNode Rename, reorder, reshape, retire or restore, change traits, or move a node (admin)
 // (PATCH /admin/inventory/nodes/{id})
 func (_ Unimplemented) UpdateInventoryNode(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInventoryPlaceDetail Full Spot or Location Details view for an inventory unit (#221)
+// (GET /admin/inventory/nodes/{id}/detail)
+func (_ Unimplemented) GetInventoryPlaceDetail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20960,6 +21077,32 @@ func (siw *ServerInterfaceWrapper) UpdateInventoryNode(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateInventoryNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInventoryPlaceDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetInventoryPlaceDetail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInventoryPlaceDetail(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32293,6 +32436,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/inventory/nodes/{id}/photos", wrapper.ListAdminInventoryNodePhotos)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/inventory/nodes/{id}/detail", wrapper.GetInventoryPlaceDetail)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/inventory/photos/{photoId}", wrapper.DeleteInventoryPhoto)
 	})
 	r.Group(func(r chi.Router) {
@@ -37560,6 +37706,52 @@ func (response UpdateInventoryNode409JSONResponse) VisitUpdateInventoryNodeRespo
 	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetInventoryPlaceDetailRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetInventoryPlaceDetailResponseObject interface {
+	VisitGetInventoryPlaceDetailResponse(w http.ResponseWriter) error
+}
+
+type GetInventoryPlaceDetail200JSONResponse InventoryPlaceDetail
+
+func (response GetInventoryPlaceDetail200JSONResponse) VisitGetInventoryPlaceDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInventoryPlaceDetail401Response struct {
+}
+
+func (response GetInventoryPlaceDetail401Response) VisitGetInventoryPlaceDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetInventoryPlaceDetail403Response struct {
+}
+
+func (response GetInventoryPlaceDetail403Response) VisitGetInventoryPlaceDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetInventoryPlaceDetail404Response struct {
+}
+
+func (response GetInventoryPlaceDetail404Response) VisitGetInventoryPlaceDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
 }
 
 type DuplicateInventoryNodeRequestObject struct {
@@ -57067,6 +57259,9 @@ type StrictServerInterface interface {
 	// UpdateInventoryNode Rename, reorder, reshape, retire or restore, change traits, or move a node (admin)
 	// (PATCH /admin/inventory/nodes/{id})
 	UpdateInventoryNode(ctx context.Context, request UpdateInventoryNodeRequestObject) (UpdateInventoryNodeResponseObject, error)
+	// GetInventoryPlaceDetail Full Spot or Location Details view for an inventory unit (#221)
+	// (GET /admin/inventory/nodes/{id}/detail)
+	GetInventoryPlaceDetail(ctx context.Context, request GetInventoryPlaceDetailRequestObject) (GetInventoryPlaceDetailResponseObject, error)
 	// DuplicateInventoryNode Copy a node and everything under it, with new ids and no permits (admin)
 	// (POST /admin/inventory/nodes/{id}/duplicate)
 	DuplicateInventoryNode(ctx context.Context, request DuplicateInventoryNodeRequestObject) (DuplicateInventoryNodeResponseObject, error)
@@ -61018,6 +61213,32 @@ func (sh *strictHandler) UpdateInventoryNode(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateInventoryNodeResponseObject); ok {
 		if err := validResponse.VisitUpdateInventoryNodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInventoryPlaceDetail operation middleware
+func (sh *strictHandler) GetInventoryPlaceDetail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetInventoryPlaceDetailRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInventoryPlaceDetail(ctx, request.(GetInventoryPlaceDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInventoryPlaceDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInventoryPlaceDetailResponseObject); ok {
+		if err := validResponse.VisitGetInventoryPlaceDetailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

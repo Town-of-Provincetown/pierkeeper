@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/arelenglish/harbor_master/backend/internal/attachments"
 	"github.com/arelenglish/harbor_master/backend/internal/auth"
 	"github.com/arelenglish/harbor_master/backend/internal/inventory"
 	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
@@ -512,3 +513,435 @@ func TestInventoryRecordsDirectoryE2E(t *testing.T) {
 	}
 	delRes.Body.Close()
 }
+
+func TestInventoryPlaceDetailPreDBGuards(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+	nodeID := openapi_types.UUID(uuid.New())
+
+	// 401 without identity before DB access.
+	res, err := s.GetInventoryPlaceDetail(context.Background(), GetInventoryPlaceDetailRequestObject{Id: nodeID})
+	if err != nil {
+		t.Fatalf("unauthed GetInventoryPlaceDetail err: %v", err)
+	}
+	if _, ok := res.(GetInventoryPlaceDetail401Response); !ok {
+		t.Fatalf("unauthed response = %T, want 401", res)
+	}
+
+	// 403 for non-admin customer before DB access.
+	tid := uuid.New()
+	custCtx := tenancy.WithTenant(context.Background(), &tenancy.Tenant{ID: tid, Slug: "ptown"})
+	custCtx = auth.WithIdentity(custCtx, &auth.Identity{
+		IdentityID:   uuid.New(),
+		MembershipID: uuid.New(),
+		TenantID:     tid,
+		Role:         "user",
+	})
+	res, err = s.GetInventoryPlaceDetail(custCtx, GetInventoryPlaceDetailRequestObject{Id: nodeID})
+	if err != nil {
+		t.Fatalf("customer GetInventoryPlaceDetail err: %v", err)
+	}
+	if _, ok := res.(GetInventoryPlaceDetail403Response); !ok {
+		t.Fatalf("customer response = %T, want 403", res)
+	}
+}
+
+func TestInventoryPlaceDetailE2E(t *testing.T) {
+	addr, superDSN, server, store, ptownID, glouID := setupTablePrefsEnv(t)
+	server.inventory = inventory.NewService(store)
+	server.attachments = attachments.NewService(store, nil)
+	ctx := context.Background()
+
+	superPool, err := pgxpool.New(ctx, superDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer superPool.Close()
+
+	// Seed admin and applicant identities/memberships.
+	adminID := seedIdentityWithPassword(t, superPool, "placedet-admin@ptown.test", "Harbor Admin", false)
+	holderAlphaID := seedIdentityWithPassword(t, superPool, "alice-detail@ptown.test", "Alice Skipper", false)
+	if _, err := superPool.Exec(ctx, `UPDATE identities SET phone = '+15085550101' WHERE id = $1`, holderAlphaID); err != nil {
+		t.Fatal(err)
+	}
+	holderBravoID := seedIdentityWithPassword(t, superPool, "bob-detail@ptown.test", "Bob Mariner", false)
+	holderClaraID := seedIdentityWithPassword(t, superPool, "clara-detail@ptown.test", "Clara Captain", false)
+	holderDanID := seedIdentityWithPassword(t, superPool, "dan-detail@ptown.test", "Dan Rower", false)
+
+	var alphaMemberID, bravoMemberID, claraMemberID, danMemberID uuid.UUID
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'admin', 'active')`,
+		ptownID, adminID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []struct {
+		ident uuid.UUID
+		out   *uuid.UUID
+	}{
+		{holderAlphaID, &alphaMemberID},
+		{holderBravoID, &bravoMemberID},
+		{holderClaraID, &claraMemberID},
+		{holderDanID, &danMemberID},
+	} {
+		if err := superPool.QueryRow(ctx,
+			`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`,
+			ptownID, m.ident,
+		).Scan(m.out); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Seed vessel type and vessels.
+	var vtID uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO vessel_types (tenant_id, name, slug) VALUES ($1, 'Kayak', 'kayak') RETURNING id`,
+		ptownID,
+	).Scan(&vtID); err != nil {
+		t.Fatal(err)
+	}
+	insertVessel := func(identID uuid.UUID, name string, loa float64) uuid.UUID {
+		var vid uuid.UUID
+		if err := superPool.QueryRow(ctx, `
+			INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, vessel_type_slug, name, length_ft)
+			VALUES ($1, $2, $3, 'Kayak', 'kayak', $4, $5) RETURNING id`,
+			ptownID, identID, vtID, name, loa,
+		).Scan(&vid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := superPool.Exec(ctx,
+			`INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2)`,
+			ptownID, vid,
+		); err != nil {
+			t.Fatal(err)
+		}
+		return vid
+	}
+	vSeaDuck := insertVessel(holderAlphaID, "Sea Duck", 14.5)
+	vMarlin := insertVessel(holderBravoID, "Marlin Craft", 16.0)
+	vSkiff := insertVessel(holderClaraID, "Harbor Skiff", 13.0)
+
+	// Seed GL code and permit type linked to North Beach.
+	var glID, ptKayakID, ptBeachID uuid.UUID
+	if err := superPool.QueryRow(ctx, `INSERT INTO gl_codes (tenant_id, code, description) VALUES ($1, '4200', 'Storage') RETURNING id`, ptownID).Scan(&glID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO permit_types (tenant_id, gl_code_id, name, slug, price_cents, spatial_mode, active) VALUES ($1, $2, 'Kayak Rack Permit', 'kayak-rack-det', 2500, 'inventory', true) RETURNING id`,
+		ptownID, glID,
+	).Scan(&ptKayakID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO permit_types (tenant_id, gl_code_id, name, slug, price_cents, spatial_mode, active) VALUES ($1, $2, 'Beach Zone Permit', 'beach-zone-det', 3500, 'inventory', true) RETURNING id`,
+		ptownID, glID,
+	).Scan(&ptBeachID); err != nil {
+		t.Fatal(err)
+	}
+
+	ptownRootID := uuid.New()
+	glouRootID := uuid.New()
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO inventory_nodes (id, tenant_id, parent_id, root_id, path, kind, name, code, slug, position, active, shares_location, capacity)
+		VALUES
+		  ($1, $2, NULL, $1, ARRAY[$1]::uuid[], 'group', 'Kayak Racks', '', 'kayak-racks', 0, true, false, 1),
+		  ($3, $4, NULL, $3, ARRAY[$3]::uuid[], 'group', 'Glou Root', '', 'glou-root', 0, true, false, 1)`,
+		ptownRootID, ptownID, glouRootID, glouID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO inventory_trait_defs (tenant_id, root_id, key, label, field_type, options, position)
+		VALUES
+		  ($1, $2, 'level', 'Level', 'text', '[]'::jsonb, 0),
+		  ($1, $2, 'width', 'Width (in)', 'number', '[]'::jsonb, 1),
+		  ($1, $2, 'power', 'Power', 'boolean', '[]'::jsonb, 2)`,
+		ptownID, ptownRootID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	insertGroup := func(tid, rootID, parentID uuid.UUID, parentPath []uuid.UUID, name string, active, sharesLoc bool, geomSQL string) uuid.UUID {
+		gid := uuid.New()
+		path := append(append([]uuid.UUID{}, parentPath...), gid)
+		var q string
+		if geomSQL != "" {
+			q = fmt.Sprintf(`
+				INSERT INTO inventory_nodes (id, tenant_id, parent_id, root_id, path, kind, name, active, shares_location, geom, capacity)
+				VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, %s, 1)`, geomSQL)
+		} else {
+			q = `
+				INSERT INTO inventory_nodes (id, tenant_id, parent_id, root_id, path, kind, name, active, shares_location, capacity)
+				VALUES ($1, $2, $3, $4, $5, 'group', $6, $7, $8, 1)`
+		}
+		if _, err := superPool.Exec(ctx, q, gid, tid, parentID, rootID, path, name, active, sharesLoc); err != nil {
+			t.Fatal(err)
+		}
+		return gid
+	}
+
+	insertUnit := func(tid, rootID, parentID uuid.UUID, parentPath []uuid.UUID, name, code string, active bool, capVal *int, traitsJSON string, geomSQL string, deleted bool) uuid.UUID {
+		uid := uuid.New()
+		path := append(append([]uuid.UUID{}, parentPath...), uid)
+		removedExpr := "NULL"
+		if deleted {
+			removedExpr = "now()"
+		}
+		if geomSQL != "" {
+			q := fmt.Sprintf(`
+				INSERT INTO inventory_nodes (id, tenant_id, parent_id, root_id, path, kind, name, code, active, capacity, traits, geom, removed_at)
+				VALUES ($1, $2, $3, $4, $5, 'unit', $6, $7, $8, $9, $10::jsonb, %s, %s)`, geomSQL, removedExpr)
+			if _, err := superPool.Exec(ctx, q, uid, tid, parentID, rootID, path, name, code, active, capVal, traitsJSON); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			q := fmt.Sprintf(`
+				INSERT INTO inventory_nodes (id, tenant_id, parent_id, root_id, path, kind, name, code, active, capacity, traits, removed_at)
+				VALUES ($1, $2, $3, $4, $5, 'unit', $6, $7, $8, $9, $10::jsonb, %s)`, removedExpr)
+			if _, err := superPool.Exec(ctx, q, uid, tid, parentID, rootID, path, name, code, active, capVal, traitsJSON); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return uid
+	}
+
+	rootPath := []uuid.UUID{ptownRootID}
+	northBeachID := insertGroup(ptownID, ptownRootID, ptownRootID, rootPath, "North Beach", true, true, "ST_SetSRID(ST_MakePoint(-70.181, 42.051), 4326)")
+	rackAID := insertGroup(ptownID, ptownRootID, northBeachID, []uuid.UUID{ptownRootID, northBeachID}, "Rack A", true, false, "")
+	southBeachID := insertGroup(ptownID, ptownRootID, ptownRootID, rootPath, "South Beach", true, false, "")
+	retiredShelfID := insertGroup(ptownID, ptownRootID, southBeachID, []uuid.UUID{ptownRootID, southBeachID}, "Retired Shelf", false, false, "")
+
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO permit_type_inventory (tenant_id, permit_type_id, node_id) VALUES ($1, $2, $3), ($1, $4, $3)`,
+		ptownID, ptKayakID, northBeachID, ptBeachID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	intPtr := func(n int) *int { return &n }
+
+	// u1: Occupied single spot under North Beach > Rack A (inherited GPS from North Beach, 0 & false traits).
+	u1 := insertUnit(ptownID, ptownRootID, rackAID, []uuid.UUID{ptownRootID, northBeachID, rackAID}, "Slot One", "001", true, intPtr(1), `{"level":"Bottom","width":0,"power":false}`, "", false)
+	// uShared: Shared bay capacity 5 with 2 active holders + approved permit_vessels.
+	uShared := insertUnit(ptownID, ptownRootID, ptownRootID, rootPath, "Shared Bay", "004", true, intPtr(5), `{}`, "", false)
+	// uRetired: Unit active=true under retired ancestor shelf, still holding an active permit.
+	uRetired := insertUnit(ptownID, ptownRootID, retiredShelfID, []uuid.UUID{ptownRootID, southBeachID, retiredShelfID}, "Slot Three", "003", true, intPtr(1), `{}`, "", false)
+	// uOpenNoGPS: Unlimited capacity, no GPS point anywhere in hierarchy.
+	uOpenNoGPS := insertUnit(ptownID, ptownRootID, southBeachID, []uuid.UUID{ptownRootID, southBeachID}, "Sand Zone", "005", true, nil, `{}`, "", false)
+	// uDeleted: Soft-deleted unit (must 404).
+	uDeleted := insertUnit(ptownID, ptownRootID, ptownRootID, rootPath, "Gone Spot", "999", true, intPtr(1), `{}`, "", true)
+	// uForeign: Foreign tenant unit (must 404).
+	uForeign := insertUnit(glouID, glouRootID, glouRootID, []uuid.UUID{glouRootID}, "Glou Spot", "G-01", true, intPtr(1), `{}`, "", false)
+
+	// Permits, applications, photo attachment, and activity on u1.
+	var p1ActiveID, p1PastID, app1PendingID uuid.UUID
+	if err := superPool.QueryRow(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, permit_number, status, inventory_unit_id, period_start, period_end)
+		VALUES ($1, $2, $3, 'PRM-101', 'active', $4, '2027-01-01', '2027-09-30') RETURNING id`,
+		ptownID, ptKayakID, alphaMemberID, u1,
+	).Scan(&p1ActiveID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO permit_vessels (tenant_id, permit_id, vessel_id, status, is_primary)
+		VALUES ($1, $2, $3, 'approved', true)`,
+		ptownID, p1ActiveID, vSeaDuck,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, permit_number, status, inventory_unit_id, period_start, period_end)
+		VALUES ($1, $2, $3, 'PRM-099', 'expired', $4, '2026-01-01', '2026-09-30') RETURNING id`,
+		ptownID, ptKayakID, alphaMemberID, u1,
+	).Scan(&p1PastID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx, `
+		INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, vessel_id, inventory_unit_id, status)
+		VALUES ($1, $2, $3, 2026042, $4, $5, 'submitted') RETURNING id`,
+		ptownID, danMemberID, ptKayakID, vSkiff, u1,
+	).Scan(&app1PendingID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO attachments (id, tenant_id, entity_type, entity_id, scope, caption, storage_key, thumb_storage_key, content_type, size_bytes, width, height, uploaded_by_identity_id)
+		VALUES ($1, $2, 'inventory_node', $3, 'unit', 'Rack end view', 'ptown/inv/u1.jpg', 'ptown/inv/u1-thumb.jpg', 'image/jpeg', 2048, 800, 600, $4)`,
+		uuid.New(), ptownID, u1, adminID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO activity_feed (tenant_id, kind, category, prominence, actor_kind, actor_identity_id, actor_name, subject_user_id, subject_name, permit_id, summary, detail)
+		VALUES
+		  ($1, 'permit.issued', 'permits', 'major', 'staff', $2, 'Harbor Admin', $3, 'Alice Skipper', $4, 'Issued permit PRM-101 for Slot One', '{}'::jsonb),
+		  ($1, 'setup.inventory', 'setup', 'minor', 'staff', $2, 'Harbor Admin', NULL, '', NULL, 'Updated traits on Slot One', jsonb_build_object('nodeId', $5::text))`,
+		ptownID, adminID, alphaMemberID, p1ActiveID, u1,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Shared bay uShared: two active permits, each with approved vessel.
+	var pShared1ID, pShared2ID uuid.UUID
+	if err := superPool.QueryRow(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, permit_number, status, inventory_unit_id, period_end, created_at)
+		VALUES ($1, $2, $3, 'PRM-201', 'active', $4, '2027-08-15', now() - interval '2 days') RETURNING id`,
+		ptownID, ptBeachID, bravoMemberID, uShared,
+	).Scan(&pShared1ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, permit_number, status, inventory_unit_id, period_end, created_at)
+		VALUES ($1, $2, $3, 'PRM-202', 'active', $4, '2027-10-15', now() - interval '1 day') RETURNING id`,
+		ptownID, ptBeachID, claraMemberID, uShared,
+	).Scan(&pShared2ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO permit_vessels (tenant_id, permit_id, vessel_id, status, is_primary)
+		VALUES
+		  ($1, $2, $3, 'approved', true),
+		  ($1, $4, $5, 'approved', true)`,
+		ptownID, pShared1ID, vMarlin, pShared2ID, vSkiff,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Retired-ancestor unit uRetired still holds an active permit.
+	if _, err := superPool.Exec(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, permit_number, status, inventory_unit_id, period_end)
+		VALUES ($1, $2, $3, 'PRM-301', 'active', $4, '2027-12-31')`,
+		ptownID, ptKayakID, danMemberID, uRetired,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	admin := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, admin, "placedet-admin@ptown.test")
+
+	getDetail := func(nodeID uuid.UUID) (int, InventoryPlaceDetail) {
+		r := admin.do(http.MethodGet, fmt.Sprintf("/api/v1/admin/inventory/nodes/%s/detail", nodeID), nil)
+		defer r.Body.Close()
+		var out InventoryPlaceDetail
+		if r.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(r.Body).Decode(&out); err != nil {
+				t.Fatalf("decode place detail %s: %v", nodeID, err)
+			}
+		}
+		return r.StatusCode, out
+	}
+
+	// 1. 404 cases: group node, deleted unit, foreign-tenant unit.
+	for _, tc := range []struct {
+		name string
+		id   uuid.UUID
+	}{
+		{"group node", northBeachID},
+		{"soft-deleted unit", uDeleted},
+		{"foreign-tenant unit", uForeign},
+	} {
+		if code, _ := getDetail(tc.id); code != http.StatusNotFound {
+			t.Fatalf("%s detail status = %d, want 404", tc.name, code)
+		}
+	}
+
+	// 2. Occupied single spot u1: hierarchy, inherited GPS, traits, permits, pending app, photo, activity.
+	code, d1 := getDetail(u1)
+	if code != http.StatusOK {
+		t.Fatalf("u1 detail status = %d, want 200", code)
+	}
+	if d1.Node.Id != u1 || d1.Node.Status != InventoryRecordStatusTaken || d1.Node.PathLabel != "Kayak Racks › North Beach › Rack A › 001" {
+		t.Fatalf("u1 node header mismatch: %+v", d1.Node)
+	}
+	if len(d1.Node.Ancestors) != 4 || d1.Node.Ancestors[0].Name != "Kayak Racks" || d1.Node.Ancestors[1].Name != "North Beach" || d1.Node.Ancestors[2].Name != "Rack A" || d1.Node.Ancestors[3].Name != "Slot One" {
+		t.Fatalf("u1 ancestors = %+v, want [Kayak Racks, North Beach, Rack A, Slot One]", d1.Node.Ancestors)
+	}
+	if d1.Node.GpsMissing || d1.Node.GpsSource != InventoryRecordGpsSourceInherited || d1.Node.MarkerPoint == nil || d1.Node.InheritedFromName == nil || *d1.Node.InheritedFromName != "North Beach" {
+		t.Fatalf("u1 GPS inheritance mismatch: %+v", d1.Node)
+	}
+	if d1.Node.Traits["width"] != float64(0) || d1.Node.Traits["power"] != false || d1.Node.Traits["level"] != "Bottom" {
+		t.Fatalf("u1 traits mismatch: %#v", d1.Node.Traits)
+	}
+	if len(d1.Node.Photos) != 1 || d1.Node.Photos[0].Caption != "Rack end view" {
+		t.Fatalf("u1 photos = %+v, want 1 photo", d1.Node.Photos)
+	}
+	if len(d1.ActivePermits) != 1 || d1.ActivePermits[0].PermitNumber != "PRM-101" || d1.ActivePermits[0].HolderEmail != "alice-detail@ptown.test" || d1.ActivePermits[0].HolderPhone != "+15085550101" {
+		t.Fatalf("u1 activePermits mismatch: %+v", d1.ActivePermits)
+	}
+	if len(d1.PastPermits) != 1 || d1.PastPermits[0].PermitNumber != "PRM-099" {
+		t.Fatalf("u1 pastPermits mismatch: %+v", d1.PastPermits)
+	}
+	if len(d1.PendingApplications) != 1 || d1.PendingApplications[0].ApplicationNumber != 2026042 || d1.PendingApplications[0].ApplicantEmail != "dan-detail@ptown.test" {
+		t.Fatalf("u1 pendingApplications mismatch: %+v", d1.PendingApplications)
+	}
+	if len(d1.Vessels) != 1 || d1.Vessels[0].Name != "Sea Duck" || d1.Vessels[0].LengthFt == nil || *d1.Vessels[0].LengthFt != 14.5 {
+		t.Fatalf("u1 vessels mismatch: %+v", d1.Vessels)
+	}
+	if len(d1.Activity) < 2 {
+		t.Fatalf("u1 activity len = %d, want at least 2 (permit + setup.inventory)", len(d1.Activity))
+	}
+	foundSetup := false
+	for _, a := range d1.Activity {
+		if a.Kind == "setup.inventory" {
+			foundSetup = true
+		}
+	}
+	if !foundSetup {
+		t.Fatalf("u1 activity missing setup.inventory row: %+v", d1.Activity)
+	}
+	if len(d1.PermitTypes) != 2 || len(d1.TraitDefs) != 3 {
+		t.Fatalf("u1 permitTypes=%d traitDefs=%d, want 2 and 3", len(d1.PermitTypes), len(d1.TraitDefs))
+	}
+
+	// 3. Shared unit uShared: both active holders and both vessels returned.
+	code, dShared := getDetail(uShared)
+	if code != http.StatusOK {
+		t.Fatalf("uShared detail status = %d", code)
+	}
+	if dShared.Node.Status != InventoryRecordStatusOpen || dShared.Node.Capacity != 5 || dShared.Node.HeldCount != 2 || dShared.Node.AvailableCount != 3 {
+		t.Fatalf("uShared capacity mismatch: %+v", dShared.Node)
+	}
+	if len(dShared.ActivePermits) != 2 {
+		t.Fatalf("uShared activePermits len = %d, want 2", len(dShared.ActivePermits))
+	}
+	if len(dShared.Vessels) != 2 {
+		t.Fatalf("uShared vessels len = %d, want 2", len(dShared.Vessels))
+	}
+
+	// 4. Ancestor-retired unit uRetired preserves active permit and retiredAncestorName.
+	code, dRetired := getDetail(uRetired)
+	if code != http.StatusOK {
+		t.Fatalf("uRetired detail status = %d", code)
+	}
+	if dRetired.Node.Status != InventoryRecordStatusRetired || !dRetired.Node.Active || dRetired.Node.EffectiveActive || !dRetired.Node.RetiredByAncestor || dRetired.Node.RetiredAncestorName == nil || *dRetired.Node.RetiredAncestorName != "Retired Shelf" {
+		t.Fatalf("uRetired status/ancestor mismatch: %+v", dRetired.Node)
+	}
+	if len(dRetired.ActivePermits) != 1 || dRetired.ActivePermits[0].PermitNumber != "PRM-301" {
+		t.Fatalf("uRetired activePermits = %+v, want PRM-301", dRetired.ActivePermits)
+	}
+
+	// 5. Unlimited open unit uOpenNoGPS has gpsMissing=true, gpsSource=none, markerPoint=nil.
+	code, dOpen := getDetail(uOpenNoGPS)
+	if code != http.StatusOK {
+		t.Fatalf("uOpenNoGPS detail status = %d", code)
+	}
+	if !dOpen.Node.Unlimited || dOpen.Node.Status != InventoryRecordStatusOpen || !dOpen.Node.GpsMissing || dOpen.Node.GpsSource != InventoryRecordGpsSourceNone || dOpen.Node.MarkerPoint != nil {
+		t.Fatalf("uOpenNoGPS mismatch: %+v", dOpen.Node)
+	}
+
+	// 6. Public /inventory/available remains PII-free.
+	pubClient := newPrefTestClient(t, addr, "ptown")
+	pubAvailRes := pubClient.do(http.MethodGet, "/api/v1/inventory/available", nil)
+	if pubAvailRes.StatusCode != http.StatusOK {
+		t.Fatalf("GET public /inventory/available status = %d", pubAvailRes.StatusCode)
+	}
+	var pubAvailRaw []map[string]any
+	if err := json.NewDecoder(pubAvailRes.Body).Decode(&pubAvailRaw); err != nil {
+		t.Fatal(err)
+	}
+	pubAvailRes.Body.Close()
+	pubBytes, _ := json.Marshal(pubAvailRaw)
+	if strings.Contains(string(pubBytes), "alice-detail@ptown.test") || strings.Contains(string(pubBytes), "Alice Skipper") {
+		t.Fatalf("public inventory leaked holder data: %s", string(pubBytes))
+	}
+}
+
