@@ -122,7 +122,7 @@ func TestGetMapAssemblyAndVisibility(t *testing.T) {
 		t.Fatalf("fully_hidden public /map should keep all 4 moorings visible, got %d", len(hiddenMap.Moorings.Features))
 	}
 	for _, f := range hiddenMap.Moorings.Features {
-		for _, secret := range []string{"status", "physicalState", "ownerName", "ownerUserId", "occupied"} {
+		for _, secret := range []string{"status", "tenure", "physicalState", "ownerName", "ownerUserId", "occupied"} {
 			if _, has := f.Properties[secret]; has {
 				t.Fatalf("fully_hidden public /map must omit %q, got %v", secret, f.Properties)
 			}

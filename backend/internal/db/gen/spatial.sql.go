@@ -730,6 +730,31 @@ func (q *Queries) GetHarborSettings(ctx context.Context, tenantID uuid.UUID) (Ge
 
 const getMooring = `-- name: GetMooring :one
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -747,6 +772,7 @@ type GetMooringRow struct {
 	GeomJson              string      `json:"geom_json"`
 	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
 	Status                string      `json:"status"`
+	DerivedTenure         string      `json:"derived_tenure"`
 	PhysicalState         string      `json:"physical_state"`
 	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
 	Label                 string      `json:"label"`
@@ -774,6 +800,7 @@ func (q *Queries) GetMooring(ctx context.Context, id uuid.UUID) (GetMooringRow, 
 		&i.GeomJson,
 		&i.ReservedRadiusM,
 		&i.Status,
+		&i.DerivedTenure,
 		&i.PhysicalState,
 		&i.OwnerUserID,
 		&i.Label,
@@ -1262,6 +1289,31 @@ func (q *Queries) ListArchivedMooringFields(ctx context.Context) ([]ListArchived
 
 const listArchivedMoorings = `-- name: ListArchivedMoorings :many
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -1277,6 +1329,7 @@ type ListArchivedMooringsRow struct {
 	GeomJson              string             `json:"geom_json"`
 	ReservedRadiusM       *float64           `json:"reserved_radius_m"`
 	Status                string             `json:"status"`
+	DerivedTenure         string             `json:"derived_tenure"`
 	PhysicalState         string             `json:"physical_state"`
 	OwnerUserID           pgtype.UUID        `json:"owner_user_id"`
 	Label                 string             `json:"label"`
@@ -1309,6 +1362,7 @@ func (q *Queries) ListArchivedMoorings(ctx context.Context) ([]ListArchivedMoori
 			&i.GeomJson,
 			&i.ReservedRadiusM,
 			&i.Status,
+			&i.DerivedTenure,
 			&i.PhysicalState,
 			&i.OwnerUserID,
 			&i.Label,
@@ -1565,6 +1619,31 @@ func (q *Queries) ListMooringFields(ctx context.Context) ([]ListMooringFieldsRow
 
 const listMoorings = `-- name: ListMoorings :many
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -1583,6 +1662,7 @@ type ListMooringsRow struct {
 	GeomJson              string      `json:"geom_json"`
 	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
 	Status                string      `json:"status"`
+	DerivedTenure         string      `json:"derived_tenure"`
 	PhysicalState         string      `json:"physical_state"`
 	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
 	Label                 string      `json:"label"`
@@ -1618,6 +1698,7 @@ func (q *Queries) ListMoorings(ctx context.Context) ([]ListMooringsRow, error) {
 			&i.GeomJson,
 			&i.ReservedRadiusM,
 			&i.Status,
+			&i.DerivedTenure,
 			&i.PhysicalState,
 			&i.OwnerUserID,
 			&i.Label,
@@ -1648,6 +1729,31 @@ func (q *Queries) ListMoorings(ctx context.Context) ([]ListMooringsRow, error) {
 
 const listPublicMoorings = `-- name: ListPublicMoorings :many
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -1666,6 +1772,7 @@ type ListPublicMooringsRow struct {
 	GeomJson              string      `json:"geom_json"`
 	ReservedRadiusM       *float64    `json:"reserved_radius_m"`
 	Status                string      `json:"status"`
+	DerivedTenure         string      `json:"derived_tenure"`
 	PhysicalState         string      `json:"physical_state"`
 	OwnerUserID           pgtype.UUID `json:"owner_user_id"`
 	Label                 string      `json:"label"`
@@ -1701,6 +1808,7 @@ func (q *Queries) ListPublicMoorings(ctx context.Context) ([]ListPublicMooringsR
 			&i.GeomJson,
 			&i.ReservedRadiusM,
 			&i.Status,
+			&i.DerivedTenure,
 			&i.PhysicalState,
 			&i.OwnerUserID,
 			&i.Label,
@@ -2557,17 +2665,16 @@ const updateMooring = `-- name: UpdateMooring :execrows
 UPDATE moorings SET
   geom                     = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON($2::text), 4326), geom),
   reserved_radius_m        = CASE WHEN $3::boolean THEN NULL ELSE COALESCE($4, reserved_radius_m) END,
-  status                   = COALESCE($5, status),
-  physical_state           = COALESCE($6, physical_state),
-  owner_user_id            = COALESCE($7, owner_user_id),
-  label                    = COALESCE($8, label),
-  use_class                = CASE WHEN $9::boolean THEN NULL ELSE COALESCE($10, use_class) END,
-  season                   = CASE WHEN $11::boolean THEN NULL ELSE COALESCE($12, season) END,
-  rated_capacity_ft        = CASE WHEN $13::boolean THEN NULL ELSE COALESCE($14, rated_capacity_ft) END,
-  transient_use            = CASE WHEN $15::boolean THEN NULL ELSE COALESCE($16, transient_use) END,
-  measured_depth_m         = CASE WHEN $17::boolean THEN NULL ELSE COALESCE($18, measured_depth_m) END,
-  shallowest_swing_depth_m = CASE WHEN $19::boolean THEN NULL ELSE COALESCE($20, shallowest_swing_depth_m) END,
-  field_values             = COALESCE($21::jsonb, field_values)
+  physical_state           = COALESCE($5, physical_state),
+  owner_user_id            = COALESCE($6, owner_user_id),
+  label                    = COALESCE($7, label),
+  use_class                = CASE WHEN $8::boolean THEN NULL ELSE COALESCE($9, use_class) END,
+  season                   = CASE WHEN $10::boolean THEN NULL ELSE COALESCE($11, season) END,
+  rated_capacity_ft        = CASE WHEN $12::boolean THEN NULL ELSE COALESCE($13, rated_capacity_ft) END,
+  transient_use            = CASE WHEN $14::boolean THEN NULL ELSE COALESCE($15, transient_use) END,
+  measured_depth_m         = CASE WHEN $16::boolean THEN NULL ELSE COALESCE($17, measured_depth_m) END,
+  shallowest_swing_depth_m = CASE WHEN $18::boolean THEN NULL ELSE COALESCE($19, shallowest_swing_depth_m) END,
+  field_values             = COALESCE($20::jsonb, field_values)
 WHERE id = $1 AND removed_at IS NULL
 `
 
@@ -2576,7 +2683,6 @@ type UpdateMooringParams struct {
 	Geom                       *string     `json:"geom"`
 	ClearReservedRadiusM       bool        `json:"clear_reserved_radius_m"`
 	ReservedRadiusM            *float64    `json:"reserved_radius_m"`
-	Status                     *string     `json:"status"`
 	PhysicalState              *string     `json:"physical_state"`
 	OwnerUserID                pgtype.UUID `json:"owner_user_id"`
 	Label                      *string     `json:"label"`
@@ -2601,7 +2707,6 @@ func (q *Queries) UpdateMooring(ctx context.Context, arg UpdateMooringParams) (i
 		arg.Geom,
 		arg.ClearReservedRadiusM,
 		arg.ReservedRadiusM,
-		arg.Status,
 		arg.PhysicalState,
 		arg.OwnerUserID,
 		arg.Label,

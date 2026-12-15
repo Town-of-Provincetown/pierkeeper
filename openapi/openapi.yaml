@@ -3320,6 +3320,22 @@ paths:
         "400": { description: invalid batch request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: unauthenticated }
         "403": { description: forbidden }
+  /admin/moorings/{id}/tenures:
+    get:
+      operationId: listMooringTenures
+      summary: Read current and historical holders, permits, and vessels for a mooring (admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: current and historical mooring tenure records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MooringTenureHistoryResponse" }
+        "400": { description: invalid mooring id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauthenticated }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/moorings/{id}/inspections:
     get:
       operationId: listMooringInspections
@@ -6984,14 +7000,18 @@ components:
     MooringPhysicalState:
       type: string
       enum: [unknown, planned, set_in_service, out_of_water, damaged, derelict, removed]
+    MooringTenureState:
+      type: string
+      enum: [available, applied_for, assigned, inactive, expired_reserved, expired, removed, derelict]
     Mooring:
       type: object
-      required: [id, geom, status, physicalState, fieldValues]
+      required: [id, geom, status, tenure, physicalState, fieldValues]
       properties:
         id: { type: string, format: uuid }
         geom: { type: object, additionalProperties: true }
         reservedRadiusM: { type: number, nullable: true }
-        status: { type: string }
+        status: { type: string, description: "Read-only backward-compatible alias of derived tenure." }
+        tenure: { $ref: "#/components/schemas/MooringTenureState", description: "Read-only derived permit-tenure state for this mooring." }
         physicalState: { $ref: "#/components/schemas/MooringPhysicalState" }
         ownerUserId: { type: string, format: uuid, nullable: true }
         label: { type: string }
@@ -7031,7 +7051,8 @@ components:
         geom: { type: object, additionalProperties: true }
         reservedRadiusM: { type: number, nullable: true }
         clearReservedRadiusM: { type: boolean, description: "true clears reservedRadiusM to null" }
-        status: { type: string }
+        status: { type: string, description: "Read-only legacy alias of tenure. Direct writes are rejected with 400 ErrorResponse." }
+        tenure: { type: string, description: "Derived from permits and tenure history. Direct writes are rejected with 400 ErrorResponse." }
         physicalState: { $ref: "#/components/schemas/MooringPhysicalState" }
         ownerUserId: { type: string, format: uuid, nullable: true }
         label: { type: string }
@@ -7048,6 +7069,76 @@ components:
         shallowestSwingDepthM: { type: number, nullable: true, minimum: 0, description: "Optional manual shallowest swing depth below MLLW in meters" }
         clearShallowestSwingDepthM: { type: boolean, description: "true clears shallowestSwingDepthM to null" }
         fieldValues: { type: object, additionalProperties: true }
+    MooringTenureSourceKind:
+      type: string
+      enum: [grant, renewal, offer_accept, counter_issue, staff_entry, document_evidence, import_migration, backfill, unknown]
+    MooringTenureEndReason:
+      type: string
+      enum: [renewed, expired, revoked, released, replaced, superseded, correction, unknown]
+    MooringTenureHolder:
+      type: object
+      required: [userId, name]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, nullable: true }
+    MooringTenurePermit:
+      type: object
+      required: [id, permitNumber, status]
+      properties:
+        id: { type: string, format: uuid }
+        permitNumber: { type: string }
+        status: { type: string }
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date, nullable: true }
+    MooringTenureVessel:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        vesselTypeName: { type: string, nullable: true }
+        lengthFt: { type: number, nullable: true }
+    MooringTenureEntry:
+      type: object
+      required: [id, mooringId, active, holder, recordedAt, sourceKind, notes]
+      properties:
+        id: { type: string, format: uuid }
+        mooringId: { type: string, format: uuid }
+        active: { type: boolean }
+        holder: { $ref: "#/components/schemas/MooringTenureHolder" }
+        permit:
+          allOf:
+            - $ref: "#/components/schemas/MooringTenurePermit"
+          nullable: true
+        applicationId: { type: string, format: uuid, nullable: true }
+        vessel:
+          allOf:
+            - $ref: "#/components/schemas/MooringTenureVessel"
+          nullable: true
+        startedAt: { type: string, format: date-time, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+        recordedAt: { type: string, format: date-time }
+        endedRecordedAt: { type: string, format: date-time, nullable: true }
+        sourceKind: { $ref: "#/components/schemas/MooringTenureSourceKind" }
+        sourceRef: { type: string, nullable: true }
+        endReason:
+          allOf:
+            - $ref: "#/components/schemas/MooringTenureEndReason"
+          nullable: true
+        notes: { type: string }
+    MooringTenureHistoryResponse:
+      type: object
+      required: [mooringId, history]
+      properties:
+        mooringId: { type: string, format: uuid }
+        current:
+          allOf:
+            - $ref: "#/components/schemas/MooringTenureEntry"
+          nullable: true
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/MooringTenureEntry" }
     MooringInspectionResult:
       type: string
       enum: [pass, needs_work, fail]

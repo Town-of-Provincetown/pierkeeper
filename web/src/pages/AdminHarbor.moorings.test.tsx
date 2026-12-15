@@ -132,7 +132,7 @@ describe("AdminHarbor — edit panel autosave", () => {
     baseHandlers();
   });
 
-  it("saves Status dropdown changes at once and closes on Done", async () => {
+  it("renders read-only Status, saves Physical state changes at once, omits status from PUT, and closes on Done", async () => {
     let putBody: Record<string, unknown> | null = null;
     server.use(
       http.put("*/api/v1/admin/moorings/:id", async ({ request, params }) => {
@@ -152,14 +152,15 @@ describe("AdminHarbor — edit panel autosave", () => {
     expect(screen.queryByRole("button", { name: /apply coords/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^cancel$/i })).not.toBeInTheDocument();
 
-    const select = await screen.findByLabelText(/^Status$/i);
-    const options = within(select as HTMLSelectElement).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(expect.arrayContaining(["Available", "Removed", "Derelict", "Expired", "Expired – reserved"]));
+    expect(screen.queryByLabelText(/^Status$/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Derived from permits/i)).toBeInTheDocument();
 
-    await user.selectOptions(select, "removed");
+    const select = await screen.findByLabelText(/^Physical state$/i);
+    await user.selectOptions(select, "damaged");
 
     await waitFor(() => expect(putBody).not.toBeNull());
-    expect(putBody).toMatchObject({ __id: "m1", status: "removed" });
+    expect(putBody).toMatchObject({ __id: "m1", physicalState: "damaged" });
+    expect(putBody).not.toHaveProperty("status");
     expect(await screen.findByText("Saved ✓")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Done$/i }));

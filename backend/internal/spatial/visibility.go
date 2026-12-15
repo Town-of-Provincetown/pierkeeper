@@ -7,6 +7,7 @@ func ownerProps(asAdmin bool, policy, status, physicalState string, ownerName, o
 	p := map[string]any{}
 	if asAdmin {
 		p["status"] = status
+		p["tenure"] = status
 		if physicalState != "" {
 			p["physicalState"] = physicalState
 		}
@@ -23,6 +24,7 @@ func ownerProps(asAdmin bool, policy, status, physicalState string, ownerName, o
 		// expose nothing about status, physicalState, or identity
 	case "owner_names_public":
 		p["status"] = status
+		p["tenure"] = status
 		if physicalState != "" {
 			p["physicalState"] = physicalState
 		}
@@ -31,6 +33,7 @@ func ownerProps(asAdmin bool, policy, status, physicalState string, ownerName, o
 		}
 	default: // occupancy_only
 		p["status"] = status
+		p["tenure"] = status
 		if physicalState != "" {
 			p["physicalState"] = physicalState
 		}
