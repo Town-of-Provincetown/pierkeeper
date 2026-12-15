@@ -201,6 +201,32 @@ export const handlers = [
       },
     }),
   ),
+  http.get(`${API}/admin/moorings/directory`, () =>
+    HttpResponse.json({
+      items: [],
+      useClasses: [],
+      meta: {
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        from: 0,
+        to: 0,
+        view: "all",
+        sort: "label",
+        dir: "asc",
+        viewCounts: { all: 0, assigned: 0, available: 0, inspection_due: 0, off_position: 0 },
+      },
+    }),
+  ),
+  http.get(`${API}/admin/moorings/directory/map`, () =>
+    HttpResponse.json({
+      type: "FeatureCollection",
+      features: [],
+      total: 0,
+      cap: 1000,
+      truncated: false,
+    }),
+  ),
   http.get(`${API}/admin/users/:id/profile`, () => HttpResponse.json({ fields: [], values: {} })),
   // An empty thread the viewer may write in by default; the vessel tests register their own.
   ...(["vessels", "admin/vessels"] as const).flatMap((base) => [

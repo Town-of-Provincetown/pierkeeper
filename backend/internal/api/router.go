@@ -656,6 +656,8 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/mooring-fields/{id}/restore", si.RestoreMooringField)
 			r.Get("/admin/moorings", si.ListMoorings)
 			r.Post("/admin/moorings", si.CreateMooring)
+			r.Get("/admin/moorings/directory", si.ListMooringsDirectory)
+			r.Get("/admin/moorings/directory/map", si.ListMooringsDirectoryMap)
 			r.Post("/admin/moorings/inspections/bulk", si.BulkCreateMooringInspections)
 			r.Get("/admin/moorings/{id}", si.GetMooring)
 			r.Put("/admin/moorings/{id}", si.UpdateMooring)

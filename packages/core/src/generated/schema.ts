@@ -3422,6 +3422,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/moorings/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged Moorings directory for a municipality (#247)
+         * @description Lists non-removed moorings in the path-resolved municipality with shared
+         */
+        get: operations["listMooringsDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/moorings/directory/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filtered Moorings GeoJSON features synced with directory filters (#247)
+         * @description Returns bounded GeoJSON mooring features matching the same filter and view predicates as listMooringsDirectory, with explicit cap and truncated indicator.
+         */
+        get: operations["listMooringsDirectoryMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/moorings/{id}": {
         parameters: {
             query?: never;
@@ -12929,6 +12969,70 @@ export interface components {
         VesselsDirectoryPage: {
             items: components["schemas"]["VesselsDirectoryItem"][];
             meta: components["schemas"]["DirectoryPageMeta"];
+        };
+        /** @enum {string} */
+        MooringsDirectoryInspectionState: "uninspected" | "passed" | "due" | "overdue" | "needs_work" | "failed";
+        /** @description One row in the paged Moorings directory (#247). */
+        MooringsDirectoryItem: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            geom: {
+                [key: string]: unknown;
+            };
+            /** Format: double */
+            reservedRadiusM?: number | null;
+            /** Format: uuid */
+            fieldId?: string | null;
+            fieldName?: string | null;
+            status: components["schemas"]["MooringTenureState"];
+            tenure: components["schemas"]["MooringTenureState"];
+            physicalState: components["schemas"]["MooringPhysicalState"];
+            /** Format: uuid */
+            holderUserId?: string | null;
+            holderName?: string | null;
+            holderEmail?: string | null;
+            /** Format: uuid */
+            permitId?: string | null;
+            permitNumber?: string | null;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            /** Format: double */
+            vesselLoaFt?: number | null;
+            useClass?: string | null;
+            season?: string | null;
+            inspectionState: components["schemas"]["MooringsDirectoryInspectionState"];
+            /** Format: date-time */
+            lastInspectedAt?: string | null;
+            /** Format: date-time */
+            nextInspectionDueAt?: string | null;
+            inspectionOverdue: boolean;
+            offPosition: boolean;
+            /** Format: double */
+            latestPositionDistanceM?: number | null;
+            /** Format: date-time */
+            latestPositionObservedAt?: string | null;
+            /** Format: double */
+            depthMllwM?: number | null;
+            /** Format: double */
+            ratedCapacityFt?: number | null;
+            anchor?: string | null;
+        };
+        MooringsDirectoryPage: {
+            items: components["schemas"]["MooringsDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
+            useClasses: string[];
+        };
+        MooringsDirectoryMapResponse: {
+            /** @enum {string} */
+            type: "FeatureCollection";
+            features: {
+                [key: string]: unknown;
+            }[];
+            total: number;
+            cap: number;
+            truncated: boolean;
         };
     };
     responses: never;
@@ -23783,6 +23887,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    listMooringsDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Filter by mooring field UUID or 'outside'. */
+                field?: string;
+                /** @description Filter by mooring use class string or 'unknown'. */
+                useClass?: string;
+                /** @description Filter by derived mooring tenure state. */
+                status?: components["schemas"]["MooringTenureState"];
+                /** @description Filter by physical mooring state. */
+                physicalState?: components["schemas"]["MooringPhysicalState"];
+                /** @description Filter by inspection compliance state. */
+                inspection?: components["schemas"]["MooringsDirectoryInspectionState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description paged moorings directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MooringsDirectoryPage"];
+                };
+            };
+            /** @description invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMooringsDirectoryMap: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Filter by mooring field UUID or 'outside'. */
+                field?: string;
+                /** @description Filter by mooring use class string or 'unknown'. */
+                useClass?: string;
+                /** @description Filter by derived mooring tenure state. */
+                status?: components["schemas"]["MooringTenureState"];
+                /** @description Filter by physical mooring state. */
+                physicalState?: components["schemas"]["MooringPhysicalState"];
+                /** @description Filter by inspection compliance state. */
+                inspection?: components["schemas"]["MooringsDirectoryInspectionState"];
+                /** @description Maximum map features to return (1..2000, default 1000). */
+                cap?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filtered mooring GeoJSON features with cap metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MooringsDirectoryMapResponse"];
+                };
+            };
+            /** @description invalid filter or cap query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

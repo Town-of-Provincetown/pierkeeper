@@ -56,6 +56,7 @@ import { OfficeThreadPage } from "./messages/OfficeThreadPage";
 import AdminConsole from "./pages/AdminConsole";
 import AdminHarbor from "./pages/AdminHarbor";
 import AdminSecurity from "./pages/AdminSecurity";
+import AdminMoorings from "./pages/AdminMoorings";
 import MooringPage from "./moorings/MooringPage";
 import AdminPatons from "./patons/AdminPatons";
 import AdminPatonDetail from "./patons/AdminPatonDetail";
@@ -327,6 +328,14 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminSecurity />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/moorings"
+            element={
+              <RequireAdmin>
+                <AdminMoorings />
               </RequireAdmin>
             }
           />

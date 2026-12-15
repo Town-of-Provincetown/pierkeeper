@@ -2420,6 +2420,51 @@ func (e MooringTenureState) Valid() bool {
 	}
 }
 
+// Defines values for MooringsDirectoryInspectionState.
+const (
+	MooringsDirectoryInspectionStateDue         MooringsDirectoryInspectionState = "due"
+	MooringsDirectoryInspectionStateFailed      MooringsDirectoryInspectionState = "failed"
+	MooringsDirectoryInspectionStateNeedsWork   MooringsDirectoryInspectionState = "needs_work"
+	MooringsDirectoryInspectionStateOverdue     MooringsDirectoryInspectionState = "overdue"
+	MooringsDirectoryInspectionStatePassed      MooringsDirectoryInspectionState = "passed"
+	MooringsDirectoryInspectionStateUninspected MooringsDirectoryInspectionState = "uninspected"
+)
+
+// Valid indicates whether the value is a known member of the MooringsDirectoryInspectionState enum.
+func (e MooringsDirectoryInspectionState) Valid() bool {
+	switch e {
+	case MooringsDirectoryInspectionStateDue:
+		return true
+	case MooringsDirectoryInspectionStateFailed:
+		return true
+	case MooringsDirectoryInspectionStateNeedsWork:
+		return true
+	case MooringsDirectoryInspectionStateOverdue:
+		return true
+	case MooringsDirectoryInspectionStatePassed:
+		return true
+	case MooringsDirectoryInspectionStateUninspected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MooringsDirectoryMapResponseType.
+const (
+	FeatureCollection MooringsDirectoryMapResponseType = "FeatureCollection"
+)
+
+// Valid indicates whether the value is a known member of the MooringsDirectoryMapResponseType enum.
+func (e MooringsDirectoryMapResponseType) Valid() bool {
+	switch e {
+	case FeatureCollection:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OnlineSale.
 const (
 	OnlineSaleAnyone  OnlineSale = "anyone"
@@ -8977,6 +9022,63 @@ type MooringUpdate struct {
 	UseClass     *string `json:"useClass,omitempty"`
 }
 
+// MooringsDirectoryInspectionState defines model for MooringsDirectoryInspectionState.
+type MooringsDirectoryInspectionState string
+
+// MooringsDirectoryItem One row in the paged Moorings directory (#247).
+type MooringsDirectoryItem struct {
+	Anchor                   *string                          `json:"anchor,omitempty"`
+	DepthMllwM               *float64                         `json:"depthMllwM,omitempty"`
+	FieldId                  *openapi_types.UUID              `json:"fieldId,omitempty"`
+	FieldName                *string                          `json:"fieldName,omitempty"`
+	Geom                     map[string]any                   `json:"geom"`
+	HolderEmail              *string                          `json:"holderEmail,omitempty"`
+	HolderName               *string                          `json:"holderName,omitempty"`
+	HolderUserId             *openapi_types.UUID              `json:"holderUserId,omitempty"`
+	Id                       openapi_types.UUID               `json:"id"`
+	InspectionOverdue        bool                             `json:"inspectionOverdue"`
+	InspectionState          MooringsDirectoryInspectionState `json:"inspectionState"`
+	Label                    string                           `json:"label"`
+	LastInspectedAt          *time.Time                       `json:"lastInspectedAt,omitempty"`
+	LatestPositionDistanceM  *float64                         `json:"latestPositionDistanceM,omitempty"`
+	LatestPositionObservedAt *time.Time                       `json:"latestPositionObservedAt,omitempty"`
+	NextInspectionDueAt      *time.Time                       `json:"nextInspectionDueAt,omitempty"`
+	OffPosition              bool                             `json:"offPosition"`
+	PermitId                 *openapi_types.UUID              `json:"permitId,omitempty"`
+	PermitNumber             *string                          `json:"permitNumber,omitempty"`
+	PhysicalState            MooringPhysicalState             `json:"physicalState"`
+	RatedCapacityFt          *float64                         `json:"ratedCapacityFt,omitempty"`
+	ReservedRadiusM          *float64                         `json:"reservedRadiusM,omitempty"`
+	Season                   *string                          `json:"season,omitempty"`
+	Status                   MooringTenureState               `json:"status"`
+	Tenure                   MooringTenureState               `json:"tenure"`
+	UseClass                 *string                          `json:"useClass,omitempty"`
+	VesselId                 *openapi_types.UUID              `json:"vesselId,omitempty"`
+	VesselLoaFt              *float64                         `json:"vesselLoaFt,omitempty"`
+	VesselName               *string                          `json:"vesselName,omitempty"`
+}
+
+// MooringsDirectoryMapResponse defines model for MooringsDirectoryMapResponse.
+type MooringsDirectoryMapResponse struct {
+	Cap       int                              `json:"cap"`
+	Features  []map[string]any                 `json:"features"`
+	Total     int                              `json:"total"`
+	Truncated bool                             `json:"truncated"`
+	Type      MooringsDirectoryMapResponseType `json:"type"`
+}
+
+// MooringsDirectoryMapResponseType defines model for MooringsDirectoryMapResponse.Type.
+type MooringsDirectoryMapResponseType string
+
+// MooringsDirectoryPage defines model for MooringsDirectoryPage.
+type MooringsDirectoryPage struct {
+	Items []MooringsDirectoryItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta       DirectoryPageMeta `json:"meta"`
+	UseClasses []string          `json:"useClasses"`
+}
+
 // Municipality defines model for Municipality.
 type Municipality struct {
 	CreatedAt           time.Time          `json:"createdAt"`
@@ -12632,6 +12734,69 @@ type ListMooringsParams struct {
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
 
+// ListMooringsDirectoryParams defines parameters for ListMooringsDirectory.
+type ListMooringsDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Field Filter by mooring field UUID or 'outside'.
+	Field *string `form:"field,omitempty" json:"field,omitempty"`
+
+	// UseClass Filter by mooring use class string or 'unknown'.
+	UseClass *string `form:"useClass,omitempty" json:"useClass,omitempty"`
+
+	// Status Filter by derived mooring tenure state.
+	Status *MooringTenureState `form:"status,omitempty" json:"status,omitempty"`
+
+	// PhysicalState Filter by physical mooring state.
+	PhysicalState *MooringPhysicalState `form:"physicalState,omitempty" json:"physicalState,omitempty"`
+
+	// Inspection Filter by inspection compliance state.
+	Inspection *MooringsDirectoryInspectionState `form:"inspection,omitempty" json:"inspection,omitempty"`
+}
+
+// ListMooringsDirectoryMapParams defines parameters for ListMooringsDirectoryMap.
+type ListMooringsDirectoryMapParams struct {
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Field Filter by mooring field UUID or 'outside'.
+	Field *string `form:"field,omitempty" json:"field,omitempty"`
+
+	// UseClass Filter by mooring use class string or 'unknown'.
+	UseClass *string `form:"useClass,omitempty" json:"useClass,omitempty"`
+
+	// Status Filter by derived mooring tenure state.
+	Status *MooringTenureState `form:"status,omitempty" json:"status,omitempty"`
+
+	// PhysicalState Filter by physical mooring state.
+	PhysicalState *MooringPhysicalState `form:"physicalState,omitempty" json:"physicalState,omitempty"`
+
+	// Inspection Filter by inspection compliance state.
+	Inspection *MooringsDirectoryInspectionState `form:"inspection,omitempty" json:"inspection,omitempty"`
+
+	// Cap Maximum map features to return (1..2000, default 1000).
+	Cap *int `form:"cap,omitempty" json:"cap,omitempty"`
+}
+
 // ListMooringInspectionsParams defines parameters for ListMooringInspections.
 type ListMooringInspectionsParams struct {
 	IncludeSuperseded *bool `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
@@ -14313,6 +14478,12 @@ type ServerInterface interface {
 
 	// (POST /admin/moorings)
 	CreateMooring(w http.ResponseWriter, r *http.Request)
+	// ListMooringsDirectory Paged Moorings directory for a municipality (#247)
+	// (GET /admin/moorings/directory)
+	ListMooringsDirectory(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryParams)
+	// ListMooringsDirectoryMap Filtered Moorings GeoJSON features synced with directory filters (#247)
+	// (GET /admin/moorings/directory/map)
+	ListMooringsDirectoryMap(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryMapParams)
 	// BulkCreateMooringInspections Record inspections across multiple selected moorings (admin)
 	// (POST /admin/moorings/inspections/bulk)
 	BulkCreateMooringInspections(w http.ResponseWriter, r *http.Request)
@@ -16073,6 +16244,18 @@ func (_ Unimplemented) ListMoorings(w http.ResponseWriter, r *http.Request, para
 
 // (POST /admin/moorings)
 func (_ Unimplemented) CreateMooring(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMooringsDirectory Paged Moorings directory for a municipality (#247)
+// (GET /admin/moorings/directory)
+func (_ Unimplemented) ListMooringsDirectory(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMooringsDirectoryMap Filtered Moorings GeoJSON features synced with directory filters (#247)
+// (GET /admin/moorings/directory/map)
+func (_ Unimplemented) ListMooringsDirectoryMap(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryMapParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21400,6 +21583,293 @@ func (siw *ServerInterfaceWrapper) CreateMooring(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateMooring(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMooringsDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListMooringsDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMooringsDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "useClass" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "useClass", r.URL.Query(), &params.UseClass, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "useClass"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "useClass", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "physicalState" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "physicalState", r.URL.Query(), &params.PhysicalState, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "physicalState"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "physicalState", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inspection" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inspection", r.URL.Query(), &params.Inspection, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inspection"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inspection", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMooringsDirectory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMooringsDirectoryMap operation middleware
+func (siw *ServerInterfaceWrapper) ListMooringsDirectoryMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMooringsDirectoryMapParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "useClass" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "useClass", r.URL.Query(), &params.UseClass, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "useClass"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "useClass", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "physicalState" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "physicalState", r.URL.Query(), &params.PhysicalState, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "physicalState"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "physicalState", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inspection" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inspection", r.URL.Query(), &params.Inspection, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inspection"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inspection", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cap" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cap", r.URL.Query(), &params.Cap, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cap"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cap", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMooringsDirectoryMap(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30869,6 +31339,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/admin/moorings", wrapper.CreateMooring)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/moorings/directory", wrapper.ListMooringsDirectory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/moorings/directory/map", wrapper.ListMooringsDirectoryMap)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/moorings/{id}", wrapper.DeleteMooring)
 	})
 	r.Group(func(r chi.Router) {
@@ -38440,6 +38916,110 @@ func (response CreateMooring400JSONResponse) VisitCreateMooringResponse(w http.R
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListMooringsDirectoryRequestObject struct {
+	Params ListMooringsDirectoryParams
+}
+
+type ListMooringsDirectoryResponseObject interface {
+	VisitListMooringsDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListMooringsDirectory200JSONResponse MooringsDirectoryPage
+
+func (response ListMooringsDirectory200JSONResponse) VisitListMooringsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringsDirectory400JSONResponse ErrorResponse
+
+func (response ListMooringsDirectory400JSONResponse) VisitListMooringsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringsDirectory401Response struct {
+}
+
+func (response ListMooringsDirectory401Response) VisitListMooringsDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListMooringsDirectory403Response struct {
+}
+
+func (response ListMooringsDirectory403Response) VisitListMooringsDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListMooringsDirectoryMapRequestObject struct {
+	Params ListMooringsDirectoryMapParams
+}
+
+type ListMooringsDirectoryMapResponseObject interface {
+	VisitListMooringsDirectoryMapResponse(w http.ResponseWriter) error
+}
+
+type ListMooringsDirectoryMap200JSONResponse MooringsDirectoryMapResponse
+
+func (response ListMooringsDirectoryMap200JSONResponse) VisitListMooringsDirectoryMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringsDirectoryMap400JSONResponse ErrorResponse
+
+func (response ListMooringsDirectoryMap400JSONResponse) VisitListMooringsDirectoryMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringsDirectoryMap401Response struct {
+}
+
+func (response ListMooringsDirectoryMap401Response) VisitListMooringsDirectoryMapResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListMooringsDirectoryMap403Response struct {
+}
+
+func (response ListMooringsDirectoryMap403Response) VisitListMooringsDirectoryMapResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
 }
 
 type BulkCreateMooringInspectionsRequestObject struct {
@@ -56207,6 +56787,12 @@ type StrictServerInterface interface {
 
 	// (POST /admin/moorings)
 	CreateMooring(ctx context.Context, request CreateMooringRequestObject) (CreateMooringResponseObject, error)
+	// ListMooringsDirectory Paged Moorings directory for a municipality (#247)
+	// (GET /admin/moorings/directory)
+	ListMooringsDirectory(ctx context.Context, request ListMooringsDirectoryRequestObject) (ListMooringsDirectoryResponseObject, error)
+	// ListMooringsDirectoryMap Filtered Moorings GeoJSON features synced with directory filters (#247)
+	// (GET /admin/moorings/directory/map)
+	ListMooringsDirectoryMap(ctx context.Context, request ListMooringsDirectoryMapRequestObject) (ListMooringsDirectoryMapResponseObject, error)
 	// BulkCreateMooringInspections Record inspections across multiple selected moorings (admin)
 	// (POST /admin/moorings/inspections/bulk)
 	BulkCreateMooringInspections(ctx context.Context, request BulkCreateMooringInspectionsRequestObject) (BulkCreateMooringInspectionsResponseObject, error)
@@ -61030,6 +61616,58 @@ func (sh *strictHandler) CreateMooring(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateMooringResponseObject); ok {
 		if err := validResponse.VisitCreateMooringResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMooringsDirectory operation middleware
+func (sh *strictHandler) ListMooringsDirectory(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryParams) {
+	var request ListMooringsDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMooringsDirectory(ctx, request.(ListMooringsDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMooringsDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMooringsDirectoryResponseObject); ok {
+		if err := validResponse.VisitListMooringsDirectoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMooringsDirectoryMap operation middleware
+func (sh *strictHandler) ListMooringsDirectoryMap(w http.ResponseWriter, r *http.Request, params ListMooringsDirectoryMapParams) {
+	var request ListMooringsDirectoryMapRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMooringsDirectoryMap(ctx, request.(ListMooringsDirectoryMapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMooringsDirectoryMap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMooringsDirectoryMapResponseObject); ok {
+		if err := validResponse.VisitListMooringsDirectoryMapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
