@@ -6,10 +6,11 @@
 
 ## Inventory (built; migration 0079, `internal/inventory`, `web/src/inventory/`)
 
-**Manifest record indexes (issue #133).** `/admin/inventory-records/:rootId` lists every unit in the selected tree,
-including nested and retired items, with its group path, availability and current holder/permit. Search matches paths,
-codes, names and holders. The page uses the existing admin tree endpoint, which enforces host tenancy and RLS.
-Each index highlights only its own menu entry. Management links open the existing tree editor, creation and import area.
+**Manifest record indexes ([issue #133](https://github.com/Town-of-Provincetown/pierkeeper/issues/133), [issue #183](https://github.com/Town-of-Provincetown/pierkeeper/issues/183), [issue #202](https://github.com/Town-of-Provincetown/pierkeeper/issues/202)).**
+`/console/inventory-records/:rootId` renders [`AdminInventoryRecords.tsx`](../../web/src/pages/AdminInventoryRecords.tsx) on [`IndexPage`](../../web/src/ui/IndexPage.tsx) with dynamic root tabs and URL state.
+It calls [`GET /api/v1/admin/inventory/{rootId}/records`](../../openapi/openapi.yaml) inside `WithTenantTx` with forced RLS and saves column and density preferences under the `"places"` list key.
+The server computes views (`all`, `open`, `shared`, `retired`), ancestor retirement, `shares_location` coordinate inheritance, active holder summaries, capacity-1 vessel links, and configured traits (`level`, `width`, `power`).
+Management links open the existing tree editor at `/console/inventory/:slug` with `?node=` links, and `GET /api/v1/admin/inventory/{rootId}`, `/inventory/available`, and `/inventory/by-slug/{slug}` remain unchanged.
 
 The places a permit can sell: a kayak-rack slot, a dock space, a parking spot. Spec:
 `docs/superpowers/specs/2026-10-01-inventory-design.md` (slice 1 shipped; slices 2–4 remain open).

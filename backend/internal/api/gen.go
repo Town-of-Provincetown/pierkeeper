@@ -1868,6 +1868,48 @@ func (e InventoryPhotoScope) Valid() bool {
 	}
 }
 
+// Defines values for InventoryRecordGpsSource.
+const (
+	InventoryRecordGpsSourceInherited InventoryRecordGpsSource = "inherited"
+	InventoryRecordGpsSourceNone      InventoryRecordGpsSource = "none"
+	InventoryRecordGpsSourceOwn       InventoryRecordGpsSource = "own"
+)
+
+// Valid indicates whether the value is a known member of the InventoryRecordGpsSource enum.
+func (e InventoryRecordGpsSource) Valid() bool {
+	switch e {
+	case InventoryRecordGpsSourceInherited:
+		return true
+	case InventoryRecordGpsSourceNone:
+		return true
+	case InventoryRecordGpsSourceOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InventoryRecordStatus.
+const (
+	InventoryRecordStatusOpen    InventoryRecordStatus = "open"
+	InventoryRecordStatusRetired InventoryRecordStatus = "retired"
+	InventoryRecordStatusTaken   InventoryRecordStatus = "taken"
+)
+
+// Valid indicates whether the value is a known member of the InventoryRecordStatus enum.
+func (e InventoryRecordStatus) Valid() bool {
+	switch e {
+	case InventoryRecordStatusOpen:
+		return true
+	case InventoryRecordStatusRetired:
+		return true
+	case InventoryRecordStatusTaken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InventoryTraitDefFieldType.
 const (
 	InventoryTraitDefFieldTypeBoolean InventoryTraitDefFieldType = "boolean"
@@ -8219,6 +8261,94 @@ type InventoryPhoto struct {
 // InventoryPhotoScope defines model for InventoryPhotoScope.
 type InventoryPhotoScope string
 
+// InventoryRecordGpsSource defines model for InventoryRecordGpsSource.
+type InventoryRecordGpsSource string
+
+// InventoryRecordHolder Active permit and holder summary on a unit record (#183). Admin reads only.
+type InventoryRecordHolder struct {
+	Email        string              `json:"email"`
+	HolderUserId openapi_types.UUID  `json:"holderUserId"`
+	Name         string              `json:"name"`
+	PeriodEnd    *openapi_types.Date `json:"periodEnd,omitempty"`
+	PeriodStart  *openapi_types.Date `json:"periodStart,omitempty"`
+	PermitId     openapi_types.UUID  `json:"permitId"`
+	PermitNumber string              `json:"permitNumber"`
+	Shared       bool                `json:"shared"`
+}
+
+// InventoryRecordItem One unit row in the paged inventory records directory (#183).
+type InventoryRecordItem struct {
+	Active            bool                               `json:"active"`
+	AvailableCount    int                                `json:"availableCount"`
+	Capacity          int                                `json:"capacity"`
+	Code              string                             `json:"code"`
+	EffectiveActive   bool                               `json:"effectiveActive"`
+	GpsMissing        bool                               `json:"gpsMissing"`
+	GpsSource         InventoryRecordGpsSource           `json:"gpsSource"`
+	HeldCount         int                                `json:"heldCount"`
+	Holder            *InventoryRecordHolder             `json:"holder,omitempty"`
+	Id                openapi_types.UUID                 `json:"id"`
+	MarkerPoint       *[]float64                         `json:"markerPoint,omitempty"`
+	Name              string                             `json:"name"`
+	ParentId          *openapi_types.UUID                `json:"parentId,omitempty"`
+	PathLabel         string                             `json:"pathLabel"`
+	PermitTypes       []InventoryRecordsPermitTypeOption `json:"permitTypes"`
+	RetiredByAncestor bool                               `json:"retiredByAncestor"`
+	RootId            openapi_types.UUID                 `json:"rootId"`
+	SiteId            *openapi_types.UUID                `json:"siteId,omitempty"`
+	SiteName          *string                            `json:"siteName,omitempty"`
+	Status            InventoryRecordStatus              `json:"status"`
+	Title             string                             `json:"title"`
+	Traits            map[string]any                     `json:"traits"`
+	Unlimited         bool                               `json:"unlimited"`
+	Vessel            *InventoryRecordVessel             `json:"vessel,omitempty"`
+}
+
+// InventoryRecordStatus defines model for InventoryRecordStatus.
+type InventoryRecordStatus string
+
+// InventoryRecordVessel Vessel linked to a single-capacity unit's active permit (#183).
+type InventoryRecordVessel struct {
+	Id       openapi_types.UUID `json:"id"`
+	LengthFt *float64           `json:"lengthFt,omitempty"`
+	Name     string             `json:"name"`
+}
+
+// InventoryRecordsPage defines model for InventoryRecordsPage.
+type InventoryRecordsPage struct {
+	Items []InventoryRecordItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta        DirectoryPageMeta                  `json:"meta"`
+	PermitTypes []InventoryRecordsPermitTypeOption `json:"permitTypes"`
+	Root        InventoryRecordsRootSummary        `json:"root"`
+	Sites       []InventoryRecordsSiteOption       `json:"sites"`
+	TraitDefs   []InventoryTraitDef                `json:"traitDefs"`
+}
+
+// InventoryRecordsPermitTypeOption defines model for InventoryRecordsPermitTypeOption.
+type InventoryRecordsPermitTypeOption struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+	Slug string             `json:"slug"`
+}
+
+// InventoryRecordsRootSummary defines model for InventoryRecordsRootSummary.
+type InventoryRecordsRootSummary struct {
+	Active bool               `json:"active"`
+	Id     openapi_types.UUID `json:"id"`
+	Name   string             `json:"name"`
+	Slug   string             `json:"slug"`
+}
+
+// InventoryRecordsSiteOption defines model for InventoryRecordsSiteOption.
+type InventoryRecordsSiteOption struct {
+	Active bool               `json:"active"`
+	Id     openapi_types.UUID `json:"id"`
+	Label  string             `json:"label"`
+	Name   string             `json:"name"`
+}
+
 // InventoryRoot The top of one inventory tree, with its counts.
 type InventoryRoot struct {
 	Active bool `json:"active"`
@@ -12687,6 +12817,36 @@ type UpdateInventoryPhotoJSONBody struct {
 	Scope   *InventoryPhotoScope `json:"scope,omitempty"`
 }
 
+// ListInventoryRecordsParams defines parameters for ListInventoryRecords.
+type ListInventoryRecordsParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Site Filter by ancestor group UUID under this inventory root.
+	Site *openapi_types.UUID `form:"site,omitempty" json:"site,omitempty"`
+
+	// PermitType Filter by linked permit type UUID.
+	PermitType *openapi_types.UUID `form:"permitType,omitempty" json:"permitType,omitempty"`
+
+	// Status Filter by derived place availability status.
+	Status *InventoryRecordStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // SaveInventoryTraitsJSONBody defines body for SaveInventoryTraits for application/json ContentType.
 type SaveInventoryTraitsJSONBody struct {
 	TraitDefs []InventoryTraitDefInput `json:"traitDefs"`
@@ -14406,6 +14566,9 @@ type ServerInterface interface {
 	// GetInventoryTree One inventory tree with every node, its traits, holders and linked permit types (admin)
 	// (GET /admin/inventory/{rootId})
 	GetInventoryTree(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID)
+	// ListInventoryRecords Paged unit records under an inventory root (#183)
+	// (GET /admin/inventory/{rootId}/records)
+	ListInventoryRecords(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID, params ListInventoryRecordsParams)
 	// SaveInventoryTraits Replace a tree's trait schema (admin)
 	// (PUT /admin/inventory/{rootId}/traits)
 	SaveInventoryTraits(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID)
@@ -16106,6 +16269,12 @@ func (_ Unimplemented) RestoreInventoryPhoto(w http.ResponseWriter, r *http.Requ
 // GetInventoryTree One inventory tree with every node, its traits, holders and linked permit types (admin)
 // (GET /admin/inventory/{rootId})
 func (_ Unimplemented) GetInventoryTree(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInventoryRecords Paged unit records under an inventory root (#183)
+// (GET /admin/inventory/{rootId}/records)
+func (_ Unimplemented) ListInventoryRecords(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID, params ListInventoryRecordsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21050,6 +21219,152 @@ func (siw *ServerInterfaceWrapper) GetInventoryTree(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetInventoryTree(w, r, rootId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInventoryRecords operation middleware
+func (siw *ServerInterfaceWrapper) ListInventoryRecords(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rootId" -------------
+	var rootId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rootId", chi.URLParam(r, "rootId"), &rootId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rootId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInventoryRecordsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "site" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "site", r.URL.Query(), &params.Site, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "site"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "permitType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "permitType", r.URL.Query(), &params.PermitType, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permitType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permitType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInventoryRecords(w, r, rootId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31951,6 +32266,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/inventory/{rootId}", wrapper.GetInventoryTree)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/inventory/{rootId}/records", wrapper.ListInventoryRecords)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/admin/inventory/{rootId}/traits", wrapper.SaveInventoryTraits)
 	})
 	r.Group(func(r chi.Router) {
@@ -37730,6 +38048,67 @@ type GetInventoryTree404Response struct {
 }
 
 func (response GetInventoryTree404Response) VisitGetInventoryTreeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListInventoryRecordsRequestObject struct {
+	RootId openapi_types.UUID `json:"rootId"`
+	Params ListInventoryRecordsParams
+}
+
+type ListInventoryRecordsResponseObject interface {
+	VisitListInventoryRecordsResponse(w http.ResponseWriter) error
+}
+
+type ListInventoryRecords200JSONResponse InventoryRecordsPage
+
+func (response ListInventoryRecords200JSONResponse) VisitListInventoryRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInventoryRecords400JSONResponse ErrorResponse
+
+func (response ListInventoryRecords400JSONResponse) VisitListInventoryRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInventoryRecords401Response struct {
+}
+
+func (response ListInventoryRecords401Response) VisitListInventoryRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListInventoryRecords403Response struct {
+}
+
+func (response ListInventoryRecords403Response) VisitListInventoryRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListInventoryRecords404Response struct {
+}
+
+func (response ListInventoryRecords404Response) VisitListInventoryRecordsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(404)
 	return nil
 }
@@ -56715,6 +57094,9 @@ type StrictServerInterface interface {
 	// GetInventoryTree One inventory tree with every node, its traits, holders and linked permit types (admin)
 	// (GET /admin/inventory/{rootId})
 	GetInventoryTree(ctx context.Context, request GetInventoryTreeRequestObject) (GetInventoryTreeResponseObject, error)
+	// ListInventoryRecords Paged unit records under an inventory root (#183)
+	// (GET /admin/inventory/{rootId}/records)
+	ListInventoryRecords(ctx context.Context, request ListInventoryRecordsRequestObject) (ListInventoryRecordsResponseObject, error)
 	// SaveInventoryTraits Replace a tree's trait schema (admin)
 	// (PUT /admin/inventory/{rootId}/traits)
 	SaveInventoryTraits(ctx context.Context, request SaveInventoryTraitsRequestObject) (SaveInventoryTraitsResponseObject, error)
@@ -60903,6 +61285,33 @@ func (sh *strictHandler) GetInventoryTree(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetInventoryTreeResponseObject); ok {
 		if err := validResponse.VisitGetInventoryTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInventoryRecords operation middleware
+func (sh *strictHandler) ListInventoryRecords(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID, params ListInventoryRecordsParams) {
+	var request ListInventoryRecordsRequestObject
+
+	request.RootId = rootId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInventoryRecords(ctx, request.(ListInventoryRecordsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInventoryRecords")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInventoryRecordsResponseObject); ok {
+		if err := validResponse.VisitListInventoryRecordsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
