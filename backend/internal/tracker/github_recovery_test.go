@@ -26,6 +26,7 @@ type recoveryFakeGitHub struct {
 	listPRsErr    error
 	listEventsErr error
 	listCalls     int
+	afterList     func() error
 }
 
 func (f *recoveryFakeGitHub) Repo() string { return f.repo }
@@ -43,6 +44,11 @@ func (f *recoveryFakeGitHub) ListIssues(_ context.Context) ([]GitHubIssue, error
 func (f *recoveryFakeGitHub) ListPullRequests(_ context.Context) ([]GitHubPullRequest, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.afterList != nil {
+		if err := f.afterList(); err != nil {
+			return nil, err
+		}
+	}
 	if f.listPRsErr != nil {
 		return nil, f.listPRsErr
 	}
@@ -58,11 +64,10 @@ func (f *recoveryFakeGitHub) ListIssueEvents(_ context.Context, issueNumber int3
 	return append([]GitHubIssueEvent(nil), f.events[issueNumber]...), nil
 }
 
-func (f *recoveryFakeGitHub) ReplaceStatusLabel(context.Context, int32, string, string) error {
-	return nil
+func (f *recoveryFakeGitHub) ProjectItem(context.Context, string) (int32, ProjectStatus, error) {
+	return 0, ProjectStatus{}, nil
 }
-
-func (f *recoveryFakeGitHub) SetIssueClosed(context.Context, int32, bool) error {
+func (f *recoveryFakeGitHub) SetProjectStatus(context.Context, int32, string, string) error {
 	return nil
 }
 
@@ -112,12 +117,12 @@ func TestGitHubRecoveryRunnerLockAndErrorPreservation(t *testing.T) {
 		repo: "arelplane/harbormaster",
 		issues: []GitHubIssue{
 			{
-				Number:    101,
-				Title:     "Initial mirrored issue",
-				Body:      &body,
-				State:     "open",
-				User:      GitHubUser{Login: "petergene"},
-				Labels:    []GitHubLabel{{Name: "bug"}, {Name: "P2"}, {Name: "status: ready to build"}},
+				Number:  101,
+				Title:   "Initial mirrored issue",
+				Body:    &body,
+				State:   "open",
+				User:    GitHubUser{Login: "petergene"},
+				Project: ProjectStatus{Status: "ready"}, Labels: []GitHubLabel{{Name: "bug"}, {Name: "P2"}},
 				HTMLURL:   "https://github.com/arelplane/harbormaster/issues/101",
 				CreatedAt: now,
 				UpdatedAt: now,
@@ -261,11 +266,11 @@ func TestGitHubRecoveryRunnerRunLogsErrorsAndAdvancesLastSyncedAt(t *testing.T) 
 		repo: "arelplane/harbormaster",
 		issues: []GitHubIssue{
 			{
-				Number:    301,
-				Title:     "Before recovery update",
-				State:     "open",
-				User:      GitHubUser{Login: "petergene"},
-				Labels:    []GitHubLabel{{Name: "enhancement"}, {Name: "status: backlog"}},
+				Number:  301,
+				Title:   "Before recovery update",
+				State:   "open",
+				User:    GitHubUser{Login: "petergene"},
+				Project: ProjectStatus{Status: "backlog"}, Labels: []GitHubLabel{{Name: "enhancement"}},
 				HTMLURL:   "https://github.com/arelplane/harbormaster/issues/301",
 				CreatedAt: now,
 				UpdatedAt: now,
@@ -375,4 +380,36 @@ func (w *syncWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.buf.Write(p)
+}
+
+func TestGitHubSyncKeepsMoveDuringDownload(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := setupRecoveryService(t)
+	now := time.Now().UTC().Add(-time.Hour)
+	gh := &recoveryFakeGitHub{repo: "owner/repo", issues: []GitHubIssue{{
+		Number: 33, Title: "Concurrent move", State: "open", User: GitHubUser{Login: "reporter"},
+		Project: ProjectStatus{Status: "ready", At: now}, CreatedAt: now, UpdatedAt: now,
+	}}}
+	svc.SetGitHub(gh)
+	actor := Actor{Email: "system"}
+	if _, err := svc.SyncGitHub(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	items, err := svc.List(ctx, Filter{})
+	if err != nil || len(items) != 1 {
+		t.Fatalf("items: %v, %v", len(items), err)
+	}
+	number := items[0].Number
+	// The project snapshot is already in memory when a person moves the card.
+	gh.afterList = func() error {
+		_, err := svc.MoveColumn(ctx, actor, number, "in_progress")
+		return err
+	}
+	if _, err := svc.SyncGitHub(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, number)
+	if err != nil || got.Status != "in_progress" {
+		t.Fatalf("stale sync overwrote move: %s, %v", got.Status, err)
+	}
 }

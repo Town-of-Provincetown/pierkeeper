@@ -13,7 +13,7 @@ import {
 } from "./shared";
 import {
   CHART_RANGES, CHART_SCOPES, FORECAST_MAX_PLOT_DAYS, MAX_ALERT_DAYS, MIN_ALERT_DAYS,
-  PROMOTE_ALERT_STORAGE_KEY, STAGING_ALERT_STORAGE_KEY, addUtcDays, buildTrackerListHref, clampAlertDays,
+  PROGRESS_ALERT_STORAGE_KEY, REVIEW_ALERT_STORAGE_KEY, addUtcDays, buildTrackerListHref, clampAlertDays,
   diffUtcDays, formatShortUtcDay, parseAlertDays, parseUtcDayMs, resolveAlertDays, useChartCompact,
   writeStoredAlertDays,
   type ChartsQuery, type TrackerChartAgingItem, type TrackerChartBurnupPoint, type TrackerChartCfdPoint,
@@ -44,12 +44,9 @@ type CfdSeriesSpec = {
 
 const CFD_SERIES: CfdSeriesSpec[] = [
   { key: "done", field: "doneInRange", label: "Done (in range)", stroke: "#059669", fill: "#a7f3d0", shape: "circle" },
-  { key: "ready_to_promote", field: "readyToPromote", label: "Ready to promote", stroke: "#0f766e", fill: "#99f6e4", shape: "diamond" },
-  { key: "staging_review", field: "stagingReview", label: "Staging review", stroke: "#1d4ed8", fill: "#bfdbfe", shape: "square" },
+  { key: "in_review", field: "inReview", label: "In review", stroke: "#1d4ed8", fill: "#bfdbfe", shape: "square" },
   { key: "in_progress", field: "inProgress", label: "In progress", stroke: "#b45309", fill: "#fde68a", shape: "triangle" },
-  { key: "ready", field: "ready", label: "Ready to build", stroke: "#0369a1", fill: "#bae6fd", shape: "circle" },
-  { key: "refinement_review", field: "refinementReview", label: "Refinement review", stroke: "#4f46e5", fill: "#c7d2fe", shape: "triangle" },
-  { key: "refinement", field: "refinement", label: "Refinement", stroke: "#6d28d9", fill: "#ddd6fe", shape: "diamond" },
+  { key: "ready", field: "ready", label: "Ready", stroke: "#0369a1", fill: "#bae6fd", shape: "circle" },
   { key: "backlog", field: "backlog", label: "Backlog", stroke: "#475569", fill: "#cbd5e1", shape: "square" },
 ];
 
@@ -72,12 +69,12 @@ export default function TrackerProgress() {
   const scope: TrackerChartScope = VALID_SCOPES.has(rawScope as TrackerChartScope) ? (rawScope as TrackerChartScope) : "P1";
   const keepEffectivePriority = params.get("keepEffectivePriority") !== "false";
 
-  const { stagingAlertDays, promoteAlertDays } = resolveAlertDays(params);
+  const { reviewAlertDays, progressAlertDays } = resolveAlertDays(params);
 
   const [search, setSearch] = useState(q);
-  const [stgInput, setStgInput] = useState(String(stagingAlertDays));
-  const [proInput, setProInput] = useState(String(promoteAlertDays));
-  const [showStagingBand, setShowStagingBand] = useState(true);
+  const [reviewInput, setReviewInput] = useState(String(reviewAlertDays));
+  const [progressInput, setProgressInput] = useState(String(progressAlertDays));
+  const [showReviewBand, setShowReviewBand] = useState(true);
   const [showBacklog, setShowBacklog] = useState(false);
   const [showDoneInRange, setShowDoneInRange] = useState(true);
   const [pinnedCfdCol, setPinnedCfdCol] = useState<TrackerBoardColumn | null>(null);
@@ -94,12 +91,12 @@ export default function TrackerProgress() {
   }, [q]);
 
   useEffect(() => {
-    setStgInput(String(stagingAlertDays));
-  }, [stagingAlertDays]);
+    setReviewInput(String(reviewAlertDays));
+  }, [reviewAlertDays]);
 
   useEffect(() => {
-    setProInput(String(promoteAlertDays));
-  }, [promoteAlertDays]);
+    setProgressInput(String(progressAlertDays));
+  }, [progressAlertDays]);
 
   const setParam = (key: string, val: string, defaultVal?: string) => {
     const next = new URLSearchParams(params);
@@ -163,13 +160,13 @@ export default function TrackerProgress() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartRequestKey, reload]);
 
-  function handleAlertChange(which: "stagingAlertDays" | "promoteAlertDays", raw: string) {
-    if (which === "stagingAlertDays") setStgInput(raw);
-    else setProInput(raw);
+  function handleAlertChange(which: "reviewAlertDays" | "progressAlertDays", raw: string) {
+    if (which === "reviewAlertDays") setReviewInput(raw);
+    else setProgressInput(raw);
 
     const parsed = parseAlertDays(raw);
     if (parsed !== null) {
-      const storageKey = which === "stagingAlertDays" ? STAGING_ALERT_STORAGE_KEY : PROMOTE_ALERT_STORAGE_KEY;
+      const storageKey = which === "reviewAlertDays" ? REVIEW_ALERT_STORAGE_KEY : PROGRESS_ALERT_STORAGE_KEY;
       writeStoredAlertDays(storageKey, parsed);
       const next = new URLSearchParams(params);
       next.set(which, String(parsed));
@@ -177,23 +174,23 @@ export default function TrackerProgress() {
     }
   }
 
-  function handleAlertBlur(which: "stagingAlertDays" | "promoteAlertDays", raw: string) {
-    const current = which === "stagingAlertDays" ? stagingAlertDays : promoteAlertDays;
-    const storageKey = which === "stagingAlertDays" ? STAGING_ALERT_STORAGE_KEY : PROMOTE_ALERT_STORAGE_KEY;
+  function handleAlertBlur(which: "reviewAlertDays" | "progressAlertDays", raw: string) {
+    const current = which === "reviewAlertDays" ? reviewAlertDays : progressAlertDays;
+    const storageKey = which === "reviewAlertDays" ? REVIEW_ALERT_STORAGE_KEY : PROGRESS_ALERT_STORAGE_KEY;
     const parsed = parseAlertDays(raw);
     if (parsed !== null) return;
 
     const trimmed = raw.trim();
     if (!trimmed) {
-      if (which === "stagingAlertDays") setStgInput(String(current));
-      else setProInput(String(current));
+      if (which === "reviewAlertDays") setReviewInput(String(current));
+      else setProgressInput(String(current));
       return;
     }
 
     const clamped = clampAlertDays(Number(trimmed), current);
     writeStoredAlertDays(storageKey, clamped);
-    if (which === "stagingAlertDays") setStgInput(String(clamped));
-    else setProInput(String(clamped));
+    if (which === "reviewAlertDays") setReviewInput(String(clamped));
+    else setProgressInput(String(clamped));
     const next = new URLSearchParams(params);
     next.set(which, String(clamped));
     setParams(next, { replace: true });
@@ -287,30 +284,30 @@ export default function TrackerProgress() {
               onChange={(e) => setParam("keepEffectivePriority", e.target.checked ? "" : "false")}
               className="accent-[#0D1B1E]"
             />
-            Keep priority after Staging review
+            Keep the last known priority
           </label>
           <label className="inline-flex items-center gap-1.5">
-            <span>Staging review alert &gt;</span>
+            <span>In review alert &gt;</span>
             <input
               type="number"
               min={MIN_ALERT_DAYS}
               max={MAX_ALERT_DAYS}
-              value={stgInput}
-              onChange={(e) => handleAlertChange("stagingAlertDays", e.target.value)}
-              onBlur={(e) => handleAlertBlur("stagingAlertDays", e.target.value)}
+              value={reviewInput}
+              onChange={(e) => handleAlertChange("reviewAlertDays", e.target.value)}
+              onBlur={(e) => handleAlertBlur("reviewAlertDays", e.target.value)}
               className="w-14 rounded-md border border-[#D9E0E0] bg-white px-2 py-0.5 text-center tabular-nums text-[#0D1B1E]"
             />
             <span>d</span>
           </label>
           <label className="inline-flex items-center gap-1.5">
-            <span>Ready to promote alert &gt;</span>
+            <span>In progress alert &gt;</span>
             <input
               type="number"
               min={MIN_ALERT_DAYS}
               max={MAX_ALERT_DAYS}
-              value={proInput}
-              onChange={(e) => handleAlertChange("promoteAlertDays", e.target.value)}
-              onBlur={(e) => handleAlertBlur("promoteAlertDays", e.target.value)}
+              value={progressInput}
+              onChange={(e) => handleAlertChange("progressAlertDays", e.target.value)}
+              onBlur={(e) => handleAlertBlur("progressAlertDays", e.target.value)}
               className="w-14 rounded-md border border-[#D9E0E0] bg-white px-2 py-0.5 text-center tabular-nums text-[#0D1B1E]"
             />
             <span>d</span>
@@ -345,16 +342,16 @@ export default function TrackerProgress() {
             priority={priority}
             scope={scope}
             keepEffectivePriority={keepEffectivePriority}
-            showStagingBand={showStagingBand}
+            showReviewBand={showReviewBand}
             onSelectScope={(s) => setParam("scope", s, "P1")}
-            onToggleStagingBand={setShowStagingBand}
+            onToggleReviewBand={setShowReviewBand}
           />
 
           <PipelineAgingAndFlowCard
             charts={charts}
             params={params}
-            stagingAlertDays={stagingAlertDays}
-            promoteAlertDays={promoteAlertDays}
+            reviewAlertDays={reviewAlertDays}
+            progressAlertDays={progressAlertDays}
             showBacklog={showBacklog}
             showDoneInRange={showDoneInRange}
             highlightCfdCol={highlightCfdCol}
@@ -410,17 +407,17 @@ function LaunchBurnupCard({
   priority,
   scope,
   keepEffectivePriority,
-  showStagingBand,
+  showReviewBand,
   onSelectScope,
-  onToggleStagingBand,
+  onToggleReviewBand,
 }: {
   charts: TrackerChartsResponse;
   priority: TrackerPriority | "";
   scope: TrackerChartScope;
   keepEffectivePriority: boolean;
-  showStagingBand: boolean;
+  showReviewBand: boolean;
   onSelectScope: (s: TrackerChartScope) => void;
-  onToggleStagingBand: (show: boolean) => void;
+  onToggleReviewBand: (show: boolean) => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const compact = useChartCompact(stageRef);
@@ -437,15 +434,15 @@ function LaunchBurnupCard({
   const paceText = summary.weeklyPace > 0 ? `${summary.weeklyPace.toFixed(1)} / week` : "0 / week";
   const forecastSpanDays = summary.forecastDate ? diffUtcDays(summary.forecastDate, asOfDate) : 0;
   const forecastTooFar = Boolean(
-    summary.forecastDate && summary.weeklyPace > 0 && summary.remainingToProd > 0 && forecastSpanDays > FORECAST_MAX_PLOT_DAYS,
+    summary.forecastDate && summary.weeklyPace > 0 && summary.remainingToMerge > 0 && forecastSpanDays > FORECAST_MAX_PLOT_DAYS,
   );
   const forecastNote =
     summary.scope === 0
       ? "No items in scope"
-      : summary.remainingToProd === 0
+      : summary.remainingToMerge === 0
         ? "Complete"
         : summary.weeklyPace === 0 || !summary.forecastDate
-          ? "No recent promotions"
+          ? "No recent merges"
           : forecastTooFar
             ? "Past 12 weeks"
             : `Est. ${formatDay(summary.forecastDate)}`;
@@ -453,19 +450,19 @@ function LaunchBurnupCard({
   const latest: TrackerChartBurnupPoint = series[series.length - 1] ?? {
     date: asOfDate,
     scope: summary.scope,
-    stagingPlus: summary.stagingPlus,
+    reviewPlus: summary.reviewPlus,
     done: summary.done,
   };
   const activePt = hoverIdx !== null && hoverIdx < series.length ? series[hoverIdx] : latest;
-  const activeOnStg = Math.max(0, activePt.stagingPlus - activePt.done);
+  const activeInReview = Math.max(0, activePt.reviewPlus - activePt.done);
   const activeRem = Math.max(0, activePt.scope - activePt.done);
   const activeDateText = `${formatDay(activePt.date)}${activePt.date === asOfDate ? " · Today" : ""}`;
-  const activeValsText = showStagingBand
-    ? `Scope ${activePt.scope} · On staging ${activeOnStg} · Done ${activePt.done} · Left to ship ${activeRem}`
-    : `Scope ${activePt.scope} · Done ${activePt.done} · Left to ship ${activeRem}`;
+  const activeValsText = showReviewBand
+    ? `Scope ${activePt.scope} · In review ${activeInReview} · Done ${activePt.done} · Left to merge ${activeRem}`
+    : `Scope ${activePt.scope} · Done ${activePt.done} · Left to merge ${activeRem}`;
 
   const forecastPlotDays =
-    summary.forecastDate && summary.weeklyPace > 0 && summary.remainingToProd > 0
+    summary.forecastDate && summary.weeklyPace > 0 && summary.remainingToMerge > 0
       ? Math.min(FORECAST_MAX_PLOT_DAYS, Math.max(4, forecastSpanDays))
       : 0;
   const forecastPlotEndYmd = forecastPlotDays > 0 ? addUtcDays(asOfDate, forecastPlotDays) : asOfDate;
@@ -497,32 +494,32 @@ function LaunchBurnupCard({
           <label className="inline-flex items-center gap-1.5 text-[#3F5157]">
             <input
               type="checkbox"
-              checked={showStagingBand}
-              onChange={(e) => onToggleStagingBand(e.target.checked)}
+              checked={showReviewBand}
+              onChange={(e) => onToggleReviewBand(e.target.checked)}
               className="accent-[#0D1B1E]"
             />
-            Show staging band
+            Show review band
           </label>
         </div>
       </div>
 
       {!keepEffectivePriority && activeScope !== "all" && (
         <div role="status" className="mb-4 rounded-lg border border-[#3F5157] bg-[#EDF0EF] px-3 py-2 text-xs text-[#0D1B1E]">
-          Showing current labels only. Because items lose their priority label at Staging review, finished items drop out of {scopeLabel}.
+          Showing current labels only. Items without a current priority drop out of {scopeLabel}.
         </div>
       )}
 
       {/* 4 KPI tiles */}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-lg border border-[#D9E0E0] bg-white px-3.5 py-2.5">
-          <div className="text-xs text-[#5F7075]">Done on production</div>
+          <div className="text-xs text-[#5F7075]">Merged into development</div>
           <div className="mt-0.5 text-xl font-bold tabular-nums text-[#0D1B1E]">
             {summary.done} <span className="text-xs font-normal text-[#5F7075]">of {summary.scope}</span>
           </div>
         </div>
         <div className="rounded-lg border border-[#D9E0E0] bg-white px-3.5 py-2.5">
-          <div className="text-xs text-[#5F7075]">On staging</div>
-          <div className="mt-0.5 text-xl font-bold tabular-nums text-[#3F5157]">{summary.onStaging}</div>
+          <div className="text-xs text-[#5F7075]">In review</div>
+          <div className="mt-0.5 text-xl font-bold tabular-nums text-[#3F5157]">{summary.inReview}</div>
         </div>
         <div className="rounded-lg border border-[#D9E0E0] bg-white px-3.5 py-2.5">
           <div className="text-xs text-[#5F7075]">Remaining to build</div>
@@ -577,7 +574,7 @@ function LaunchBurnupCard({
               });
 
               const scopePath = series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.scope).toFixed(1)}`).join(" ");
-              const stgPath = series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.stagingPlus).toFixed(1)}`).join(" ");
+              const reviewPath = series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.reviewPlus).toFixed(1)}`).join(" ");
               const donePath = series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.done).toFixed(1)}`).join(" ");
 
               const doneArea = [
@@ -587,8 +584,8 @@ function LaunchBurnupCard({
                 "Z",
               ].join(" ");
 
-              const stgBandArea = [
-                ...series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.stagingPlus).toFixed(1)}`),
+              const reviewBandArea = [
+                ...series.map((d, i) => `${i === 0 ? "M" : "L"}${xForYmd(d.date).toFixed(1)},${yFor(d.reviewPlus).toFixed(1)}`),
                 ...series.slice().reverse().map((d) => `L${xForYmd(d.date).toFixed(1)},${yFor(d.done).toFixed(1)}`),
                 "Z",
               ].join(" ");
@@ -647,10 +644,10 @@ function LaunchBurnupCard({
                     Today
                   </text>
 
-                  {showStagingBand && <path d={stgBandArea} fill={TIDELINE_COLORS.shoal} opacity="0.65" />}
+                  {showReviewBand && <path d={reviewBandArea} fill={TIDELINE_COLORS.shoal} opacity="0.65" />}
                   <path d={doneArea} fill={TIDELINE_COLORS.abyss} opacity="0.06" />
                   <path d={scopePath} fill="none" stroke={TIDELINE_COLORS.slate} strokeWidth="2" strokeDasharray="6 4" />
-                  {showStagingBand && <path d={stgPath} fill="none" stroke={TIDELINE_COLORS.slate} strokeWidth="1.5" />}
+                  {showReviewBand && <path d={reviewPath} fill="none" stroke={TIDELINE_COLORS.slate} strokeWidth="1.5" />}
                   <path d={donePath} fill="none" stroke={TIDELINE_COLORS.abyss} strokeWidth="2.5" />
 
                   {forecastPlotDays > 0 && (
@@ -703,13 +700,13 @@ function LaunchBurnupCard({
                     const x = xForYmd(d.date).toFixed(1);
                     const yd = yFor(d.done).toFixed(1);
                     const ys = yFor(d.scope).toFixed(1);
-                    const ystg = yFor(d.stagingPlus);
+                    const yReview = yFor(d.reviewPlus);
                     return (
                       <g key={d.date}>
                         <circle cx={x} cy={ys} r="3.5" fill={TIDELINE_COLORS.paper} stroke={TIDELINE_COLORS.slate} strokeWidth="1.8" />
-                        {showStagingBand && (
+                        {showReviewBand && (
                           <polygon
-                            points={`${x},${(ystg - 4).toFixed(1)} ${(Number(x) + 4).toFixed(1)},${ystg.toFixed(1)} ${x},${(ystg + 4).toFixed(1)} ${(Number(x) - 4).toFixed(1)},${ystg.toFixed(1)}`}
+                            points={`${x},${(yReview - 4).toFixed(1)} ${(Number(x) + 4).toFixed(1)},${yReview.toFixed(1)} ${x},${(yReview + 4).toFixed(1)} ${(Number(x) - 4).toFixed(1)},${yReview.toFixed(1)}`}
                             fill={TIDELINE_COLORS.slate}
                           />
                         )}
@@ -737,10 +734,10 @@ function LaunchBurnupCard({
                         stroke={TIDELINE_COLORS.slate}
                         strokeWidth="2"
                       />
-                      {showStagingBand && (
+                      {showReviewBand && (
                         <circle
                           cx={hoveredX.toFixed(1)}
-                          cy={yFor(hovered.stagingPlus).toFixed(1)}
+                          cy={yFor(hovered.reviewPlus).toFixed(1)}
                           r="4.5"
                           fill={TIDELINE_COLORS.shoal}
                           stroke={TIDELINE_COLORS.slate}
@@ -785,14 +782,14 @@ function LaunchBurnupCard({
             </svg>
             Total scope
           </span>
-          {showStagingBand && (
+          {showReviewBand && (
             <span className="inline-flex items-center gap-1.5">
               <svg width="18" height="12" aria-hidden="true">
                 <rect x="1" y="2" width="16" height="8" rx="1" fill={TIDELINE_COLORS.shoal} />
                 <line x1="1" y1="2" x2="17" y2="2" stroke={TIDELINE_COLORS.slate} strokeWidth="1.5" />
                 <polygon points="9,0 12,3 9,6 6,3" fill={TIDELINE_COLORS.slate} />
               </svg>
-              On staging or done
+              In review or done
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
@@ -800,7 +797,7 @@ function LaunchBurnupCard({
               <line x1="0" y1="6" x2="18" y2="6" stroke={TIDELINE_COLORS.abyss} strokeWidth="2.5" />
               <circle cx="9" cy="6" r="3.5" fill={TIDELINE_COLORS.abyss} />
             </svg>
-            Done on production
+            Merged into development
           </span>
           <span className="inline-flex items-center gap-1.5">
             <svg width="18" height="12" aria-hidden="true">
@@ -829,8 +826,8 @@ type AgingCardModel = {
 function PipelineAgingAndFlowCard({
   charts,
   params,
-  stagingAlertDays,
-  promoteAlertDays,
+  reviewAlertDays,
+  progressAlertDays,
   showBacklog,
   showDoneInRange,
   highlightCfdCol,
@@ -842,8 +839,8 @@ function PipelineAgingAndFlowCard({
 }: {
   charts: TrackerChartsResponse;
   params: URLSearchParams;
-  stagingAlertDays: number;
-  promoteAlertDays: number;
+  reviewAlertDays: number;
+  progressAlertDays: number;
   showBacklog: boolean;
   showDoneInRange: boolean;
   highlightCfdCol: TrackerBoardColumn | null;
@@ -859,10 +856,10 @@ function PipelineAgingAndFlowCard({
   const cards: AgingCardModel[] = BOARD_COLUMNS.filter((c) => c.value !== "done").map((col) => {
     const bucket = byCol.get(col.value);
     const limit =
-      col.value === "staging_review"
-        ? stagingAlertDays
-        : col.value === "ready_to_promote"
-          ? promoteAlertDays
+      col.value === "in_review"
+        ? reviewAlertDays
+        : col.value === "in_progress"
+          ? progressAlertDays
           : null;
     const oldestItems = bucket?.oldestItems ?? [];
     const staleItems = limit !== null ? oldestItems.filter((it) => it.ageDays > limit) : [];
@@ -891,13 +888,13 @@ function PipelineAgingAndFlowCard({
   const maxCardCount = Math.max(1, ...cards.map((c) => c.count));
 
   const staleList = [
-    ...(cards.find((c) => c.column === "staging_review")?.staleItems ?? []).map((it) => ({
+    ...(cards.find((c) => c.column === "in_review")?.staleItems ?? []).map((it) => ({
       ...it,
-      colLabel: "Staging review",
+      colLabel: "In review",
     })),
-    ...(cards.find((c) => c.column === "ready_to_promote")?.staleItems ?? []).map((it) => ({
+    ...(cards.find((c) => c.column === "in_progress")?.staleItems ?? []).map((it) => ({
       ...it,
-      colLabel: "Ready to promote",
+      colLabel: "In progress",
     })),
   ].sort((a, b) => b.ageDays - a.ageDays || a.number - b.number);
 
@@ -915,7 +912,7 @@ function PipelineAgingAndFlowCard({
           <span className="text-xs text-[#5F7075]">Click any column card to open its items on the board.</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-5">
           {cards.map((card) => {
             const pct = Math.round((card.count / maxCardCount) * 100);
             const staleCount = card.staleItems.length;
@@ -950,7 +947,7 @@ function PipelineAgingAndFlowCard({
                 </div>
                 <div className="mt-2 text-xs tabular-nums text-[#5F7075]">
                   {card.isDone14d
-                    ? "Promoted in last 14d"
+                    ? "Merged in last 14d"
                     : card.count === 0
                       ? "No items waiting"
                       : `Median ${card.medianDays}d · Oldest ${card.oldestDays}d`}
@@ -978,7 +975,7 @@ function PipelineAgingAndFlowCard({
               <span>Waiting longest</span>
             </div>
             <span className="text-[#5F7075]">
-              Staging review &gt; {stagingAlertDays}d or Ready to promote &gt; {promoteAlertDays}d
+              In review &gt; {reviewAlertDays}d or In progress &gt; {progressAlertDays}d
             </span>
           </div>
           {staleList.length > 0 ? (

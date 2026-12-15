@@ -21,8 +21,8 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
    `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work on `production`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
-2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
-   `Fixes #N` in the message. Every change ships its tests ("Tests" below).
+2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
+   with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
 4. **Push to development.** Target development for every task PR. Only Promote Alpha advances staging. Rebase task work on `origin/development` and push the finished commit to `development`.
    Never force-push a shared branch. Never use `--no-verify`.
@@ -49,10 +49,13 @@ Detail: `docs/process/git-and-release.md` (checks, promotion, hotfix, rollback).
 
 ## Issues and the board
 
-The tracker (`/console/tracker`) and `status: <column>` labels on GitHub (`Town-of-Provincetown/pierkeeper`) are one board: **backlog → refinement → refinement review → ready to build → in progress → staging review → ready to promote → done**. A person picks the work; build only from **ready to build**. The session that builds a change does not verify it.
+Use **Status** in the [PierKeeper GitHub project](https://github.com/orgs/Town-of-Provincetown/projects/3).
+**Backlog → Ready → In progress → In review → Done**. **Done** means the work merged into `development`.
 
-- Follow `docs/process/lifecycle.md` for board stages, column ownership, independent verification, and `gh` / tracker commands.
-- Follow `docs/process/issues.md` for feature/bug templates, Plan rules, and splitting large work.
+- Follow the user’s direction on any issue, regardless of status, missing information, or previous review.
+- For Backlog, add useful detail toward Ready and do the work the user requested.
+- After work and review, recommend the next status, usually one step forward. Confirm the status and any closure with the user before changing either.
+- A separate session verifies the build. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
 
 ## Where the design rules are
 
@@ -166,10 +169,10 @@ Read the file for an area before you change that area.
 
 | File | What it holds |
 |---|---|
-| `docs/process/lifecycle.md` | Board stages, column ownership, independent verification, and commands |
+| `docs/process/lifecycle.md` | GitHub issue statuses, user confirmation, independent verification, and commands |
 | `docs/process/issues.md` | What an issue holds (feature, bug report, Plan) and how to split work |
 | `docs/process/design-handoff.md` | The design folder: `README.md`, `mockup.html`, `screens/` |
-| `docs/process/git-and-release.md` | Branches, promotion, hotfix, rollback, CI, every automated check, the board after a push |
+| `docs/process/git-and-release.md` | Branches, promotion, hotfix, rollback, CI, and deployment checks |
 | `docs/architecture/ownership.md` | Who owns PierKeeper, who builds it, and the words to use and to avoid |
 | `docs/architecture/overview.md` | The full source tree and the tenancy mechanics |
 | `docs/architecture/conventions.md` | Each convention in full, with its reasons |

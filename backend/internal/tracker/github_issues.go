@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,11 +75,7 @@ func FormatGitHubIssueBody(it Item) string {
 // FormatGitHubIssueLabels chooses the GitHub labels for a new issue created from an item.
 func FormatGitHubIssueLabels(it Item) []string {
 	r := it.GetTrackerItemByNumberRow
-	statusLabel := StatusToGitHubLabel(r.Status)
-	if statusLabel == "" {
-		statusLabel = StatusToGitHubLabel("backlog")
-	}
-	labels := []string{statusLabel}
+	var labels []string
 	if r.Kind == "bug" {
 		labels = append(labels, "bug")
 	} else {
@@ -172,6 +169,14 @@ func (s *Service) CreateGitHubIssue(ctx context.Context, a Actor, number int32) 
 		slog.ErrorContext(ctx, "tracker: create github issue", "item", number, "err", err)
 		return Item{}, &Refusal{Status: http.StatusBadGateway, Message: "GitHub could not create the issue. Please try again."}
 	}
+	status := it.Status
+	if !slices.Contains(BoardColumns, status) {
+		status = "backlog"
+	}
+	projectErr := s.gh.SetProjectStatus(ctx, created.Number, "", status)
+	if projectErr == nil {
+		created.Project = ProjectStatus{Status: status, At: created.CreatedAt}
+	}
 	if created.Body == nil && formattedBody != "" {
 		created.Body = &formattedBody
 	}
@@ -189,7 +194,7 @@ func (s *Service) CreateGitHubIssue(ctx context.Context, a Actor, number int32) 
 		} else if err != nil {
 			return err
 		}
-		mirrorRow, _, _, err := s.upsertGitHubIssue(ctx, q, repo, created, false)
+		mirrorRow, _, _, err := s.upsertGitHubIssue(ctx, q, repo, created, issueRead{})
 		if err != nil {
 			return err
 		}
@@ -212,7 +217,7 @@ func (s *Service) CreateGitHubIssue(ctx context.Context, a Actor, number int32) 
 		}}); err != nil {
 			return err
 		}
-		if !Closed(locked.Status) {
+		if projectErr == nil && !Closed(locked.Status) {
 			mirror, err := q.GetTrackerItemByGithubIssue(ctx, &created.Number)
 			if err != nil {
 				return err
@@ -228,6 +233,10 @@ func (s *Service) CreateGitHubIssue(ctx context.Context, a Actor, number int32) 
 		out, err = s.read(ctx, q, number)
 		return err
 	})
+	if err == nil && projectErr != nil {
+		slog.ErrorContext(ctx, "tracker: attach created issue to project", "issue", created.Number, "err", projectErr)
+		return Item{}, &Refusal{Status: http.StatusBadGateway, Field: "projectStatus", Message: fmt.Sprintf("Created and linked GitHub issue #%d. Set its status in project 3, then sync. Do not create another issue.", created.Number)}
+	}
 	return out, err
 }
 
@@ -323,7 +332,7 @@ func (s *Service) LinkGitHubIssue(ctx context.Context, a Actor, number, issueNum
 			return err
 		}
 		if fetched != nil {
-			mirrorRow, _, _, err := s.upsertGitHubIssue(ctx, q, repo, *fetched, false)
+			mirrorRow, _, _, err := s.upsertGitHubIssue(ctx, q, repo, *fetched, issueRead{})
 			if err != nil {
 				return err
 			}

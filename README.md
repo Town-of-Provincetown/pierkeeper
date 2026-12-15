@@ -41,6 +41,13 @@ When local development is needed, `./harbor start` brings up PostGIS, migrations
 
 Demo tenants at `http://localhost:5173`: `/provincetown`, `/gloucester`, `/truro`, `/wellfleet`.
 
+## Issue status
+
+Use [PierKeeper project 3](https://github.com/orgs/Town-of-Provincetown/projects/3) for issue status.
+**Done** means merged into `development`. See the [issue workflow](docs/process/lifecycle.md).
+The tracker uses the GitHub App to read and write the project’s Status field.
+See [GitHub setup](docs/architecture/platform-console.md#github-project-access).
+
 ## Verification and architecture
 
 - **CI/CD level 1 (Alpha).** PierKeeper is in active development before release and has no customers. Keep all three environments for release practice. Push to `development`. The same commit advances automatically through staging and production. Railway builds each environment separately. See [Alpha releases](docs/process/git-and-release.md).

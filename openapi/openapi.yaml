@@ -1688,7 +1688,7 @@ paths:
           name: status
           required: false
           description: "A status, or open (not done and not closed) or closed."
-          schema: { type: string, enum: [open, closed, backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate] }
+          schema: { type: string, enum: [open, closed, backlog, ready, in_progress, in_review, done, will_not_do, duplicate] }
         - { in: query, name: priority, required: false, schema: { $ref: "#/components/schemas/TrackerPriority" } }
         - { in: query, name: area, required: false, schema: { $ref: "#/components/schemas/TrackerArea" } }
         - { in: query, name: source, required: false, schema: { $ref: "#/components/schemas/TrackerSourceFilter" } }
@@ -1739,7 +1739,7 @@ paths:
   /admin/tracker/items/{number}/column:
     put:
       operationId: moveTrackerItemColumn
-      summary: Move a tracker item to another column of the board; updates the GitHub status label when the item is from GitHub (super-admin only)
+      summary: Change tracker status and update the GitHub project Status for a mirrored issue (super-admin only)
       parameters: [{ in: path, name: number, required: true, schema: { type: integer, format: int32, minimum: 1 } }]
       requestBody:
         required: true
@@ -1752,7 +1752,7 @@ paths:
         "401": { description: not authenticated }
         "403": { description: forbidden }
         "404": { description: not found }
-        "502": { description: GitHub could not update the label, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "502": { description: GitHub could not update the project status, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "503": { description: GitHub is not configured, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/tracker/items/{number}/github-issues/create:
     post:
@@ -1945,7 +1945,7 @@ paths:
           name: status
           required: false
           description: "A status, or open (not done and not closed) or closed. No status exports every item."
-          schema: { type: string, enum: [open, closed, backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate] }
+          schema: { type: string, enum: [open, closed, backlog, ready, in_progress, in_review, done, will_not_do, duplicate] }
         - { in: query, name: priority, required: false, schema: { $ref: "#/components/schemas/TrackerPriority" } }
         - { in: query, name: area, required: false, schema: { $ref: "#/components/schemas/TrackerArea" } }
         - { in: query, name: q, required: false, schema: { type: string, maxLength: 200 } }
@@ -2043,14 +2043,14 @@ paths:
           name: status
           required: false
           description: "A status, or open or closed. Absent includes every status."
-          schema: { type: string, enum: [open, closed, backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate] }
+          schema: { type: string, enum: [open, closed, backlog, ready, in_progress, in_review, done, will_not_do, duplicate] }
         - { in: query, name: priority, required: false, schema: { $ref: "#/components/schemas/TrackerPriority" } }
         - { in: query, name: area, required: false, schema: { $ref: "#/components/schemas/TrackerArea" } }
         - { in: query, name: source, required: false, schema: { $ref: "#/components/schemas/TrackerSourceFilter" } }
         - { in: query, name: q, required: false, description: "Matches the tracker number, the GitHub issue number, the title and the text.", schema: { type: string, maxLength: 200 } }
         - { in: query, name: range, required: false, description: "Date window for burnup and cumulative flow. Default is 90d.", schema: { $ref: "#/components/schemas/TrackerChartRange" } }
         - { in: query, name: scope, required: false, description: "Burnup scope when priority filter is unset. Default is P1.", schema: { $ref: "#/components/schemas/TrackerChartScope" } }
-        - { in: query, name: keepEffectivePriority, required: false, description: "Keep the last priority held before Staging review. Default is true.", schema: { type: boolean } }
+        - { in: query, name: keepEffectivePriority, required: false, description: "Keep the last known priority after its removal. Default is true.", schema: { type: boolean } }
       responses:
         "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TrackerChartsResponse" } } } }
         "400": { description: invalid filter or chart option, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -2071,7 +2071,7 @@ paths:
           name: status
           required: false
           description: "A status, or open (not done and not closed) or closed. The default is open."
-          schema: { type: string, enum: [open, closed, all, backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate] }
+          schema: { type: string, enum: [open, closed, all, backlog, ready, in_progress, in_review, done, will_not_do, duplicate] }
         - { in: query, name: priority, required: false, schema: { $ref: "#/components/schemas/TrackerPriority" } }
         - { in: query, name: area, required: false, schema: { $ref: "#/components/schemas/TrackerArea" } }
         - { in: query, name: source, required: false, schema: { $ref: "#/components/schemas/TrackerSourceFilter" } }
@@ -2150,7 +2150,7 @@ paths:
           name: status
           required: false
           description: "A status, or open (not done and not closed) or closed. No status exports every item."
-          schema: { type: string, enum: [open, closed, backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate] }
+          schema: { type: string, enum: [open, closed, backlog, ready, in_progress, in_review, done, will_not_do, duplicate] }
         - { in: query, name: priority, required: false, schema: { $ref: "#/components/schemas/TrackerPriority" } }
         - { in: query, name: area, required: false, schema: { $ref: "#/components/schemas/TrackerArea" } }
         - { in: query, name: q, required: false, schema: { type: string, maxLength: 200 } }
@@ -8773,7 +8773,7 @@ components:
     TrackerStatus:
       type: string
       description: "The columns of the board, then the two ways to close an item without the work."
-      enum: [backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done, will_not_do, duplicate]
+      enum: [backlog, ready, in_progress, in_review, done, will_not_do, duplicate]
     TrackerPriority:
       type: string
       description: "P1 needed to launch, P2 soon after launch, P3 nice to have."
@@ -8785,8 +8785,8 @@ components:
       enum: [console, feedback, import, github]
     TrackerBoardColumn:
       type: string
-      description: "One of the eight columns of the board."
-      enum: [backlog, refinement, refinement_review, ready, in_progress, staging_review, ready_to_promote, done]
+      description: "One of the five GitHub project statuses. Done means merged into development."
+      enum: [backlog, ready, in_progress, in_review, done]
     TrackerSourceFilter:
       type: string
       description: "all: every item. github: only GitHub issues. other: ideas and feedback."
@@ -9133,23 +9133,23 @@ components:
       enum: [P1, P1+P2, all]
     TrackerChartBurnupPoint:
       type: object
-      required: [date, scope, stagingPlus, done]
+      required: [date, scope, reviewPlus, done]
       properties:
         date: { type: string, description: "The UTC calendar date in YYYY-MM-DD format." }
         scope: { type: integer, format: int32, description: "Active and completed items in scope on this UTC day." }
-        stagingPlus: { type: integer, format: int32, description: "Items in scope that reached staging_review, ready_to_promote, or done by this UTC day." }
+        reviewPlus: { type: integer, format: int32, description: "Items in scope that reached in_review or done by this UTC day." }
         done: { type: integer, format: int32, description: "Items in scope that reached done by this UTC day." }
     TrackerChartBurnupSummary:
       type: object
-      required: [scope, stagingPlus, done, onStaging, remainingToBuild, remainingToProd, closedLast28Days, weeklyPace]
+      required: [scope, reviewPlus, done, inReview, remainingToBuild, remainingToMerge, doneLast28Days, weeklyPace]
       properties:
         scope: { type: integer, format: int32 }
-        stagingPlus: { type: integer, format: int32 }
+        reviewPlus: { type: integer, format: int32 }
         done: { type: integer, format: int32 }
-        onStaging: { type: integer, format: int32, description: "Items in staging_review or ready_to_promote today." }
-        remainingToBuild: { type: integer, format: int32, description: "Items in scope not yet in staging_review, ready_to_promote, or done." }
-        remainingToProd: { type: integer, format: int32, description: "Items in scope not yet done." }
-        closedLast28Days: { type: integer, format: int32, description: "Net gain in done items over the last 28 UTC days." }
+        inReview: { type: integer, format: int32, description: "Items in review today." }
+        remainingToBuild: { type: integer, format: int32, description: "Items in scope not yet in in_review or done." }
+        remainingToMerge: { type: integer, format: int32, description: "Items in scope not yet done." }
+        doneLast28Days: { type: integer, format: int32, description: "Net gain in done items over the last 28 UTC days." }
         weeklyPace: { type: number, format: double, description: "Completion rate in items per week over the last 28 UTC days." }
         forecastDate: { type: string, description: "Estimated completion date in YYYY-MM-DD format. Absent when done or when pace is zero." }
     TrackerChartBurnup:
@@ -9188,16 +9188,13 @@ components:
         done14d: { $ref: "#/components/schemas/TrackerChartColumnAging" }
     TrackerChartCfdPoint:
       type: object
-      required: [date, backlog, refinement, refinementReview, ready, inProgress, stagingReview, readyToPromote, done, doneInRange]
+      required: [date, backlog, ready, inProgress, inReview, done, doneInRange]
       properties:
         date: { type: string, description: "The UTC calendar date in YYYY-MM-DD format." }
         backlog: { type: integer, format: int32 }
-        refinement: { type: integer, format: int32 }
-        refinementReview: { type: integer, format: int32 }
         ready: { type: integer, format: int32 }
         inProgress: { type: integer, format: int32 }
-        stagingReview: { type: integer, format: int32 }
-        readyToPromote: { type: integer, format: int32 }
+        inReview: { type: integer, format: int32 }
         done: { type: integer, format: int32, description: "Total items in done on this UTC day." }
         doneInRange: { type: integer, format: int32, description: "Done items above the range start count on this UTC day." }
     TrackerChartsResponse:

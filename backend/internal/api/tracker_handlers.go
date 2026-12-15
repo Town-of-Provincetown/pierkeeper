@@ -129,12 +129,12 @@ func trackerItemOut(it tracker.Item) TrackerItem {
 		WhatItDoes: r.WhatItDoes, HowItDoesIt: r.HowItDoesIt, WhatHappened: r.WhatHappened,
 		WhatShouldHaveHappened: r.WhatShouldHaveHappened, StepsToRecreate: r.StepsToRecreate,
 		GithubBody: r.GithubBody,
-		PageUrl: r.PageUrl, DuplicateOf: r.DuplicateOfNumber, GithubIssueNumber: r.GithubIssueNumber,
+		PageUrl:    r.PageUrl, DuplicateOf: r.DuplicateOfNumber, GithubIssueNumber: r.GithubIssueNumber,
 		GithubState: ghState, GithubUrl: strPtrIfSet(r.GithubUrl), Assignees: assignees,
 		PullRequests: trackerPullRequestsOut(it.PullRequests),
 		GithubIssues: trackerLinkedGitHubIssuesOut(it.GitHubIssues),
-		SourceItems: trackerSourceItemsOut(it.SourceItems),
-		Links: make([]TrackerLink, 0, len(it.Links)), Attachments: trackerAttachmentsOut(it.Attachments),
+		SourceItems:  trackerSourceItemsOut(it.SourceItems),
+		Links:        make([]TrackerLink, 0, len(it.Links)), Attachments: trackerAttachmentsOut(it.Attachments),
 	}
 	if r.TenantID.Valid && r.MunicipalitySlug != nil && r.MunicipalityName != nil {
 		out.Municipality = &TrackerMunicipality{Id: uuid.UUID(r.TenantID.Bytes), Slug: *r.MunicipalitySlug, Name: *r.MunicipalityName}
@@ -209,10 +209,10 @@ func trackerChartsOut(rep tracker.ChartsReport) TrackerChartsResponse {
 	burnSeries := make([]TrackerChartBurnupPoint, 0, len(rep.Burnup.Series))
 	for _, pt := range rep.Burnup.Series {
 		burnSeries = append(burnSeries, TrackerChartBurnupPoint{
-			Date:        pt.Date,
-			Scope:       pt.Scope,
-			StagingPlus: pt.StagingPlus,
-			Done:        pt.Done,
+			Date:       pt.Date,
+			Scope:      pt.Scope,
+			ReviewPlus: pt.ReviewPlus,
+			Done:       pt.Done,
 		})
 	}
 	cols := make([]TrackerChartColumnAging, 0, len(rep.ColumnAging.Columns))
@@ -222,16 +222,15 @@ func trackerChartsOut(rep tracker.ChartsReport) TrackerChartsResponse {
 	cfd := make([]TrackerChartCfdPoint, 0, len(rep.CumulativeFlow))
 	for _, pt := range rep.CumulativeFlow {
 		cfd = append(cfd, TrackerChartCfdPoint{
-			Date:           pt.Date,
-			Backlog:          pt.Backlog,
-			Refinement:       pt.Refinement,
-			RefinementReview: pt.RefinementReview,
-			Ready:            pt.Ready,
-			InProgress:     pt.InProgress,
-			StagingReview:  pt.StagingReview,
-			ReadyToPromote: pt.ReadyToPromote,
-			Done:           pt.Done,
-			DoneInRange:    pt.DoneInRange,
+			Date:    pt.Date,
+			Backlog: pt.Backlog,
+
+			Ready:      pt.Ready,
+			InProgress: pt.InProgress,
+			InReview:   pt.InReview,
+
+			Done:        pt.Done,
+			DoneInRange: pt.DoneInRange,
 		})
 	}
 	return TrackerChartsResponse{
@@ -244,12 +243,12 @@ func trackerChartsOut(rep tracker.ChartsReport) TrackerChartsResponse {
 			Series: burnSeries,
 			Summary: TrackerChartBurnupSummary{
 				Scope:            rep.Burnup.Summary.Scope,
-				StagingPlus:      rep.Burnup.Summary.StagingPlus,
+				ReviewPlus:       rep.Burnup.Summary.ReviewPlus,
 				Done:             rep.Burnup.Summary.Done,
-				OnStaging:        rep.Burnup.Summary.OnStaging,
+				InReview:         rep.Burnup.Summary.InReview,
 				RemainingToBuild: rep.Burnup.Summary.RemainingToBuild,
-				RemainingToProd:  rep.Burnup.Summary.RemainingToProd,
-				ClosedLast28Days: rep.Burnup.Summary.ClosedLast28Days,
+				RemainingToMerge: rep.Burnup.Summary.RemainingToMerge,
+				DoneLast28Days:   rep.Burnup.Summary.DoneLast28Days,
 				WeeklyPace:       rep.Burnup.Summary.WeeklyPace,
 				ForecastDate:     rep.Burnup.Summary.ForecastDate,
 			},

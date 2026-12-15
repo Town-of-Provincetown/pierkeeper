@@ -159,7 +159,7 @@ type StatusChange struct {
 
 // SetStatus changes the status of an item and keeps every other field. It writes the history
 // and the audit row like a save of the detail page. For a GitHub item, it moves the column and
-// updates the status label on GitHub.
+// updates the GitHub project status.
 func (s *Service) SetStatus(ctx context.Context, a Actor, number int32, c StatusChange) (Item, error) {
 	cur, err := s.store.Queries().GetTrackerItemByNumber(ctx, number)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -224,14 +224,13 @@ creation (`internal/platform`).
   - `tracker_items`: a permanent `number` (a sequence; the pages and the API use it, never the
     id), `kind` bug or feature, a title (at most 200 characters), the two parts of a feature
     (`what_it_does` is required) or the three parts of a bug (`what_happened` is required),
-    `status` (the seven columns of the board: `backlog`, `refinement`, `ready`, `in_progress`, `staging_review`, `ready_to_promote`, `done`, then `will_not_do` and `duplicate`), an optional
+    `status` (the five project statuses `backlog`, `ready`, `in_progress`, `in_review`, and `done`, plus local resolutions `will_not_do` and `duplicate`), an optional
     priority (P1, P2, P3), `areas` (the area labels of the repository, kept in their list
     order), `verified`, `partly_built`, an optional municipality and page address, the
     reporter (account and a name snapshot), and `source` (`console`, `feedback` for #25,
     `import` for #305, with `github_issue_number` unique so a second import skips the issue).
   - `duplicate` needs `duplicateOf`, the number of another item that exists; any other status
-    clears it. `closed_at` is set when the item reaches done, will not do or duplicate, keeps
-    the first time, and clears when the item opens again.
+    clears it. Local items close at Done, Will not do, or Duplicate. GitHub issues keep their own open or closed state.
   - `tracker_item_links`: the GitHub pull requests and commits of an item. The server accepts
     only `https://github.com/<owner>/<repo>/pull/<n>` or `/commit/<sha>`, drops a query, a
     fragment or a tab such as `/files`, and keeps one copy of each address.
@@ -392,8 +391,8 @@ creation (`internal/platform`).
   `tracker_github_pull_requests` and `tracker_github_sync_state`). The mirror saves `github_body`
   (capped at 65,536 characters) on full sync, `issues` webhooks, and create or link calls. The
   tracker shows the board and a read-only copy of the issue description while GitHub holds edits
-  and issue comments. Move work in the tracker or by its `status: <column>` label on GitHub; both
-  stay the same. "HMDB Kanban" is no longer used; the tracker loads GitHub issues directly.
+  and issue comments. [Project 3](https://github.com/orgs/Town-of-Provincetown/projects/3) supplies the **Status** field.
+  Use the [issue workflow](../process/lifecycle.md) to confirm a move. See [GitHub project access](#github-project-access).
   - A GitHub App installation (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`,
     `GITHUB_APP_PRIVATE_KEY`) signs short-lived JWTs to mint installation tokens (`tracker/github_client.go`).
   - `POST /admin/tracker/github/sync` loads every issue and pull request from GitHub and upgrades any
@@ -407,24 +406,21 @@ creation (`internal/platform`).
     `{ at, status, priority }` rows per item with an idempotent `origin_key`. During
     `POST /admin/tracker/github/sync` and unmirrored issue linking, `GitHubAppClient.ListIssueEvents`
     fetches `labeled`, `unlabeled`, `closed`, and `reopened` events per issue. The mirror
-    reconstructs the initial state and every status or priority change, including priority label
-    removal at `staging_review`, `will_not_do` closes, `duplicate` closes, and `reopened` events.
+    reconstructs priority changes, withdrawals, and reopenings. It dates the current project status from the field update.
+    GitHub issue events do not contain earlier project statuses. The tracker preserves its recorded history.
     The server inserts backfilled rows with `ON CONFLICT (origin_key) DO NOTHING`, so repeat syncs
     add no duplicates. Live item creation, feedback, updates, imports, column moves, and `issues`
     webhooks record new transition rows when status or priority changes.
   - `POST /api/v1/webhooks/github` (exempt from CSRF and host redirects under `/api/v1/webhooks/`)
     verifies `X-Hub-Signature-256` with `GITHUB_WEBHOOK_SECRET` (503 when unset, 401 on mismatch)
-    and updates issues and pull requests on `issues` and `pull_request` events. An `issues`
-    webhook with no `status:` label keeps the current column of an existing item, and inserts a
-    new item in `backlog`. A webhook older than the item's `updated_at` in the mirror does not
-    change a `github` item.
-  - `PUT /admin/tracker/items/{number}/column` moves an item across the seven board columns (`backlog`,
-    `refinement`, `ready`, `in_progress`, `staging_review`, `ready_to_promote`, `done`). For a GitHub item, the server replaces the `status: <column>` label on
-    GitHub in one `PUT .../labels` call first, and leaves Postgres unchanged if GitHub fails.
-    A move to `done` then closes the GitHub issue as completed, and a move out of `done` opens a
-    closed issue again (`SetIssueClosed`, since December 8, 2026). An issue that was closed in
-    another column stays closed. If GitHub cannot close or open the issue, the server answers 502
-    and the column does not change.
+    and updates issues and pull requests on `issues` and `pull_request` events. Issue webhooks preserve the current project status.
+    New issues without a project status start in Backlog locally.
+    A signed `projects_v2_item` webhook triggers a fresh lookup for the configured repository and project.
+    Scheduled and manual syncs also read the project. They keep the last local status when the field is absent.
+  - `PUT /admin/tracker/items/{number}/column` updates the GitHub project first for mirrored issues.
+    The server checks the current value and adds a missing item on an explicit move.
+    A failed write returns 502 and leaves the local status unchanged. Sync before trying again.
+    The tracker never closes or reopens a GitHub issue when its status changes.
     Full-form `PUT /admin/tracker/items/{number}` refuses body edits on GitHub items.
   - The sync indicator shows one glyph and a short word: a filled dot "Synced 3m ago", a
     magenta ring "Not synced" (or a stale mirror: no webhook and more than 24 hours since the
@@ -445,7 +441,7 @@ creation (`internal/platform`).
     link, open/closed state, assignees, pull requests, and board column autosave panel for GitHub
     items.
   - The board and the pull requests (December 7, 2026). The board uses the full page width
-    (#386). It has seven columns (#413). On every screen, each column keeps a minimum width of
+    (#386). It has five columns (#413). On every screen, each column keeps a minimum width of
     15rem. When the columns do not fit, the board scrolls sideways (#371). A phone shows one column
     at a time, and the columns never stack. A pull request label on a card wraps cleanly inside narrow
     cards and shortens long branch names with an ellipsis; its title gives the full text. A user drags
@@ -459,10 +455,10 @@ creation (`internal/platform`).
 - **Create and link GitHub issues from an idea (#354, migration 0124):** `tracker_item_github_issues`
   links a tracker idea or feedback item to one or more GitHub issues (`github_issue_number`).
   - `POST /admin/tracker/items/{number}/github-issues/create` creates the issue on GitHub in short
-    form. It sets the `status:` label from the current column of the item, or `status: backlog`
-    when the item is not in a board column. It also adds `bug` or `enhancement`, priority, and
-    area labels. It mirrors the issue into `tracker_items`, links it, and records
-    `github_issue_created` (`tracker.item.github_issue.create`). It closes an open local item as
+    form. It sets the project status from the local item, with Backlog as the default for local resolutions.
+    It keeps kind, priority, and area labels. If the project write fails, the tracker keeps the link and reports the issue number.
+    Set the status in GitHub and sync to recover. Do not create the issue again. It mirrors the issue into `tracker_items`, links it, and records
+    `github_issue_created` (`tracker.item.github_issue.create`). After a successful project write it closes an open local item as
     a duplicate of the new mirror item (`tracker.item.update` audit and `changed` event, #435).
   - `POST /admin/tracker/items/{number}/github-issues` links an existing GitHub issue by number
     (looking it up on GitHub if not yet in the mirror) and records `github_issue_linked`;
@@ -478,10 +474,26 @@ creation (`internal/platform`).
     `Timeline.tsx` renders `github_issue_created`, `github_issue_linked`, and `github_issue_unlinked`.
 - **Charts API (#489):** `GET /admin/tracker/charts` (`RequireSuperAdmin` and `s.trackerActor`) returns daily UTC series and live column ages from `tracker_item_transitions`.
   - Query parameters: all `GET /admin/tracker/items` filters (`kind`, `status`, `priority`, `area`, `source`, `q`), `range` (`30d`, `90d`, `6m`, `all`, default `90d`), `scope` (`P1`, `P1+P2`, `all`, default `P1`), and `keepEffectivePriority` (default `true`).
-  - **Effective priority:** when `keepEffectivePriority` is `true`, each item keeps its last priority held before `staging_review` (`tracker/charts.go`). The server applies the `priority` filter against this effective priority.
-  - **Launch burnup:** returns daily UTC `scope`, `stagingPlus`, and `done` counts, plus a summary with `onStaging`, `remainingToBuild`, `remainingToProd`, `closedLast28Days`, `weeklyPace`, and `forecastDate`. Items closed as `will_not_do` or `duplicate` leave `scope` on their close day.
-  - **Column aging:** returns `count`, `medianDays`, `oldestDays`, and up to `50` `oldestItems` for each of the seven board columns and for `done14d` (items that entered `done` in the last 14 UTC days).
-  - **Cumulative flow:** returns daily UTC counts for the seven board columns and `doneInRange` (`done` above the first day of the window).
+  - **Effective priority:** when `keepEffectivePriority` is `true`, each item keeps its last priority held before priority removal (`tracker/charts.go`). The server applies the `priority` filter against this effective priority.
+  - **Launch burnup:** returns daily UTC `scope`, `reviewPlus`, and `done` counts, plus a summary with `inReview`, `remainingToBuild`, `remainingToMerge`, `doneLast28Days`, `weeklyPace`, and `forecastDate`. Items closed as `will_not_do` or `duplicate` leave `scope` on their close day.
+  - **Column aging:** returns `count`, `medianDays`, `oldestDays`, and up to `50` `oldestItems` for each of the five board columns and for `done14d` (items that entered `done` in the last 14 UTC days).
+  - **Cumulative flow:** returns daily UTC counts for the five board columns and `doneInRange` (`done` above the first day of the window).
 - **Progress page and compact summary strip (#491):** `TRACKER_GROUP` in `web/src/nav/navLinks.ts` holds `Items` (`/console/tracker`, excluding `/console/tracker/progress` from its active match) and `Progress` (`/console/tracker/progress`). `adminNavigationLinks` (`api/admin_navigation.go`) and `routeTable` (`internal/webui/embed.go`) include `/console/tracker/progress`.
-  - `TrackerList.tsx` keeps only the `List | Board` switch and renders a compact launch summary strip above the list and board from `GET /admin/tracker/charts`. The strip shows `P1` launch progress, `Staging review` and `Ready to promote` counts with oldest ages, Chart magenta (`#C8197C`) rings when stale, column filter actions, and `Open progress →`. The board also highlights stale columns and cards in Chart magenta.
-  - `TrackerProgress.tsx` (`/console/tracker/progress`, title `Progress`) reads `GET /admin/tracker/charts`, syncs filters (`q`, `source`, `kind`, `priority`, `area`, `range`, `scope`, `keepEffectivePriority`) in URL parameters, and stores custom alert age limits for `Staging review` (default `2` days) and `Ready to promote` (default `5` days) in URL parameters and `localStorage`. It renders Launch burnup, seven Live column aging cards (each linking to `/console/tracker` filtered to that column), Waiting longest stale items, and Cumulative flow with Tideline colors, shape plus color, tabular numerals, and responsive `1440 px` and `390 px` charts.
+  - `TrackerList.tsx` keeps only the `List | Board` switch and renders a compact launch summary strip above the list and board from `GET /admin/tracker/charts`. The strip shows `P1` launch progress, `In review` and `In progress` counts with oldest ages, Chart magenta (`#C8197C`) rings when stale, column filter actions, and `Open progress →`. The board also highlights stale columns and cards in Chart magenta.
+  - `TrackerProgress.tsx` (`/console/tracker/progress`, title `Progress`) reads `GET /admin/tracker/charts`, syncs filters (`q`, `source`, `kind`, `priority`, `area`, `range`, `scope`, `keepEffectivePriority`) in URL parameters, and stores custom alert age limits for `In review` (default `2` days) and `In progress` (default `5` days) in URL parameters and `localStorage`. It renders Launch burnup, five Live column aging cards (each linking to `/console/tracker` filtered to that column), Waiting longest stale items, and Cumulative flow with Tideline colors, shape plus color, tabular numerals, and responsive `1440 px` and `390 px` charts.
+
+## GitHub project access
+
+The tracker uses organization [project 3](https://github.com/orgs/Town-of-Provincetown/projects/3) under the owner of `GITHUB_REPO`.
+Install the tracker GitHub App with organization **Projects** read and write access.
+Keep repository Issues read and write access and Pull requests read access.
+Subscribe to project item, issue, and pull request events. Point the signed webhook at `/api/v1/webhooks/github`.
+See [GitHub’s project API guide](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects).
+
+Use **Sync GitHub** and compare a mirrored issue with its project status.
+The app resolves field and option IDs by name. It ignores pull requests and issues from other repositories in the project.
+Check access if sync fails. The app cannot use labels as a fallback.
+
+Migration 0173 maps both former refinement steps to Backlog and both release review steps to In review.
+It keeps transition dates, priorities and local resolutions. A rollback maps In review to the previous staging review step.
+It cannot reconstruct distinctions between old steps that merged.

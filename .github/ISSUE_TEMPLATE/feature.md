@@ -7,7 +7,7 @@ assignees: ""
 ---
 
 <!--
-Write in plain words. Keep it short. No code. Delete Background and Acceptance criteria when you do not need them. The plan is added at refinement.
+Write in plain words. Keep it short. No code. Delete Background and Acceptance criteria when you do not need them. Add details as you work from Backlog toward Ready.
 One issue is one block of work. Break a large idea into smaller issues.
 The rules: docs/process/issues.md.
 -->
@@ -30,4 +30,4 @@ The rules: docs/process/issues.md.
 
 ## Plan
 
-<!-- Added at refinement, by an agent with a person. The steps to build it, in order, in plain words. It can name the main files. Leave empty when you file the issue. -->
+<!-- Optional. List the steps in order. The user can request work at any status, with or without a plan. -->

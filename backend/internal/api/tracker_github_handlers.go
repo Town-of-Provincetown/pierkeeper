@@ -265,6 +265,22 @@ func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 	switch r.Header.Get("X-GitHub-Event") {
 	case "ping":
 		w.WriteHeader(http.StatusOK)
+	case "projects_v2_item":
+		var ev struct {
+			Action string `json:"action"`
+			Item   struct {
+				ID          string `json:"node_id"`
+				ContentType string `json:"content_type"`
+			} `json:"projects_v2_item"`
+		}
+		if err := json.Unmarshal(payload, &ev); err == nil && (ev.Action == "edited" || ev.Action == "created" || ev.Action == "restored") && ev.Item.ID != "" && ev.Item.ContentType == "Issue" {
+			if err := s.tracker.HandleProjectWebhook(r.Context(), ev.Item.ID); err != nil {
+				slog.ErrorContext(r.Context(), "github webhook: project item", "err", err)
+				http.Error(w, "record failed", http.StatusInternalServerError)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
 	case "issues":
 		var ev struct {
 			Action     string              `json:"action"`

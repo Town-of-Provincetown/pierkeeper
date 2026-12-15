@@ -293,10 +293,10 @@ func TestTrackerGitHubImportE2E(t *testing.T) {
 	at := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	body := "Agents use a key."
 	file := tracker.FromGitHub("arelplane/harbormaster", []tracker.GitHubIssue{
-		{Number: 305, Title: "Tracker API key for agents", Body: &body, User: tracker.GitHubUser{Login: "petergene"}, CreatedAt: at,
-			Labels: []tracker.GitHubLabel{{Name: "P1"}, {Name: "platform"}, {Name: "status: in progress"}}},
-		{Number: 25, Title: "Feedback button", User: tracker.GitHubUser{Login: "arel"}, CreatedAt: at,
-			Labels: []tracker.GitHubLabel{{Name: "status: ready to promote"}}},
+		{Project: tracker.ProjectStatus{Status: "in_progress"}, Number: 305, Title: "Tracker API key for agents", Body: &body, User: tracker.GitHubUser{Login: "petergene"}, CreatedAt: at,
+			Labels: []tracker.GitHubLabel{{Name: "P1"}, {Name: "platform"}}},
+		{Project: tracker.ProjectStatus{Status: "in_review"}, Number: 25, Title: "Feedback button", User: tracker.GitHubUser{Login: "arel"}, CreatedAt: at,
+			Labels: []tracker.GitHubLabel{}},
 	}, map[int32][]tracker.GitHubComment{
 		305: {{ID: 77, Body: "Refined.", User: tracker.GitHubUser{Login: "petergene"}, CreatedAt: at, UpdatedAt: at}},
 	}, at)
@@ -340,7 +340,7 @@ func TestTrackerGitHubImportE2E(t *testing.T) {
 		t.Fatalf("the history of issue 305: %+v", got.Timeline)
 	}
 	decodeStatus(t, agent.get(fmt.Sprintf("/api/v1/tracker/items/%d", byIssue[25])), 200, &got)
-	if got.Item.Status != "ready_to_promote" || got.Item.WhatItDoes != "(The GitHub issue has no text.)" {
+	if got.Item.Status != "in_review" || got.Item.WhatItDoes != "(The GitHub issue has no text.)" {
 		t.Fatalf("issue 25: %+v", got.Item)
 	}
 

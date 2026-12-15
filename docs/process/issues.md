@@ -1,6 +1,9 @@
 # Issues
 
-Board stages, column ownership, verification, and commands live in [lifecycle.md](lifecycle.md). This file explains how to write and size an issue.
+Use the [GitHub issue workflow](lifecycle.md) for status changes and review.
+When the user directs an agent, work can start at any status.
+For **Backlog**, add the missing information that would make the issue **Ready**.
+After the work and review, recommend the next status and confirm the decision with the user.
 
 ## What an issue holds
 
@@ -27,11 +30,12 @@ Template "Bug report" (`.github/ISSUE_TEMPLATE/bug-report.md`): `gh issue create
 
 ### The Plan
 
-At refinement, an agent with a person adds a **Plan** section: the ordered steps to build it, in plain words. It can name the main files. An issue moves to **ready to build** only when it has a Plan. The builder follows the Plan and updates it in the issue when it changes.
+Add a short **Plan** when it helps. List the steps in order and name the main files if useful.
+Update the plan as the work changes. A missing plan does not block a user request.
 
 ### What does not go in an issue
 
-- No code. A Plan is added only at refinement.
+- Keep implementation code in the repository.
 - No history of the request and no text copied from `docs/`.
 - No section that the template does not have.
 - Never put real personal data in an issue.
@@ -41,10 +45,10 @@ Give the issue a short title that names the feature or the bug. Keep comments sh
 ### One issue is one block of work
 
 - Size an issue so one session can build it in one pull request.
-- Split large ideas before work starts so each issue can deploy and be used by itself.
-- Rewrite the large issue as the first part and open new issues for the remaining parts.
+- Suggest smaller changes when a large request has parts that can ship independently.
+- Agree with the user on any split and record the remaining work.
 - Name dependencies in one line: "After #12".
 
 ### Old issues
 
-Issues filed before November 10, 2026 can have a long form. When refining one, rewrite its body in the short form. GitHub keeps the old text in the edit history.
+Issues filed before November 10, 2026 can have a long form. Keep useful details when you update an older issue. GitHub keeps the old text in the edit history.

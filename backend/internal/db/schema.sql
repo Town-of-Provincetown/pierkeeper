@@ -2305,7 +2305,7 @@ table tracker_item_transitions constraint tracker_item_transitions_origin_key_ch
 table tracker_item_transitions constraint tracker_item_transitions_origin_key_key UNIQUE (origin_key)
 table tracker_item_transitions constraint tracker_item_transitions_pkey PRIMARY KEY (id)
 table tracker_item_transitions constraint tracker_item_transitions_priority_check CHECK (priority = ANY (ARRAY['P1'::text, 'P2'::text, 'P3'::text]))
-table tracker_item_transitions constraint tracker_item_transitions_status_check CHECK (status = ANY (ARRAY['backlog'::text, 'refinement'::text, 'refinement_review'::text, 'ready'::text, 'in_progress'::text, 'staging_review'::text, 'ready_to_promote'::text, 'done'::text, 'will_not_do'::text, 'duplicate'::text]))
+table tracker_item_transitions constraint tracker_item_transitions_status_check CHECK (status = ANY (ARRAY['backlog'::text, 'ready'::text, 'in_progress'::text, 'in_review'::text, 'done'::text, 'will_not_do'::text, 'duplicate'::text]))
 table tracker_item_transitions index tracker_item_transitions_at CREATE INDEX tracker_item_transitions_at ON public.tracker_item_transitions USING btree (at, item_id)
 table tracker_item_transitions index tracker_item_transitions_item CREATE INDEX tracker_item_transitions_item ON public.tracker_item_transitions USING btree (item_id, at, seq, id)
 table tracker_item_transitions rls=false forced=false
@@ -2352,7 +2352,7 @@ table tracker_items constraint tracker_items_pkey PRIMARY KEY (id)
 table tracker_items constraint tracker_items_priority_check CHECK (priority = ANY (ARRAY['P1'::text, 'P2'::text, 'P3'::text]))
 table tracker_items constraint tracker_items_reporter_identity_id_fkey FOREIGN KEY (reporter_identity_id) REFERENCES identities(id) ON DELETE SET NULL
 table tracker_items constraint tracker_items_source_check CHECK (source = ANY (ARRAY['console'::text, 'feedback'::text, 'import'::text, 'github'::text]))
-table tracker_items constraint tracker_items_status_check CHECK (status = ANY (ARRAY['backlog'::text, 'refinement'::text, 'refinement_review'::text, 'ready'::text, 'in_progress'::text, 'staging_review'::text, 'ready_to_promote'::text, 'done'::text, 'will_not_do'::text, 'duplicate'::text]))
+table tracker_items constraint tracker_items_status_check CHECK (status = ANY (ARRAY['backlog'::text, 'ready'::text, 'in_progress'::text, 'in_review'::text, 'done'::text, 'will_not_do'::text, 'duplicate'::text]))
 table tracker_items constraint tracker_items_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE SET NULL
 table tracker_items constraint tracker_items_title_check CHECK (title <> ''::text AND length(title) <= 200)
 table tracker_items index tracker_items_status CREATE INDEX tracker_items_status ON public.tracker_items USING btree (status)

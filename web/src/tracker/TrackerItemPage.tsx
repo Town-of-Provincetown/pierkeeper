@@ -132,7 +132,7 @@ export default function TrackerItemPage() {
               <ItemEditor key={item.number} item={item} onSaved={setItem} />
             </div>
             <div className="min-w-0 space-y-6 lg:col-span-5 lg:col-start-8 min-[1800px]:col-span-3 min-[1800px]:col-start-auto">
-              <GitHubIssues item={item} onChanged={setItem} />
+              <GitHubIssues key={item.number} item={item} onChanged={setItem} reload={load} />
               <Files item={item} onChanged={setItem} />
               <Links item={item} onChanged={setItem} />
             </div>
@@ -212,7 +212,7 @@ function GitHubColumnForm({ item, onMoved }: { item: TrackerItem; onMoved: (it: 
         body: { status: nextCol },
       });
       if (!res.response.ok || !res.data) {
-        return { ok: false, error: serverMessage(res.error) ?? "Could not move board column." };
+        return { ok: false, error: serverMessage(res.error) ?? "Could not change the GitHub project status." };
       }
       const kept = boardColumnOf(res.data.status);
       savedRef.current = kept;
@@ -223,7 +223,7 @@ function GitHubColumnForm({ item, onMoved }: { item: TrackerItem; onMoved: (it: 
       onMoved(res.data);
       return { ok: true };
     } catch {
-      return { ok: false, error: "Could not move board column." };
+      return { ok: false, error: "Could not change the GitHub project status." };
     }
   }, [item.number, onMoved]);
 
@@ -235,11 +235,11 @@ function GitHubColumnForm({ item, onMoved }: { item: TrackerItem; onMoved: (it: 
         e.preventDefault();
         void autosave.flush();
       }}
-      aria-label="Move board column"
+      aria-label="Change GitHub project status"
       className={`${tidelineCardClass} p-5`}
     >
       <label className="mb-3 block max-w-xs">
-        <span className="mb-1 block text-sm font-medium text-tideline-slate">Board column</span>
+        <span className="mb-1 block text-sm font-medium text-tideline-slate">GitHub project status</span>
         <select
           className={selectClass}
           value={column}
@@ -253,6 +253,9 @@ function GitHubColumnForm({ item, onMoved }: { item: TrackerItem; onMoved: (it: 
           {BOARD_COLUMNS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       </label>
+      <p className="mb-2 text-sm text-tideline-muted">
+        Done means merged into development. Changing the status leaves the issue open or closed as it is.
+      </p>
       <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => void autosave.retry()} />
     </form>
   );
@@ -283,12 +286,13 @@ function GitHubPullRequests({ item }: { item: TrackerItem }) {
   );
 }
 
-function GitHubIssues({ item, onChanged }: { item: TrackerItem; onChanged: (it: TrackerItem) => void }) {
+function GitHubIssues({ item, onChanged, reload }: { item: TrackerItem; onChanged: (it: TrackerItem) => void; reload: () => Promise<void> }) {
   const flash = useFlash();
   const navigate = useNavigate();
   const [issueNum, setIssueNum] = useState("");
   const [error, setError] = useState<string>();
   const [creating, setCreating] = useState(false);
+  const [projectError, setProjectError] = useState<string>();
   const [linking, setLinking] = useState(false);
 
   async function createIssue() {
@@ -308,6 +312,12 @@ function GitHubIssues({ item, onChanged }: { item: TrackerItem; onChanged: (it: 
           return;
         }
         onChanged(next);
+      },
+      onError: (_status, err) => {
+        if (serverField(err) !== "projectStatus") return false;
+        setProjectError(serverMessage(err) ?? "The issue exists. Set its status in GitHub and sync.");
+        void reload();
+        return true;
       },
     });
     if (!navigated) setCreating(false);
@@ -360,10 +370,11 @@ function GitHubIssues({ item, onChanged }: { item: TrackerItem; onChanged: (it: 
           <h2 className="font-semibold text-tideline-abyss">GitHub issues</h2>
           <p className="text-xs text-tideline-muted">Turn this idea into one or more GitHub issues, or link existing issues to track their progress.</p>
         </div>
-        <Button type="button" size="sm" className={tidelinePrimaryButtonClass} disabled={creating} onClick={() => void createIssue()}>
+        <Button type="button" size="sm" className={tidelinePrimaryButtonClass} disabled={creating || !!projectError} onClick={() => void createIssue()}>
           {creating ? "Creating…" : "Create GitHub issue"}
         </Button>
       </div>
+      {projectError && <p role="alert" className="mb-3 text-sm text-tideline-magenta">{projectError}</p>}
       {item.githubIssues.length === 0 ? (
         <p className="mb-3 text-sm text-tideline-muted">No GitHub issues linked yet.</p>
       ) : (

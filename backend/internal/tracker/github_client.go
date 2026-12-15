@@ -54,8 +54,8 @@ type GitHubClient interface {
 	ListIssues(ctx context.Context) ([]GitHubIssue, error)
 	ListPullRequests(ctx context.Context) ([]GitHubPullRequest, error)
 	ListIssueEvents(ctx context.Context, issueNumber int32) ([]GitHubIssueEvent, error)
-	ReplaceStatusLabel(ctx context.Context, issueNumber int32, oldLabel, newLabel string) error
-	SetIssueClosed(ctx context.Context, issueNumber int32, closed bool) error
+	ProjectItem(ctx context.Context, id string) (int32, ProjectStatus, error)
+	SetProjectStatus(ctx context.Context, issueNumber int32, expected, status string) error
 	CreateIssue(ctx context.Context, title, body string, labels []string) (GitHubIssue, error)
 	GetIssue(ctx context.Context, issueNumber int32) (GitHubIssue, bool, error)
 }
@@ -269,6 +269,13 @@ func (c *GitHubAppClient) ListIssues(ctx context.Context) ([]GitHubIssue, error)
 		}
 		nextURL = nextLink(hdr.Get("Link"))
 	}
+	project, err := c.readProject(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		all[i].Project = project.items[all[i].Number].status()
+	}
 	return all, nil
 }
 
@@ -309,72 +316,6 @@ func (c *GitHubAppClient) ListIssueEvents(ctx context.Context, issueNumber int32
 	return all, nil
 }
 
-// ReplaceStatusLabel atomically replaces any existing status: label and oldLabel with newLabel.
-func (c *GitHubAppClient) ReplaceStatusLabel(ctx context.Context, issueNumber int32, oldLabel, newLabel string) error {
-	oldLabel = strings.TrimSpace(oldLabel)
-	newLabel = strings.TrimSpace(newLabel)
-
-	var current []GitHubLabel
-	nextURL := fmt.Sprintf("%s/repos/%s/issues/%d/labels?per_page=100", c.apiBase, c.repo, issueNumber)
-	for page := 0; nextURL != "" && page < 50; page++ {
-		var batch []GitHubLabel
-		_, hdr, err := c.doJSON(ctx, http.MethodGet, nextURL, nil, &batch)
-		if err != nil {
-			return err
-		}
-		current = append(current, batch...)
-		nextURL = nextLink(hdr.Get("Link"))
-	}
-
-	currentNames := make([]string, 0, len(current))
-	next := make([]string, 0, len(current)+1)
-	for _, l := range current {
-		name := strings.TrimSpace(l.Name)
-		if name == "" {
-			continue
-		}
-		currentNames = append(currentNames, name)
-		if (oldLabel != "" && name == oldLabel) || strings.HasPrefix(strings.ToLower(name), "status:") {
-			continue
-		}
-		if !slices.Contains(next, name) {
-			next = append(next, name)
-		}
-	}
-	if newLabel != "" && !slices.Contains(next, newLabel) {
-		next = append(next, newLabel)
-	}
-	if labelsEqual(currentNames, next) {
-		return nil
-	}
-
-	putURL := fmt.Sprintf("%s/repos/%s/issues/%d/labels", c.apiBase, c.repo, issueNumber)
-	_, _, err := c.doJSON(ctx, http.MethodPut, putURL, map[string][]string{"labels": next}, nil)
-	return err
-}
-
-func labelsEqual(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	ac := slices.Clone(a)
-	bc := slices.Clone(b)
-	slices.Sort(ac)
-	slices.Sort(bc)
-	return slices.Equal(ac, bc)
-}
-
-// SetIssueClosed closes an issue as completed, or opens it again.
-func (c *GitHubAppClient) SetIssueClosed(ctx context.Context, issueNumber int32, closed bool) error {
-	endpoint := fmt.Sprintf("%s/repos/%s/issues/%d", c.apiBase, c.repo, issueNumber)
-	payload := map[string]string{"state": "open"}
-	if closed {
-		payload = map[string]string{"state": "closed", "state_reason": "completed"}
-	}
-	_, _, err := c.doJSON(ctx, http.MethodPatch, endpoint, payload, nil)
-	return err
-}
-
 // CreateIssue creates a new issue in the repository with title, body and labels.
 func (c *GitHubAppClient) CreateIssue(ctx context.Context, title, body string, labels []string) (GitHubIssue, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/issues", c.apiBase, c.repo)
@@ -407,6 +348,11 @@ func (c *GitHubAppClient) GetIssue(ctx context.Context, issueNumber int32) (GitH
 	if out.PullRequest != nil {
 		return GitHubIssue{}, false, nil
 	}
+	project, err := c.readProject(ctx)
+	if err != nil {
+		return GitHubIssue{}, false, err
+	}
+	out.Project = project.items[issueNumber].status()
 	return out, true, nil
 }
 

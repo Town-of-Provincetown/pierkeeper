@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,18 +23,17 @@ type ReconstructedTransition struct {
 	OriginKey string
 }
 
-func closedGitHubStatus(reason *string) string {
-	if reason == nil {
-		return "done"
+// Dropped issues leave the charts. Closing an issue never means it merged.
+func chartStatus(status, state string, reason *string) string {
+	if state == "closed" && reason != nil {
+		switch *reason {
+		case "not_planned":
+			return "will_not_do"
+		case "duplicate":
+			return "duplicate"
+		}
 	}
-	switch strings.ToLower(strings.TrimSpace(*reason)) {
-	case "not_planned":
-		return "will_not_do"
-	case "duplicate":
-		return "duplicate"
-	default:
-		return "done"
-	}
+	return status
 }
 
 func githubTransitionCreatedKey(repo string, issueNumber int32) string {
@@ -58,135 +56,75 @@ func ReconstructGitHubTransitions(repo string, is GitHubIssue, events []GitHubIs
 		createdAt = time.Now().UTC()
 	}
 	createdKey := githubTransitionCreatedKey(repo, is.Number)
-	issueClosed := strings.EqualFold(strings.TrimSpace(is.State), "closed")
-
+	// The issue timeline has priority and closure events but no project history.
+	// Preserve existing snapshots. Place the current field value at its GitHub timestamp.
 	var relevant []GitHubIssueEvent
 	for _, ev := range events {
+		if ev.CreatedAt.IsZero() {
+			continue
+		}
 		switch ev.Event {
-		case "labeled", "unlabeled", "closed", "reopened":
-			if ev.CreatedAt.IsZero() {
+		case "labeled", "unlabeled":
+			if ev.Label == nil || !slices.Contains(Priorities, ev.Label.Name) {
 				continue
 			}
-			relevant = append(relevant, ev)
+		case "closed", "reopened":
+		default:
+			continue
 		}
+		relevant = append(relevant, ev)
+	}
+	if slices.Contains(BoardColumns, is.Project.Status) {
+		at := is.Project.At
+		if at.IsZero() {
+			at = createdAt
+		}
+		relevant = append(relevant, GitHubIssueEvent{Event: "project", CreatedAt: at})
+	}
+	if is.State == "closed" && is.ClosedAt != nil {
+		relevant = append(relevant, GitHubIssueEvent{Event: "closed", CreatedAt: *is.ClosedAt, StateReason: is.StateReason})
 	}
 	slices.SortStableFunc(relevant, func(a, b GitHubIssueEvent) int {
-		if c := a.CreatedAt.UTC().Compare(b.CreatedAt.UTC()); c != 0 {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
 		return cmp.Compare(a.ID, b.ID)
 	})
-
-	if len(relevant) == 0 {
-		_, openStatus, hasStatus, prio, _, _ := parseGitHubIssueLabels(is.Labels)
-		if !hasStatus {
-			openStatus = "backlog"
-		}
-		if !issueClosed {
-			return []ReconstructedTransition{{
-				At:        createdAt,
-				Status:    openStatus,
-				Priority:  prio,
-				OriginKey: createdKey,
-			}}
-		}
-		closedSt := closedGitHubStatus(is.StateReason)
-		if is.ClosedAt != nil && !is.ClosedAt.IsZero() && is.ClosedAt.UTC().After(createdAt) {
-			return []ReconstructedTransition{
-				{
-					At:        createdAt,
-					Status:    openStatus,
-					Priority:  prio,
-					OriginKey: createdKey,
-				},
-				{
-					At:        is.ClosedAt.UTC(),
-					Status:    closedSt,
-					Priority:  prio,
-					OriginKey: fmt.Sprintf("github:%s#%d:closed", repo, is.Number),
-				},
-			}
-		}
-		return []ReconstructedTransition{{
-			At:        createdAt,
-			Status:    closedSt,
-			Priority:  prio,
-			OriginKey: createdKey,
-		}}
-	}
-
-	// If the final close event omitted state_reason, use the issue's current state_reason.
-	lastFinalCloseIdx := -1
-	for i, ev := range relevant {
-		switch ev.Event {
-		case "closed":
-			lastFinalCloseIdx = i
-		case "reopened":
-			lastFinalCloseIdx = -1
+	status, state := "backlog", "open"
+	var reason, prio *string
+	_, prio, _, _ = parseGitHubIssueLabels(is.Labels)
+	for _, ev := range relevant {
+		if ev.Label != nil && ev.Event == "labeled" {
+			prio = nil
+			break
 		}
 	}
-
-	var activeLabels []GitHubLabel
-	var isClosed bool
-	var closedStatus string
-
-	applyEvent := func(idx int, ev GitHubIssueEvent) {
+	applyEvent := func(ev GitHubIssueEvent) {
 		switch ev.Event {
 		case "labeled":
-			if ev.Label == nil {
-				return
-			}
-			name := strings.TrimSpace(ev.Label.Name)
-			if name == "" {
-				return
-			}
-			activeLabels = slices.DeleteFunc(activeLabels, func(l GitHubLabel) bool { return l.Name == name })
-			activeLabels = append(activeLabels, GitHubLabel{Name: name})
+			p := ev.Label.Name
+			prio = &p
 		case "unlabeled":
-			if ev.Label == nil {
-				return
+			if deref(prio) == ev.Label.Name {
+				prio = nil
 			}
-			name := strings.TrimSpace(ev.Label.Name)
-			if name == "" {
-				return
-			}
-			before := len(activeLabels)
-			activeLabels = slices.DeleteFunc(activeLabels, func(l GitHubLabel) bool { return l.Name == name })
-			// When a repository renames a status: label, remove any active label for that column.
-			if len(activeLabels) == before {
-				if col := githubColumns[name]; col != "" {
-					activeLabels = slices.DeleteFunc(activeLabels, func(l GitHubLabel) bool {
-						return githubColumns[l.Name] == col
-					})
-				}
-			}
+		case "project":
+			status = is.Project.Status
 		case "closed":
-			isClosed = true
-			reason := ev.StateReason
-			if (reason == nil || strings.TrimSpace(*reason) == "") && idx == lastFinalCloseIdx && issueClosed {
+			state = "closed"
+			reason = ev.StateReason
+			if reason == nil && is.State == "closed" {
 				reason = is.StateReason
 			}
-			closedStatus = closedGitHubStatus(reason)
 		case "reopened":
-			isClosed = false
-			closedStatus = ""
+			state = "open"
+			reason = nil
 		}
 	}
-
-	snapshot := func() (string, *string) {
-		_, st, hasSt, prio, _, _ := parseGitHubIssueLabels(activeLabels)
-		if !hasSt {
-			st = "backlog"
-		}
-		if isClosed {
-			st = closedStatus
-		}
-		return st, prio
-	}
-
+	snapshot := func() (string, *string) { return chartStatus(status, state, reason), prio }
 	pos := 0
 	for pos < len(relevant) && !relevant[pos].CreatedAt.UTC().After(createdAt) {
-		applyEvent(pos, relevant[pos])
+		applyEvent(relevant[pos])
 		pos++
 	}
 
@@ -203,7 +141,7 @@ func ReconstructGitHubTransitions(repo string, is GitHubIssue, events []GitHubIs
 		batchAt := relevant[pos].CreatedAt.UTC()
 		start := pos
 		for pos < len(relevant) && relevant[pos].CreatedAt.UTC().Equal(batchAt) {
-			applyEvent(pos, relevant[pos])
+			applyEvent(relevant[pos])
 			pos++
 		}
 		nextStatus, nextPrio := snapshot()
@@ -218,25 +156,6 @@ func ReconstructGitHubTransitions(repo string, is GitHubIssue, events []GitHubIs
 			curPrio = nextPrio
 		}
 		batchIdx++
-	}
-
-	if issueClosed && !isClosed {
-		closeAt := is.UpdatedAt.UTC()
-		if is.ClosedAt != nil && !is.ClosedAt.IsZero() {
-			closeAt = is.ClosedAt.UTC()
-		}
-		if closeAt.Before(createdAt) {
-			closeAt = createdAt
-		}
-		closedSt := closedGitHubStatus(is.StateReason)
-		if closedSt != curStatus {
-			out = append(out, ReconstructedTransition{
-				At:        closeAt,
-				Status:    closedSt,
-				Priority:  curPrio,
-				OriginKey: fmt.Sprintf("github:%s#%d:closed", repo, is.Number),
-			})
-		}
 	}
 
 	return out
@@ -321,9 +240,6 @@ func recordLiveTransition(ctx context.Context, q *gen.Queries, item gen.TrackerI
 	latest, err := q.GetLatestTrackerItemTransition(ctx, item.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		baselineStatus := item.Status
-		if item.Source == "github" && item.GithubState != nil && *item.GithubState == "closed" && !Closed(baselineStatus) {
-			baselineStatus = "done"
-		}
 		if err := q.InsertTrackerItemTransition(ctx, gen.InsertTrackerItemTransitionParams{
 			ItemID:   item.ID,
 			At:       item.CreatedAt,

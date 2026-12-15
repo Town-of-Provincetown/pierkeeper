@@ -1884,7 +1884,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Move a tracker item to another column of the board; updates the GitHub status label when the item is from GitHub (super-admin only) */
+        /** Change tracker status and update the GitHub project Status for a mirrored issue (super-admin only) */
         put: operations["moveTrackerItemColumn"];
         post?: never;
         delete?: never;
@@ -9436,7 +9436,7 @@ export interface components {
          * @description The columns of the board, then the two ways to close an item without the work.
          * @enum {string}
          */
-        TrackerStatus: "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+        TrackerStatus: "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
         /**
          * @description P1 needed to launch, P2 soon after launch, P3 nice to have.
          * @enum {string}
@@ -9450,10 +9450,10 @@ export interface components {
          */
         TrackerSource: "console" | "feedback" | "import" | "github";
         /**
-         * @description One of the eight columns of the board.
+         * @description One of the five GitHub project statuses. Done means merged into development.
          * @enum {string}
          */
-        TrackerBoardColumn: "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done";
+        TrackerBoardColumn: "backlog" | "ready" | "in_progress" | "in_review" | "done";
         /**
          * @description all: every item. github: only GitHub issues. other: ideas and feedback.
          * @enum {string}
@@ -9872,9 +9872,9 @@ export interface components {
             scope: number;
             /**
              * Format: int32
-             * @description Items in scope that reached staging_review, ready_to_promote, or done by this UTC day.
+             * @description Items in scope that reached in_review or done by this UTC day.
              */
-            stagingPlus: number;
+            reviewPlus: number;
             /**
              * Format: int32
              * @description Items in scope that reached done by this UTC day.
@@ -9885,29 +9885,29 @@ export interface components {
             /** Format: int32 */
             scope: number;
             /** Format: int32 */
-            stagingPlus: number;
+            reviewPlus: number;
             /** Format: int32 */
             done: number;
             /**
              * Format: int32
-             * @description Items in staging_review or ready_to_promote today.
+             * @description Items in review today.
              */
-            onStaging: number;
+            inReview: number;
             /**
              * Format: int32
-             * @description Items in scope not yet in staging_review, ready_to_promote, or done.
+             * @description Items in scope not yet in in_review or done.
              */
             remainingToBuild: number;
             /**
              * Format: int32
              * @description Items in scope not yet done.
              */
-            remainingToProd: number;
+            remainingToMerge: number;
             /**
              * Format: int32
              * @description Net gain in done items over the last 28 UTC days.
              */
-            closedLast28Days: number;
+            doneLast28Days: number;
             /**
              * Format: double
              * @description Completion rate in items per week over the last 28 UTC days.
@@ -9961,17 +9961,11 @@ export interface components {
             /** Format: int32 */
             backlog: number;
             /** Format: int32 */
-            refinement: number;
-            /** Format: int32 */
-            refinementReview: number;
-            /** Format: int32 */
             ready: number;
             /** Format: int32 */
             inProgress: number;
             /** Format: int32 */
-            stagingReview: number;
-            /** Format: int32 */
-            readyToPromote: number;
+            inReview: number;
             /**
              * Format: int32
              * @description Total items in done on this UTC day.
@@ -18972,7 +18966,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["TrackerKind"];
                 /** @description A status, or open (not done and not closed) or closed. */
-                status?: "open" | "closed" | "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+                status?: "open" | "closed" | "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
                 priority?: components["schemas"]["TrackerPriority"];
                 area?: components["schemas"]["TrackerArea"];
                 source?: components["schemas"]["TrackerSourceFilter"];
@@ -19219,7 +19213,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description GitHub could not update the label */
+            /** @description GitHub could not update the project status */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -19926,7 +19920,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["TrackerKind"];
                 /** @description A status, or open (not done and not closed) or closed. No status exports every item. */
-                status?: "open" | "closed" | "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+                status?: "open" | "closed" | "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
                 priority?: components["schemas"]["TrackerPriority"];
                 area?: components["schemas"]["TrackerArea"];
                 q?: string;
@@ -20281,7 +20275,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["TrackerKind"];
                 /** @description A status, or open or closed. Absent includes every status. */
-                status?: "open" | "closed" | "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+                status?: "open" | "closed" | "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
                 priority?: components["schemas"]["TrackerPriority"];
                 area?: components["schemas"]["TrackerArea"];
                 source?: components["schemas"]["TrackerSourceFilter"];
@@ -20291,7 +20285,7 @@ export interface operations {
                 range?: components["schemas"]["TrackerChartRange"];
                 /** @description Burnup scope when priority filter is unset. Default is P1. */
                 scope?: components["schemas"]["TrackerChartScope"];
-                /** @description Keep the last priority held before Staging review. Default is true. */
+                /** @description Keep the last known priority after its removal. Default is true. */
                 keepEffectivePriority?: boolean;
             };
             header?: never;
@@ -20339,7 +20333,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["TrackerKind"];
                 /** @description A status, or open (not done and not closed) or closed. The default is open. */
-                status?: "open" | "closed" | "all" | "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+                status?: "open" | "closed" | "all" | "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
                 priority?: components["schemas"]["TrackerPriority"];
                 area?: components["schemas"]["TrackerArea"];
                 source?: components["schemas"]["TrackerSourceFilter"];
@@ -20593,7 +20587,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["TrackerKind"];
                 /** @description A status, or open (not done and not closed) or closed. No status exports every item. */
-                status?: "open" | "closed" | "backlog" | "refinement" | "refinement_review" | "ready" | "in_progress" | "staging_review" | "ready_to_promote" | "done" | "will_not_do" | "duplicate";
+                status?: "open" | "closed" | "backlog" | "ready" | "in_progress" | "in_review" | "done" | "will_not_do" | "duplicate";
                 priority?: components["schemas"]["TrackerPriority"];
                 area?: components["schemas"]["TrackerArea"];
                 q?: string;

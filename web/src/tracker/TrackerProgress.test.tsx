@@ -6,7 +6,7 @@ import { renderWithProviders, screen, waitFor, within } from "../test/renderWith
 import { defaultMe, server } from "../test/server";
 import App from "../App";
 import TrackerProgress from "./TrackerProgress";
-import { PROMOTE_ALERT_STORAGE_KEY, STAGING_ALERT_STORAGE_KEY, clampAlertDays, parseAlertDays } from "./chartUtils";
+import { PROGRESS_ALERT_STORAGE_KEY, REVIEW_ALERT_STORAGE_KEY, clampAlertDays, parseAlertDays } from "./chartUtils";
 import type { TrackerChartsResponse } from "./chartUtils";
 
 const API = `${window.location.origin}/api/v1`;
@@ -21,19 +21,19 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
     keepEffectivePriority: true,
     burnup: {
       series: [
-        { date: "2026-09-10", scope: 5, stagingPlus: 3, done: 3 },
-        { date: "2026-10-17", scope: 16, stagingPlus: 11, done: 7 },
-        { date: "2026-11-23", scope: 28, stagingPlus: 20, done: 20 },
-        { date: "2026-12-08", scope: 42, stagingPlus: 35, done: 30 },
+        { date: "2026-09-10", scope: 5, reviewPlus: 3, done: 3 },
+        { date: "2026-10-17", scope: 16, reviewPlus: 11, done: 7 },
+        { date: "2026-11-23", scope: 28, reviewPlus: 20, done: 20 },
+        { date: "2026-12-08", scope: 42, reviewPlus: 35, done: 30 },
       ],
       summary: {
         scope: 42,
-        stagingPlus: 35,
+        reviewPlus: 35,
         done: 30,
-        onStaging: 5,
+        inReview: 5,
         remainingToBuild: 7,
-        remainingToProd: 12,
-        closedLast28Days: 15,
+        remainingToMerge: 12,
+        doneLast28Days: 15,
         weeklyPace: 3.75,
         forecastDate: "2026-12-30",
       },
@@ -41,12 +41,9 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
     columnAging: {
       columns: [
         { column: "backlog", count: 12, medianDays: 12, oldestDays: 108, oldestItems: [] },
-        { column: "refinement", count: 5, medianDays: 3, oldestDays: 6, oldestItems: [] },
-        { column: "refinement_review", count: 2, medianDays: 1, oldestDays: 2, oldestItems: [] },
         { column: "ready", count: 6, medianDays: 2, oldestDays: 4, oldestItems: [] },
-        { column: "in_progress", count: 0, medianDays: 0, oldestDays: 0, oldestItems: [] },
         {
-          column: "staging_review",
+          column: "in_review",
           count: 5,
           medianDays: 3,
           oldestDays: 7,
@@ -54,7 +51,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
             {
               number: 225,
               title: "Prevent overlapping mooring swing radius warning bypass",
-              status: "staging_review",
+              status: "in_review",
               effectivePriority: "P1",
               ageDays: 7,
               enteredAt: "2026-12-01T10:00:00Z",
@@ -62,7 +59,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
             {
               number: 226,
               title: "Verify account holder phone before waitlist transfer",
-              status: "staging_review",
+              status: "in_review",
               effectivePriority: "P1",
               ageDays: 5,
               enteredAt: "2026-12-03T10:00:00Z",
@@ -70,7 +67,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
             {
               number: 227,
               title: "Keep filter query parameters when moving board card",
-              status: "staging_review",
+              status: "in_review",
               priority: "P2",
               effectivePriority: "P2",
               ageDays: 3,
@@ -79,7 +76,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
           ],
         },
         {
-          column: "ready_to_promote",
+          column: "in_progress",
           count: 5,
           medianDays: 3,
           oldestDays: 6,
@@ -87,7 +84,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
             {
               number: 220,
               title: "Mooring renewal notice skips seasonal holders",
-              status: "ready_to_promote",
+              status: "in_progress",
               effectivePriority: "P1",
               ageDays: 6,
               enteredAt: "2026-12-02T10:00:00Z",
@@ -95,7 +92,7 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
             {
               number: 221,
               title: "Export monthly Stripe settlement ledger CSV",
-              status: "ready_to_promote",
+              status: "in_progress",
               effectivePriority: "P1",
               ageDays: 6,
               enteredAt: "2026-12-02T10:00:00Z",
@@ -110,36 +107,27 @@ function buildCharts(over: Partial<TrackerChartsResponse> = {}): TrackerChartsRe
       {
         date: "2026-09-10",
         backlog: 4,
-        refinement: 1,
-        refinementReview: 0,
         ready: 1,
-        inProgress: 1,
-        stagingReview: 0,
-        readyToPromote: 0,
+        inReview: 0,
+        inProgress: 0,
         done: 3,
         doneInRange: 0,
       },
       {
         date: "2026-10-25",
         backlog: 8,
-        refinement: 3,
-        refinementReview: 1,
         ready: 4,
-        inProgress: 3,
-        stagingReview: 2,
-        readyToPromote: 2,
+        inReview: 2,
+        inProgress: 2,
         done: 14,
         doneInRange: 11,
       },
       {
         date: "2026-12-08",
         backlog: 12,
-        refinement: 5,
-        refinementReview: 2,
         ready: 6,
-        inProgress: 0,
-        stagingReview: 5,
-        readyToPromote: 5,
+        inReview: 5,
+        inProgress: 5,
         done: 39,
         doneInRange: 39,
       },
@@ -214,41 +202,41 @@ describe("Tracker Progress page (#491)", () => {
 
     // Burnup section & KPIs
     const burnup = await screen.findByRole("region", { name: "Launch burnup" });
-    expect(within(burnup).getAllByText("Done on production").length).toBeGreaterThanOrEqual(2);
+    expect(within(burnup).getAllByText("Merged into development").length).toBeGreaterThanOrEqual(2);
     expect(within(burnup).getByText("of 42").parentElement).toHaveTextContent("30 of 42");
-    expect(within(burnup).getByText("On staging").parentElement).toHaveTextContent("On staging5");
+    expect(within(burnup).getByText("In review").parentElement).toHaveTextContent("In review5");
     expect(within(burnup).getByText("Remaining to build").parentElement).toHaveTextContent("Remaining to build7");
     expect(within(burnup).getByText("3.8 / week")).toBeInTheDocument();
     expect(within(burnup).getByText("Est. Dec 30, 2026")).toBeInTheDocument();
-    expect(within(burnup).getByText("Scope 42 · On staging 5 · Done 30 · Left to ship 12")).toBeInTheDocument();
+    expect(within(burnup).getByText("Scope 42 · In review 5 · Done 30 · Left to merge 12")).toBeInTheDocument();
     expect(within(burnup).getByRole("img", { name: "Launch burnup chart" })).toHaveClass("tabular-nums");
 
     // Hovering a burnup day updates the readout bar, and leaving restores Today.
     fireEvent.mouseEnter(screen.getByTestId("burnup-hit-2026-10-17"));
     expect(within(burnup).getByText("Oct 17, 2026")).toBeInTheDocument();
-    expect(within(burnup).getByText("Scope 16 · On staging 4 · Done 7 · Left to ship 9")).toBeInTheDocument();
+    expect(within(burnup).getByText("Scope 16 · In review 4 · Done 7 · Left to merge 9")).toBeInTheDocument();
     fireEvent.mouseLeave(within(burnup).getByRole("img", { name: "Launch burnup chart" }));
     expect(within(burnup).getByText("Dec 8, 2026 · Today")).toBeInTheDocument();
 
-    // Toggling Show staging band hides the staging band and updates readout text.
-    await user.click(within(burnup).getByLabelText("Show staging band"));
-    expect(within(burnup).getByText("Scope 42 · Done 30 · Left to ship 12")).toBeInTheDocument();
-    expect(within(burnup).queryByText("On staging or done")).toBeNull();
-    await user.click(within(burnup).getByLabelText("Show staging band"));
-    expect(within(burnup).getByText("On staging or done")).toBeInTheDocument();
+    // Toggling Show review band hides the review band and updates readout text.
+    await user.click(within(burnup).getByLabelText("Show review band"));
+    expect(within(burnup).getByText("Scope 42 · Done 30 · Left to merge 12")).toBeInTheDocument();
+    expect(within(burnup).queryByText("In review or done")).toBeNull();
+    await user.click(within(burnup).getByLabelText("Show review band"));
+    expect(within(burnup).getByText("In review or done")).toBeInTheDocument();
 
     // Toggling Scope updates URL and re-fetches.
     await user.click(within(burnup).getByRole("button", { name: "P1 + P2" }));
     await waitFor(() => expect(queries.at(-1)).toContain("scope=P1%2BP2"));
     expect(screen.getByTestId("location-echo")).toHaveTextContent("scope=P1%2BP2");
 
-    // Toggling Keep priority after Staging review shows the explanation banner and syncs URL.
-    await user.click(screen.getByLabelText("Keep priority after Staging review"));
-    expect(await within(burnup).findByText(/Because items lose their priority label at Staging review/)).toBeInTheDocument();
+    // Toggling Keep the last known priority shows the explanation banner and syncs URL.
+    await user.click(screen.getByLabelText("Keep the last known priority"));
+    expect(await within(burnup).findByText(/Items without a current priority drop out of/)).toBeInTheDocument();
     expect(queries.at(-1)).toContain("keepEffectivePriority=false");
     expect(screen.getByTestId("location-echo")).toHaveTextContent("keepEffectivePriority=false");
-    await user.click(screen.getByLabelText("Keep priority after Staging review"));
-    expect(within(burnup).queryByText(/Because items lose their priority label at Staging review/)).toBeNull();
+    await user.click(screen.getByLabelText("Keep the last known priority"));
+    expect(within(burnup).queryByText(/Items without a current priority drop out of/)).toBeNull();
 
     // Range switcher syncs URL and queries.
     const rangeGroup = screen.getByRole("group", { name: "Date range" });
@@ -279,16 +267,16 @@ describe("Tracker Progress page (#491)", () => {
 
     // Aging cards + Waiting longest + Cumulative flow
     const pipeline = screen.getByRole("region", { name: "Pipeline aging and flow" });
-    expect(within(pipeline).getByText("No items waiting")).toBeInTheDocument();
-    expect(within(pipeline).getByText("Promoted in last 14d")).toBeInTheDocument();
+    expect(within(pipeline).getByRole("link", { name: /In progress/ })).toBeInTheDocument();
+    expect(within(pipeline).getByText("Merged in last 14d")).toBeInTheDocument();
     expect(within(pipeline).getByText("3 items > 2d")).toBeInTheDocument();
     expect(within(pipeline).getByText("2 items > 5d")).toBeInTheDocument();
 
-    const stgCard = within(pipeline).getByRole("link", { name: /Staging review/ });
+    const stgCard = within(pipeline).getByRole("link", { name: /In review/ });
     expect(stgCard).toHaveClass("border-[#C8197C]");
     expect(stgCard).toHaveAttribute(
       "href",
-      "/console/tracker?q=&source=github&kind=bug&priority=P2&area=maps&status=staging_review&view=board".replace("q=&", ""),
+      "/console/tracker?q=&source=github&kind=bug&priority=P2&area=maps&status=in_review&view=board".replace("q=&", ""),
     );
 
     const waiting = within(pipeline).getByRole("region", { name: "Waiting longest" });
@@ -301,12 +289,12 @@ describe("Tracker Progress page (#491)", () => {
     // Cumulative flow toggles & hover & legend highlight
     const cfdImg = within(pipeline).getByRole("img", { name: "Cumulative flow diagram" });
     expect(cfdImg).toHaveClass("tabular-nums");
-    expect(within(pipeline).getByText("Refinement 5 · Refinement review 2 · Ready to build 6 · In progress 0 · Staging review 5 · Ready to promote 5 · Done 39")).toBeInTheDocument();
+    expect(within(pipeline).getByText("Ready 6 · In progress 5 · In review 5 · Done 39")).toBeInTheDocument();
     expect(screen.queryByTestId("cfd-band-backlog")).toBeNull();
 
     await user.click(within(pipeline).getByLabelText("Show backlog"));
     expect(screen.getByTestId("cfd-band-backlog")).toBeInTheDocument();
-    expect(within(pipeline).getByText("Backlog 12 · Refinement 5 · Refinement review 2 · Ready to build 6 · In progress 0 · Staging review 5 · Ready to promote 5 · Done 39")).toBeInTheDocument();
+    expect(within(pipeline).getByText("Backlog 12 · Ready 6 · In progress 5 · In review 5 · Done 39")).toBeInTheDocument();
 
     await user.click(within(pipeline).getByLabelText("Show done in range"));
     expect(screen.queryByTestId("cfd-band-done")).toBeNull();
@@ -316,59 +304,59 @@ describe("Tracker Progress page (#491)", () => {
     fireEvent.mouseLeave(cfdImg);
     expect(within(pipeline).getByText("Dec 8, 2026 · Today")).toBeInTheDocument();
 
-    const refinementLegend = within(pipeline).getByRole("button", { name: "Refinement" });
-    await user.click(refinementLegend);
-    expect(refinementLegend).toHaveAttribute("aria-pressed", "true");
+    const progressLegend = within(pipeline).getByRole("button", { name: "In progress" });
+    await user.click(progressLegend);
+    expect(progressLegend).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("cfd-band-ready")).toHaveStyle({ opacity: "0.25" });
-    await user.click(refinementLegend);
+    await user.click(progressLegend);
     expect(screen.getByTestId("cfd-band-ready")).toHaveStyle({ opacity: "1" });
   });
 
   it("persists custom alert age limits in URL query parameters and localStorage and updates magenta alerts", async () => {
-    window.localStorage.setItem(STAGING_ALERT_STORAGE_KEY, "4");
-    window.localStorage.setItem(PROMOTE_ALERT_STORAGE_KEY, "6");
+    window.localStorage.setItem(REVIEW_ALERT_STORAGE_KEY, "4");
+    window.localStorage.setItem(PROGRESS_ALERT_STORAGE_KEY, "6");
 
     const { user, unmount } = renderWithProviders(
       <>
         <TrackerProgress />
         <LocationEcho />
       </>,
-      { route: "/console/tracker/progress?stagingAlertDays=8", path: "/console/tracker/progress", apex: true },
+      { route: "/console/tracker/progress?reviewAlertDays=8", path: "/console/tracker/progress", apex: true },
     );
 
-    const stgInput = await screen.findByLabelText(/Staging review alert/);
-    const proInput = screen.getByLabelText(/Ready to promote alert/);
+    const reviewInput = await screen.findByLabelText(/In review alert/);
+    const progressInput = screen.getByLabelText(/In progress alert/);
     // URL param (8) wins over localStorage (4); Promote uses localStorage (6).
-    expect(stgInput).toHaveValue(8);
-    expect(proInput).toHaveValue(6);
+    expect(reviewInput).toHaveValue(8);
+    expect(progressInput).toHaveValue(6);
 
     // At 8d and 6d limits, no item exceeds the limits.
     const waiting = await screen.findByRole("region", { name: "Waiting longest" });
     expect(within(waiting).getByText("No items sit past the age limit right now.")).toBeInTheDocument();
 
-    // Lowering Staging review alert to 6 writes URL param + localStorage and reveals item #225 (7d).
-    await user.clear(stgInput);
-    await user.type(stgInput, "6");
-    expect(window.localStorage.getItem(STAGING_ALERT_STORAGE_KEY)).toBe("6");
-    expect(screen.getByTestId("location-echo")).toHaveTextContent("stagingAlertDays=6");
+    // Lowering In review alert to 6 writes URL param + localStorage and reveals item #225 (7d).
+    await user.clear(reviewInput);
+    await user.type(reviewInput, "6");
+    expect(window.localStorage.getItem(REVIEW_ALERT_STORAGE_KEY)).toBe("6");
+    expect(screen.getByTestId("location-echo")).toHaveTextContent("reviewAlertDays=6");
     expect(within(waiting).getByText("Prevent overlapping mooring swing radius warning bypass")).toBeInTheDocument();
     expect(screen.getByText("1 item > 6d")).toBeInTheDocument();
 
     // Blurring an empty input restores the previous value; out-of-range clamps cleanly.
-    await user.clear(proInput);
-    fireEvent.blur(proInput);
-    expect(proInput).toHaveValue(6);
-    await user.clear(proInput);
-    await user.type(proInput, "99");
-    fireEvent.blur(proInput);
-    expect(proInput).toHaveValue(30);
-    expect(window.localStorage.getItem(PROMOTE_ALERT_STORAGE_KEY)).toBe("30");
+    await user.clear(progressInput);
+    fireEvent.blur(progressInput);
+    expect(progressInput).toHaveValue(6);
+    await user.clear(progressInput);
+    await user.type(progressInput, "99");
+    fireEvent.blur(progressInput);
+    expect(progressInput).toHaveValue(30);
+    expect(window.localStorage.getItem(PROGRESS_ALERT_STORAGE_KEY)).toBe("30");
 
     // Re-mounting without URL params picks up the saved localStorage values.
     unmount();
     renderWithProviders(<TrackerProgress />, { route: "/console/tracker/progress", path: "/console/tracker/progress", apex: true });
-    expect(await screen.findByLabelText(/Staging review alert/)).toHaveValue(6);
-    expect(screen.getByLabelText(/Ready to promote alert/)).toHaveValue(30);
+    expect(await screen.findByLabelText(/In review alert/)).toHaveValue(6);
+    expect(screen.getByLabelText(/In progress alert/)).toHaveValue(30);
   });
 
   it("navigates to /console/tracker filtered to the clicked column and to /console/tracker/<number> from Waiting longest", async () => {
@@ -399,9 +387,9 @@ describe("Tracker Progress page (#491)", () => {
     });
 
     const pipeline = await screen.findByRole("region", { name: "Pipeline aging and flow" });
-    await user.click(within(pipeline).getByRole("link", { name: /Ready to promote/ }));
+    await user.click(within(pipeline).getByRole("link", { name: /In progress/ }));
     expect(await screen.findByRole("heading", { name: "Items landing" })).toBeInTheDocument();
-    expect(screen.getByTestId("location-echo")).toHaveTextContent("/console/tracker?area=permits&status=ready_to_promote&view=board");
+    expect(screen.getByTestId("location-echo")).toHaveTextContent("/console/tracker?area=permits&status=in_progress&view=board");
   });
 
   it("links Waiting longest items to /console/tracker/<number>", async () => {
@@ -437,15 +425,15 @@ describe("Tracker Progress page (#491)", () => {
           return HttpResponse.json(
             buildCharts({
               burnup: {
-                series: [{ date: "2026-12-08", scope: 10, stagingPlus: 10, done: 10 }],
+                series: [{ date: "2026-12-08", scope: 10, reviewPlus: 10, done: 10 }],
                 summary: {
                   scope: 10,
-                  stagingPlus: 10,
+                  reviewPlus: 10,
                   done: 10,
-                  onStaging: 0,
+                  inReview: 0,
                   remainingToBuild: 0,
-                  remainingToProd: 0,
-                  closedLast28Days: 4,
+                  remainingToMerge: 0,
+                  doneLast28Days: 4,
                   weeklyPace: 1,
                 },
               },
@@ -456,15 +444,15 @@ describe("Tracker Progress page (#491)", () => {
           return HttpResponse.json(
             buildCharts({
               burnup: {
-                series: [{ date: "2026-12-08", scope: 10, stagingPlus: 4, done: 2 }],
+                series: [{ date: "2026-12-08", scope: 10, reviewPlus: 4, done: 2 }],
                 summary: {
                   scope: 10,
-                  stagingPlus: 4,
+                  reviewPlus: 4,
                   done: 2,
-                  onStaging: 2,
+                  inReview: 2,
                   remainingToBuild: 6,
-                  remainingToProd: 8,
-                  closedLast28Days: 0,
+                  remainingToMerge: 8,
+                  doneLast28Days: 0,
                   weeklyPace: 0,
                 },
               },
@@ -475,15 +463,15 @@ describe("Tracker Progress page (#491)", () => {
           return HttpResponse.json(
             buildCharts({
               burnup: {
-                series: [{ date: "2026-12-08", scope: 40, stagingPlus: 10, done: 5 }],
+                series: [{ date: "2026-12-08", scope: 40, reviewPlus: 10, done: 5 }],
                 summary: {
                   scope: 40,
-                  stagingPlus: 10,
+                  reviewPlus: 10,
                   done: 5,
-                  onStaging: 5,
+                  inReview: 5,
                   remainingToBuild: 30,
-                  remainingToProd: 35,
-                  closedLast28Days: 2,
+                  remainingToMerge: 35,
+                  doneLast28Days: 2,
                   weeklyPace: 0.5,
                   forecastDate: "2027-06-01",
                 },
@@ -497,12 +485,12 @@ describe("Tracker Progress page (#491)", () => {
               series: [],
               summary: {
                 scope: 0,
-                stagingPlus: 0,
+                reviewPlus: 0,
                 done: 0,
-                onStaging: 0,
+                inReview: 0,
                 remainingToBuild: 0,
-                remainingToProd: 0,
-                closedLast28Days: 0,
+                remainingToMerge: 0,
+                doneLast28Days: 0,
                 weeklyPace: 0,
               },
             },
@@ -530,7 +518,7 @@ describe("Tracker Progress page (#491)", () => {
     mode = "no_pace";
     await user.click(screen.getByRole("button", { name: /^GitHub sync:/ }));
     await user.click(screen.getByRole("button", { name: "Sync GitHub" }));
-    expect(await screen.findByText("No recent promotions")).toBeInTheDocument();
+    expect(await screen.findByText("No recent merges")).toBeInTheDocument();
 
     mode = "far";
     await user.click(screen.getByRole("button", { name: "30d" }));

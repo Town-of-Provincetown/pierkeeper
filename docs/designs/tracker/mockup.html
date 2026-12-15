@@ -279,7 +279,7 @@
     .detail-grid-2 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: start; }
     .keys-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .aging-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+    .aging-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .mode-phone .detail-grid-2,
     .mode-phone .keys-grid { grid-template-columns: minmax(0, 1fr); }
     .mode-phone .kpi-grid,
@@ -396,11 +396,9 @@
       const statusBadge = (status) => {
         const map = {
           backlog: `<span class="tl-badge">${glyph.open}<span>Backlog</span></span>`,
-          refinement: `<span class="tl-badge">${glyph.diamond}<span>Refinement</span></span>`,
-          ready: `<span class="tl-badge abyss">${glyph.target}<span>Ready to build</span></span>`,
+          ready: `<span class="tl-badge abyss">${glyph.target}<span>Ready</span></span>`,
           in_progress: `<span class="tl-badge shoal">${glyph.in_grace}<span>In progress</span></span>`,
-          staging_review: `<span class="tl-badge magenta-soft">${glyph.asked_for}<span>Staging review</span></span>`,
-          ready_to_promote: `<span class="tl-badge magenta">${glyph.offered}<span>Ready to promote</span></span>`,
+          in_review: `<span class="tl-badge magenta-soft">${glyph.asked_for}<span>In review</span></span>`,
           done: `<span class="tl-badge fog">${glyph.held}<span>Done</span></span>`,
         };
         return map[status] || map.backlog;
@@ -419,10 +417,10 @@
 
       const SAMPLE_ITEMS = [
         { number: 314, kind: "feature", title: "The tracker pages use the Tideline look", status: "in_progress", priority: "P1", areas: ["platform"], source: "github", gh: 314, reporter: "petergene", updated: "Dec 9, 2026, 12:15 AM", ageDays: 1, pr: { num: 512, branch: "-> staging", state: "open" } },
-        { number: 225, kind: "bug", title: "Prevent overlapping mooring swing radius warning bypass", status: "staging_review", priority: "P1", areas: ["maps", "permits"], source: "github", gh: 375, reporter: "petergene", updated: "Dec 6, 2026, 2:10 PM", ageDays: 7, verified: true },
-        { number: 220, kind: "bug", title: "Mooring renewal notice skips seasonal holders", status: "ready_to_promote", priority: "P1", areas: ["permits", "messaging"], source: "github", gh: 370, reporter: "arelenglish", updated: "Dec 5, 2026, 4:30 PM", ageDays: 6 },
+        { number: 225, kind: "bug", title: "Prevent overlapping mooring swing radius warning bypass", status: "in_review", priority: "P1", areas: ["maps", "permits"], source: "github", gh: 375, reporter: "petergene", updated: "Dec 6, 2026, 2:10 PM", ageDays: 7, verified: true },
+        { number: 220, kind: "bug", title: "Mooring renewal notice skips seasonal holders", status: "in_progress", priority: "P1", areas: ["permits", "messaging"], source: "github", gh: 370, reporter: "arelenglish", updated: "Dec 5, 2026, 4:30 PM", ageDays: 6 },
         { number: 235, kind: "feature", title: "Support batch waitlist offer emails with preview", status: "ready", priority: "P1", areas: ["permits", "messaging"], source: "github", gh: 218, reporter: "petergene", updated: "Dec 6, 2026, 9:00 AM", ageDays: 3 },
-        { number: 19, kind: "feature", title: "Add sonar capture date in map layer menu", status: "refinement", priority: "P2", areas: ["maps", "data"], source: "console", reporter: "pete@pierkeeper.com", updated: "Dec 5, 2026, 11:00 AM", ageDays: 4 },
+        { number: 19, kind: "feature", title: "Add sonar capture date in map layer menu", status: "backlog", priority: "P2", areas: ["maps", "data"], source: "console", reporter: "pete@pierkeeper.com", updated: "Dec 5, 2026, 11:00 AM", ageDays: 4 },
         { number: 245, kind: "bug", title: "Check multi-factor recovery flow on super user unlock", status: "backlog", priority: "P1", areas: ["security", "accounts"], source: "github", gh: 392, reporter: "arelenglish", updated: "Dec 4, 2026, 5:15 PM", ageDays: 5 },
       ];
 
@@ -483,11 +481,11 @@
                 <span style="width:68%;background:#0D1B1E;"></span>
                 <span style="width:14%;background:#D2E4EB;border-left:1px solid #3F5157;"></span>
               </span>
-              <span class="tideline-tabular slate"><strong style="color:var(--tl-abyss);">30</strong> / 42 done · 5 on staging · 7 left</span>
+              <span class="tideline-tabular slate"><strong style="color:var(--tl-abyss);">30</strong> / 42 done · 5 in review · 7 left</span>
             </div>
             <div class="row-wrap">
-              <span class="alert-pill is-stale tideline-tabular">${glyph.ringMagenta}<span>Staging review · 5 (oldest 7d)</span></span>
-              <span class="alert-pill is-stale tideline-tabular">${glyph.ringMagenta}<span>Ready to promote · 5 (oldest 6d)</span></span>
+              <span class="alert-pill is-stale tideline-tabular">${glyph.ringMagenta}<span>In review · 5 (oldest 7d)</span></span>
+              <span class="alert-pill is-stale tideline-tabular">${glyph.ringMagenta}<span>In progress · 5 (oldest 6d)</span></span>
               <a href="#" data-nav="progress" class="link-tl" style="font-weight:600;color:var(--tl-abyss);margin-left:4px;">Open progress →</a>
             </div>
           </section>
@@ -556,11 +554,9 @@
 
         const cols = [
           { key: "backlog", label: "Backlog" },
-          { key: "refinement", label: "Refinement" },
-          { key: "ready", label: "Ready to build" },
-          { key: "in_progress", label: "In progress" },
-          { key: "staging_review", label: "Staging review", limit: 2 },
-          { key: "ready_to_promote", label: "Ready to promote", limit: 5 },
+          { key: "ready", label: "Ready" },
+          { key: "in_progress", label: "In progress", limit: 5 },
+          { key: "in_review", label: "In review", limit: 2 },
           { key: "done", label: "Done" },
         ];
         const boardHtml = cols.map((col) => {
@@ -606,8 +602,8 @@
                 <div class="view-switch"><button type="button" class="is-on">P1</button><button type="button">P1 + P2</button><button type="button">All items</button></div>
               </div>
               <div class="kpi-grid">
-                <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">Done on production</div><div class="tideline-tabular" style="font-size:20px;font-weight:700;">30 <span class="muted" style="font-size:12px;font-weight:400;">of 42</span></div></div>
-                <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">On staging</div><div class="tideline-tabular slate" style="font-size:20px;font-weight:700;">5</div></div>
+                <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">Merged into development</div><div class="tideline-tabular" style="font-size:20px;font-weight:700;">30 <span class="muted" style="font-size:12px;font-weight:400;">of 42</span></div></div>
+                <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">In review</div><div class="tideline-tabular slate" style="font-size:20px;font-weight:700;">5</div></div>
                 <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">Remaining to build</div><div class="tideline-tabular" style="font-size:20px;font-weight:700;">7</div></div>
                 <div class="tl-card" style="padding:12px 14px;"><div class="muted" style="font-size:12px;">4-week pace</div><div class="tideline-tabular" style="font-size:20px;font-weight:700;">3.8 / week</div><div class="muted tideline-tabular" style="font-size:12px;">Est. Dec 30, 2026</div></div>
               </div>
@@ -629,11 +625,9 @@
               <div class="aging-grid">
                 ${[
                   ["Backlog", 12, "Median 12d", false],
-                  ["Refinement", 5, "Median 3d", false],
-                  ["Ready to build", 6, "Median 2d", false],
+                  ["Ready", 6, "Median 2d", false],
                   ["In progress", 4, "Median 2d", false],
-                  ["Staging review", 5, "3 items > 2d", true],
-                  ["Ready to promote", 5, "2 items > 5d", true],
+                  ["In review", 5, "3 items > 2d", true],
                   ["Done (14d)", 14, "Last 14d", false],
                 ].map(([name, count, sub, stale]) => `
                   <div class="tl-card" style="padding:12px;border-color:${stale ? "#C8197C" : "#D9E0E0"};">
@@ -691,7 +685,7 @@
             <div class="row-wrap" style="gap:6px;font-size:12px;">
               <span class="tl-badge">${glyph.feature}<span>Feature</span></span>
               <span class="tl-badge abyss">${glyph.open}<span>Open on GitHub</span></span>
-              ${statusBadge("staging_review")}
+              ${statusBadge("in_review")}
               ${priorityBadge("P1")}
               ${areaBadges(["platform"], true)}
               <span class="tideline-tabular muted" style="margin-left:4px;">Filed by petergene on Dec 5, 2026 · changed Dec 9, 2026</span>
@@ -713,8 +707,8 @@
                   </ul>
                 </section>
                 <section class="tl-card">
-                  <label class="tl-label" style="max-width:260px;">Board column
-                    <select class="tl-select" style="margin-top:4px;"><option>Staging review</option></select>
+                  <label class="tl-label" style="max-width:260px;">GitHub project status
+                    <select class="tl-select" style="margin-top:4px;"><option>In review</option></select>
                   </label>
                   <div class="tideline-tabular" style="margin-top:8px;font-size:12px;color:#047857;">Saved ✓</div>
                 </section>
@@ -723,16 +717,16 @@
                   <div class="tl-card" style="background:var(--tl-deep);padding:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
                     <div>
                       <strong class="tideline-mono">#512</strong> <strong>Tideline tracker pages</strong>
-                      <div class="tideline-mono muted" style="font-size:12px;">agy/314-tracker-tideline → staging · by petergene</div>
+                      <div class="tideline-mono muted" style="font-size:12px;">agy/314-tracker-tideline → development · by petergene</div>
                     </div>
-                    <span class="tl-badge shoal"><span class="tideline-mono tideline-tabular">PR #512 → staging</span> · open</span>
+                    <span class="tl-badge shoal"><span class="tideline-mono tideline-tabular">PR #512 → development</span> · open</span>
                   </div>
                 </section>
               </div>
               <section class="tl-card stack-sm">
                 <h2 style="margin:0;font-size:16px;">Comments and history</h2>
                 <div style="border-bottom:1px solid var(--tl-line);padding-bottom:8px;">
-                  <strong>petergene</strong> <span class="slate">changed the status from <strong>In progress</strong> to <strong>Staging review</strong></span>
+                  <strong>petergene</strong> <span class="slate">changed the status from <strong>In progress</strong> to <strong>In review</strong></span>
                   <span class="tideline-tabular muted" style="font-size:12px;">· Dec 9, 2026</span>
                 </div>
                 <article style="background:var(--tl-deep);border:1px solid var(--tl-line);border-radius:8px;padding:10px 12px;">
@@ -755,14 +749,14 @@
           <div class="stack-md">
             <div class="row-wrap" style="gap:6px;font-size:12px;">
               <span class="tl-badge">${glyph.feature}<span>Feature</span></span>
-              ${statusBadge("refinement")}
+              ${statusBadge("backlog")}
               ${priorityBadge("P2")}
               ${areaBadges(["maps", "data"], false)}
               <span class="tideline-tabular muted">Filed by pete@pierkeeper.com on Dec 5, 2026</span>
             </div>
             <div class="detail-grid-2">
               <section class="tl-card stack-sm">
-                <div style="max-width:260px;"><label class="tl-label">Status</label><select class="tl-select"><option>Refinement</option></select></div>
+                <div style="max-width:260px;"><label class="tl-label">Status</label><select class="tl-select"><option>Backlog</option></select></div>
                 <div><label class="tl-label">Title</label><input class="tl-input" value="Add sonar capture date in map layer menu" /></div>
                 <div><label class="tl-label">What it does</label><textarea class="tl-textarea" rows="3">Shows the survey capture date next to the Depth layer switch.</textarea></div>
                 <div class="tideline-tabular" style="font-size:12px;color:#047857;">Saved ✓</div>

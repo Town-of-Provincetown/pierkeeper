@@ -210,17 +210,17 @@ func TestTrackerAPIKeysE2E(t *testing.T) {
 
 	// Change the status: the other fields stay. verified is optional.
 	var moved trackerItemJSON
-	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "refinement_review")), 200, &moved)
-	if moved.Status != "refinement_review" || moved.Priority == nil || *moved.Priority != "P1" {
-		t.Fatalf("after refinement_review: %+v", moved)
+	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "ready")), 200, &moved)
+	if moved.Status != "ready" || moved.Priority == nil || *moved.Priority != "P1" {
+		t.Fatalf("after ready: %+v", moved)
 	}
-	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "staging_review")), 200, &moved)
-	if moved.Status != "staging_review" || moved.Priority == nil || *moved.Priority != "P1" || moved.WhatItDoes != "Text of First P1" || moved.Verified {
+	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "in_progress")), 200, &moved)
+	if moved.Status != "in_progress" || moved.Priority == nil || *moved.Priority != "P1" || moved.WhatItDoes != "Text of First P1" || moved.Verified {
 		t.Fatalf("after the move: %+v", moved)
 	}
-	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "ready_to_promote", "verified", true)), 200, &moved)
-	if !moved.Verified || moved.Status != "ready_to_promote" {
-		t.Fatalf("after ready_to_promote: %+v", moved)
+	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p1), obj("status", "in_review", "verified", true)), 200, &moved)
+	if !moved.Verified || moved.Status != "in_review" {
+		t.Fatalf("after in_review: %+v", moved)
 	}
 	decodeStatus(t, agent.put(fmt.Sprintf("/api/v1/tracker/items/%d/status", p2b), obj("status", "duplicate")), 400, &refused)
 	if refused.Field != "duplicateOf" {

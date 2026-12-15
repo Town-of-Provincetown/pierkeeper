@@ -9,9 +9,10 @@ about ONE issue. Delete the help text in each section.
 
 ## Issue
 
-<!-- Required for every repository change, including documentation, design assets, configuration, and supporting files. Write "Fixes #123" (closes the issue on production) or "Refs #123". -->
+<!-- Link the issue with Refs. After review, confirm the project status and any closure with the user. -->
+<!-- Done means the complete change merged into development. Record deployment checks separately. -->
 
-Fixes #
+Refs #
 
 ## How it was tested
 
@@ -26,7 +27,7 @@ Review environment:
 
 ## Checklist
 
-- [ ] This pull request links a GitHub issue (`Fixes #N` or `Refs #N`) and stays small (under about 1,000 changed lines, not counting generated code, lockfiles, and docs). Otherwise add the label `large-change` and say why it cannot be split.
+- [ ] This pull request links a GitHub issue (`Refs #N`) and stays small (under about 1,000 changed lines, not counting generated code, lockfiles, and docs). Otherwise add the label `large-change` and say why it cannot be split.
 - [ ] I pulled the latest `development` before I started.
 - [ ] API change? I edited `openapi/openapi.yaml` first and ran `make generate`.
 - [ ] New database migration? It has an up-and-down test.

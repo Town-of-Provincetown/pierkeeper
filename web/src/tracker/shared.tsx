@@ -29,15 +29,12 @@ export const KINDS: { value: TrackerKind; label: string }[] = [
   { value: "feature", label: "Feature" },
 ];
 
-/** The eight columns of the board. */
+/** The five columns of the board. */
 export const BOARD_COLUMNS: { value: TrackerBoardColumn; label: string }[] = [
   { value: "backlog", label: "Backlog" },
-  { value: "refinement", label: "Refinement" },
-  { value: "refinement_review", label: "Refinement review" },
-  { value: "ready", label: "Ready to build" },
+  { value: "ready", label: "Ready" },
   { value: "in_progress", label: "In progress" },
-  { value: "staging_review", label: "Staging review" },
-  { value: "ready_to_promote", label: "Ready to promote" },
+  { value: "in_review", label: "In review" },
   { value: "done", label: "Done" },
 ];
 
@@ -100,12 +97,9 @@ export const tidelineSecondaryButtonClass =
 // Tideline badge surfaces: Paper/Fog/Shoal with Abyss/Slate ink, and Chart magenta only where a person must act.
 export const STATUS_CLASS: Record<TrackerStatus, string> = {
   backlog: "border border-tideline-line bg-tideline-paper text-tideline-slate",
-  refinement: "border border-tideline-line bg-tideline-paper text-tideline-slate",
-  refinement_review: "border border-tideline-magenta/55 bg-tideline-paper text-tideline-magenta",
   ready: "border border-tideline-line bg-tideline-paper text-tideline-abyss",
   in_progress: "border border-tideline-line bg-tideline-shoal/50 text-tideline-abyss",
-  staging_review: "border border-tideline-magenta/55 bg-tideline-paper text-tideline-magenta",
-  ready_to_promote: "border border-tideline-magenta bg-tideline-paper text-tideline-magenta",
+  in_review: "border border-tideline-magenta/55 bg-tideline-paper text-tideline-magenta",
   done: "border border-tideline-line bg-tideline-fog text-tideline-abyss",
   will_not_do: "border border-tideline-line bg-tideline-fog text-tideline-muted",
   duplicate: "border border-tideline-line bg-tideline-fog text-tideline-muted",
@@ -147,17 +141,10 @@ export function StatusBadge({ status }: { status: TrackerStatus }) {
       </span>
     );
   }
-  if (status === "staging_review") {
+  if (status === "in_review") {
     return (
       <span className={pillClass}>
         <StateGlyph state="asked_for" label={label} size="sm" />
-      </span>
-    );
-  }
-  if (status === "ready_to_promote") {
-    return (
-      <span className={pillClass}>
-        <StateGlyph state="offered" label={label} size="sm" />
       </span>
     );
   }
@@ -165,27 +152,6 @@ export function StatusBadge({ status }: { status: TrackerStatus }) {
     return (
       <span className={pillClass}>
         <StateGlyph state="held" label={label} size="sm" className="text-tideline-abyss!" />
-      </span>
-    );
-  }
-  if (status === "refinement") {
-    return (
-      <span className={pillClass}>
-        <BadgeSvg shape="diamond">
-          <polygon points="6,1.2 10.8,6 6,10.8 1.2,6" fill={TIDELINE_COLORS.paper} stroke={TIDELINE_COLORS.slate} strokeWidth="1.4" />
-        </BadgeSvg>
-        <span>{label}</span>
-      </span>
-    );
-  }
-  if (status === "refinement_review") {
-    return (
-      <span className={pillClass}>
-        <BadgeSvg shape="diamond-dot">
-          <polygon points="6,1.2 10.8,6 6,10.8 1.2,6" fill={TIDELINE_COLORS.paper} stroke={TIDELINE_COLORS.magenta} strokeWidth="1.4" />
-          <circle cx="6" cy="6" r="1.5" fill={TIDELINE_COLORS.magenta} />
-        </BadgeSvg>
-        <span>{label}</span>
       </span>
     );
   }

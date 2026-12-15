@@ -55,7 +55,7 @@ type Actor struct {
 // same lists (migration 0118).
 var (
 	Kinds      = []string{"bug", "feature"}
-	Statuses   = []string{"backlog", "refinement", "refinement_review", "ready", "in_progress", "staging_review", "ready_to_promote", "done", "will_not_do", "duplicate"}
+	Statuses   = append(slices.Clone(BoardColumns), "will_not_do", "duplicate")
 	Priorities = []string{"P1", "P2", "P3"}
 	Areas      = []string{"security", "data", "billing", "permits", "maps", "messaging", "vessels", "inventory", "accounts", "mobile", "platform"}
 )

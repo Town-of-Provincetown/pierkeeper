@@ -356,6 +356,13 @@ func (s *Service) importItem(ctx context.Context, q *gen.Queries, a Actor, self 
 		}
 		return uuid.Nil, "", 0, err
 	}
+	// Translate older exports without treating refinement as approval.
+	switch it.Status {
+	case "refinement", "refinement_review":
+		it.Status = "backlog"
+	case "staging_review", "ready_to_promote":
+		it.Status = "in_review"
+	}
 	if !slices.Contains(Statuses, it.Status) {
 		return uuid.Nil, "", 0, itemBad(it, "Its status is not one of the statuses.")
 	}

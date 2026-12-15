@@ -234,7 +234,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   hour; 100 when not set, in every environment),
   **`GITHUB_APP_ID`**, **`GITHUB_APP_INSTALLATION_ID`**, **`GITHUB_APP_PRIVATE_KEY`**,
   **`GITHUB_WEBHOOK_SECRET`**, and `GITHUB_REPO` (defaults to `Town-of-Provincetown/pierkeeper`; see
-  "GitHub mirror of the tracker" in `platform-console.md`; unset webhook secret → 503 on
+  [GitHub project access](platform-console.md#github-project-access); unset webhook secret → 503 on
   `/api/v1/webhooks/github`),
   **`ENVIRONMENT_BANNER`** (names this deployment in a red bar on every page; EMPTY in
   production. The server injects it as the first element in `<body>` (`webui.injectBanner`), a

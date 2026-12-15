@@ -59,21 +59,21 @@ type ChartInputItem struct {
 
 // ChartBurnupPoint holds the daily UTC counts for launch burnup.
 type ChartBurnupPoint struct {
-	Date        string
-	Scope       int32
-	StagingPlus int32
-	Done        int32
+	Date       string
+	Scope      int32
+	ReviewPlus int32
+	Done       int32
 }
 
 // ChartBurnupSummary holds current launch totals and the four-week pace forecast.
 type ChartBurnupSummary struct {
 	Scope            int32
-	StagingPlus      int32
+	ReviewPlus       int32
 	Done             int32
-	OnStaging        int32
+	InReview         int32
 	RemainingToBuild int32
-	RemainingToProd  int32
-	ClosedLast28Days int32
+	RemainingToMerge int32
+	DoneLast28Days   int32
 	WeeklyPace       float64
 	ForecastDate     *string
 }
@@ -106,7 +106,7 @@ type ChartColumnAging struct {
 	OldestItems []ChartAgingItem
 }
 
-// ChartAging holds column aging for the seven board columns plus done within 14 days.
+// ChartAging holds column aging for the five board columns plus done within 14 days.
 type ChartAging struct {
 	Columns []ChartColumnAging
 	Done14d ChartColumnAging
@@ -114,16 +114,15 @@ type ChartAging struct {
 
 // ChartCfdPoint holds daily UTC column counts for the cumulative flow diagram.
 type ChartCfdPoint struct {
-	Date           string
-	Backlog          int32
-	Refinement       int32
-	RefinementReview int32
-	Ready            int32
-	InProgress     int32
-	StagingReview  int32
-	ReadyToPromote int32
-	Done           int32
-	DoneInRange    int32
+	Date    string
+	Backlog int32
+
+	Ready      int32
+	InProgress int32
+	InReview   int32
+
+	Done        int32
+	DoneInRange int32
 }
 
 // ChartsReport holds the launch burnup, column aging, and cumulative flow series.
@@ -295,9 +294,6 @@ func normalizeChartTransitions(it ChartInputItem, createdAt time.Time) []ChartTr
 		return tr
 	}
 	curStatus := it.Status
-	if it.Source == "github" && it.GithubState != nil && *it.GithubState == "closed" && !Closed(curStatus) {
-		curStatus = "done"
-	}
 	if Closed(curStatus) {
 		closeAt := it.UpdatedAt.UTC()
 		if it.ClosedAt != nil && !it.ClosedAt.IsZero() {
@@ -411,27 +407,23 @@ func buildChartsWithParsed(items []ChartInputItem, priorityFilter *string, range
 				switch st {
 				case "done":
 					bp.Done++
-					bp.StagingPlus++
-				case "staging_review", "ready_to_promote":
-					bp.StagingPlus++
+					bp.ReviewPlus++
+				case "in_review":
+					bp.ReviewPlus++
 				}
 			}
 			if prepared[j].matchesPriority {
 				switch st {
 				case "backlog":
 					cfd.Backlog++
-				case "refinement":
-					cfd.Refinement++
-				case "refinement_review":
-					cfd.RefinementReview++
+
 				case "ready":
 					cfd.Ready++
 				case "in_progress":
 					cfd.InProgress++
-				case "staging_review":
-					cfd.StagingReview++
-				case "ready_to_promote":
-					cfd.ReadyToPromote++
+				case "in_review":
+					cfd.InReview++
+
 				case "done":
 					cfd.Done++
 				}
@@ -450,15 +442,15 @@ func buildChartsWithParsed(items []ChartInputItem, priorityFilter *string, range
 
 	latest := burnupSeries[len(burnupSeries)-1]
 	done28Ago := countDoneAt(prepared, today.AddDate(0, 0, -paceWindowDays).AddDate(0, 0, 1), priorityFilter, scopeVal, keepEffective)
-	closedLast28 := max(int32(0), latest.Done-done28Ago)
-	weeklyPace := float64(closedLast28) / 4.0
-	onStaging := max(int32(0), latest.StagingPlus-latest.Done)
-	remainingToBuild := max(int32(0), latest.Scope-latest.StagingPlus)
-	remainingToProd := max(int32(0), latest.Scope-latest.Done)
+	doneLast28 := max(int32(0), latest.Done-done28Ago)
+	weeklyPace := float64(doneLast28) / 4.0
+	inReview := max(int32(0), latest.ReviewPlus-latest.Done)
+	remainingToBuild := max(int32(0), latest.Scope-latest.ReviewPlus)
+	remainingToMerge := max(int32(0), latest.Scope-latest.Done)
 
 	var forecastDate *string
-	if weeklyPace > 0 && remainingToProd > 0 {
-		daysNeeded := int(math.Round((float64(remainingToProd) / weeklyPace) * 7.0))
+	if weeklyPace > 0 && remainingToMerge > 0 {
+		daysNeeded := int(math.Round((float64(remainingToMerge) / weeklyPace) * 7.0))
 		if daysNeeded < 1 {
 			daysNeeded = 1
 		}
@@ -476,12 +468,12 @@ func buildChartsWithParsed(items []ChartInputItem, priorityFilter *string, range
 			Series: burnupSeries,
 			Summary: ChartBurnupSummary{
 				Scope:            latest.Scope,
-				StagingPlus:      latest.StagingPlus,
+				ReviewPlus:       latest.ReviewPlus,
 				Done:             latest.Done,
-				OnStaging:        onStaging,
+				InReview:         inReview,
 				RemainingToBuild: remainingToBuild,
-				RemainingToProd:  remainingToProd,
-				ClosedLast28Days: closedLast28,
+				RemainingToMerge: remainingToMerge,
+				DoneLast28Days:   doneLast28,
 				WeeklyPace:       weeklyPace,
 				ForecastDate:     forecastDate,
 			},

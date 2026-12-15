@@ -65,7 +65,7 @@ func TestBuildChartsEmptyAndRanges(t *testing.T) {
 			if rep.Burnup.Series[0].Date != tc.wantFrom || rep.Burnup.Series[tc.wantDays-1].Date != "2026-12-08" {
 				t.Fatalf("bounds = (%s, %s), want (%s, 2026-12-08)", rep.Burnup.Series[0].Date, rep.Burnup.Series[tc.wantDays-1].Date, tc.wantFrom)
 			}
-			if len(rep.ColumnAging.Columns) != 8 || rep.ColumnAging.Done14d.Count != 0 || rep.ColumnAging.Columns[0].OldestItems == nil {
+			if len(rep.ColumnAging.Columns) != 5 || rep.ColumnAging.Done14d.Count != 0 || rep.ColumnAging.Columns[0].OldestItems == nil {
 				t.Fatalf("aging = %+v", rep.ColumnAging)
 			}
 			if rep.Burnup.Summary.WeeklyPace != 0 || rep.Burnup.Summary.ForecastDate != nil {
@@ -79,13 +79,13 @@ func TestBuildChartsBurnupPriorityRetentionAndScopeDrops(t *testing.T) {
 	now := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
 	d := func(day int) time.Time { return time.Date(2026, 12, day, 12, 0, 0, 0, time.UTC) }
 
-	// Item 1: P1 -> staging_review (priority cleared) -> done on Dec 7.
+	// Item 1: P1 -> in_review (priority cleared) -> done on Dec 7.
 	item1 := ChartInputItem{
 		Number: 1, Title: "P1 shipped", Status: "done", Source: "github", CreatedAt: d(1), UpdatedAt: d(7),
 		Transitions: []ChartTransition{
 			{At: d(1), Status: "backlog", Priority: pStr("P1")},
 			{At: d(3), Status: "in_progress", Priority: pStr("P1")},
-			{At: d(5), Status: "staging_review", Priority: nil},
+			{At: d(5), Status: "in_review", Priority: nil},
 			{At: d(7), Status: "done", Priority: nil},
 		},
 	}
@@ -106,13 +106,13 @@ func TestBuildChartsBurnupPriorityRetentionAndScopeDrops(t *testing.T) {
 			{At: d(8), Status: "in_progress", Priority: pStr("P2")},
 		},
 	}
-	// Item 4: P1 in ready_to_promote (priority cleared).
+	// Item 4: P1 in in_review (priority cleared).
 	item4 := ChartInputItem{
-		Number: 4, Title: "P1 on staging", Status: "ready_to_promote", Source: "github", CreatedAt: d(1), UpdatedAt: d(6),
+		Number: 4, Title: "P1 on staging", Status: "in_review", Source: "github", CreatedAt: d(1), UpdatedAt: d(6),
 		Transitions: []ChartTransition{
 			{At: d(1), Status: "backlog", Priority: pStr("P1")},
-			{At: d(4), Status: "staging_review", Priority: nil},
-			{At: d(6), Status: "ready_to_promote", Priority: nil},
+			{At: d(4), Status: "in_review", Priority: nil},
+			{At: d(6), Status: "in_review", Priority: nil},
 		},
 	}
 
@@ -131,24 +131,24 @@ func TestBuildChartsBurnupPriorityRetentionAndScopeDrops(t *testing.T) {
 		byDate[pt.Date] = pt
 	}
 	// Dec 1: items 1, 2, 4 in P1 scope (3).
-	if got := byDate["2026-12-01"]; got.Scope != 3 || got.StagingPlus != 0 || got.Done != 0 {
+	if got := byDate["2026-12-01"]; got.Scope != 3 || got.ReviewPlus != 0 || got.Done != 0 {
 		t.Fatalf("Dec 1 = %+v", got)
 	}
-	// Dec 4: item 2 closed will_not_do -> leaves scope (2); item 4 enters staging_review (stagingPlus=1).
-	if got := byDate["2026-12-04"]; got.Scope != 2 || got.StagingPlus != 1 || got.Done != 0 {
+	// Dec 4: item 2 closed will_not_do -> leaves scope (2); item 4 enters in_review (reviewPlus=1).
+	if got := byDate["2026-12-04"]; got.Scope != 2 || got.ReviewPlus != 1 || got.Done != 0 {
 		t.Fatalf("Dec 4 = %+v", got)
 	}
-	// Dec 5: item 1 enters staging_review (stagingPlus=2), retains P1!
-	if got := byDate["2026-12-05"]; got.Scope != 2 || got.StagingPlus != 2 || got.Done != 0 {
+	// Dec 5: item 1 enters in_review (reviewPlus=2), retains P1!
+	if got := byDate["2026-12-05"]; got.Scope != 2 || got.ReviewPlus != 2 || got.Done != 0 {
 		t.Fatalf("Dec 5 = %+v", got)
 	}
-	// Dec 7: item 1 done (done=1, stagingPlus=2, scope=2).
-	if got := byDate["2026-12-07"]; got.Scope != 2 || got.StagingPlus != 2 || got.Done != 1 {
+	// Dec 7: item 1 done (done=1, reviewPlus=2, scope=2).
+	if got := byDate["2026-12-07"]; got.Scope != 2 || got.ReviewPlus != 2 || got.Done != 1 {
 		t.Fatalf("Dec 7 = %+v", got)
 	}
 	sum := repP1.Burnup.Summary
-	if sum.Scope != 2 || sum.StagingPlus != 2 || sum.Done != 1 || sum.OnStaging != 1 ||
-		sum.RemainingToBuild != 0 || sum.RemainingToProd != 1 || sum.ClosedLast28Days != 1 || sum.WeeklyPace != 0.25 {
+	if sum.Scope != 2 || sum.ReviewPlus != 2 || sum.Done != 1 || sum.InReview != 1 ||
+		sum.RemainingToBuild != 0 || sum.RemainingToMerge != 1 || sum.DoneLast28Days != 1 || sum.WeeklyPace != 0.25 {
 		t.Fatalf("P1 summary = %+v", sum)
 	}
 	if sum.ForecastDate == nil || *sum.ForecastDate != "2027-01-05" {
@@ -197,7 +197,7 @@ func TestBuildChartsBurnupPriorityRetentionAndScopeDrops(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Item 3 created Dec 2, so range=all with priority=P2 starts on Dec 2 (7 days).
-	if len(repP2Only.Burnup.Series) != 7 || repP2Only.Burnup.Summary.Scope != 1 || repP2Only.ColumnAging.Columns[4].Count != 1 {
+	if len(repP2Only.Burnup.Series) != 7 || repP2Only.Burnup.Summary.Scope != 1 || repP2Only.ColumnAging.Columns[2].Column != "in_progress" || repP2Only.ColumnAging.Columns[2].Count != 1 {
 		t.Fatalf("P2 filter = %+v", repP2Only)
 	}
 
@@ -208,7 +208,7 @@ func TestBuildChartsBurnupPriorityRetentionAndScopeDrops(t *testing.T) {
 			Number: int32(200 + i), Title: "Done", Status: "done", Source: "github", CreatedAt: d(1), UpdatedAt: d(5),
 			Transitions: []ChartTransition{
 				{At: d(1), Status: "backlog", Priority: pStr("P1")},
-				{At: d(2), Status: "refinement_review", Priority: pStr("P1")},
+				{At: d(2), Status: "ready", Priority: pStr("P1")},
 				{At: d(5), Status: "done", Priority: nil},
 			},
 		})
@@ -262,7 +262,7 @@ func TestBuildChartsUTCBoundariesAndTimezoneNormalization(t *testing.T) {
 			CreatedAt: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), UpdatedAt: crossMidnight,
 			Transitions: []ChartTransition{
 				{At: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), Status: "backlog", Priority: pStr("P1")},
-				{At: beforeMidnight, Status: "staging_review", Priority: nil},
+				{At: beforeMidnight, Status: "in_review", Priority: nil},
 				{At: crossMidnight, Status: "done", Priority: nil},
 			},
 		},
@@ -289,10 +289,10 @@ func TestBuildChartsUTCBoundariesAndTimezoneNormalization(t *testing.T) {
 	for _, pt := range rep.CumulativeFlow {
 		byDate[pt.Date] = pt
 	}
-	if got := byDate["2026-12-07"]; got.StagingReview != 1 || got.Done != 0 || got.Backlog != 1 || got.InProgress != 0 {
+	if got := byDate["2026-12-07"]; got.InReview != 1 || got.Done != 0 || got.Backlog != 1 || got.InProgress != 0 {
 		t.Fatalf("Dec 7 CFD = %+v", got)
 	}
-	if got := byDate["2026-12-08"]; got.StagingReview != 0 || got.Done != 1 || got.Backlog != 0 || got.InProgress != 1 {
+	if got := byDate["2026-12-08"]; got.InReview != 0 || got.Done != 1 || got.Backlog != 0 || got.InProgress != 1 {
 		t.Fatalf("Dec 8 CFD = %+v", got)
 	}
 }
@@ -304,16 +304,16 @@ func TestBuildChartsAgingMediansDone14dAndCap(t *testing.T) {
 	}
 
 	var items []ChartInputItem
-	// Even count in staging_review: ages 5, 2, 2, 0 -> median (2+2+1)/2 = 2; wait test 5, 3, 2, 0 -> (2+3+1)/2 = 3.
+	// Even count in in_review: ages 5, 2, 2, 0 -> median (2+2+1)/2 = 2; wait test 5, 3, 2, 0 -> (2+3+1)/2 = 3.
 	for i, age := range []int{-5, -3, -2, 0} {
 		items = append(items, ChartInputItem{
-			Number: int32(20 + i), Title: fmt.Sprintf("Stg %d", i), Status: "staging_review", Source: "github",
+			Number: int32(20 + i), Title: fmt.Sprintf("Stg %d", i), Status: "in_review", Source: "github",
 			CreatedAt: day(-10), UpdatedAt: day(age),
 			Transitions: []ChartTransition{
 				{At: day(-10), Status: "backlog", Priority: pStr("P1")},
-				{At: day(age), Status: "staging_review", Priority: nil},
+				{At: day(age), Status: "in_review", Priority: nil},
 				// Priority change without status change must NOT reset enteredAt.
-				{At: day(0), Status: "staging_review", Priority: nil},
+				{At: day(0), Status: "in_review", Priority: nil},
 			},
 		})
 	}
@@ -372,9 +372,9 @@ func TestBuildChartsAgingMediansDone14dAndCap(t *testing.T) {
 	for _, c := range rep.ColumnAging.Columns {
 		colByName[c.Column] = c
 	}
-	stg := colByName["staging_review"]
+	stg := colByName["in_review"]
 	if stg.Count != 4 || stg.MedianDays != 3 || stg.OldestDays != 5 || len(stg.OldestItems) != 4 || stg.OldestItems[0].Number != 20 {
-		t.Fatalf("staging_review = %+v", stg)
+		t.Fatalf("in_review = %+v", stg)
 	}
 	if stg.OldestItems[0].EffectivePriority == nil || *stg.OldestItems[0].EffectivePriority != "P1" || stg.OldestItems[0].Priority != nil {
 		t.Fatalf("effective priority on aging item = %+v", stg.OldestItems[0])
@@ -396,13 +396,13 @@ func TestBuildChartsAgingMediansDone14dAndCap(t *testing.T) {
 	if rep.CumulativeFlow[0].Done != 1 || rep.CumulativeFlow[0].DoneInRange != 0 || lastCfd.Done != 3 || lastCfd.DoneInRange != 2 {
 		t.Fatalf("CFD done/doneInRange = first:%+v last:%+v", rep.CumulativeFlow[0], lastCfd)
 	}
-	// Complete burnup when scope == done (item 40,41,42 done) vs staging items (0 remainingToProd? No, staging items remain).
+	// Complete burnup when scope == done (item 40,41,42 done) vs staging items (0 remainingToMerge? No, staging items remain).
 	// Test ForecastDate == nil when all items are done.
 	doneOnly, err := BuildCharts(items[7:10], ChartsOptions{Range: pStr("30d"), Scope: pStr("P1")}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doneOnly.Burnup.Summary.RemainingToProd != 0 || doneOnly.Burnup.Summary.ForecastDate != nil {
+	if doneOnly.Burnup.Summary.RemainingToMerge != 0 || doneOnly.Burnup.Summary.ForecastDate != nil {
 		t.Fatalf("complete burnup summary = %+v", doneOnly.Burnup.Summary)
 	}
 }
@@ -417,8 +417,8 @@ func TestBuildChartsTransitionlessFallback(t *testing.T) {
 	items := []ChartInputItem{
 		// Open item moved without transition rows.
 		{Number: 1, Title: "Open moved", Status: "in_progress", Priority: pStr("P1"), Source: "console", CreatedAt: d(-5), UpdatedAt: d(-1)},
-		// GitHub item closed without status: done label and without transition rows.
-		{Number: 2, Title: "GH closed", Status: "staging_review", Priority: pStr("P1"), Source: "github", GithubState: &ghClosed, CreatedAt: d(-6), UpdatedAt: d(-1), ClosedAt: &closedAt},
+		// Closing an issue does not mark its project work Done.
+		{Number: 2, Title: "GH closed", Status: "in_review", Priority: pStr("P1"), Source: "github", GithubState: &ghClosed, CreatedAt: d(-6), UpdatedAt: d(-1), ClosedAt: &closedAt},
 		// Closed same day without transition rows.
 		{Number: 3, Title: "Same day close", Status: "done", Priority: pStr("P1"), Source: "console", CreatedAt: d(0), UpdatedAt: d(0)},
 		// Backlog item without transition rows.
@@ -428,14 +428,14 @@ func TestBuildChartsTransitionlessFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Burnup.Summary.Scope != 4 || rep.Burnup.Summary.Done != 2 {
+	if rep.Burnup.Summary.Scope != 4 || rep.Burnup.Summary.Done != 1 {
 		t.Fatalf("fallback summary = %+v", rep.Burnup.Summary)
 	}
 	colByName := map[string]ChartColumnAging{}
 	for _, c := range rep.ColumnAging.Columns {
 		colByName[c.Column] = c
 	}
-	if colByName["in_progress"].OldestDays != 1 || colByName["done"].Count != 2 || colByName["backlog"].OldestDays != 3 {
+	if colByName["in_progress"].OldestDays != 1 || colByName["done"].Count != 1 || colByName["in_review"].Count != 1 || colByName["backlog"].OldestDays != 3 {
 		t.Fatalf("fallback aging = %+v", colByName)
 	}
 }

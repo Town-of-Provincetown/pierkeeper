@@ -18,7 +18,11 @@ Keep the isolated development sign-in settings in development.
 2. Use a task worktree. Commit only your files and run focused tests.
 3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
 4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
-5. Check all three deployment results before closing the issue.
+5. Record each deployment result separately from the [issue status](lifecycle.md).
+
+**Done** means the complete change merged into `development`.
+After review, confirm the status and any issue closure with the user.
+The release workflow runs independently of these decisions.
 
 ## Automatic promotion
 

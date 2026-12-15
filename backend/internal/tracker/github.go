@@ -12,6 +12,7 @@ import (
 
 // GitHubIssue is the part of a GitHub issue that the import and the mirror read (the REST API).
 type GitHubIssue struct {
+	Project     ProjectStatus   `json:"-"`
 	Number      int32           `json:"number"`
 	Title       string          `json:"title"`
 	Body        *string         `json:"body"`
@@ -55,24 +56,10 @@ type GitHubComment struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
-// githubColumns gives the status of each column label of the board, including legacy aliases.
-var githubColumns = map[string]string{
-	"status: backlog":           "backlog",
-	"status: refinement":        "refinement",
-	"status: refinement review": "refinement_review",
-	"status: ready to build":    "ready",
-	"status: ready":            "ready",
-	"status: in progress":      "in_progress",
-	"status: staging review":   "staging_review",
-	"status: in review":        "staging_review",
-	"status: ready to promote": "ready_to_promote",
-	"status: done":             "done",
-}
-
-func parseGitHubIssueLabels(labels []GitHubLabel) (kind, status string, hasStatus bool, priority *string, areas []string, verified bool) {
+// GitHub labels describe the issue. Only the project sets the workflow status.
+func parseGitHubIssueLabels(labels []GitHubLabel) (kind string, priority *string, areas []string, verified bool) {
 	kind = "feature"
 	areas = []string{}
-	var sawLegacyInReview, sawCanonicalStaging bool
 	for _, l := range labels {
 		name := strings.TrimSpace(l.Name)
 		switch {
@@ -80,24 +67,12 @@ func parseGitHubIssueLabels(labels []GitHubLabel) (kind, status string, hasStatu
 			kind = "bug"
 		case name == "verified":
 			verified = true
-		case githubColumns[name] != "":
-			if name == "status: in review" {
-				sawLegacyInReview = true
-			}
-			if name == "status: staging review" || name == "status: ready to promote" {
-				sawCanonicalStaging = true
-			}
-			status = githubColumns[name]
-			hasStatus = true
 		case slices.Contains(Priorities, name):
 			p := name
 			priority = &p
 		case slices.Contains(Areas, name) && !slices.Contains(areas, name):
 			areas = append(areas, name)
 		}
-	}
-	if hasStatus && status == "staging_review" && sawLegacyInReview && !sawCanonicalStaging && verified {
-		status = "ready_to_promote"
 	}
 	orderedAreas := make([]string, 0, len(areas))
 	for _, a := range Areas {
@@ -115,9 +90,7 @@ func GitHubItemKey(repo string, number int32) string {
 }
 
 // FromGitHub makes an import file from the open issues of repo ("owner/name") and their
-// comments (by issue number). It leaves out the pull requests. The column comes from the
-// "status: <column>" label (backlog when there is none), the priority from P1, P2 or P3, the
-// areas from the labels that are tracker areas, and the kind from the label "bug".
+// comments (by issue number). Use the project status when available.
 func FromGitHub(repo string, issues []GitHubIssue, comments map[int32][]GitHubComment, now time.Time) ExportFile {
 	out := ExportFile{
 		Format: ExportFormat, Version: ExportVersion, ExportedAt: now.UTC(),
@@ -127,8 +100,9 @@ func FromGitHub(repo string, issues []GitHubIssue, comments map[int32][]GitHubCo
 		if is.PullRequest != nil {
 			continue
 		}
-		kind, status, hasStatus, priority, areas, verified := parseGitHubIssueLabels(is.Labels)
-		if !hasStatus {
+		kind, priority, areas, verified := parseGitHubIssueLabels(is.Labels)
+		status := is.Project.Status
+		if !slices.Contains(BoardColumns, status) {
 			status = "backlog"
 		}
 		it := ExportItem{

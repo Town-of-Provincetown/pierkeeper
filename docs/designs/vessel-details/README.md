@@ -157,7 +157,7 @@ These details supplement each linked issue's acceptance criteria; they do not ma
 
 | Issue | Additional acceptance detail | Required evidence |
 | --- | --- | --- |
-| #136 | Facts left; owner reads before editing; header Add photos focuses the existing upload flow; unavailable composer becomes a reason. | Page integration checks for both modes, labels, Save/Cancel, missing data, removal and unknown ownership. Desktop and 390 px staging review. |
+| #136 | Facts left; owner reads before editing; header Add photos focuses the existing upload flow; unavailable composer becomes a reason. | Page integration checks for both modes, labels, Save/Cancel, missing data, removal and unknown ownership. Review on staging at desktop and 390 px widths. |
 | #137 | Owner plus policy-agent contacts only; accurate policy-date summary; authorized membership links and edit destinations. | UI/API checks for missing contacts, future/expired policy, certificate authorization and tenant isolation. |
 | #138 | Explicit multi-permit/location rules; validated customer/vessel presets; vessel return link. | UI/service checks for current and historical records, locations, wrong owner, removed vessel, permissions and cross-tenant access. |
 | #139 | Shared UI with existing vessel, permit and general-message adapters; drafts survive failure. | Integration checks for request-info transitions, general-message confirmation, private attachments and refusals. |
@@ -165,7 +165,7 @@ These details supplement each linked issue's acceptance criteria; they do not ma
 | #141 | One viewer for header and history, with preserved actions and keyboard focus. | Integration checks for visibility, caption/share/delete/profile mutations, focus and phone layout. |
 | #142 | Defined filter counts, stable deduplication, private photo visibility and older history. | Service/UI checks for ordering, lifecycle coverage, counts, read state, refresh, paging and isolation. |
 
-Staging review is required before production. Local checks do not establish deployment or approval.
+Verify on staging and record the result separately. See the [current issue workflow](../../process/lifecycle.md).
 The work remains local until the user requests a commit, push, pull request or deployment.
 
 ### Explicit follow-ups
@@ -285,7 +285,7 @@ All the data is sample data. That covers the vessel, the people, the addresses, 
 ## Changes
 
 - Oct 26, 2026: confirmed facts-left layout for #135; recorded owner, edit, viewer, permit and summary flows against staging `7ae7774`.
-- Oct 26, 2026: implemented the eight chunks locally. Verification and staging review remain release gates; this note does not close an issue.
+- Oct 26, 2026: implemented the eight chunks locally. This historical note records local work only.
 
 - Oct 26, 2026: first export to the shared drive (canvas version 1793046675-7f7e).
 - Oct 26, 2026: canvas heading renamed to "Vessel Detail Page" (canvas version 1793047029-8ab0).

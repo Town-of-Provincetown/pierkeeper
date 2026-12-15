@@ -1925,24 +1925,6 @@ func (q *Queries) SetTrackerEmailOptOut(ctx context.Context, arg SetTrackerEmail
 	return err
 }
 
-const setTrackerItemGitHubState = `-- name: SetTrackerItemGitHubState :exec
-UPDATE tracker_items SET
-  github_state = $2::text,
-  closed_at = CASE WHEN $2::text = 'closed' THEN COALESCE(closed_at, now()) ELSE NULL END
-WHERE id = $1
-`
-
-type SetTrackerItemGitHubStateParams struct {
-	ID          uuid.UUID `json:"id"`
-	GithubState string    `json:"github_state"`
-}
-
-// The server closed or opened the GitHub issue of an item (a move to or from done).
-func (q *Queries) SetTrackerItemGitHubState(ctx context.Context, arg SetTrackerItemGitHubStateParams) error {
-	_, err := q.db.Exec(ctx, setTrackerItemGitHubState, arg.ID, arg.GithubState)
-	return err
-}
-
 const setTrackerItemOrigin = `-- name: SetTrackerItemOrigin :exec
 UPDATE tracker_items SET origin_key = COALESCE(origin_key, $2),
   github_issue_number = COALESCE(github_issue_number, $3)

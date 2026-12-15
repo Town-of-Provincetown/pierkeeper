@@ -1,41 +1,55 @@
-# How work moves and is verified
+# How to work on an issue
 
-Work moves from an idea to production in eight board columns. GitHub Issues (`Town-of-Provincetown/pierkeeper`) hold the full text, and the tracker (`/console/tracker`) mirrors the board. Move work by its column in the tracker or by its `status: <column>` label on GitHub; both stay the same. Do not use "HMDB Kanban".
+Use the **Status** field in the [PierKeeper GitHub project](https://github.com/orgs/Town-of-Provincetown/projects/3) for each [issue](https://github.com/Town-of-Provincetown/pierkeeper/issues).
+The issue describes the work. Its open or closed state is a separate decision.
+Priority and area labels describe the work. They do not set its status.
+The [console tracker](../architecture/platform-console.md) mirrors project statuses. Moving a GitHub card writes the same project field.
 
-**Independent verification rule:** The session that builds a change does not verify it. The same agent can refine an issue and build it, but a different session checks the build. A person can do any step when an agent is not available.
+## When the user directs an agent
 
-## Board stages and column ownership
+Start the requested work at any status, including Backlog and Done.
+A missing status, plan, design, or prior review does not prevent work.
+The user chooses the issue and the scope. The agent does not select its own next issue. Follow that request even if it covers several steps.
 
-| Stage | Owner | What happens | Column after |
-|---|---|---|---|
-| 1. Idea | Anyone | Files an idea or feedback in the tracker, or opens a GitHub issue in the short form ([issues.md](issues.md)). | **backlog** |
-| 2. Context | A person, or a design agent | Adds missing context. For a UI page, creates the design and puts screens in `docs/designs/<feature>/` ([design-handoff.md](design-handoff.md)). | **refinement** |
-| 3. Refine | An agent | Checks the issue against `staging`. Rewrites the body in the short form, adds the **Plan**, and splits large work ([issues.md](issues.md)). | **refinement review** |
-| 4. Approve refinement | A person | Reviews the refined issue and its Plan. Approves it, or sends it back to **refinement** or **backlog**. | **ready to build** |
-| 5. Build | Building agent | Runs focused tests and pushes the completed change to `development`. | **in progress**, then **staging review** |
-| 6. Verify | Independent verifying agent | Checks on `staging` (or at the GitHub commit for docs-only changes) that the build matches the issue. Posts one verification comment. | **ready to promote**, or back to **in progress** |
-| 7. Release | Promote Alpha | Promotes the same healthy commit automatically. Record independent verification separately. | **done** |
+| GitHub Status | What it means |
+|---|---|
+| **Backlog** | An idea, request, or problem needs more detail. |
+| **Ready** | The request is clear enough to start. |
+| **In progress** | Someone is working on the request. |
+| **In review** | The work is ready for review or someone is reviewing it. |
+| **Done** | The work that resolves the issue has merged into `development`. |
 
-## Board rules
+For **Backlog**, add useful details to the issue as you work toward **Ready**.
+Include the expected result, examples, acceptance criteria, a design link, or a short [plan](issues.md#the-plan) as appropriate.
+Record open questions. If the user asks for implementation, continue through implementation.
 
-- **Build only from `ready to build`.** An issue enters **ready to build** only when it uses the short form, has a Plan, and is one block of work.
-- **A person picks the work.** An agent does not choose its own next issue, and does not take issues from **refinement review** by itself.
-- **Column reflects deployment:**
-  - **staging review** = merged into `staging`, not on `production`. Keep the issue open and remove its priority label (`P1`, `P2`, or `P3`).
-  - **ready to promote** = verified on `staging`, waiting for promotion to `production`.
-  - **done** = deployed to production (`production`). Only then close the issue. Check unpromoted work with `git log origin/production..origin/staging`.
-- **Priority and area labels:** Every issue in **backlog**, **refinement**, **refinement review**, or **ready to build** has one priority (`P1` needed to launch, `P2` soon after launch, `P3` nice to have) and at least one area label (`security`, `data`, `billing`, `permits`, `maps`, `messaging`, `vessels`, `inventory`, `accounts`, `mobile`, `platform`). Sort **backlog**, **refinement**, **refinement review**, and **ready to build** by priority, then issue number.
-- **Source of truth:** Until an issue reaches **done**, the issue is the specification. After that, the code is the source of truth.
-- **Small fixes:** A bug fix or text change needs no design. The person or agent who files it in the short form can move it to **ready to build**.
-- **Promotions:** A promotion lists every issue it moves to **done**. Each listed issue must be in **ready to promote**, or the promotion must explain why not.
-- **Triage as you go:** Before filing or starting an issue, check `staging`. Close already-built work if it is on `production`, or move it to **staging review** if it is only on `staging`. Mark partly built work with `partly built` and narrow the issue to what remains.
+Keep priority and area information when the status changes. Use P1 for launch, P2 for soon after launch, and P3 for later.
+Check existing work on `development` and coordinate with other contributors to avoid duplicate changes.
+
+## After the work and review
+
+1. Summarize the work, the review result, and what remains.
+2. Recommend a status that fits the result. Usually this is one step forward.
+3. Confirm the final status with the user. Include whether to leave the issue open, close it, or reopen it.
+4. Until the user confirms, leave the status and issue state unchanged.
+5. Apply the confirmed decision in GitHub and check the result.
+
+The user can keep the status, move it back, or skip steps.
+For example, after a Backlog review, ask “Move this to Ready and keep it open?”
+If the user requested a full implementation from Backlog, propose Done once the complete change has merged into `development`.
+A partial change, a design mockup for a feature, or an open pull request does not complete that feature.
+
+Check the merged commit on `development` before setting **Done**.
+Record [deployment results](git-and-release.md) separately. Staging and production do not determine issue status.
+Use `Refs #N` in commits and pull requests to avoid closing an issue before the user decides.
 
 ## Verification
 
-Verify after the change reaches `origin/staging` and the issue is in **staging review**:
+A separate session or a person verifies the build against the issue. The builder still runs focused tests.
+Review can start at any status. Report the result to the user before changing the status.
 
-- **Deployed changes (application, API, schema, or assets):** Verify on `https://staging.pierkeeper.com` after Railway deploys, or on a PR review environment before merge. Never sign in to production for verification.
-- **Documentation-only changes (`docs/`, `*.md`, `.github/`):** Railway skips these commits (`watchPatterns` in `.railway/railway.ts`). Verify directly at the merged GitHub commit on `origin/staging`.
+- **Application, API, schema, or asset changes** — Check a pull request environment or [staging](https://staging.pierkeeper.com) after Railway deploys the change. Never sign in to production for verification.
+- **Documentation only** — Inspect the exact commit on `development`. The [Alpha workflow](../../.github/workflows/alpha.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
 
 ### Steps for deployed changes
 
@@ -45,15 +59,13 @@ Verify after the change reaches `origin/staging` and the issue is in **staging r
 4. Run every check. Check changed pages at `1440 px` and `390 px`, and capture screenshots.
 5. Check the browser console and record any errors.
 6. Run smoke tests by hand if the change touches core routes, auth, or release readiness ([git-and-release.md](git-and-release.md)).
-7. Post one comment on the issue in the verification format below, then move the issue to **ready to promote** (all pass) or **in progress** (any fail).
+7. Record one verification report. Include each failure and the evidence for it.
 
 ### Steps for documentation-only changes
 
-1. Read the issue and inspect the merged commit on `origin/staging`.
-2. Confirm the pull request links its issue and touches only documentation or supporting files (no application code).
-3. Check each item in the issue against the exact commit diff, and verify every changed link resolves.
-4. Do not open staging or run smoke tests.
-5. Post one comment on the issue in the verification format below, then move the issue to **ready to promote** or **in progress**.
+1. Read the issue and inspect the merged commit on `origin/development`.
+2. Check the diff against the request and follow the changed links.
+3. Record the result. Documentation alone requires no staging visit or smoke test.
 
 ### Verification rules and comment format
 
@@ -64,10 +76,10 @@ Verify after the change reaches `origin/staging` and the issue is in **staging r
 - Do not commit screenshots to the repository; save them in `designs/<feature>/verification/<date>/` on the shared drive when available.
 
 ```markdown
-## Verification (staging or GitHub commit)
+## Verification (review environment, staging, or GitHub commit)
 
 Commit: `<sha>` · Date: <date> · Checked by: <the agent and the person who ran it>
-Scope: staging (`https://staging.pierkeeper.com`) or documentation at GitHub commit
+Scope: <review URL, staging URL, or GitHub commit>
 Design: `docs/designs/<feature>/`, or none
 
 | Check | Result | What I saw |
@@ -79,44 +91,42 @@ Console errors: none (or "not applicable — docs only").
 Test records: none.
 Screenshots: <the folder, or "not saved" / "not applicable — docs only">
 
-Result: ready to promote
+Result: Failed
 ```
 
-The last line is `Result: ready to promote` or `Result: back to in progress`.
+Use `Passed`, `Failed`, or `Blocked` for the review result. Explain any blocked checks.
+For a failure, describe the correction and verify the updated work again.
+Follow [After the work and review](#after-the-work-and-review) for the status decision.
 
-### When a check fails
+## GitHub commands
 
-1. The verifying agent posts each failed check with what it saw and moves the issue back to **in progress**.
-2. The building session fixes the build in a new pull request, and the verifying agent checks again.
-
-## Commands
-
-### GitHub issues
-
-List issues in one column, sorted by priority (`--limit` is required because `gh` defaults to 30):
+Read the issue and check the `pierkeeper` entry in `projectItems`. Replace `123` with the issue number.
 
 ```sh
-gh issue list --repo Town-of-Provincetown/pierkeeper --state open --label "status: refinement" --limit 300 --json number,title,labels --jq '
-  map({n: .number, t: .title,
-       p: ((.labels // []) | map(.name | select(test("^P[123]$"))) | first // "none")})
-  | sort_by(.p, .n)[] | "\(.p) #\(.n) \(.t)"'
+repo=Town-of-Provincetown/pierkeeper
+number=123
+gh issue view "$number" --repo "$repo" --json title,body,comments,state,projectItems
 ```
 
-Read one issue: `gh issue view <n> --repo Town-of-Provincetown/pierkeeper --json body,labels,comments`.
-
-Move one issue to a column (for example `board_move 56 "in progress"`):
+List Ready issues in the project.
 
 ```sh
-board_move() {
-  cur=$(gh issue view "$1" --repo Town-of-Provincetown/pierkeeper --json labels \
-    --jq '[.labels[].name | select(startswith("status: "))] | join(",")')
-  if [ -n "$cur" ]; then
-    gh issue edit "$1" --repo Town-of-Provincetown/pierkeeper --remove-label "$cur" --add-label "status: $2"
-  else
-    gh issue edit "$1" --repo Town-of-Provincetown/pierkeeper --add-label "status: $2"
-  fi
-}
+gh issue list --repo "$repo" --state all --limit 1000 --json number,title,projectItems --jq '
+  .[] | select(any(.projectItems[]?; .title == "pierkeeper" and .status.name == "Ready"))
+  | "#\(.number) \(.title)"'
 ```
+
+After the user confirms, set **Status** in [project 3](https://github.com/orgs/Town-of-Provincetown/projects/3) or use the command below.
+Replace `Ready` with the confirmed status. Check the project and issue state afterwards.
+
+```sh
+gh project item-edit 3 --owner Town-of-Provincetown \
+  --url "https://github.com/$repo/issues/$number" --field Status --value "Ready"
+gh issue view "$number" --repo "$repo" --json state,projectItems
+```
+
+If the project item is missing or inaccessible, report that to the user and continue the requested work.
+Do not substitute a label for a missing status.
 
 ### Tracker ideas and feedback (agent API)
 
@@ -129,9 +139,8 @@ curl -fsS -X POST -H "Authorization: Bearer $TRACKER_API_KEY" -H "Content-Type: 
   -d '{"body":"Your comment."}' "$TRACKER_BASE/api/v1/tracker/items/<number>/comments"
 ```
 
-## Prompts that start each step
+## Example requests
 
-- **Step 1:** "File an issue for <the idea>. Follow `docs/process/issues.md`."
-- **Step 3:** "Refine issue #N. Follow `docs/process/issues.md`."
-- **Step 4:** "Build issue #N. Before you start, open every picture in @docs/designs/<feature>/screens/."
-- **Step 5 (in a session that did not build it):** "Verify issue #N on staging. Follow `docs/process/lifecycle.md#verification`."
+- “Add acceptance criteria to this Backlog issue and suggest the next status.”
+- “Build issue #N and merge it into `development`.”
+- “Verify issue #N on staging and recommend a status.”

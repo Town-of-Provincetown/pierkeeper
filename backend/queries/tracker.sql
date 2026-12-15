@@ -301,13 +301,6 @@ UPDATE tracker_items SET
 WHERE id = $1
 RETURNING *;
 
--- name: SetTrackerItemGitHubState :exec
--- The server closed or opened the GitHub issue of an item (a move to or from done).
-UPDATE tracker_items SET
-  github_state = sqlc.arg(github_state)::text,
-  closed_at = CASE WHEN sqlc.arg(github_state)::text = 'closed' THEN COALESCE(closed_at, now()) ELSE NULL END
-WHERE id = $1;
-
 -- name: UpsertTrackerGitHubPullRequest :one
 INSERT INTO tracker_github_pull_requests (
   number, title, state, draft, head_ref, base_ref, author_login, url,

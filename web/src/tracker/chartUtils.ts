@@ -14,14 +14,14 @@ export type TrackerChartColumnAging = components["schemas"]["TrackerChartColumnA
 export type TrackerChartCfdPoint = components["schemas"]["TrackerChartCfdPoint"];
 export type ChartsQuery = NonNullable<paths["/admin/tracker/charts"]["get"]["parameters"]["query"]>;
 
-export const DEFAULT_STAGING_ALERT_DAYS = 2;
-export const DEFAULT_PROMOTE_ALERT_DAYS = 5;
+export const DEFAULT_REVIEW_ALERT_DAYS = 2;
+export const DEFAULT_PROGRESS_ALERT_DAYS = 5;
 export const MIN_ALERT_DAYS = 1;
 export const MAX_ALERT_DAYS = 30;
 export const FORECAST_MAX_PLOT_DAYS = 84;
 
-export const STAGING_ALERT_STORAGE_KEY = "pk.tracker.stagingAlertDays";
-export const PROMOTE_ALERT_STORAGE_KEY = "pk.tracker.promoteAlertDays";
+export const REVIEW_ALERT_STORAGE_KEY = "pk.tracker.reviewAlertDays";
+export const PROGRESS_ALERT_STORAGE_KEY = "pk.tracker.progressAlertDays";
 
 export const CHART_RANGES: { value: TrackerChartRange; label: string }[] = [
   { value: "30d", label: "30d" },
@@ -70,16 +70,16 @@ export function writeStoredAlertDays(storageKey: string, value: number): void {
 }
 
 /** Read custom alert age limits from URL query params first, then localStorage, then defaults (2d / 5d). */
-export function resolveAlertDays(params: URLSearchParams): { stagingAlertDays: number; promoteAlertDays: number } {
+export function resolveAlertDays(params: URLSearchParams): { reviewAlertDays: number; progressAlertDays: number } {
   return {
-    stagingAlertDays:
-      parseAlertDays(params.get("stagingAlertDays")) ??
-      readStoredAlertDays(STAGING_ALERT_STORAGE_KEY) ??
-      DEFAULT_STAGING_ALERT_DAYS,
-    promoteAlertDays:
-      parseAlertDays(params.get("promoteAlertDays")) ??
-      readStoredAlertDays(PROMOTE_ALERT_STORAGE_KEY) ??
-      DEFAULT_PROMOTE_ALERT_DAYS,
+    reviewAlertDays:
+      parseAlertDays(params.get("reviewAlertDays")) ??
+      readStoredAlertDays(REVIEW_ALERT_STORAGE_KEY) ??
+      DEFAULT_REVIEW_ALERT_DAYS,
+    progressAlertDays:
+      parseAlertDays(params.get("progressAlertDays")) ??
+      readStoredAlertDays(PROGRESS_ALERT_STORAGE_KEY) ??
+      DEFAULT_PROGRESS_ALERT_DAYS,
   };
 }
 

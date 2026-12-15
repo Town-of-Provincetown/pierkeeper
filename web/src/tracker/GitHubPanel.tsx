@@ -106,8 +106,8 @@ export function GitHubSyncStatus({ status, onSynced }: { status: TrackerGitHubSt
           </dl>
           <p className="mt-3 text-xs text-tideline-muted">
             {state === "off" ? "GitHub sync is not configured."
-              : status.webhookConfigured ? "GitHub sends each change at once. Sync by hand only to load everything again."
-              : "Live updates are off. Sync by hand to get the latest changes."}
+              : status.webhookConfigured ? "Sync to refresh issue details and project statuses if a change is missing."
+              : "Live updates are off. Sync to refresh issue details and project statuses."}
           </p>
           {status.configured && (
             <div className="mt-3">

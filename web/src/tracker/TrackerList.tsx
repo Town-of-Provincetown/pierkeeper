@@ -195,7 +195,7 @@ export default function TrackerList() {
   );
   const query = params.toString();
   const pullsOnly = value("source") === PULLS_SOURCE;
-  const { stagingAlertDays, promoteAlertDays } = resolveAlertDays(params);
+  const { reviewAlertDays, progressAlertDays } = resolveAlertDays(params);
 
   // The address is not checked here: the server refuses an unknown value with a 400.
   const filterQuery = () => {
@@ -514,8 +514,8 @@ export default function TrackerList() {
           chartsError={chartsError}
           pullsOnly={pullsOnly}
           status={status}
-          stagingAlertDays={stagingAlertDays}
-          promoteAlertDays={promoteAlertDays}
+          reviewAlertDays={reviewAlertDays}
+          progressAlertDays={progressAlertDays}
           progressHref={buildTrackerProgressHref(params)}
           p1Href={buildTrackerProgressHref(params, { scope: "P1", dropPriority: true })}
           onSelectColumn={(col) => setFilter("status", col)}
@@ -605,7 +605,7 @@ export default function TrackerList() {
             {rows?.length === 0 && pulls.length === 0 && <li className="px-4 py-3 text-sm text-tideline-muted">No items match.</li>}
           </ul>
         ) : (
-          // Each column keeps a minimum width of 15rem on every screen. When the seven columns do not
+          // Each column keeps a minimum width of 15rem on every screen. When the five columns do not
           // fit, the board scrolls sideways, so the columns never stack and never get too narrow.
           // `relative` keeps absolute sr-only labels inside the scroll container so the page stays 390 px wide.
           <div aria-label="Tracker board"
@@ -616,10 +616,10 @@ export default function TrackerList() {
                 const colItems = rows?.filter((r) => r.status === col.value) ?? [];
                 const colPulls = col.value === "in_progress" && rows !== null ? pulls : [];
                 const dropping = dropColumn === col.value;
-                const colLimit = col.value === "staging_review"
-                  ? stagingAlertDays
-                  : col.value === "ready_to_promote"
-                    ? promoteAlertDays
+                const colLimit = col.value === "in_review"
+                  ? reviewAlertDays
+                  : col.value === "in_progress"
+                    ? progressAlertDays
                     : null;
                 const colAging = charts?.columnAging.columns.find((c) => c.column === col.value);
                 const colOver = colLimit !== null && (
@@ -737,8 +737,8 @@ function LaunchSummaryStrip({
   chartsError,
   pullsOnly,
   status,
-  stagingAlertDays,
-  promoteAlertDays,
+  reviewAlertDays,
+  progressAlertDays,
   progressHref,
   p1Href,
   onSelectColumn,
@@ -748,32 +748,32 @@ function LaunchSummaryStrip({
   chartsError: string | null;
   pullsOnly: boolean;
   status: string;
-  stagingAlertDays: number;
-  promoteAlertDays: number;
+  reviewAlertDays: number;
+  progressAlertDays: number;
   progressHref: string;
   p1Href: string;
   onSelectColumn: (col: TrackerBoardColumn) => void;
   onRetry: () => void;
 }) {
   const summary = pullsOnly
-    ? { scope: 0, done: 0, onStaging: 0, remainingToBuild: 0 }
+    ? { scope: 0, done: 0, inReview: 0, remainingToBuild: 0 }
     : charts?.burnup.summary;
   const p1Scope = summary?.scope ?? 0;
   const p1Done = summary?.done ?? 0;
-  const p1Staging = summary?.onStaging ?? 0;
-  const p1Left = summary?.remainingToBuild ?? Math.max(0, p1Scope - p1Done - p1Staging);
+  const p1Review = summary?.inReview ?? 0;
+  const p1Left = summary?.remainingToBuild ?? Math.max(0, p1Scope - p1Done - p1Review);
   const pctDone = p1Scope > 0 ? Math.round((p1Done / p1Scope) * 100) : 0;
-  const pctStaging = p1Scope > 0 ? Math.round((p1Staging / p1Scope) * 100) : 0;
+  const pctReview = p1Scope > 0 ? Math.round((p1Review / p1Scope) * 100) : 0;
 
   const agingCols = pullsOnly ? [] : (charts?.columnAging.columns ?? []);
-  const stg = agingCols.find((c) => c.column === "staging_review");
-  const pro = agingCols.find((c) => c.column === "ready_to_promote");
-  const stgCount = stg?.count ?? 0;
-  const stgOldest = stg?.oldestDays ?? 0;
-  const stgStale = stgCount > 0 && stgOldest > stagingAlertDays;
-  const proCount = pro?.count ?? 0;
-  const proOldest = pro?.oldestDays ?? 0;
-  const proStale = proCount > 0 && proOldest > promoteAlertDays;
+  const review = agingCols.find((c) => c.column === "in_review");
+  const progress = agingCols.find((c) => c.column === "in_progress");
+  const reviewCount = review?.count ?? 0;
+  const reviewOldest = review?.oldestDays ?? 0;
+  const reviewStale = reviewCount > 0 && reviewOldest > reviewAlertDays;
+  const progressCount = progress?.count ?? 0;
+  const progressOldest = progress?.oldestDays ?? 0;
+  const progressStale = progressCount > 0 && progressOldest > progressAlertDays;
 
   return (
     <section
@@ -812,14 +812,14 @@ function LaunchSummaryStrip({
             >
               <span style={{ width: `${pctDone}%` }} className="bg-[#0D1B1E]" />
               <span
-                style={{ width: `${pctStaging}%` }}
-                className={`bg-[#D2E4EB] ${pctStaging > 0 ? "border-l border-[#3F5157]" : ""}`}
+                style={{ width: `${pctReview}%` }}
+                className={`bg-[#D2E4EB] ${pctReview > 0 ? "border-l border-[#3F5157]" : ""}`}
               />
             </span>
             <span className="tideline-tabular tabular-nums text-[#3F5157]">
               {summary ? (
                 <>
-                  <strong className="font-semibold text-[#0D1B1E]">{p1Done}</strong> / {p1Scope} done · {p1Staging} on staging · {p1Left} left
+                  <strong className="font-semibold text-[#0D1B1E]">{p1Done}</strong> / {p1Scope} done · {p1Review} in review · {p1Left} left
                 </>
               ) : (
                 "Loading…"
@@ -830,30 +830,30 @@ function LaunchSummaryStrip({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              aria-pressed={status === "staging_review"}
-              onClick={() => onSelectColumn("staging_review")}
+              aria-pressed={status === "in_review"}
+              onClick={() => onSelectColumn("in_review")}
               className={`tideline-tabular inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium tabular-nums transition-colors ${
-                stgStale
+                reviewStale
                   ? "border-[#C8197C] bg-white text-[#C8197C] hover:bg-[#FDF2F8]"
                   : "border-[#D9E0E0] bg-white text-[#3F5157] hover:bg-tideline-fog"
               }`}
             >
-              <AlertRing active={stgStale} />
-              <span>Staging review · {stgCount}{stgCount > 0 ? ` (oldest ${stgOldest}d)` : ""}</span>
+              <AlertRing active={reviewStale} />
+              <span>In review · {reviewCount}{reviewCount > 0 ? ` (oldest ${reviewOldest}d)` : ""}</span>
             </button>
 
             <button
               type="button"
-              aria-pressed={status === "ready_to_promote"}
-              onClick={() => onSelectColumn("ready_to_promote")}
+              aria-pressed={status === "in_progress"}
+              onClick={() => onSelectColumn("in_progress")}
               className={`tideline-tabular inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium tabular-nums transition-colors ${
-                proStale
+                progressStale
                   ? "border-[#C8197C] bg-white text-[#C8197C] hover:bg-[#FDF2F8]"
                   : "border-[#D9E0E0] bg-white text-[#3F5157] hover:bg-tideline-fog"
               }`}
             >
-              <AlertRing active={proStale} />
-              <span>Ready to promote · {proCount}{proCount > 0 ? ` (oldest ${proOldest}d)` : ""}</span>
+              <AlertRing active={progressStale} />
+              <span>In progress · {progressCount}{progressCount > 0 ? ` (oldest ${progressOldest}d)` : ""}</span>
             </button>
 
             <Link

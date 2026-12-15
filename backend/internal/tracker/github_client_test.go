@@ -60,9 +60,7 @@ func TestGitHubAppClientKeysJWTAndPagination(t *testing.T) {
 	}
 
 	var tokenCalls atomic.Int32
-	var sawLabelPut, sawUnexpectedLabelMethod atomic.Bool
-	var gotPutLabels []string
-	var gotStates []map[string]string
+	var updates atomic.Int32
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -131,45 +129,55 @@ func TestGitHubAppClientKeysJWTAndPagination(t *testing.T) {
 				})
 			} else {
 				_ = json.NewEncoder(w).Encode([]map[string]any{
-					{"id": 1003, "event": "labeled", "created_at": "2026-12-02T00:00:00Z", "label": map[string]string{"name": "status: in progress"}},
+					{"id": 1003, "event": "labeled", "created_at": "2026-12-02T00:00:00Z", "label": map[string]string{"name": "P2"}},
 					{"id": 1004, "event": "closed", "created_at": "2026-12-03T00:00:00Z", "state_reason": "completed"},
 					{"id": 1005, "event": "reopened", "created_at": "2026-12-04T00:00:00Z"},
 				})
 			}
 
-		case r.Method == http.MethodGet && r.URL.Path == "/repos/arelplane/harbormaster/issues/10/labels":
-			if r.URL.Query().Get("page") == "" {
-				w.Header().Set("Link", fmt.Sprintf(`<%s/repos/arelplane/harbormaster/issues/10/labels?per_page=100&page=2>; rel="next"`, srv.URL))
-				_ = json.NewEncoder(w).Encode([]map[string]string{
-					{"name": "status: ready to build"},
-					{"name": "P1"},
-				})
-			} else {
-				_ = json.NewEncoder(w).Encode([]map[string]string{
-					{"name": "Status: Extra"},
-					{"name": "platform"},
-				})
-			}
-
-		case (r.Method == http.MethodDelete || r.Method == http.MethodPost) && strings.HasPrefix(r.URL.Path, "/repos/arelplane/harbormaster/issues/10/labels"):
-			sawUnexpectedLabelMethod.Store(true)
-			w.WriteHeader(http.StatusMethodNotAllowed)
-
-		case r.Method == http.MethodPut && r.URL.Path == "/repos/arelplane/harbormaster/issues/10/labels":
+		case r.Method == http.MethodPost && r.URL.Path == "/graphql":
 			var body struct {
-				Labels []string `json:"labels"`
+				Query     string
+				Variables map[string]any
 			}
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			gotPutLabels = body.Labels
-			sawLabelPut.Store(true)
-			_ = json.NewEncoder(w).Encode([]map[string]string{{"name": "P1"}, {"name": "platform"}, {"name": "status: in progress"}})
-
-		case r.Method == http.MethodPatch && r.URL.Path == "/repos/arelplane/harbormaster/issues/10":
-			var body map[string]string
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			gotStates = append(gotStates, body)
-			_ = json.NewEncoder(w).Encode(map[string]any{"number": 10, "state": body["state"]})
-
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+				return
+			}
+			v := body.Variables
+			switch body.Query {
+			case projectQuery:
+				if v["owner"] != "arelplane" || v["number"] != float64(3) {
+					t.Errorf("wrong project: %v", v)
+				}
+				nodes := `[{"id":"other","content":{"number":10,"repository":{"nameWithOwner":"other/repo"}},"value":{"name":"Done"}},{"id":"pr","content":{}}]`
+				next := true
+				if v["cursor"] == "next" {
+					nodes = `[{"id":"item","content":{"number":10,"repository":{"nameWithOwner":"arelplane/harbormaster"}},"value":{"name":"Ready","updatedAt":"2026-12-01T13:00:00Z"}}]`
+					next = false
+				}
+				fmt.Fprintf(w, `{"data":{"organization":{"projectV2":{"id":"board","field":{"id":"field","options":[{"id":"1","name":"Backlog"},{"id":"2","name":"Ready"},{"id":"3","name":"In progress"},{"id":"4","name":"In review"},{"id":"5","name":"Done"}]},"items":{"nodes":%s,"pageInfo":{"hasNextPage":%t,"endCursor":"next"}}}}}}`, nodes, next)
+			case projectItemQuery:
+				fmt.Fprint(w, `{"data":{"node":{"project":{"number":3,"owner":{"login":"arelplane"}},"content":{"number":10,"repository":{"nameWithOwner":"arelplane/harbormaster"}},"value":{"name":"In review"}}}}`)
+			case projectIssueQuery:
+				if v["number"] != float64(501) || v["repo"] != "harbormaster" {
+					t.Errorf("wrong issue: %v", v)
+				}
+				fmt.Fprint(w, `{"data":{"repository":{"issue":{"id":"new"}}}}`)
+			case addProjectItem:
+				if v["issue"] != "new" || v["project"] != "board" {
+					t.Errorf("wrong new item: %v", v)
+				}
+				fmt.Fprint(w, `{"data":{"addProjectV2ItemById":{"item":{"id":"added"}}}}`)
+			case updateProjectStatus:
+				if v["project"] != "board" || v["field"] != "field" || v["option"] != "3" || (v["item"] != "item" && v["item"] != "added") {
+					t.Errorf("wrong update: %v", v)
+				}
+				updates.Add(1)
+				fmt.Fprintf(w, `{"data":{"updateProjectV2ItemFieldValue":{"projectV2Item":{"id":"%s","value":{"name":"In progress"}}}}}`, v["item"])
+			default:
+				t.Errorf("unexpected query: %q", body.Query)
+			}
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/arelplane/harbormaster/issues":
 			var body struct {
 				Title  string   `json:"title"`
@@ -240,32 +248,28 @@ func TestGitHubAppClientKeysJWTAndPagination(t *testing.T) {
 	if events[0].Label == nil || events[0].Label.Name != "P1" || events[2].StateReason == nil || *events[2].StateReason != "completed" {
 		t.Fatalf("ListIssueEvents fields = %+v", events)
 	}
-	if err := client.ReplaceStatusLabel(ctx, 10, "status: ready to build", "status: in progress"); err != nil {
-		t.Fatalf("ReplaceStatusLabel: %v", err)
+	if n, st, err := client.ProjectItem(ctx, "item"); err != nil || n != 10 || st.Status != "in_review" {
+		t.Fatalf("project item: %d %+v %v", n, st, err)
 	}
-	if sawUnexpectedLabelMethod.Load() {
-		t.Fatal("ReplaceStatusLabel used DELETE or POST instead of atomic PUT")
+	if issues[0].Project.Status != "ready" || issues[0].Project.At.IsZero() || issues[1].Project.Status != "" {
+		t.Fatalf("project read: %+v", issues)
 	}
-	if !sawLabelPut.Load() || !slices.Equal(gotPutLabels, []string{"P1", "platform", "status: in progress"}) {
-		t.Fatalf("ReplaceStatusLabel PUT labels = %v (called=%v), want [P1 platform status: in progress]", gotPutLabels, sawLabelPut.Load())
+	if err := client.SetProjectStatus(ctx, 10, "ready", "in_progress"); err != nil {
+		t.Fatal(err)
 	}
-	if got := tokenCalls.Load(); got != 1 {
-		t.Fatalf("installation token endpoint called %d times, want 1 (cached)", got)
+	if err := client.SetProjectStatus(ctx, 10, "", "ready"); err != nil {
+		t.Fatal(err)
 	}
-
-	// A move to done closes the issue as completed; a move out of done opens it again.
-	if err := client.SetIssueClosed(ctx, 10, true); err != nil {
-		t.Fatalf("SetIssueClosed(true): %v", err)
+	if err := client.SetProjectStatus(ctx, 10, "in_review", "done"); err == nil {
+		t.Fatal("stale move accepted")
 	}
-	if err := client.SetIssueClosed(ctx, 10, false); err != nil {
-		t.Fatalf("SetIssueClosed(false): %v", err)
+	if err := client.SetProjectStatus(ctx, 501, "", "in_progress"); err != nil {
+		t.Fatal(err)
 	}
-	if len(gotStates) != 2 || gotStates[0]["state"] != "closed" || gotStates[0]["state_reason"] != "completed" ||
-		gotStates[1]["state"] != "open" || len(gotStates[1]) != 1 {
-		t.Fatalf("SetIssueClosed PATCH bodies = %v", gotStates)
+	if updates.Load() != 2 || tokenCalls.Load() != 1 {
+		t.Fatalf("updates=%d tokens=%d", updates.Load(), tokenCalls.Load())
 	}
-
-	created, err := client.CreateIssue(ctx, "Created from idea", "## What it does\n\nTracks ideas.", []string{"status: backlog", "enhancement"})
+	created, err := client.CreateIssue(ctx, "Created from idea", "## What it does\n\nTracks ideas.", []string{"enhancement"})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}
@@ -366,10 +370,8 @@ func TestGitHubAppClientErrorPaths(t *testing.T) {
 		t.Fatal("invalid hex accepted")
 	}
 
-	// Server error cases + ReplaceStatusLabel atomic replace & no-op idempotency.
+	// REST and GraphQL failure responses.
 	var mode string
-	var put7Count, write8Count atomic.Int32
-	var got7Labels []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -391,29 +393,8 @@ func TestGitHubAppClientErrorPaths(t *testing.T) {
 			_, _ = w.Write([]byte("rate limited"))
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/arelplane/harbormaster/pulls":
 			w.WriteHeader(http.StatusBadGateway)
-		case r.Method == http.MethodGet && r.URL.Path == "/repos/arelplane/harbormaster/issues/7/labels":
-			_ = json.NewEncoder(w).Encode([]map[string]string{
-				{"name": "status: ready to build"},
-				{"name": "status: backlog"},
-				{"name": "P1"},
-			})
-		case r.Method == http.MethodPut && r.URL.Path == "/repos/arelplane/harbormaster/issues/7/labels":
-			put7Count.Add(1)
-			var body struct {
-				Labels []string `json:"labels"`
-			}
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			got7Labels = body.Labels
-			_ = json.NewEncoder(w).Encode([]map[string]string{{"name": "P1"}, {"name": "status: ready to build"}})
-		case r.Method == http.MethodGet && r.URL.Path == "/repos/arelplane/harbormaster/issues/8/labels":
-			_ = json.NewEncoder(w).Encode([]map[string]string{
-				{"name": "status: ready to build"},
-				{"name": "P1"},
-			})
-		case (r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete) &&
-			strings.HasPrefix(r.URL.Path, "/repos/arelplane/harbormaster/issues/8/labels"):
-			write8Count.Add(1)
-			w.WriteHeader(http.StatusInternalServerError)
+		case r.URL.Path == "/graphql":
+			fmt.Fprint(w, `{"data":{"organization":null},"errors":[{"message":"Projects access denied"}]}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -443,17 +424,11 @@ func TestGitHubAppClientErrorPaths(t *testing.T) {
 	if _, err := c1.ListPullRequests(ctx); err == nil {
 		t.Fatal("expected ListPullRequests 502 error")
 	}
-	if err := c1.ReplaceStatusLabel(ctx, 7, "", "status: ready to build"); err != nil {
-		t.Fatalf("ReplaceStatusLabel strip duplicate status label: %v", err)
+	if err := c1.SetProjectStatus(ctx, 7, "", "ready"); err == nil || !strings.Contains(err.Error(), "access denied") {
+		t.Fatalf("GraphQL failure: %v", err)
 	}
-	if put7Count.Load() != 1 || !slices.Equal(got7Labels, []string{"P1", "status: ready to build"}) {
-		t.Fatalf("issue 7 PUT count=%d labels=%v, want 1 [P1 status: ready to build]", put7Count.Load(), got7Labels)
-	}
-	if err := c1.ReplaceStatusLabel(ctx, 8, "status: backlog", "status: ready to build"); err != nil {
-		t.Fatalf("ReplaceStatusLabel no-op: %v", err)
-	}
-	if write8Count.Load() != 0 {
-		t.Fatalf("issue 8 write count = %d, want 0 when labels already match", write8Count.Load())
+	if err := c1.SetProjectStatus(ctx, 7, "", "missing"); err == nil {
+		t.Fatal("accepted invalid option")
 	}
 	if _, _, err := c1.doJSON(ctx, http.MethodGet, "https://evil.example/steal", nil, nil); err == nil {
 		t.Fatal("expected unexpected URL refusal")
@@ -492,7 +467,7 @@ func TestFormatGitHubIssueBodyAndLabels(t *testing.T) {
 			t.Fatalf("feature body missing %q:\n%s", want, featBody)
 		}
 	}
-	if got := FormatGitHubIssueLabels(feat); !slices.Equal(got, []string{"status: backlog", "enhancement", "P1", "permits", "platform"}) {
+	if got := FormatGitHubIssueLabels(feat); !slices.Equal(got, []string{"enhancement", "P1", "permits", "platform"}) {
 		t.Fatalf("feature labels = %v", got)
 	}
 
@@ -514,7 +489,7 @@ func TestFormatGitHubIssueBodyAndLabels(t *testing.T) {
 			t.Fatalf("bug body missing %q:\n%s", want, bugBody)
 		}
 	}
-	if got := FormatGitHubIssueLabels(bug); !slices.Equal(got, []string{"status: backlog", "bug", "maps"}) {
+	if got := FormatGitHubIssueLabels(bug); !slices.Equal(got, []string{"bug", "maps"}) {
 		t.Fatalf("bug labels = %v", got)
 	}
 }

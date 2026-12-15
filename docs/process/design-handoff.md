@@ -4,8 +4,7 @@ A design starts as a Claude Design canvas on claude.ai or as an interactive HTML
 
 A new design follows the design brief, `docs/design-system/brief.md`.
 
-Add a design through a pull request into `staging`, like any other change. A change that touches only `docs/`
-runs only the secrets scan in CI, and it does not deploy.
+Target `development` for design changes. Documentation-only changes do not deploy.
 
 ## The folder
 
@@ -67,13 +66,13 @@ Then these sections:
 - Update `mockup.html` or the editable source and export the pictures again. Overwrite the old copies.
 - When a screen is removed, remove its files from `screens/`.
 - Update **Date** and the sections that changed. Add a line under **Changes**.
-- When an issue in **ready to build** or **in progress** builds this design, say what changed in one
-  comment on that issue. Update the issue when the change makes its text incorrect.
+- Record design changes on the related issue at any status. Update the description if it is out of date.
 
 ## After the build
 
-- When the issue moves to **staging review** or **done**, add a status line at the top of the README:
-  "On staging since Oct 30, 2026 (#123)" or "In production since Nov 4, 2026 (#123)".
+- Record the merge date, issue number, and commit in the design README when the implementation reaches `development`.
+- Follow the [issue workflow](lifecycle.md) for user confirmation. A merged design alone does not complete the feature.
+- Record staging and production dates only after verifying those deployments.
 - After that, the code is the source of truth for the page. A later change to the page
   starts a new design from the page on staging.
 
