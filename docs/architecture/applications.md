@@ -554,6 +554,13 @@ PierKeeper separates a mooring's physical state from its permit tenure and keeps
 | Expiration | `permits.status` becomes `expired`; `moorings.status` becomes `expired` or `applied_for` (if offered) | Unchanged by expiration (stays as recorded) | Former holder keeps owning tackle until sold or removed | Visible (`expired` gray ring or `applied_for` amber dot) |
 | Moved tackle | Tenure follows the permit and mooring record (`assigned` or `available`) | Updated by Admin or inspection (`set_in_service`, `out_of_water`, `removed`, `derelict`) | Owner keeps tackle unless sold or removed | Visible with updated point and status/shape cue |
 
+- **Dated mooring tenure (`mooring_tenure_history`, migration `0169`, `internal/applications/tenure.go`, `queries/mooring_tenure.sql`):**
+  Every mooring grant, counter issue (`counter_issue`), waitlist exact-spot offer acceptance (`offer_accept`), renewal (`renewed` / `renewal`), expiration sweep (`expired`), and revocation (`revoked`) writes or closes a dated row in `mooring_tenure_history` inside the same `WithTenantTx` transaction without changing `moorings.physical_state`.
+  - **Concurrency guard:** `ClaimMooringIfAvailable`, `AssignExistingMooring`, `AssignPointMooring`, `ReleaseMooring`, and `DeleteAppliedForMooring` check that no active tenure row (`ended_recorded_at IS NULL`) exists. The partial unique index `idx_mooring_tenure_active_mooring` prevents concurrent active tenures; `RenewPermit` maps a tenure conflict to `ErrNotRenewable` (`409`).
+  - **Idempotency and clamping:** Repeated `ProcessExpirations` sweeps skip already expired permits, check `HasActiveMooringTenure` before offering a freed mooring, and write no duplicate tenure rows or Logbook events. `CloseActiveMooringTenureForPermit` clamps `ended_at` to `started_at` when a permit `period_end` predates `started_at`.
+  - **Actor attribution:** `resolveTenureActor` records the town `users.id` and `identity_id` for a town member, leaves `*_user_id` as `NULL` and records the Superuser's `identity_id` when a platform Superuser acts without a town record or impersonates a town member (`feed.WithImpersonator`), and leaves both `NULL` for system sweeps.
+  - **Tests:** `internal/applications/tenure_test.go` and `internal/applications/mooring_tenure_lifecycle_test.go`.
+
 - **Pending the HM's permit number (`internal/applications/assign_number.go`):** the HM assigns a permit
   number at grant, but **boater-driven grants** — a boater accepting a waitlist **offer** (non-mooring →
   granted directly) or a counter-proposal the HM left without a number — happen with the HM absent, so they

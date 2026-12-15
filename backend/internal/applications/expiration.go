@@ -164,9 +164,19 @@ func (s *Service) ProcessExpirations(ctx context.Context, tenantID uuid.UUID, to
 				}
 
 			default:
-				// Lapsed (today > graceEnd): expire the permit + free the spot.
-				if e := q.ExpirePermit(ctx, p.ID); e != nil {
+				// Lapsed (today > graceEnd): expire the permit + close tenure + free the spot.
+				n, e := q.ExpirePermit(ctx, p.ID)
+				if e != nil {
 					return e
+				}
+				if n == 0 {
+					continue
+				}
+				if p.MooringID.Valid {
+					mid := uuid.UUID(p.MooringID.Bytes)
+					if e := closeMooringTenureForPermit(ctx, q, mid, p.ID, periodEnd, time.Now().UTC(), "expired", uuid.Nil); e != nil {
+						return e
+					}
 				}
 				if e := recordPermitFeed(ctx, q, tenantID, p.ID, "permit.expired", feed.ActorSystem, nil,
 					func(_, holder string, pm feed.Permit) string {
@@ -342,6 +352,13 @@ func recordSweep(ctx context.Context, q *gen.Queries, tid uuid.UUID, expired, re
 func (s *Service) freeSpotForExpiredPermit(ctx context.Context, q *gen.Queries, tenantID uuid.UUID, p gen.ListExpiringPermitsRow) (email, typeName string, appID uuid.UUID, offered bool, err error) {
 	if p.SpatialMode == spatialMooring && p.MooringID.Valid {
 		mid := uuid.UUID(p.MooringID.Bytes)
+		hasActive, e := q.HasActiveMooringTenure(ctx, mid)
+		if e != nil {
+			return "", "", uuid.Nil, false, e
+		}
+		if hasActive {
+			return "", "", uuid.Nil, false, nil
+		}
 		em, tn, aid, ok, e := s.offerFreedMooring(ctx, q, tenantID, mid, p.PermitTypeID)
 		if e != nil {
 			return "", "", uuid.Nil, false, e

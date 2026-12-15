@@ -2,6 +2,7 @@ package applications
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -37,6 +38,14 @@ func TestMapRenewPermitErr(t *testing.T) {
 	unit := &pgconn.PgError{Code: "23505", ConstraintName: "permits_active_unit_key"}
 	if got := mapRenewPermitErr(unit); !errors.Is(got, ErrNotRenewable) {
 		t.Fatalf("unit clash: got %v", got)
+	}
+	tenure := &pgconn.PgError{Code: "23505", ConstraintName: constraintActiveMooringTenure}
+	if got := mapRenewPermitErr(tenure); !errors.Is(got, ErrNotRenewable) {
+		t.Fatalf("tenure clash: got %v", got)
+	}
+	wrappedTenure := fmt.Errorf("%w: %w", ErrIllegalTransition, tenure)
+	if got := mapRenewPermitErr(wrappedTenure); !errors.Is(got, ErrNotRenewable) {
+		t.Fatalf("wrapped tenure clash: got %v", got)
 	}
 	other := errors.New("boom")
 	if got := mapRenewPermitErr(other); got != other {

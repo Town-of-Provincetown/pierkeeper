@@ -811,6 +811,9 @@ type QueueApplication struct {
 // target is released back to available.
 func (s *Service) Withdraw(ctx context.Context, tenantID, appID, userID uuid.UUID) error {
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplication(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -944,6 +947,9 @@ func (s *Service) Propose(ctx context.Context, tenantID, appID, admin uuid.UUID,
 	}
 	var toEmail, base, typeName string
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplicationForAdmin(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -1051,6 +1057,9 @@ type AssignOpts struct {
 	// SkipStatusEmail: the caller sends its own message instead of the "granted" email (a new
 	// customer issued in person gets ONE welcome email, with the set-password link).
 	SkipStatusEmail bool
+	// counterIssue marks an in-person IssueForCustomer grant so mooring tenure records
+	// source_kind = 'counter_issue'.
+	counterIssue bool
 }
 
 func (s *Service) Assign(ctx context.Context, tenantID, appID, admin uuid.UUID, base, note string, opts AssignOpts) error {
@@ -1083,6 +1092,9 @@ func (s *Service) transition(ctx context.Context, tenantID, appID uuid.UUID, to 
 		}
 	}
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
+		if e := q.LockWaitlistApplication(ctx, appID); e != nil {
+			return e
+		}
 		app, e := q.GetApplicationForAdmin(ctx, appID)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrBadRequest
@@ -1210,13 +1222,17 @@ func (s *Service) transition(ctx context.Context, tenantID, appID uuid.UUID, to 
 						// dragged the pin). Do NOT create a second mooring; the application already
 						// points at this one.
 						mid := uuid.UUID(app.MooringID.Bytes)
-						if e := q.AssignPointMooring(ctx, gen.AssignPointMooringParams{
+						n, e := q.AssignPointMooring(ctx, gen.AssignPointMooringParams{
 							ID: mid, Geom: finalPoint, OwnerUserID: pgUUID(&app.UserID),
 							PermitNumber: permit, HolderName: holder,
 							VesselName: app.VesselName, VesselType: app.VesselType, VesselLoaFt: app.VesselLoaFt,
 							ReservedRadiusM: reservedRadius,
-						}); e != nil {
+						})
+						if e != nil {
 							return e
+						}
+						if n == 0 {
+							return ErrIllegalTransition
 						}
 						mooringID = &mid
 						break
@@ -1252,15 +1268,19 @@ func (s *Service) transition(ctx context.Context, tenantID, appID uuid.UUID, to 
 					if !app.MooringID.Valid {
 						return ErrBadRequest
 					}
-					if e := q.AssignExistingMooring(ctx, gen.AssignExistingMooringParams{
-						ID: uuid.UUID(app.MooringID.Bytes), OwnerUserID: pgUUID(&app.UserID),
+					mid := uuid.UUID(app.MooringID.Bytes)
+					n, e := q.AssignExistingMooring(ctx, gen.AssignExistingMooringParams{
+						ID: mid, OwnerUserID: pgUUID(&app.UserID),
 						PermitNumber: permit, HolderName: holder,
 						VesselName: app.VesselName, VesselType: app.VesselType, VesselLoaFt: app.VesselLoaFt,
 						ReservedRadiusM: reservedRadius,
-					}); e != nil {
+					})
+					if e != nil {
 						return e
 					}
-					mid := uuid.UUID(app.MooringID.Bytes)
+					if n == 0 {
+						return ErrIllegalTransition
+					}
 					mooringID = &mid
 				}
 			case spatialInventory:
@@ -1366,9 +1386,20 @@ func (s *Service) transition(ctx context.Context, tenantID, appID uuid.UUID, to 
 				return e
 			}
 
-			permitID, e := s.grantPermit(ctx, q, tenantID, app, gi.BillingPeriod, gi.ExpirationMode, int(gi.ExpirationIntervalMonths), permit, mooringID, unitID, conditional, mergedFieldValues, gi.StandardConditions, specialConditions)
+			permitID, issuedAt, e := s.grantPermit(ctx, q, tenantID, app, gi.BillingPeriod, gi.ExpirationMode, int(gi.ExpirationIntervalMonths), permit, mooringID, unitID, conditional, mergedFieldValues, gi.StandardConditions, specialConditions)
 			if e != nil {
 				return e
+			}
+			if mooringID != nil {
+				sourceKind := "grant"
+				if opts != nil && opts.counterIssue {
+					sourceKind = "counter_issue"
+				} else if app.Status == StatusOffered {
+					sourceKind = "offer_accept"
+				}
+				if e := recordMooringTenureGrant(ctx, q, tenantID, *mooringID, app.UserID, permitID, &appID, app.VesselID, issuedAt, issuedAt, sourceKind, admin); e != nil {
+					return e
+				}
 			}
 			grantedPermitID = permitID
 			grantedConds = permitConditions{Standard: strings.TrimSpace(gi.StandardConditions), Special: specialConditions}

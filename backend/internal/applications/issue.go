@@ -147,6 +147,7 @@ func (s *Service) IssueForCustomer(ctx context.Context, tenantID, adminID uuid.U
 		SpecialConditions: specialConditions,
 		SkipInvoiceEmail:  in.Payment != "invoice" || unclaimed,
 		SkipStatusEmail:   unclaimed,
+		counterIssue:      true,
 	}
 	if err := s.Assign(ctx, tenantID, appID, adminID, base, "Issued in person", opts); err != nil {
 		// The application stays filed; the harbormaster can finish it from the record page.

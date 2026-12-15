@@ -137,7 +137,12 @@ ORDER BY mth.ended_recorded_at IS NULL DESC,
 
 -- name: CloseActiveMooringTenure :execrows
 UPDATE mooring_tenure_history
-SET ended_at             = sqlc.narg(ended_at),
+SET ended_at             = CASE
+        WHEN sqlc.narg(ended_at)::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND sqlc.narg(ended_at)::timestamptz < started_at THEN started_at
+        ELSE sqlc.narg(ended_at)::timestamptz
+    END,
     ended_recorded_at    = COALESCE(sqlc.narg(ended_recorded_at)::timestamptz, now()),
     end_reason           = sqlc.arg(end_reason),
     ended_by_user_id     = sqlc.narg(ended_by_user_id),
@@ -150,9 +155,35 @@ SET ended_at             = sqlc.narg(ended_at),
 WHERE mooring_id = sqlc.arg(mooring_id)
   AND ended_recorded_at IS NULL;
 
+-- name: CloseActiveMooringTenureForPermit :execrows
+UPDATE mooring_tenure_history
+SET ended_at             = CASE
+        WHEN sqlc.narg(ended_at)::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND sqlc.narg(ended_at)::timestamptz < started_at THEN started_at
+        ELSE sqlc.narg(ended_at)::timestamptz
+    END,
+    ended_recorded_at    = COALESCE(sqlc.narg(ended_recorded_at)::timestamptz, now()),
+    end_reason           = sqlc.arg(end_reason),
+    ended_by_user_id     = sqlc.narg(ended_by_user_id),
+    ended_by_identity_id = sqlc.narg(ended_by_identity_id),
+    notes                = CASE
+        WHEN sqlc.arg(notes)::text <> '' THEN sqlc.arg(notes)
+        ELSE notes
+    END,
+    updated_at           = now()
+WHERE mooring_id = sqlc.arg(mooring_id)
+  AND ended_recorded_at IS NULL
+  AND (permit_id = sqlc.arg(permit_id) OR permit_id IS NULL);
+
 -- name: CloseMooringTenureByID :execrows
 UPDATE mooring_tenure_history
-SET ended_at             = sqlc.narg(ended_at),
+SET ended_at             = CASE
+        WHEN sqlc.narg(ended_at)::timestamptz IS NOT NULL
+         AND started_at IS NOT NULL
+         AND sqlc.narg(ended_at)::timestamptz < started_at THEN started_at
+        ELSE sqlc.narg(ended_at)::timestamptz
+    END,
     ended_recorded_at    = COALESCE(sqlc.narg(ended_recorded_at)::timestamptz, now()),
     end_reason           = sqlc.arg(end_reason),
     ended_by_user_id     = sqlc.narg(ended_by_user_id),
@@ -164,3 +195,16 @@ SET ended_at             = sqlc.narg(ended_at),
     updated_at           = now()
 WHERE id = sqlc.arg(id)
   AND ended_recorded_at IS NULL;
+
+-- name: HasActiveMooringTenure :one
+SELECT EXISTS (
+    SELECT 1 FROM mooring_tenure_history
+    WHERE mooring_id = sqlc.arg(mooring_id)
+      AND ended_recorded_at IS NULL
+)::bool;
+
+-- name: GetPermitTenureContext :one
+SELECT p.id, p.mooring_id, pa.vessel_id
+FROM permits p
+LEFT JOIN permit_applications pa ON pa.id = p.application_id
+WHERE p.id = sqlc.arg(permit_id);

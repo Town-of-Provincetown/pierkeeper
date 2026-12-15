@@ -115,7 +115,7 @@ func validateSpecialConditions(raw string) (string, error) {
 // grant) to stamp onto the granted permit's field_values. expirationMode +
 // expirationIntervalMonths (with billingPeriod) drive the computed expiry (period_end) via
 // permitExpiry — the default 'billing_period' reproduces the legacy addPeriod behavior.
-func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID, app gen.GetApplicationForAdminRow, billingPeriod, expirationMode string, expirationIntervalMonths int, permitNumber string, mooringID, unitID *uuid.UUID, conditional bool, fieldValues []byte, standardConditions, specialConditions string) (uuid.UUID, error) {
+func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID, app gen.GetApplicationForAdminRow, billingPeriod, expirationMode string, expirationIntervalMonths int, permitNumber string, mooringID, unitID *uuid.UUID, conditional bool, fieldValues []byte, standardConditions, specialConditions string) (uuid.UUID, time.Time, error) {
 	today := time.Now().UTC()
 	start := pgDate(today)
 	end := pgtype.Date{} // NULL unless the policy defines an expiry
@@ -131,14 +131,14 @@ func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID
 	}
 
 	id, err := q.CreatePermit(ctx, gen.CreatePermitParams{
-		TenantID:        tid,
-		PermitTypeID:    app.PermitTypeID,
-		ApplicationID:   pgtype.UUID{Bytes: app.ID, Valid: true},
-		HolderUserID:    app.UserID,
-		PermitNumber:    permitNumber,
-		Status:          "active",
-		PeriodStart:     start,
-		PeriodEnd:       end,
+		TenantID:           tid,
+		PermitTypeID:       app.PermitTypeID,
+		ApplicationID:      pgtype.UUID{Bytes: app.ID, Valid: true},
+		HolderUserID:       app.UserID,
+		PermitNumber:       permitNumber,
+		Status:             "active",
+		PeriodStart:        start,
+		PeriodEnd:          end,
 		FieldValues:        fieldValues,
 		MooringID:          pgUUID(mooringID),
 		InventoryUnitID:    unit,
@@ -147,7 +147,7 @@ func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID
 		SpecialConditions:  strings.TrimSpace(specialConditions),
 	})
 	if err != nil {
-		return uuid.Nil, mapCreatePermitErr(err)
+		return uuid.Nil, time.Time{}, mapCreatePermitErr(err)
 	}
 	if mooringID != nil && app.VesselID.Valid {
 		if _, err := q.CreatePermitVessel(ctx, gen.CreatePermitVesselParams{
@@ -158,10 +158,10 @@ func (s *Service) grantPermit(ctx context.Context, q *gen.Queries, tid uuid.UUID
 			IsPrimary:         true,
 			RequestedByUserID: pgtype.UUID{Bytes: app.UserID, Valid: true},
 		}); err != nil {
-			return uuid.Nil, err
+			return uuid.Nil, time.Time{}, err
 		}
 	}
-	return id, nil
+	return id, today, nil
 }
 
 // mapCreatePermitErr turns a unique violation from CreatePermit into the error a person can

@@ -12,13 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const assignExistingMooring = `-- name: AssignExistingMooring :exec
+const assignExistingMooring = `-- name: AssignExistingMooring :execrows
 UPDATE moorings SET status = 'assigned', owner_user_id = $2,
        permit_number = $3, holder_name = $4, vessel_name = $5, vessel_type = $6,
        vessel_loa_ft = $7,
        reserved_radius_m = COALESCE($8, reserved_radius_m),
-       label = CASE WHEN $3 <> '' THEN $3 ELSE label END
-WHERE id = $1 AND removed_at IS NULL
+       label = CASE WHEN $3 <> '' THEN $3 ELSE moorings.label END
+WHERE moorings.id = $1
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
 `
 
 type AssignExistingMooringParams struct {
@@ -36,8 +42,9 @@ type AssignExistingMooringParams struct {
 // no sized radius (nil), else stamps the swing radius sized from the vessel LOA.
 // label: the permit number is the mooring's name on the map — set it from $3 when one was
 // assigned (non-empty), else keep the existing label.
-func (q *Queries) AssignExistingMooring(ctx context.Context, arg AssignExistingMooringParams) error {
-	_, err := q.db.Exec(ctx, assignExistingMooring,
+// Guarded against double-assignment when an active tenure interval already exists.
+func (q *Queries) AssignExistingMooring(ctx context.Context, arg AssignExistingMooringParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignExistingMooring,
 		arg.ID,
 		arg.OwnerUserID,
 		arg.PermitNumber,
@@ -47,17 +54,26 @@ func (q *Queries) AssignExistingMooring(ctx context.Context, arg AssignExistingM
 		arg.VesselLoaFt,
 		arg.ReservedRadiusM,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const assignPointMooring = `-- name: AssignPointMooring :exec
+const assignPointMooring = `-- name: AssignPointMooring :execrows
 UPDATE moorings SET status = 'assigned',
        geom = ST_SetSRID(ST_GeomFromGeoJSON($7), 4326),
        owner_user_id = $2, permit_number = $3, holder_name = $4,
        vessel_name = $5, vessel_type = $6, vessel_loa_ft = $8,
        reserved_radius_m = COALESCE($9, reserved_radius_m),
-       label = CASE WHEN $3 <> '' THEN $3 ELSE label END
-WHERE id = $1 AND removed_at IS NULL
+       label = CASE WHEN $3 <> '' THEN $3 ELSE moorings.label END
+WHERE moorings.id = $1
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
 `
 
 type AssignPointMooringParams struct {
@@ -76,8 +92,9 @@ type AssignPointMooringParams struct {
 // the final point (the HM may have dragged the pin at grant). reserved_radius_m COALESCEs:
 // leaves the existing value when the grant carries no sized radius (nil), else stamps the swing
 // radius sized from the vessel LOA.
-func (q *Queries) AssignPointMooring(ctx context.Context, arg AssignPointMooringParams) error {
-	_, err := q.db.Exec(ctx, assignPointMooring,
+// Guarded against double-assignment when an active tenure interval already exists.
+func (q *Queries) AssignPointMooring(ctx context.Context, arg AssignPointMooringParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignPointMooring,
 		arg.ID,
 		arg.OwnerUserID,
 		arg.PermitNumber,
@@ -88,11 +105,23 @@ func (q *Queries) AssignPointMooring(ctx context.Context, arg AssignPointMooring
 		arg.VesselLoaFt,
 		arg.ReservedRadiusM,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const claimMooringIfAvailable = `-- name: ClaimMooringIfAvailable :one
-UPDATE moorings SET status = 'applied_for' WHERE id = $1 AND status = 'available' AND removed_at IS NULL RETURNING id
+UPDATE moorings SET status = 'applied_for'
+WHERE moorings.id = $1
+  AND moorings.status = 'available'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
+RETURNING moorings.id
 `
 
 func (q *Queries) ClaimMooringIfAvailable(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
@@ -267,25 +296,36 @@ func (q *Queries) CreateAssignedMooring(ctx context.Context, arg CreateAssignedM
 }
 
 const deleteAppliedForMooring = `-- name: DeleteAppliedForMooring :exec
-UPDATE moorings SET removed_at = now() WHERE id = $1 AND status = 'applied_for' AND removed_at IS NULL
+UPDATE moorings SET removed_at = now()
+WHERE moorings.id = $1
+  AND moorings.status = 'applied_for'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
 `
 
 // Soft-delete a point application's placeholder mooring on reject/withdraw. Guarded to
-// active status 'applied_for' so an already-granted (assigned) mooring is never removed.
+// active status 'applied_for' and no active tenure so an already-granted mooring is never removed.
 func (q *Queries) DeleteAppliedForMooring(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteAppliedForMooring, id)
 	return err
 }
 
-const expirePermit = `-- name: ExpirePermit :exec
+const expirePermit = `-- name: ExpirePermit :execrows
 UPDATE permits SET status = 'expired' WHERE id = $1 AND status = 'active'
 `
 
 // Flip an ACTIVE permit to 'expired'. Guarded to status='active' so a re-run of the sweep
 // (idempotent) never double-expires; 0 rows affected when already expired/revoked.
-func (q *Queries) ExpirePermit(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, expirePermit, id)
-	return err
+func (q *Queries) ExpirePermit(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, expirePermit, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getActivePermitType = `-- name: GetActivePermitType :one
@@ -1132,7 +1172,15 @@ func (q *Queries) OfferFreedMooring(ctx context.Context, arg OfferFreedMooringPa
 }
 
 const releaseMooring = `-- name: ReleaseMooring :exec
-UPDATE moorings SET status = 'available' WHERE id = $1 AND status = 'applied_for' AND removed_at IS NULL
+UPDATE moorings SET status = 'available'
+WHERE moorings.id = $1
+  AND moorings.status = 'applied_for'
+  AND moorings.removed_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM mooring_tenure_history mth
+    WHERE mth.mooring_id = moorings.id
+      AND mth.ended_recorded_at IS NULL
+  )
 `
 
 func (q *Queries) ReleaseMooring(ctx context.Context, id uuid.UUID) error {
