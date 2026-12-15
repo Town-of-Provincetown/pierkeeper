@@ -199,6 +199,15 @@
       text-decoration-color: var(--tl-magenta-hover);
     }
 
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      text-align: left;
+      padding: 4px 0;
+    }
+
     .tl-input, .tl-select, .tl-textarea {
       width: 100%;
       border-radius: 8px;
@@ -211,7 +220,8 @@
     }
 
     .is-phone .tl-input,
-    .is-phone .tl-select {
+    .is-phone .tl-select,
+    .is-phone .tl-textarea {
       min-height: 44px;
     }
 
@@ -701,7 +711,8 @@
     }
 
     .is-phone .subject-pill {
-      min-height: 36px;
+      min-height: 44px;
+      padding: 6px 12px;
     }
 
     /* Filter & Logbook */
@@ -789,6 +800,13 @@
       height: 16px;
       accent-color: var(--tl-magenta);
       cursor: pointer;
+    }
+
+    .is-phone .tl-check-label input[type="checkbox"] {
+      width: 18px;
+      height: 44px;
+      min-height: 44px;
+      margin: 0;
     }
 
     /* Phone Shell */
@@ -1103,7 +1121,7 @@
               renderStateBadge("open", "Waitlisted · " + rankLabel(), false, false) +
               '<span style="font-weight:600;font-size:13.5px">Mooring permit queue · Waiting since <span class="tideline-tabular">Mar 12, 2025</span></span>' +
               '</div>' +
-              '<div style="font-size:12px;color:' + C.slate + '">Rank comes from the server order (<span class="tideline-mono">waitlisted_at, id</span>) across all 41 waitlisted and offered entries.</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Rank follows waiting date and entry order across all 41 waitlisted and offered entries.</div>' +
               '</div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
               '<button type="button" data-action="offer-spot" class="tl-btn tl-btn-primary tl-focus">Offer spot</button>' +
@@ -1119,7 +1137,7 @@
               renderStateBadge("offered", "Offered · Mooring M-084", true, false) +
               '<span style="font-weight:600;font-size:13.5px">Offered on <span class="tideline-tabular">Oct 18, 2026</span> · Awaiting applicant response</span>' +
               '</div>' +
-              '<div style="font-size:12px;color:' + C.slate + '">Maria Costa keeps rank <span class="tideline-tabular">#2 of 41</span> while this offer is open. Declining with stay keeps <span class="tideline-tabular">Mar 12, 2025</span>.</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Maria Costa keeps rank <span class="tideline-tabular">#2 of 41</span> while this offer is open. Declining to stay keeps <span class="tideline-tabular">Mar 12, 2025</span>.</div>' +
               '</div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
               '<button type="button" data-action="toast" data-msg="Opens mooring M-084" class="tl-btn tl-btn-secondary tl-focus">Open mooring M-084</button>' +
@@ -1186,7 +1204,7 @@
 
         var contactHtml = admin
           ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px">' +
-            '<span><span style="color:' + C.muted + '">Applicant: </span><button type="button" data-action="toast" data-msg="Opens /console/users/maria-costa" class="tl-link tl-focus">Maria Costa</button></span>' +
+            '<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px"><span style="color:' + C.muted + '">Applicant:</span><button type="button" data-action="toast" data-msg="Opens /console/users/maria-costa" class="tl-link tl-focus">Maria Costa</button></span>' +
             '<span><button type="button" data-action="toast" data-msg="Opens email to maria.costa@example.com" class="tl-link tl-focus">maria.costa@example.com</button></span>' +
             '<span><a href="tel:+15085550142" class="tl-link tideline-tabular tl-focus">(508) 555-0142</a></span>' +
             '</div>'
@@ -1245,13 +1263,13 @@
             '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
             '<label style="display:block"><span class="field-label" style="display:block">Commercial use</span>' +
             '<select name="commercial" class="tl-select">' +
-            '<option value="false" ' + (!f.commercial ? "selected" : "") + '>No (false)</option>' +
-            '<option value="true" ' + (f.commercial ? "selected" : "") + '>Yes (true)</option>' +
+            '<option value="false" ' + (!f.commercial ? "selected" : "") + '>No</option>' +
+            '<option value="true" ' + (f.commercial ? "selected" : "") + '>Yes</option>' +
             '</select></label>' +
             '<label style="display:block"><span class="field-label" style="display:block">VHF callsign</span>' +
             '<input name="vhfCallsign" value="' + esc(f.vhfCallsign) + '" placeholder="e.g. WDF4821" class="tl-input tideline-mono" /></label>' +
             '</div>' +
-            '<div style="font-size:11.5px;color:' + C.muted + '">Autosaves with <span class="tideline-mono">useAutosave</span> + <span class="tideline-mono">SaveStatus</span>.</div>' +
+            '<div style="font-size:11.5px;color:' + C.muted + '">Changes autosave automatically.</div>' +
             '</form></div></section>';
         }
 
@@ -1265,8 +1283,9 @@
 
         var vhfHtml = f.vhfCallsign
           ? '<span class="tideline-mono">' + esc(f.vhfCallsign) + '</span>'
-          : '<span style="color:' + C.slate + ';font-weight:400">Unknown</span>' +
-            (admin ? ' <span aria-hidden="true" style="color:' + C.muted + '">·</span> <button type="button" data-action="edit-fields" class="tl-link tl-focus" style="font-size:13px">Add</button>' : '');
+          : '<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px"><span style="color:' + C.slate + ';font-weight:400">Unknown</span>' +
+            (admin ? ' <span aria-hidden="true" style="color:' + C.muted + '">·</span> <button type="button" data-action="edit-fields" class="tl-link tl-focus" style="font-size:13px">Add</button>' : '') +
+            '</span>';
 
         return '<section class="card-section" aria-labelledby="sec-entry-fields">' +
           '<div class="card-header-row">' +
@@ -1418,7 +1437,11 @@
             '<strong style="font-size:13px;color:' + C.abyss + '">Declined offer · Kept place on waitlist</strong>' +
             '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">Sep 17, 2025</span>' +
             '</div>' +
-            '<div style="font-size:12.5px;color:' + C.slate + '">Declined <span class="tideline-mono">M-042</span> with <span class="tideline-mono">stay: true</span>. Waiting date <span class="tideline-tabular">Mar 12, 2025</span> and queue rank stayed intact.</div>' +
+            '<div style="font-size:12.5px;color:' + C.slate + '">' +
+            (admin
+              ? 'Declined <span class="tideline-mono">M-042</span> and stayed on the waitlist.'
+              : 'Declined <span class="tideline-mono">M-042</span> and kept your waitlist place.') +
+            ' Waiting date <span class="tideline-tabular">Mar 12, 2025</span> and queue rank stayed intact.</div>' +
             '<div style="font-size:12px;color:' + C.muted + '">Actor: ' + (admin ? "Maria Costa" : "You") + '</div>' +
             '</div>' +
             '<div class="offer-step-row">' +
@@ -1608,14 +1631,10 @@
           return '<div class="facts-box" role="alert">' +
             '<div style="display:flex;flex-direction:column;gap:12px">' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
-            renderStateBadge("lapses_soon", "403 · Access denied", true, true) +
+            '<span class="state-pill state-pill-action">403 · Access denied</span>' +
             '</div>' +
             '<h1 class="facts-h1">You do not have permission to view this waitlist entry</h1>' +
-            '<p style="margin:0;color:' + C.slate + '">' +
-            (isAdmin()
-              ? 'This waitlist entry was not found in Provincetown Harbor, or you lack Admin access. Return to <span class="tideline-mono">/console/waitlists</span>.'
-              : 'Your personal pages show only your own applications. Public <span class="tideline-mono">/waitlists</span> never links private record identifiers.') +
-            '</p>' +
+            '<p style="margin:0;color:' + C.slate + '">Your personal pages show only your own applications, and detailed entry records require authorization. Public <span class="tideline-mono">/waitlists</span> never links private record identifiers.</p>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
             '<button type="button" data-action="toast" data-msg="Opens /waitlists" class="tl-btn tl-btn-primary tl-focus">View public waitlists →</button>' +
             '<button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-secondary tl-focus">Back to entry preview</button>' +
@@ -1626,6 +1645,16 @@
 
       function renderInnerContent() {
         var special = renderSpecialState();
+        if (state.pageState === "denied") {
+          var deniedBack = isAdmin()
+            ? '<button type="button" data-action="toast" data-msg="Opens /waitlists" class="tl-link tl-focus" style="font-size:13px">← Public waitlists</button>'
+            : '<button type="button" data-action="toast" data-msg="Opens /applications" class="tl-link tl-focus" style="font-size:13px">← My permits &amp; applications</button>';
+          return '<div class="main-pane-inner">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' + deniedBack + '</div>' +
+            special +
+            '</div>';
+        }
+
         var breadcrumb = isAdmin()
           ? '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
             '<button type="button" data-action="toast" data-msg="Returns to /console/waitlists?permitType=mooring&q=Costa&page=1 (preserves returnTo)" class="tl-link tl-focus" style="font-size:13px">← Waitlists</button>' +
@@ -1671,7 +1700,8 @@
       }
 
       function renderDesktop() {
-        if (!isAdmin()) {
+        if (!isAdmin() || state.pageState === "denied") {
+          var headerSub = (state.pageState === "denied" && isAdmin()) ? "Public waitlists" : "My permits &amp; applications";
           return '<div style="position:relative;min-height:100vh">' +
             '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
             '<div class="task-veil">' +
@@ -1681,7 +1711,7 @@
             renderPierKeeperMark() +
             '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
             '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
-            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">My permits &amp; applications</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">' + headerSub + '</span>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:10px">' +
             (isOffered() && state.pageState !== "denied" ? '<span class="state-pill state-pill-action">' + renderGlyphSvg("offered", 13) + ' Offer waiting</span>' : '') +
@@ -1734,8 +1764,10 @@
       }
 
       function renderPhone() {
-        var backText = isAdmin() ? "← Waitlists" : "← My permits";
-        var title = rankLabel() + " · 2025-0041";
+        var denied = state.pageState === "denied";
+        var backText = denied ? "← Public list" : (isAdmin() ? "← Waitlists" : "← My permits");
+        var backMsg = denied ? "Opens /waitlists" : "Navigates back";
+        var title = denied ? "Access denied" : (rankLabel() + " · 2025-0041");
         var special = renderSpecialState();
         var bodyHtml = special ? special : (
           renderBanners() +
@@ -1749,8 +1781,8 @@
         return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
           '<div class="phone-device">' +
           '<header class="phone-sticky-bar">' +
-          '<button type="button" data-action="toast" data-msg="Navigates back" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">' + backText + '</button>' +
-          '<span class="tideline-mono" style="font-weight:600;font-size:13px;color:' + C.abyss + '">' + esc(title) + '</span>' +
+          '<button type="button" data-action="toast" data-msg="' + backMsg + '" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">' + backText + '</button>' +
+          '<span class="' + (denied ? '' : 'tideline-mono') + '" style="font-weight:600;font-size:13px;color:' + C.abyss + '">' + esc(title) + '</span>' +
           '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
           '</header>' +
           '<main class="phone-content">' + bodyHtml + '</main>' +
@@ -1760,9 +1792,9 @@
 
       function renderToast() {
         if (!state.toast) return "";
-        return '<div role="status" style="position:fixed;bottom:16px;right:16px;z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
+        return '<div role="status" class="' + (isPhone() ? "is-phone" : "") + '" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
           '<span>' + esc(state.toast) + '</span>' +
-          '<button type="button" data-action="clear-toast" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
           '</div>';
       }
 
