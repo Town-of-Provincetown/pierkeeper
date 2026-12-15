@@ -5948,6 +5948,51 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: not a root here }
+  /admin/inventory/{rootId}/records:
+    get:
+      operationId: listInventoryRecords
+      summary: Paged unit records under an inventory root (#183)
+      description: Lists non-removed unit nodes under the specified root in the path-resolved municipality using shared #165 pagination, search, saved views, filters, and deterministic sorting inside WithTenantTx.
+      parameters:
+        - in: path
+          name: rootId
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - in: query
+          name: site
+          required: false
+          description: "Filter by ancestor group UUID under this inventory root."
+          schema: { type: string, format: uuid }
+        - in: query
+          name: permitType
+          required: false
+          description: "Filter by linked permit type UUID."
+          schema: { type: string, format: uuid }
+        - in: query
+          name: status
+          required: false
+          description: "Filter by derived place availability status."
+          schema: { $ref: "#/components/schemas/InventoryRecordStatus" }
+      responses:
+        "200":
+          description: paged inventory records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryRecordsPage" }
+        "400":
+          description: invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+        "404": { description: not an inventory root in this municipality }
   /admin/inventory/{rootId}/traits:
     put:
       operationId: saveInventoryTraits
@@ -11908,4 +11953,121 @@ components:
         total: { type: integer, minimum: 0 }
         cap: { type: integer, minimum: 1 }
         truncated: { type: boolean }
+    InventoryRecordStatus:
+      type: string
+      enum: [open, taken, retired]
+    InventoryRecordGpsSource:
+      type: string
+      enum: [none, own, inherited]
+    InventoryRecordsRootSummary:
+      type: object
+      required: [id, name, slug, active]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        active: { type: boolean }
+    InventoryRecordsSiteOption:
+      type: object
+      required: [id, name, label, active]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        label: { type: string }
+        active: { type: boolean }
+    InventoryRecordsPermitTypeOption:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+    InventoryRecordHolder:
+      type: object
+      description: "Active permit and holder summary on a unit record (#183). Admin reads only."
+      required: [permitId, permitNumber, holderUserId, name, email, shared]
+      properties:
+        permitId: { type: string, format: uuid }
+        permitNumber: { type: string }
+        holderUserId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date, nullable: true }
+        shared: { type: boolean }
+    InventoryRecordVessel:
+      type: object
+      description: "Vessel linked to a single-capacity unit's active permit (#183)."
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        lengthFt: { type: number, format: double, nullable: true }
+    InventoryRecordItem:
+      type: object
+      description: "One unit row in the paged inventory records directory (#183)."
+      required:
+        - id
+        - rootId
+        - name
+        - code
+        - title
+        - pathLabel
+        - active
+        - effectiveActive
+        - retiredByAncestor
+        - status
+        - capacity
+        - unlimited
+        - heldCount
+        - availableCount
+        - gpsSource
+        - gpsMissing
+        - traits
+        - permitTypes
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
+        rootId: { type: string, format: uuid }
+        name: { type: string }
+        code: { type: string }
+        title: { type: string }
+        pathLabel: { type: string }
+        siteId: { type: string, format: uuid, nullable: true }
+        siteName: { type: string, nullable: true }
+        active: { type: boolean }
+        effectiveActive: { type: boolean }
+        retiredByAncestor: { type: boolean }
+        status: { $ref: "#/components/schemas/InventoryRecordStatus" }
+        capacity: { type: integer }
+        unlimited: { type: boolean }
+        heldCount: { type: integer }
+        availableCount: { type: integer }
+        gpsSource: { $ref: "#/components/schemas/InventoryRecordGpsSource" }
+        gpsMissing: { type: boolean }
+        markerPoint: { type: array, items: { type: number, format: double }, nullable: true }
+        traits: { type: object, additionalProperties: true }
+        permitTypes:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecordsPermitTypeOption" }
+        holder: { allOf: [{ $ref: "#/components/schemas/InventoryRecordHolder" }], nullable: true }
+        vessel: { allOf: [{ $ref: "#/components/schemas/InventoryRecordVessel" }], nullable: true }
+    InventoryRecordsPage:
+      type: object
+      required: [root, traitDefs, sites, permitTypes, items, meta]
+      properties:
+        root: { $ref: "#/components/schemas/InventoryRecordsRootSummary" }
+        traitDefs:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryTraitDef" }
+        sites:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecordsSiteOption" }
+        permitTypes:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecordsPermitTypeOption" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecordItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
 

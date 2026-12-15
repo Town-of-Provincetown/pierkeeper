@@ -227,6 +227,26 @@ export const handlers = [
       truncated: false,
     }),
   ),
+  http.get(`${API}/admin/inventory/:rootId/records`, ({ params }) =>
+    HttpResponse.json({
+      root: { id: String(params.rootId), name: "", slug: "", active: true },
+      traitDefs: [],
+      sites: [],
+      permitTypes: [],
+      items: [],
+      meta: {
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        from: 0,
+        to: 0,
+        view: "all",
+        sort: "place",
+        dir: "asc",
+        viewCounts: { all: 0, open: 0, shared: 0, retired: 0 },
+      },
+    }),
+  ),
   http.get(`${API}/admin/users/:id/profile`, () => HttpResponse.json({ fields: [], values: {} })),
   // An empty thread the viewer may write in by default; the vessel tests register their own.
   ...(["vessels", "admin/vessels"] as const).flatMap((base) => [

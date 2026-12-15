@@ -6416,6 +6416,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/inventory/{rootId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged unit records under an inventory root (#183)
+         * @description Lists non-removed unit nodes under the specified root in the path-resolved municipality using shared
+         */
+        get: operations["listInventoryRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/inventory/{rootId}/traits": {
         parameters: {
             query?: never;
@@ -13033,6 +13053,94 @@ export interface components {
             total: number;
             cap: number;
             truncated: boolean;
+        };
+        /** @enum {string} */
+        InventoryRecordStatus: "open" | "taken" | "retired";
+        /** @enum {string} */
+        InventoryRecordGpsSource: "none" | "own" | "inherited";
+        InventoryRecordsRootSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            active: boolean;
+        };
+        InventoryRecordsSiteOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            label: string;
+            active: boolean;
+        };
+        InventoryRecordsPermitTypeOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
+        /** @description Active permit and holder summary on a unit record (#183). Admin reads only. */
+        InventoryRecordHolder: {
+            /** Format: uuid */
+            permitId: string;
+            permitNumber: string;
+            /** Format: uuid */
+            holderUserId: string;
+            name: string;
+            email: string;
+            /** Format: date */
+            periodStart?: string | null;
+            /** Format: date */
+            periodEnd?: string | null;
+            shared: boolean;
+        };
+        /** @description Vessel linked to a single-capacity unit's active permit (#183). */
+        InventoryRecordVessel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: double */
+            lengthFt?: number | null;
+        };
+        /** @description One unit row in the paged inventory records directory (#183). */
+        InventoryRecordItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            /** Format: uuid */
+            rootId: string;
+            name: string;
+            code: string;
+            title: string;
+            pathLabel: string;
+            /** Format: uuid */
+            siteId?: string | null;
+            siteName?: string | null;
+            active: boolean;
+            effectiveActive: boolean;
+            retiredByAncestor: boolean;
+            status: components["schemas"]["InventoryRecordStatus"];
+            capacity: number;
+            unlimited: boolean;
+            heldCount: number;
+            availableCount: number;
+            gpsSource: components["schemas"]["InventoryRecordGpsSource"];
+            gpsMissing: boolean;
+            markerPoint?: number[] | null;
+            traits: {
+                [key: string]: unknown;
+            };
+            permitTypes: components["schemas"]["InventoryRecordsPermitTypeOption"][];
+            holder?: components["schemas"]["InventoryRecordHolder"] | null;
+            vessel?: components["schemas"]["InventoryRecordVessel"] | null;
+        };
+        InventoryRecordsPage: {
+            root: components["schemas"]["InventoryRecordsRootSummary"];
+            traitDefs: components["schemas"]["InventoryTraitDef"][];
+            sites: components["schemas"]["InventoryRecordsSiteOption"][];
+            permitTypes: components["schemas"]["InventoryRecordsPermitTypeOption"][];
+            items: components["schemas"]["InventoryRecordItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
         };
     };
     responses: never;
@@ -33989,6 +34097,77 @@ export interface operations {
                 content?: never;
             };
             /** @description not a root here */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listInventoryRecords: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Filter by ancestor group UUID under this inventory root. */
+                site?: string;
+                /** @description Filter by linked permit type UUID. */
+                permitType?: string;
+                /** @description Filter by derived place availability status. */
+                status?: components["schemas"]["InventoryRecordStatus"];
+            };
+            header?: never;
+            path: {
+                rootId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description paged inventory records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryRecordsPage"];
+                };
+            };
+            /** @description invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not an inventory root in this municipality */
             404: {
                 headers: {
                     [name: string]: unknown;
