@@ -1,6 +1,0 @@
-# actionlint's built-in list of claude-code-action inputs predates workload identity
-# federation; the action's own action.yml (v1) defines these inputs.
-paths:
-  .github/workflows/ai-review.yml:
-    ignore:
-      - 'input "anthropic_(federation_rule_id|organization_id|service_account_id|workspace_id)" is not defined'
