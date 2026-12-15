@@ -136,6 +136,32 @@ export const handlers = [
   // the console and person-page tests register their own lists.
   http.get(`${API}/admin/applications`, () => HttpResponse.json([])),
   http.get(`${API}/admin/permits`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/permits/directory`, () =>
+    HttpResponse.json({
+      items: [],
+      meta: {
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        from: 0,
+        to: 0,
+        view: "needs_action",
+        sort: "createdAt",
+        dir: "desc",
+        viewCounts: {
+          needs_action: 0,
+          payment_due: 0,
+          active: 0,
+          ending_soon: 0,
+          all: 0,
+        },
+      },
+      filterOptions: {
+        permitTypes: [],
+        years: [],
+      },
+    }),
+  ),
   http.get(`${API}/admin/invoices`, () => HttpResponse.json([])),
   // The harbor map reads what is available for its inventory layers. Empty by default; the
   // What's available page tests register their own trees.

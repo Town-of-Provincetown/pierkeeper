@@ -408,14 +408,19 @@ boater/HM availability reads. Schema landed across migrations 0026/0028; the leg
   link); a later payment overwrites `payment_id`, which clears it. `HMRecord.paymentFailed`
   carries it, and the registry has a **"Payment failed"** facet. Test: `AdminConsole.test.tsx` (queue actions, the card link, the two columns
   with payment badges and the badge count, tab switch to the registry).
-- **The Permits tab lists EVERY record, of any status (`RecordsRegistry`, `web/src/pages/AdminPermits.tsx`).**
-  Applications in review, waitlisted, rejected and withdrawn ones sit beside active, expired and
-  revoked permits, as the same `RecordCard`. Client-side filters keep it readable: a search box
-  (permit number, application reference, person, email, type), a **status facet**
-  (`RECORD_FILTERS` in `lib/records.ts`: All / In review / Waitlisted / Active / Pending # /
-  Balance due / Conditional / Expired / Revoked / Rejected / Withdrawn), **Year** (the permit's
-  period, else the reference year) and **Type**. Test: `AdminPermits.test.tsx` (every status,
-  the card links, each facet, search, year, revoke, assign #).
+- **The Permits tab lists one joined record per application and permit (`RecordsRegistry`, `web/src/pages/AdminPermits.tsx`).**
+  Applications in review, waitlisted, rejected, and withdrawn records sit beside active, expired, and
+  revoked permits (including backfilled permits without an application). `GET /api/v1/admin/permits/directory`
+  ([directory_permits.go](../../backend/internal/api/directory_permits.go),
+  [permits_directory.sql](../../backend/queries/permits_directory.sql)) joins each application with
+  its granted permit inside `WithTenantTx` before searching, filtering (`type`, `stage`, `year`),
+  computing view counts (`Needs your action`, `Payment due`, `Active`, `Ending in 30 days`, `All`),
+  and paging in `25`-row pages without exposing private charges arrays or application questionnaire answers.
+  `RecordsRegistry` uses `IndexPage`, `useIndexUrlState`, server filter metadata, `390 px` phone cards,
+  inline quick actions, and table preferences under list key `"permits"`
+  ([table_preferences.go](../../backend/internal/api/table_preferences.go)). Existing unpaged endpoints
+  `GET /admin/applications` and `GET /admin/permits` stay intact. Test: `AdminPermits.test.tsx` and
+  `directory_permits_e2e_test.go`.
 - **The harbormaster's record page (`record/PermitRecord.tsx`).** One page for a record at every
   stage, reached at `/admin/applications/:id` AND at **`/admin/permits/:key`**, where
   `PermitRecord` resolves the key (permit number, else a UUID) through the same holder-or-admin

@@ -3188,6 +3188,48 @@ func (e PermitViewPricingMode) Valid() bool {
 	}
 }
 
+// Defines values for PermitsDirectoryItemLane.
+const (
+	PermitsDirectoryItemLaneAction  PermitsDirectoryItemLane = "action"
+	PermitsDirectoryItemLaneDone    PermitsDirectoryItemLane = "done"
+	PermitsDirectoryItemLanePayment PermitsDirectoryItemLane = "payment"
+	PermitsDirectoryItemLaneWaiting PermitsDirectoryItemLane = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the PermitsDirectoryItemLane enum.
+func (e PermitsDirectoryItemLane) Valid() bool {
+	switch e {
+	case PermitsDirectoryItemLaneAction:
+		return true
+	case PermitsDirectoryItemLaneDone:
+		return true
+	case PermitsDirectoryItemLanePayment:
+		return true
+	case PermitsDirectoryItemLaneWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermitsDirectoryItemStatusKind.
+const (
+	PermitsDirectoryItemStatusKindApplication PermitsDirectoryItemStatusKind = "application"
+	PermitsDirectoryItemStatusKindPermit      PermitsDirectoryItemStatusKind = "permit"
+)
+
+// Valid indicates whether the value is a known member of the PermitsDirectoryItemStatusKind enum.
+func (e PermitsDirectoryItemStatusKind) Valid() bool {
+	switch e {
+	case PermitsDirectoryItemStatusKindApplication:
+		return true
+	case PermitsDirectoryItemStatusKindPermit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersonMessageAuthorRole.
 const (
 	PersonMessageAuthorRolePerson PersonMessageAuthorRole = "person"
@@ -10546,6 +10588,71 @@ type PermitViewPaymentState string
 // PermitViewPricingMode how priceCents is interpreted
 type PermitViewPricingMode string
 
+// PermitsDirectoryFilterOptions defines model for PermitsDirectoryFilterOptions.
+type PermitsDirectoryFilterOptions struct {
+	PermitTypes []PermitsDirectoryTypeOption `json:"permitTypes"`
+	Years       []int                        `json:"years"`
+}
+
+// PermitsDirectoryItem defines model for PermitsDirectoryItem.
+type PermitsDirectoryItem struct {
+	ApplicationId     *openapi_types.UUID            `json:"applicationId,omitempty"`
+	ApplicationStatus *string                        `json:"applicationStatus,omitempty"`
+	BalanceCents      int                            `json:"balanceCents"`
+	Conditional       bool                           `json:"conditional"`
+	CreatedAt         time.Time                      `json:"createdAt"`
+	FeeCents          *int                           `json:"feeCents,omitempty"`
+	FeeEstimated      bool                           `json:"feeEstimated"`
+	HolderEmail       string                         `json:"holderEmail"`
+	HolderName        string                         `json:"holderName"`
+	HolderUserId      *openapi_types.UUID            `json:"holderUserId,omitempty"`
+	Href              string                         `json:"href"`
+	IsMooring         bool                           `json:"isMooring"`
+	Key               string                         `json:"key"`
+	Lane              PermitsDirectoryItemLane       `json:"lane"`
+	Next              string                         `json:"next"`
+	PaidCents         int                            `json:"paidCents"`
+	PaymentFailed     bool                           `json:"paymentFailed"`
+	PaymentState      *string                        `json:"paymentState,omitempty"`
+	PeriodEnd         *openapi_types.Date            `json:"periodEnd,omitempty"`
+	PeriodStart       *openapi_types.Date            `json:"periodStart,omitempty"`
+	PermitId          *openapi_types.UUID            `json:"permitId,omitempty"`
+	PermitNumber      *string                        `json:"permitNumber,omitempty"`
+	PermitTypeId      openapi_types.UUID             `json:"permitTypeId"`
+	PermitTypeName    string                         `json:"permitTypeName"`
+	Reference         *string                        `json:"reference,omitempty"`
+	SpotLabel         *string                        `json:"spotLabel,omitempty"`
+	Status            string                         `json:"status"`
+	StatusKind        PermitsDirectoryItemStatusKind `json:"statusKind"`
+	VesselId          *openapi_types.UUID            `json:"vesselId,omitempty"`
+	VesselLengthFt    *float64                       `json:"vesselLengthFt,omitempty"`
+	VesselName        *string                        `json:"vesselName,omitempty"`
+	WaitlistPosition  *int                           `json:"waitlistPosition,omitempty"`
+	WaitlistSize      *int                           `json:"waitlistSize,omitempty"`
+	Year              *int                           `json:"year,omitempty"`
+}
+
+// PermitsDirectoryItemLane defines model for PermitsDirectoryItemLane.
+type PermitsDirectoryItemLane string
+
+// PermitsDirectoryItemStatusKind defines model for PermitsDirectoryItemStatusKind.
+type PermitsDirectoryItemStatusKind string
+
+// PermitsDirectoryPage defines model for PermitsDirectoryPage.
+type PermitsDirectoryPage struct {
+	FilterOptions PermitsDirectoryFilterOptions `json:"filterOptions"`
+	Items         []PermitsDirectoryItem        `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta DirectoryPageMeta `json:"meta"`
+}
+
+// PermitsDirectoryTypeOption defines model for PermitsDirectoryTypeOption.
+type PermitsDirectoryTypeOption struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // PersonContactInput defines model for PersonContactInput.
 type PersonContactInput struct {
 	// Email Adds this email. Allowed only when the person has no email.
@@ -13755,6 +13862,36 @@ type ListPermitsParams struct {
 	HolderUserId *openapi_types.UUID `form:"holderUserId,omitempty" json:"holderUserId,omitempty"`
 }
 
+// ListPermitsDirectoryParams defines parameters for ListPermitsDirectory.
+type ListPermitsDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Type Optional permit type UUID filter
+	Type *string `form:"type,omitempty" json:"type,omitempty"`
+
+	// Stage Optional PermitDirectoryStageFilter stage filter
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty"`
+
+	// Year Optional four-digit year filter (1900-2100)
+	Year *string `form:"year,omitempty" json:"year,omitempty"`
+}
+
 // QuoteIssuePermitParams defines parameters for QuoteIssuePermit.
 type QuoteIssuePermitParams struct {
 	PermitTypeId openapi_types.UUID `form:"permitTypeId" json:"permitTypeId"`
@@ -15507,6 +15644,9 @@ type ServerInterface interface {
 	// ListPermits All granted permits for the tenant (admin), or one customer's
 	// (GET /admin/permits)
 	ListPermits(w http.ResponseWriter, r *http.Request, params ListPermitsParams)
+	// ListPermitsDirectory Unified paged permits and applications registry (#182,
+	// (GET /admin/permits/directory)
+	ListPermitsDirectory(w http.ResponseWriter, r *http.Request, params ListPermitsDirectoryParams)
 	// IssuePermit Issue a permit for a customer in person — find or create the customer, grant the permit, and settle the fee, in one step
 	// (POST /admin/permits/issue)
 	IssuePermit(w http.ResponseWriter, r *http.Request)
@@ -17437,6 +17577,12 @@ func (_ Unimplemented) RestorePermitType(w http.ResponseWriter, r *http.Request,
 // ListPermits All granted permits for the tenant (admin), or one customer's
 // (GET /admin/permits)
 func (_ Unimplemented) ListPermits(w http.ResponseWriter, r *http.Request, params ListPermitsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPermitsDirectory Unified paged permits and applications registry (#182,
+// (GET /admin/permits/directory)
+func (_ Unimplemented) ListPermitsDirectory(w http.ResponseWriter, r *http.Request, params ListPermitsDirectoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24586,6 +24732,143 @@ func (siw *ServerInterfaceWrapper) ListPermits(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListPermits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPermitsDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListPermitsDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPermitsDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "stage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stage", r.URL.Query(), &params.Stage, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stage", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "year" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "year", r.URL.Query(), &params.Year, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "year"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "year", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPermitsDirectory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33181,6 +33464,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/permits", wrapper.ListPermits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/permits/directory", wrapper.ListPermitsDirectory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/permits/issue", wrapper.IssuePermit)
@@ -43450,6 +43736,58 @@ type ListPermits403Response struct {
 }
 
 func (response ListPermits403Response) VisitListPermitsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListPermitsDirectoryRequestObject struct {
+	Params ListPermitsDirectoryParams
+}
+
+type ListPermitsDirectoryResponseObject interface {
+	VisitListPermitsDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListPermitsDirectory200JSONResponse PermitsDirectoryPage
+
+func (response ListPermitsDirectory200JSONResponse) VisitListPermitsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPermitsDirectory400JSONResponse ErrorResponse
+
+func (response ListPermitsDirectory400JSONResponse) VisitListPermitsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPermitsDirectory401Response struct {
+}
+
+func (response ListPermitsDirectory401Response) VisitListPermitsDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListPermitsDirectory403Response struct {
+}
+
+func (response ListPermitsDirectory403Response) VisitListPermitsDirectoryResponse(w http.ResponseWriter) error {
 	w.WriteHeader(403)
 	return nil
 }
@@ -58827,6 +59165,9 @@ type StrictServerInterface interface {
 	// ListPermits All granted permits for the tenant (admin), or one customer's
 	// (GET /admin/permits)
 	ListPermits(ctx context.Context, request ListPermitsRequestObject) (ListPermitsResponseObject, error)
+	// ListPermitsDirectory Unified paged permits and applications registry (#182,
+	// (GET /admin/permits/directory)
+	ListPermitsDirectory(ctx context.Context, request ListPermitsDirectoryRequestObject) (ListPermitsDirectoryResponseObject, error)
 	// IssuePermit Issue a permit for a customer in person — find or create the customer, grant the permit, and settle the fee, in one step
 	// (POST /admin/permits/issue)
 	IssuePermit(ctx context.Context, request IssuePermitRequestObject) (IssuePermitResponseObject, error)
@@ -64966,6 +65307,32 @@ func (sh *strictHandler) ListPermits(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPermitsResponseObject); ok {
 		if err := validResponse.VisitListPermitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPermitsDirectory operation middleware
+func (sh *strictHandler) ListPermitsDirectory(w http.ResponseWriter, r *http.Request, params ListPermitsDirectoryParams) {
+	var request ListPermitsDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPermitsDirectory(ctx, request.(ListPermitsDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPermitsDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPermitsDirectoryResponseObject); ok {
+		if err := validResponse.VisitListPermitsDirectoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

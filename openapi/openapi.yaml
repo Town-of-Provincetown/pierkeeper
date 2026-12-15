@@ -4656,6 +4656,34 @@ paths:
         "200": { description: permits, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Permit" } } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/permits/directory:
+    get:
+      operationId: listPermitsDirectory
+      summary: Unified paged permits and applications registry (#182, #201)
+      description: Returns one joined row per linked application and granted permit pair plus backfilled permits before searching, filtering, view counting, and paging inside WithTenantTx.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - { in: query, name: type, required: false, schema: { type: string }, description: "Optional permit type UUID filter" }
+        - { in: query, name: stage, required: false, schema: { type: string }, description: "Optional PermitDirectoryStageFilter stage filter" }
+        - { in: query, name: year, required: false, schema: { type: string }, description: "Optional four-digit year filter (1900-2100)" }
+      responses:
+        "200":
+          description: Paged permits and applications directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PermitsDirectoryPage" }
+        "400":
+          description: Invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /admin/permits/issue:
     post:
       operationId: issuePermit
@@ -12698,5 +12726,104 @@ components:
         actorName: { type: string }
         summary: { type: string }
         at: { type: string, format: date-time }
-
+    PermitDirectoryStageFilter:
+      type: string
+      enum:
+        - in_review
+        - waitlisted
+        - active
+        - pending_number
+        - payment_required
+        - payment_failed
+        - conditional
+        - expired
+        - revoked
+        - rejected
+        - withdrawn
+    PermitsDirectoryTypeOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    PermitsDirectoryFilterOptions:
+      type: object
+      required: [permitTypes, years]
+      properties:
+        permitTypes:
+          type: array
+          items: { $ref: "#/components/schemas/PermitsDirectoryTypeOption" }
+        years:
+          type: array
+          items: { type: integer }
+    PermitsDirectoryItemStatusKind:
+      type: string
+      enum: [application, permit]
+    PermitsDirectoryItemLane:
+      type: string
+      enum: [action, payment, waiting, done]
+    PermitsDirectoryItem:
+      type: object
+      required:
+        - key
+        - href
+        - holderName
+        - holderEmail
+        - permitTypeId
+        - permitTypeName
+        - status
+        - statusKind
+        - conditional
+        - balanceCents
+        - feeEstimated
+        - paidCents
+        - paymentFailed
+        - isMooring
+        - lane
+        - next
+        - createdAt
+      properties:
+        key: { type: string }
+        href: { type: string }
+        applicationId: { type: string, format: uuid, nullable: true }
+        permitId: { type: string, format: uuid, nullable: true }
+        reference: { type: string, nullable: true }
+        permitNumber: { type: string, nullable: true }
+        holderUserId: { type: string, format: uuid, nullable: true }
+        holderName: { type: string }
+        holderEmail: { type: string }
+        permitTypeId: { type: string, format: uuid }
+        permitTypeName: { type: string }
+        status: { type: string }
+        statusKind: { $ref: "#/components/schemas/PermitsDirectoryItemStatusKind" }
+        applicationStatus: { type: string, nullable: true }
+        conditional: { type: boolean }
+        paymentState: { type: string, nullable: true }
+        balanceCents: { type: integer }
+        feeCents: { type: integer, nullable: true }
+        feeEstimated: { type: boolean }
+        paidCents: { type: integer }
+        paymentFailed: { type: boolean }
+        year: { type: integer, nullable: true }
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date, nullable: true }
+        spotLabel: { type: string, nullable: true }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselLengthFt: { type: number, format: double, nullable: true }
+        isMooring: { type: boolean }
+        lane: { $ref: "#/components/schemas/PermitsDirectoryItemLane" }
+        next: { type: string }
+        waitlistPosition: { type: integer, nullable: true }
+        waitlistSize: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+    PermitsDirectoryPage:
+      type: object
+      required: [items, meta, filterOptions]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PermitsDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+        filterOptions: { $ref: "#/components/schemas/PermitsDirectoryFilterOptions" }
 
