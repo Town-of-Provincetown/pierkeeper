@@ -36,7 +36,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/arelenglish/harbor_master/backend/seed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/seed"
 )
 
 // Config holds what Seed reads. ConfigFromEnv fills it from the environment.

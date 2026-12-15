@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 func generateTestKeys(t *testing.T) (*rsa.PrivateKey, string, string) {

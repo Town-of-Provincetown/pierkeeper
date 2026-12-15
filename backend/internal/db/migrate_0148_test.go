@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 // Migration 0148 changes the default suppressed flag on permit_applications.public_waitlist_details

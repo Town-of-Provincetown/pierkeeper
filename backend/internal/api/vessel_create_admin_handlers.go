@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 func (s *Server) CreateAdminVessel(ctx context.Context, req CreateAdminVesselRequestObject) (CreateAdminVesselResponseObject, error) {

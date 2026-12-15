@@ -12,13 +12,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/permits"
-	"github.com/arelenglish/harbor_master/backend/internal/platform"
-	"github.com/arelenglish/harbor_master/backend/internal/profile"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
-	"github.com/arelenglish/harbor_master/backend/migrations"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/permits"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/platform"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/migrations"
 )
 
 // TestMigrationBackfillsMooringType proves migration 0025's seed/backfill step (5/6):

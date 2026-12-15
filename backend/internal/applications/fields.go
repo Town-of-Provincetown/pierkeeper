@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
 )
 
 // fieldDefs loads a permit type's APPLICANT-FILLED field schema (RLS-scoped) and maps it to

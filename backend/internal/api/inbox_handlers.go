@@ -5,9 +5,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/inbox"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inbox"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // The inbox: every conversation a person has with the municipality (/me), or every resident

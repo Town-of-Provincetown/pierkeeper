@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
 )
 
 // TestLiveFixtures reads the real certificates in docs/superpowers/specs/fixtures/coi (ignored

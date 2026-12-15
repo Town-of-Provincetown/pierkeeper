@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 // The vessel timeline: ONE list both sides see, composed on the server. It holds the

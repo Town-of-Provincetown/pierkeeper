@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // TestSalesE2E: the counter-sale catalog (GL rule, unique name, delete only when unsold), the

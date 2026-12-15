@@ -8,9 +8,9 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // errNoTenant is returned by harbor-admin handlers reached without a resolved tenant

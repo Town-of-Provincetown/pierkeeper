@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/alerts"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/alerts"
 )
 
 // syncBuffer collects the server log while the test runs.

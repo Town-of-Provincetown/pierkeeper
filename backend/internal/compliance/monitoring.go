@@ -12,9 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
 )
 
 // Automatic monitoring (201 CMR 17.04(4), decided November 2, 2026): instead of a person

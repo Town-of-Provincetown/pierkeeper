@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
-	"github.com/arelenglish/harbor_master/backend/internal/insurance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/insurance"
 )
 
 func stagingLike() config.Config {

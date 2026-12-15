@@ -12,9 +12,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/images"
-	"github.com/arelenglish/harbor_master/backend/internal/people"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/images"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/people"
 )
 
 // The person's profile photo: multipart + binary, hand-mounted like /documents and the

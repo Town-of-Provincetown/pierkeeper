@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/towns"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/towns"
 )
 
 // importTowns loads the three-town fixture of internal/towns (Provincetown, Truro and

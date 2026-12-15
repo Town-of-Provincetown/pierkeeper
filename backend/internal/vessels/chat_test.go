@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
-	"github.com/arelenglish/harbor_master/backend/internal/storage"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/storage"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 // chatNotifier records the emails the service asks for.

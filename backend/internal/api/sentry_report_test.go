@@ -16,7 +16,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 
-	"github.com/arelenglish/harbor_master/backend/internal/errorreport"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/errorreport"
 )
 
 // sentryIssues turns Sentry on with a mock transport and makes the default logger send to

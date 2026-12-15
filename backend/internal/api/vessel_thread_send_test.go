@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 // A thread says up front when no one can receive a message, so the page does not offer a send

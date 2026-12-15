@@ -3,9 +3,9 @@ package applications
 import (
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
-	"github.com/arelenglish/harbor_master/backend/internal/profile"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
 )
 
 // approveRequirementsMet reports whether every field required AT APPROVE is satisfied at grant —

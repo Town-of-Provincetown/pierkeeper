@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/applications"
-	"github.com/arelenglish/harbor_master/backend/internal/billing"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/applications"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
 )
 
 // TestExpirationSweepE2E exercises slice 3a: the daily permit-expiration sweep drives mooring

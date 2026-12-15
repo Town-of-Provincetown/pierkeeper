@@ -16,7 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/minio/minio-go/v7"
 
-	"github.com/arelenglish/harbor_master/backend/internal/storage"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/storage"
 )
 
 // allowedChartTileFiles maps each allowed file name to itself. The handler uses the value,

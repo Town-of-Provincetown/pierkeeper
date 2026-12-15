@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/arelenglish/harbor_master/backend/internal/diffcover"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/diffcover"
 )
 
 // maxFiles is the most files the report lists.
@@ -37,7 +37,7 @@ func run(args []string, stdout io.Writer, getenv func(string) string) int {
 	goProfile := fs.String("go", "", "a Go coverprofile (optional)")
 	lcov := fs.String("lcov", "", "an lcov file (optional)")
 	lcovRoot := fs.String("lcov-root", "web", "the directory, relative to -repo, that relative lcov paths start from")
-	module := fs.String("module", "github.com/arelenglish/harbor_master/backend", "the Go module path")
+	module := fs.String("module", "github.com/Town-of-Provincetown/pierkeeper/backend", "the Go module path")
 	moduleDir := fs.String("module-dir", "backend", "the directory of the Go module, relative to -repo")
 	min := fs.Float64("min", 80, "the minimum percent of executable added lines that tests must cover")
 	repo := fs.String("repo", ".", "the root of the git repository")

@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/applications"
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/applications"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 func adminEmailsFor(m *capMailer, to string) []auth.Email {

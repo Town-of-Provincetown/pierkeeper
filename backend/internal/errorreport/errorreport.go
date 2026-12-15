@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/previewdb"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/previewdb"
 	"github.com/getsentry/sentry-go"
 	sentryslog "github.com/getsentry/sentry-go/slog"
 	"github.com/go-chi/chi/v5/middleware"

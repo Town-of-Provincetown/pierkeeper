@@ -135,7 +135,7 @@ func TestParseUnifiedDiffBadHunk(t *testing.T) {
 	}
 }
 
-const mod = "github.com/arelenglish/harbor_master/backend"
+const mod = "github.com/Town-of-Provincetown/pierkeeper/backend"
 
 func TestParseGoProfile(t *testing.T) {
 	tests := []struct {

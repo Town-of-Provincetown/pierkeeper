@@ -13,7 +13,7 @@ as one, in code, docs, issues or chat (`docs/architecture/ownership.md`).
 PierKeeper is a multi-tenant web application. All towns share one host,
 `pierkeeper.com`. Each town is a path, such as `pierkeeper.com/provincetown`. The root is the
 platform: sign-in, the town chooser and the console. "The harbormaster" is the staff role.
-Code identifiers keep the old name (`@harbor/core`, `harbor_app`, the Go module path).
+Code identifiers keep the old name (`@harbor/core`, `harbor_app`). The Go module path is `github.com/Town-of-Provincetown/pierkeeper/backend`.
 Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
 ## How we work

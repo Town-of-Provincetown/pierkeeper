@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/finance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 )
 
 // TestGLCodeRegistryE2E exercises the GL-code registry: find-or-create semantics,

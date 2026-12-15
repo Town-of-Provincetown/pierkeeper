@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 const sharedDevEmail = "shared-dev@example.invalid"

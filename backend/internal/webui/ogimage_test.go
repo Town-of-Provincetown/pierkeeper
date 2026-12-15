@@ -5,7 +5,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 func TestRenderOGCard(t *testing.T) {

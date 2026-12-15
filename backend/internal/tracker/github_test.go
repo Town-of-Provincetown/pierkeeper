@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 // FromGitHub (#334): an open issue becomes an item with its column, priority, areas, kind,

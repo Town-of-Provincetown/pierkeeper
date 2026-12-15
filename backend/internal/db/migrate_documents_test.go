@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
-	"github.com/arelenglish/harbor_master/backend/migrations"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/migrations"
 )
 
 // TestMigration0059And0060 proves migration 0059 adds the documents table and 0060 unifies the

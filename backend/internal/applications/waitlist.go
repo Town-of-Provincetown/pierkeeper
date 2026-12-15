@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/profile"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
 )
 
 // raiseWaitlistFee creates the offline waitlist-fee charge (status 'owed') for an application

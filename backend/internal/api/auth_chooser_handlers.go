@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // GetMemberships returns the authenticated identity's navigable municipality memberships (plus

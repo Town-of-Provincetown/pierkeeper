@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/slug"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/slug"
 )
 
 // Resolver maps a request to a tenant, or (nil,nil) for platform context.

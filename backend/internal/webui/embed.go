@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 //go:embed all:public

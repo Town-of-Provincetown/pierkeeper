@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/api"
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 func seedApiMember(t *testing.T, e *mapEnv, tid uuid.UUID, email, name, role string) (userID, identityID uuid.UUID) {

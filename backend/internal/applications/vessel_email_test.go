@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/email"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 func TestVesselMessageEmailWords(t *testing.T) {

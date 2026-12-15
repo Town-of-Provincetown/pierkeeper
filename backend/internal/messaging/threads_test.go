@@ -9,11 +9,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/feed"
-	"github.com/arelenglish/harbor_master/backend/internal/messaging"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/messaging"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 func seedThreadFixture(t *testing.T) (context.Context, *pgxpool.Pool, *messaging.Service, uuid.UUID, uuid.UUID) {

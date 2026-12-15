@@ -13,10 +13,10 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/images"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/images"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 // Vessel photos. The JSON routes are strict-gen (OpenAPI); the multipart upload and the

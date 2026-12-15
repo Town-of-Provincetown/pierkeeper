@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/arelenglish/harbor_master/backend/internal/finance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 	"github.com/stripe/stripe-go/v87"
 )
 

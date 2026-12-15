@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // TestApplicationMessagesE2E covers Phase 2: the HM↔applicant message thread + the HM

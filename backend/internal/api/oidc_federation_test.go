@@ -18,8 +18,8 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/arelenglish/harbor_master/backend/internal/insurance"
-	"github.com/arelenglish/harbor_master/backend/internal/workloadid"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/insurance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/workloadid"
 )
 
 // memKeys is an in-memory workloadid.KeyStore.

@@ -19,9 +19,9 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
-	"github.com/arelenglish/harbor_master/backend/internal/documents"
-	"github.com/arelenglish/harbor_master/backend/internal/storage"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/documents"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/storage"
 )
 
 func testBlobStore(t *testing.T) storage.Store {

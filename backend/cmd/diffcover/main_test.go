@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/diffcover"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/diffcover"
 )
 
-const mod = "github.com/arelenglish/harbor_master/backend"
+const mod = "github.com/Town-of-Provincetown/pierkeeper/backend"
 
 // gitRepo makes a repo with two commits. The second commit adds lines 4-6 to
 // backend/internal/x/x.go, adds web/src/a.ts, and adds a test file.

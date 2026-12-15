@@ -11,7 +11,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
 )
 
 // ObjectInfo holds size, entity tag, and modification time for one stored object.

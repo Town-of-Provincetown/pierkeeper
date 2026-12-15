@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

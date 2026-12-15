@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/tracker"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tracker"
 )
 
 // TestFeedbackE2E drives the feedback button over HTTP (#25): only a signed-in person sends;

@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/finance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 )
 
 // TestCheckoutE2E drives the whole online-payment loop against the FakeProvider: session

@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
 )
 
 // TestPermitVesselsE2E verifies Issue #23 end-to-end:

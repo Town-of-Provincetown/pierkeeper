@@ -9,9 +9,9 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
-	"github.com/arelenglish/harbor_master/backend/internal/workloadid"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/workloadid"
 )
 
 // TestOIDCSigningKeysMigration applies 0094, uses the table through the issuer's key store

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
 )
 
 func TestValidateSpecialConditions(t *testing.T) {

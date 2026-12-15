@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/inventory"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inventory"
 )
 
 // TestInventorySharesLocation proves a group shares its own point with the places beneath it,
