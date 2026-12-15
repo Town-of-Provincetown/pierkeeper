@@ -95,10 +95,30 @@ func (s *Service) RevokePermit(ctx context.Context, tenantID, permitID, admin uu
 			return nil
 		}
 		// System-driven offer (actor nil, kind 'system'), atomic with the revoke; no-op when
-		// the waitlist is empty.
-		em, tn, aid, ok, e := s.offerTopWaitlisted(ctx, q, tenantID, p.PermitTypeID, nil, "system")
-		if e != nil {
-			return e
+		// the waitlist is empty. For mooring permits, prefer waiters in the mooring's field
+		// first and fall back only to unscoped (mooring_field_id IS NULL) waiters.
+		var em, tn string
+		var aid uuid.UUID
+		var ok bool
+		if ptc.MooringID.Valid {
+			mid := uuid.UUID(ptc.MooringID.Bytes)
+			nextID, found, ne := nextWaitlistedForMooring(ctx, q, mid, p.PermitTypeID)
+			if ne != nil {
+				return ne
+			}
+			if found {
+				em, tn, e = s.offerTx(ctx, q, tenantID, nextID, nil, "system")
+				if e != nil {
+					return e
+				}
+				aid = nextID
+				ok = true
+			}
+		} else {
+			em, tn, aid, ok, e = s.offerTopWaitlisted(ctx, q, tenantID, p.PermitTypeID, nil, nil, "system")
+			if e != nil {
+				return e
+			}
 		}
 		nextEmail, nextType, nextAppID, nextOffered = em, tn, aid, ok
 		return nil

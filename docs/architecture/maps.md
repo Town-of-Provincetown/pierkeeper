@@ -895,3 +895,7 @@ Migration [`0147_patons.up.sql`](../../backend/migrations/0147_patons.up.sql), [
   - `Mooring` records and `/map` features expose read-only derived `tenure` alongside the backward-compatible `status` field while obeying `ownership_visibility`.
   - `PUT /api/v1/admin/moorings/{id}` rejects direct `tenure` or `status` overrides with `400 ErrorResponse { message, field }`. Use `physicalState` for physical gear condition and permit flows for assignment.
   - `GET /api/v1/admin/moorings/{id}/tenures` (`internal/api/mooring_tenures.go`, `queries/mooring_tenure.sql`) returns Authority-scoped `current` and `history` tenure intervals (`MooringTenureHistoryResponse`) with holder, optional permit, and Authority-used single-vessel details (`404` for missing or cross-tenant moorings, `unknown` when a backfill source kind is missing).
+- **Per-mooring-field waitlists (issue #4; migration 0172):**
+  - `mooring_fields.waitlist_open` defaults to `false`. `Area`, `AreaInput`, and `AreaUpdate` carry `waitlistOpen` on `/admin/mooring-fields` writes and reads, and `GET /api/v1/map` returns `waitlistOpen` on each `mooringFields` feature (plus `waitingCount` for authorized Town Admins).
+  - `AdminHarbor.tsx` renders `Waitlist open` and `Waitlist closed` badges in the mooring fields list and lets Town Admins toggle `Field waitlist open` on creation and in the `Editing Mooring field` card.
+

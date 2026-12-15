@@ -121,22 +121,23 @@ WHERE id = sqlc.arg(id) AND removed_at IS NOT NULL
 RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json;
 
 -- name: ListMooringFields :many
-SELECT id, name, ST_AsGeoJSON(geom)::text AS geom_json FROM mooring_fields WHERE removed_at IS NULL ORDER BY created_at;
+SELECT id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json FROM mooring_fields WHERE removed_at IS NULL ORDER BY created_at;
 
 -- name: ListArchivedMooringFields :many
-SELECT id, name, ST_AsGeoJSON(geom)::text AS geom_json, removed_at FROM mooring_fields
+SELECT id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json, removed_at FROM mooring_fields
 WHERE removed_at IS NOT NULL
 ORDER BY removed_at DESC, created_at;
 
 -- name: CreateMooringField :one
-INSERT INTO mooring_fields (tenant_id, name, geom)
-VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326))
-RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json;
+INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open)
+VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON(sqlc.arg(geom)), 4326), sqlc.arg(waitlist_open)::boolean)
+RETURNING id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json;
 
 -- name: UpdateMooringField :execrows
 UPDATE mooring_fields SET
   name = COALESCE(sqlc.narg(name), name),
-  geom = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON(sqlc.narg(geom)::text), 4326), geom)
+  geom = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON(sqlc.narg(geom)::text), 4326), geom),
+  waitlist_open = COALESCE(sqlc.narg(waitlist_open)::boolean, waitlist_open)
 WHERE id = $1 AND removed_at IS NULL;
 
 -- name: DeleteMooringField :one
@@ -157,7 +158,24 @@ UPDATE mooring_fields SET
   removed_at = NULL,
   name       = COALESCE(sqlc.narg(name), name)
 WHERE id = sqlc.arg(id) AND removed_at IS NOT NULL
-RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json;
+RETURNING id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json;
+
+-- name: GetActiveMooringField :one
+SELECT id, name, waitlist_open FROM mooring_fields WHERE id = $1 AND removed_at IS NULL;
+
+-- name: FieldContainingMooring :one
+SELECT f.id
+FROM mooring_fields f
+JOIN moorings m ON m.id = $1 AND m.tenant_id = f.tenant_id
+WHERE f.removed_at IS NULL AND ST_Covers(f.geom, m.geom)
+ORDER BY f.created_at
+LIMIT 1;
+
+-- name: CountWaitingByMooringField :many
+SELECT mooring_field_id, COUNT(*)::int AS waiting_count
+FROM permit_applications
+WHERE status IN ('waitlisted', 'offered') AND mooring_field_id IS NOT NULL
+GROUP BY mooring_field_id;
 
 -- name: ListMoorings :many
 -- Active moorings across all tenure statuses and physical states. Used by the admin harbor

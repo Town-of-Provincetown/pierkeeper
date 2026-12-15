@@ -6143,10 +6143,13 @@ type ApplyRequest struct {
 	// InventoryUnitId the chosen unit for a spatial_mode=inventory permit type
 	InventoryUnitId *openapi_types.UUID `json:"inventoryUnitId,omitempty"`
 
-	// Kind point | claim_existing (mooring permit type only)
-	Kind      *string             `json:"kind,omitempty"`
-	MooringId *openapi_types.UUID `json:"mooringId,omitempty"`
-	Note      *string             `json:"note,omitempty"`
+	// Kind point | claim_existing | field_waitlist (mooring permit type only)
+	Kind *string `json:"kind,omitempty"`
+
+	// MooringFieldId Target mooring field when joining a field waitlist (kind=field_waitlist).
+	MooringFieldId *openapi_types.UUID `json:"mooringFieldId,omitempty"`
+	MooringId      *openapi_types.UUID `json:"mooringId,omitempty"`
+	Note           *string             `json:"note,omitempty"`
 
 	// PermitTypeId the permit type to apply for; omit for the built-in Mooring type (back-compat)
 	PermitTypeId *openapi_types.UUID `json:"permitTypeId,omitempty"`
@@ -6204,18 +6207,27 @@ type Area struct {
 	Id        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
 	RemovedAt *time.Time         `json:"removedAt,omitempty"`
+
+	// WaitlistOpen Whether this mooring field accepts new waitlist applications (mooring fields only).
+	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
 }
 
 // AreaInput defines model for AreaInput.
 type AreaInput struct {
 	Geom map[string]any `json:"geom"`
 	Name *string        `json:"name,omitempty"`
+
+	// WaitlistOpen Whether this mooring field starts with an open waitlist (mooring fields only; defaults to false).
+	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
 }
 
 // AreaUpdate Partial update; omitted fields are left unchanged.
 type AreaUpdate struct {
 	Geom *map[string]any `json:"geom,omitempty"`
 	Name *string         `json:"name,omitempty"`
+
+	// WaitlistOpen Open or close this mooring field's waitlist (mooring fields only; omitted leaves it unchanged).
+	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
 }
 
 // AssignRequest defines model for AssignRequest.
@@ -12902,6 +12914,12 @@ type WaitlistEntry struct {
 	Email       string             `json:"email"`
 	Id          openapi_types.UUID `json:"id"`
 
+	// MooringFieldId Mooring field scoping this waitlist entry when set
+	MooringFieldId *openapi_types.UUID `json:"mooringFieldId,omitempty"`
+
+	// MooringFieldName Name of the mooring field scoping this waitlist entry
+	MooringFieldName *string `json:"mooringFieldName,omitempty"`
+
 	// Position 1-based FIFO position
 	Position       int                           `json:"position"`
 	RedactedFields []WaitlistEntryRedactedFields `json:"redactedFields"`
@@ -13447,6 +13465,12 @@ type PreviewPermitTypeFeeSheetMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// OfferNextWaitlistedParams defines parameters for OfferNextWaitlisted.
+type OfferNextWaitlistedParams struct {
+	// MooringFieldId Offer to the next applicant in this mooring field waitlist
+	MooringFieldId *openapi_types.UUID `form:"mooringFieldId,omitempty" json:"mooringFieldId,omitempty"`
+}
+
 // ListPermitsParams defines parameters for ListPermits.
 type ListPermitsParams struct {
 	// HolderUserId only this customer's permits (the admin person page)
@@ -13721,6 +13745,9 @@ type ListAdminVesselTenderLinksParamsStatus string
 // GetWaitlistParams defines parameters for GetWaitlist.
 type GetWaitlistParams struct {
 	PermitTypeId openapi_types.UUID `form:"permitTypeId" json:"permitTypeId"`
+
+	// MooringFieldId Filter to a specific mooring field waitlist
+	MooringFieldId *openapi_types.UUID `form:"mooringFieldId,omitempty" json:"mooringFieldId,omitempty"`
 }
 
 // ListWaitlistDirectoryParams defines parameters for ListWaitlistDirectory.
@@ -13744,6 +13771,9 @@ type ListWaitlistDirectoryParams struct {
 	Dir              *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
 	Queue            *string            `form:"queue,omitempty" json:"queue,omitempty"`
 	PublicVisibility *string            `form:"publicVisibility,omitempty" json:"publicVisibility,omitempty"`
+
+	// MooringFieldId Filter directory entries by mooring field ID
+	MooringFieldId *openapi_types.UUID `form:"mooringFieldId,omitempty" json:"mooringFieldId,omitempty"`
 }
 
 // QuoteApplyPermitTypeParams defines parameters for QuoteApplyPermitType.
@@ -15183,7 +15213,7 @@ type ServerInterface interface {
 	UpdatePermitType(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// OfferNextWaitlisted HM offers the open spot to the top waitlisted application for a permit type (no-op if empty)
 	// (POST /admin/permit-types/{id}/offer-next)
-	OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params OfferNextWaitlistedParams)
 	// RestorePermitType Restore an archived permit type (admin)
 	// (POST /admin/permit-types/{id}/restore)
 	RestorePermitType(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -17089,7 +17119,7 @@ func (_ Unimplemented) UpdatePermitType(w http.ResponseWriter, r *http.Request, 
 
 // OfferNextWaitlisted HM offers the open spot to the top waitlisted application for a permit type (no-op if empty)
 // (POST /admin/permit-types/{id}/offer-next)
-func (_ Unimplemented) OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params OfferNextWaitlistedParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23904,8 +23934,24 @@ func (siw *ServerInterfaceWrapper) OfferNextWaitlisted(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OfferNextWaitlistedParams
+
+	// ------------- Optional query parameter "mooringFieldId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mooringFieldId", r.URL.Query(), &params.MooringFieldId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mooringFieldId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mooringFieldId", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.OfferNextWaitlisted(w, r, id)
+		siw.Handler.OfferNextWaitlisted(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27973,6 +28019,19 @@ func (siw *ServerInterfaceWrapper) GetWaitlist(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "mooringFieldId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mooringFieldId", r.URL.Query(), &params.MooringFieldId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mooringFieldId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mooringFieldId", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWaitlist(w, r, params)
 	}))
@@ -28093,6 +28152,19 @@ func (siw *ServerInterfaceWrapper) ListWaitlistDirectory(w http.ResponseWriter, 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "publicVisibility"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "publicVisibility", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mooringFieldId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mooringFieldId", r.URL.Query(), &params.MooringFieldId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mooringFieldId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mooringFieldId", Err: err})
 		}
 		return
 	}
@@ -42492,7 +42564,8 @@ func (response UpdatePermitType409Response) VisitUpdatePermitTypeResponse(w http
 }
 
 type OfferNextWaitlistedRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id     openapi_types.UUID `json:"id"`
+	Params OfferNextWaitlistedParams
 }
 
 type OfferNextWaitlistedResponseObject interface {
@@ -63975,10 +64048,11 @@ func (sh *strictHandler) UpdatePermitType(w http.ResponseWriter, r *http.Request
 }
 
 // OfferNextWaitlisted operation middleware
-func (sh *strictHandler) OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (sh *strictHandler) OfferNextWaitlisted(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params OfferNextWaitlistedParams) {
 	var request OfferNextWaitlistedRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.OfferNextWaitlisted(ctx, request.(OfferNextWaitlistedRequestObject))

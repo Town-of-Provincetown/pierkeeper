@@ -64,6 +64,7 @@ func (s *Server) Apply(ctx context.Context, req ApplyRequestObject) (ApplyRespon
 		in.Point = &s
 	}
 	in.MooringID = (*uuid.UUID)(b.MooringId)
+	in.MooringFieldID = (*uuid.UUID)(b.MooringFieldId)
 	if b.Phone != nil {
 		in.Phone = *b.Phone
 	}
@@ -98,7 +99,7 @@ func (s *Server) Apply(ctx context.Context, req ApplyRequestObject) (ApplyRespon
 		}
 	}
 
-	appID, _, err := s.apps.Submit(ctx, t.ID, in)
+	appID, appStatus, _, err := s.apps.SubmitWithStatus(ctx, t.ID, in)
 	var inv applications.ErrInvalidPlacement
 	var verr *applications.ValidationError
 	switch {
@@ -113,6 +114,8 @@ func (s *Server) Apply(ctx context.Context, req ApplyRequestObject) (ApplyRespon
 		return Apply409JSONResponse{Message: "This permit is sold out. It has no waitlist.", Field: fieldPtr("permitTypeId")}, nil
 	case errors.Is(err, applications.ErrWaitlistsDisabled):
 		return Apply403JSONResponse{Message: "Waitlists are not enabled for this Authority.", Field: fieldPtr("waitlists")}, nil
+	case errors.Is(err, applications.ErrFieldWaitlistClosed):
+		return Apply409JSONResponse{Message: "That mooring field's waitlist is closed.", Field: fieldPtr("mooringFieldId")}, nil
 	case errors.Is(err, applications.ErrUnitNotSold):
 		return Apply400JSONResponse{Message: unitNotSoldMessage, Field: fieldPtr("inventoryUnitId")}, nil
 	case errors.Is(err, applications.ErrInvalidPermitType):
@@ -130,7 +133,7 @@ func (s *Server) Apply(ctx context.Context, req ApplyRequestObject) (ApplyRespon
 	case err != nil:
 		return nil, err
 	}
-	return Apply200JSONResponse{Id: appID, Status: applications.StatusSubmitted}, nil
+	return Apply200JSONResponse{Id: appID, Status: appStatus}, nil
 }
 
 func (s *Server) ListMyApplications(ctx context.Context, _ ListMyApplicationsRequestObject) (ListMyApplicationsResponseObject, error) {

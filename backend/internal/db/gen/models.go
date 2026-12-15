@@ -786,12 +786,13 @@ type Mooring struct {
 }
 
 type MooringField struct {
-	ID        uuid.UUID          `json:"id"`
-	TenantID  uuid.UUID          `json:"tenant_id"`
-	Name      string             `json:"name"`
-	Geom      interface{}        `json:"geom"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	RemovedAt pgtype.Timestamptz `json:"removed_at"`
+	ID           uuid.UUID          `json:"id"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	Name         string             `json:"name"`
+	Geom         interface{}        `json:"geom"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	RemovedAt    pgtype.Timestamptz `json:"removed_at"`
+	WaitlistOpen bool               `json:"waitlist_open"`
 }
 
 type MooringFieldDefinition struct {

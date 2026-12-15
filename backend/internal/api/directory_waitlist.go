@@ -102,6 +102,12 @@ func (s *Server) ListWaitlistDirectory(ctx context.Context, req ListWaitlistDire
 		Filters:  filters,
 	}
 
+	var mooringFieldID pgtype.UUID
+	if req.Params.MooringFieldId != nil {
+		id := uuid.UUID(*req.Params.MooringFieldId)
+		mooringFieldID = pgtype.UUID{Bytes: id, Valid: true}
+	}
+
 	var resp WaitlistDirectoryPage
 	status, fieldErr, err := WithTenantDirectoryTx(ctx, s, waitlistDirectorySpec, raw, func(ctx context.Context, q *gen.Queries, tenant tenancy.Tenant, _ *auth.Identity, query DirectoryQuery) error {
 		publicEnabled, err := q.PublicWaitlistEnabled(ctx, tenant.ID)
@@ -133,6 +139,7 @@ func (s *Server) ListWaitlistDirectory(ctx context.Context, req ListWaitlistDire
 		counts, err := q.GetWaitlistDirectoryCounts(ctx, gen.GetWaitlistDirectoryCountsParams{
 			ViewName:         query.View,
 			QueueID:          queueID,
+			MooringFieldID:   mooringFieldID,
 			PublicVisibility: pubVisFilter,
 			QPattern:         qPattern,
 		})
@@ -147,6 +154,7 @@ func (s *Server) ListWaitlistDirectory(ctx context.Context, req ListWaitlistDire
 			OffsetRows:       query.Offset32(),
 			LimitRows:        query.Limit32(),
 			QueueID:          queueID,
+			MooringFieldID:   mooringFieldID,
 			PublicVisibility: pubVisFilter,
 			QPattern:         qPattern,
 		})

@@ -17,7 +17,8 @@ function deriveApplyStep(c: PermitChoiceState): { step: number; stepLabel: strin
   const needsMooring =
     c.type.spatialMode === "mooring" &&
     ((c.mooringMode === "existing" && !c.mooringId) ||
-      (c.mooringMode === "new" && (!c.newPoint || c.placement?.valid !== true)));
+      (c.mooringMode === "new" && (!c.newPoint || c.placement?.valid !== true)) ||
+      (c.mooringMode === "field_waitlist" && !c.mooringFieldId));
 
   const chosenUnit = c.unitId
     ? c.inventoryNodes.find((n) => n.id === c.unitId)

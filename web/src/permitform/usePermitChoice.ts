@@ -39,9 +39,16 @@ export type PermitSelection = {
   hmFieldValues: Record<string, unknown>;
   inventoryUnitId?: string;
   mooringId?: string; // an existing mooring
+  mooringFieldId?: string; // a mooring field waitlist
   point?: { [k: string]: unknown }; // a NEW mooring here
   vesselId?: string;
   vessel?: { name: string; type: string; loaFt?: number }; // a typed boat
+};
+
+export type MooringFieldChoice = {
+  id: string;
+  name: string;
+  waitlistOpen: boolean;
 };
 
 // usePermitChoice is the ONE state for choosing a permit: what (the type), where (an existing
@@ -82,6 +89,20 @@ export function usePermitChoice({
         };
       });
   }, [mapData, presetMooringId]);
+  const mooringFields = useMemo<MooringFieldChoice[]>(() => {
+    const fc = (mapData?.mooringFields ?? { features: [] }) as { features?: Feature[] };
+    return (fc.features ?? [])
+      .filter((f) => f.properties?.id)
+      .map((f) => ({
+        id: String(f.properties!.id),
+        name: String(f.properties?.name || "Mooring field"),
+        waitlistOpen: Boolean(f.properties?.waitlistOpen),
+      }));
+  }, [mapData]);
+  const openWaitlistFields = useMemo(
+    () => mooringFields.filter((f) => f.waitlistOpen),
+    [mooringFields],
+  );
   const [vesselTypeCatalog, setVesselTypeCatalog] = useState<VesselType[]>([]);
   const vesselTypes = useMemo(() => vesselTypeCatalog.map((v) => v.name), [vesselTypeCatalog]);
   const [loaded, setLoaded] = useState(false);
@@ -91,7 +112,8 @@ export function usePermitChoice({
   // The ?unit= link named a spot that is not open (or not in the type's tree).
   const [unitLinkStale, setUnitLinkStale] = useState(false);
   const [mooringId, setMooringId] = useState(presetMooringId ?? "");
-  const [mooringMode, setMooringMode] = useState<"existing" | "new">("existing");
+  const [mooringFieldId, setMooringFieldId] = useState("");
+  const [mooringMode, setMooringMode] = useState<"existing" | "new" | "field_waitlist">("existing");
   const [newPoint, setNewPoint] = useState<{ lng: number; lat: number } | null>(null);
   const [placement, setPlacement] = useState<{ valid: boolean; reasons: string[]; message?: string; radiusM?: number } | null>(null);
   const [validateError, setValidateError] = useState<{ field: string; message: string } | null>(null);
@@ -244,6 +266,10 @@ export function usePermitChoice({
     setAnswers({});
     setHmAnswers({});
     setUnitId("");
+    setMooringFieldId("");
+    if (id !== typeId) {
+      setMooringMode("existing");
+    }
     setValidateError(null);
     // The note about a stale ?unit= link belongs to the linked type only.
     setUnitLinkStale(false);
@@ -270,6 +296,8 @@ export function usePermitChoice({
       chooseType(id);
       // A mooring placed for the old type does not belong to the new one.
       setMooringId("");
+      setMooringFieldId("");
+      setMooringMode("existing");
       setNewPoint(null);
       setPlacement(null);
     } else {
@@ -337,6 +365,15 @@ export function usePermitChoice({
       }
       if (mooringMode === "new" && placement && !placement.valid) {
         return { field: "point", message: placement.message ?? "Move the mooring to an allowed spot." };
+      }
+      if (mooringMode === "field_waitlist") {
+        if (!mooringFieldId) {
+          return { field: "mooringFieldId", message: "Choose a mooring field." };
+        }
+        const field = mooringFields.find((f) => f.id === mooringFieldId);
+        if (field && !field.waitlistOpen) {
+          return { field: "mooringFieldId", message: "That mooring field's waitlist is closed." };
+        }
       }
     }
     if (unitRequired && !unitId) return { field: "inventoryUnitId", message: "Choose a spot." };
@@ -409,6 +446,7 @@ export function usePermitChoice({
     if (type?.spatialMode === "mooring") {
       if (mooringMode === "existing" && mooringId) sel.mooringId = mooringId;
       if (mooringMode === "new" && newPoint) sel.point = geo({ type: "Point", coordinates: [newPoint.lng, newPoint.lat] });
+      if (mooringMode === "field_waitlist" && mooringFieldId) sel.mooringFieldId = mooringFieldId;
     }
     if (needsVessel) {
       if (savedVessel) sel.vesselId = savedVessel.id;
@@ -457,6 +495,7 @@ export function usePermitChoice({
   function resetPlace() {
     setUnitId("");
     setMooringId("");
+    setMooringFieldId("");
     setNewPoint(null);
     setPlacement(null);
     setValidateError(null);
@@ -476,6 +515,8 @@ export function usePermitChoice({
     mapData,
     moorings,
     availableMoorings,
+    mooringFields,
+    openWaitlistFields,
     vesselTypeCatalog,
     vesselTypes,
     type,
@@ -494,6 +535,8 @@ export function usePermitChoice({
     setMooringMode,
     mooringId,
     setMooringId,
+    mooringFieldId,
+    setMooringFieldId,
     newPoint,
     placement,
     validateError,

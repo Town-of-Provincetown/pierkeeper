@@ -5691,7 +5691,9 @@ paths:
     get:
       operationId: getWaitlist
       summary: The ordered waitlist for a permit type (admin)
-      parameters: [{ in: query, name: permitTypeId, required: true, schema: { type: string, format: uuid } }]
+      parameters:
+        - { in: query, name: permitTypeId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: mooringFieldId, required: false, schema: { type: string, format: uuid }, description: "Filter to a specific mooring field waitlist" }
       responses:
         "200": { description: waitlist, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/WaitlistEntry" } } } } }
         "400": { description: missing permitTypeId }
@@ -5710,6 +5712,7 @@ paths:
         - $ref: "#/components/parameters/DirectoryDirParam"
         - { in: query, name: queue, required: false, schema: { type: string } }
         - { in: query, name: publicVisibility, required: false, schema: { type: string } }
+        - { in: query, name: mooringFieldId, required: false, schema: { type: string, format: uuid }, description: "Filter directory entries by mooring field ID" }
       responses:
         "200":
           description: Paged admin waitlist directory page
@@ -5750,7 +5753,9 @@ paths:
     post:
       operationId: offerNextWaitlisted
       summary: HM offers the open spot to the top waitlisted application for a permit type (no-op if empty)
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: mooringFieldId, required: false, schema: { type: string, format: uuid }, description: "Offer to the next applicant in this mooring field waitlist" }
       responses:
         "204": { description: ok (offered the next, or no-op if empty) }
         "403": { description: forbidden or waitlists feature disabled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -7131,6 +7136,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         geom: { type: object, additionalProperties: true }
+        waitlistOpen: { type: boolean, description: "Whether this mooring field accepts new waitlist applications (mooring fields only)." }
         removedAt: { type: string, format: date-time, nullable: true }
     AreaInput:
       type: object
@@ -7138,12 +7144,14 @@ components:
       properties:
         name: { type: string }
         geom: { type: object, additionalProperties: true }
+        waitlistOpen: { type: boolean, description: "Whether this mooring field starts with an open waitlist (mooring fields only; defaults to false)." }
     AreaUpdate:
       type: object
       description: "Partial update; omitted fields are left unchanged."
       properties:
         name: { type: string }
         geom: { type: object, additionalProperties: true }
+        waitlistOpen: { type: boolean, description: "Open or close this mooring field's waitlist (mooring fields only; omitted leaves it unchanged)." }
     MooringFieldType:
       type: string
       enum: [text, textarea, number, boolean, select, date]
@@ -9810,12 +9818,13 @@ components:
     ApplyRequest:
       type: object
       properties:
-        kind: { type: string, description: "point | claim_existing (mooring permit type only)" }
+        kind: { type: string, description: "point | claim_existing | field_waitlist (mooring permit type only)" }
         permitTypeId: { type: string, format: uuid, description: "the permit type to apply for; omit for the built-in Mooring type (back-compat)" }
         fieldValues: { type: object, additionalProperties: true, description: "values for the permit type's custom fields, keyed by field id" }
         inventoryUnitId: { type: string, format: uuid, nullable: true, description: "the chosen unit for a spatial_mode=inventory permit type" }
         point: { type: object, additionalProperties: true, nullable: true, description: "GeoJSON Point (point)" }
         mooringId: { type: string, format: uuid, nullable: true }
+        mooringFieldId: { type: string, format: uuid, nullable: true, description: "Target mooring field when joining a field waitlist (kind=field_waitlist)." }
         vesselId: { type: string, format: uuid, nullable: true, description: "The applicant's chosen vessel (mooring permit type); sizes the swing circle + links the vessel." }
         note: { type: string }
         phone: { type: string }
@@ -10776,6 +10785,8 @@ components:
         vesselName: { type: string, nullable: true }
         vesselLengthFt: { type: number, format: double, nullable: true }
         waitlistedAt: { type: string, description: "RFC3339 timestamp the app joined the waitlist, or empty" }
+        mooringFieldId: { type: string, format: uuid, nullable: true, description: "Mooring field scoping this waitlist entry when set" }
+        mooringFieldName: { type: string, nullable: true, description: "Name of the mooring field scoping this waitlist entry" }
         suppressed: { type: boolean }
         redactedFields:
           type: array

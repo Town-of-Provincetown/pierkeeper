@@ -396,9 +396,30 @@ func (s *Service) GetMap(ctx context.Context, tenantID uuid.UUID, asAdmin bool) 
 		if e != nil {
 			return e
 		}
+		var fieldWaitCounts map[uuid.UUID]int32
+		if asAdmin {
+			wrows, we := q.CountWaitingByMooringField(ctx)
+			if we != nil {
+				return we
+			}
+			fieldWaitCounts = make(map[uuid.UUID]int32, len(wrows))
+			for _, wr := range wrows {
+				if wr.MooringFieldID.Valid {
+					fieldWaitCounts[uuid.UUID(wr.MooringFieldID.Bytes)] = wr.WaitingCount
+				}
+			}
+		}
 		for _, c := range cbs {
+			props := map[string]any{
+				"id":           c.ID.String(),
+				"name":         c.Name,
+				"waitlistOpen": c.WaitlistOpen,
+			}
+			if asAdmin {
+				props["waitingCount"] = int(fieldWaitCounts[c.ID])
+			}
 			out.MooringFields.Features = append(out.MooringFields.Features,
-				feat(c.GeomJson, map[string]any{"id": c.ID.String(), "name": c.Name}))
+				feat(c.GeomJson, props))
 		}
 
 		// moorings (owner info gated by policy). Both admin (ListMoorings) and visitor
@@ -620,10 +641,11 @@ func (d MapData) AsMap() map[string]any { return asMap(d) }
 // ---------- admin CRUD ----------
 
 type Area struct {
-	ID        uuid.UUID  `json:"id"`
-	Name      string     `json:"name"`
-	GeomJSON  string     `json:"geom"`
-	RemovedAt *time.Time `json:"removedAt,omitempty"`
+	ID           uuid.UUID  `json:"id"`
+	Name         string     `json:"name"`
+	GeomJSON     string     `json:"geom"`
+	WaitlistOpen *bool      `json:"waitlistOpen,omitempty"`
+	RemovedAt    *time.Time `json:"removedAt,omitempty"`
 }
 
 var (
@@ -1051,7 +1073,8 @@ func (s *Service) ListMooringFields(ctx context.Context, tid uuid.UUID) ([]Area,
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
 		rows, e := q.ListMooringFields(ctx)
 		for _, r := range rows {
-			out = append(out, Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson})
+			w := r.WaitlistOpen
+			out = append(out, Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson, WaitlistOpen: &w})
 		}
 		return e
 	})
@@ -1063,37 +1086,53 @@ func (s *Service) ListArchivedMooringFields(ctx context.Context, tid uuid.UUID) 
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
 		rows, e := q.ListArchivedMooringFields(ctx)
 		for _, r := range rows {
-			out = append(out, Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson, RemovedAt: pgTimestamptzPtr(r.RemovedAt)})
+			w := r.WaitlistOpen
+			out = append(out, Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson, WaitlistOpen: &w, RemovedAt: pgTimestamptzPtr(r.RemovedAt)})
 		}
 		return e
 	})
 	return out, err
 }
 
-func (s *Service) CreateMooringField(ctx context.Context, tid uuid.UUID, name, geomJSON string) (Area, error) {
+func (s *Service) CreateMooringField(ctx context.Context, tid uuid.UUID, name, geomJSON string, waitlistOpen bool) (Area, error) {
 	var a Area
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		r, e := q.CreateMooringField(ctx, gen.CreateMooringFieldParams{TenantID: tid, Name: name, Geom: geomJSON})
+		r, e := q.CreateMooringField(ctx, gen.CreateMooringFieldParams{
+			TenantID:     tid,
+			Name:         name,
+			Geom:         geomJSON,
+			WaitlistOpen: waitlistOpen,
+		})
 		if e != nil {
 			return e
 		}
-		a = Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson}
-		return recordHarbor(ctx, q, tid, "added the mooring field"+named(r.Name), map[string]any{"fieldId": r.ID})
+		w := r.WaitlistOpen
+		a = Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson, WaitlistOpen: &w}
+		return recordHarbor(ctx, q, tid, "added the mooring field"+named(r.Name), map[string]any{"fieldId": r.ID, "waitlistOpen": r.WaitlistOpen})
 	})
 	return a, err
 }
 
 // UpdateMooringField is a partial update: nil fields are left unchanged (COALESCE).
-func (s *Service) UpdateMooringField(ctx context.Context, tid, id uuid.UUID, name, geomJSON *string) error {
+func (s *Service) UpdateMooringField(ctx context.Context, tid, id uuid.UUID, name, geomJSON *string, waitlistOpen *bool) error {
 	return s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		n, e := q.UpdateMooringField(ctx, gen.UpdateMooringFieldParams{ID: id, Name: name, Geom: geomJSON})
+		n, e := q.UpdateMooringField(ctx, gen.UpdateMooringFieldParams{
+			ID:           id,
+			Name:         name,
+			Geom:         geomJSON,
+			WaitlistOpen: waitlistOpen,
+		})
 		if e != nil {
 			return e
 		}
 		if n == 0 {
 			return ErrMooringFieldNotFound
 		}
-		return recordHarbor(ctx, q, tid, "changed the mooring field"+named(strOr(name)), map[string]any{"fieldId": id, "shape": geomJSON != nil})
+		detail := map[string]any{"fieldId": id, "shape": geomJSON != nil}
+		if waitlistOpen != nil {
+			detail["waitlistOpen"] = *waitlistOpen
+		}
+		return recordHarbor(ctx, q, tid, "changed the mooring field"+named(strOr(name)), detail)
 	})
 }
 
@@ -1147,7 +1186,8 @@ func (s *Service) RestoreMooringField(ctx context.Context, tid, id uuid.UUID, ne
 		if e != nil {
 			return e
 		}
-		out = Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson}
+		w := r.WaitlistOpen
+		out = Area{ID: r.ID, Name: r.Name, GeomJSON: r.GeomJson, WaitlistOpen: &w}
 		if e := auditSpatialCtx(ctx, q, tid, "mooring_field.restore", map[string]any{"fieldId": r.ID, "name": r.Name}); e != nil {
 			return e
 		}

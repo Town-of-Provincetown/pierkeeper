@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageTitle } from "../usePageTitle";
 import { Link } from "react-router";
 import { useMapData } from "../map/useMapData";
@@ -376,11 +376,17 @@ export default function AdminHarbor() {
   const [patonEdit, setPatonEdit] = useState<PatonFormValues>(EMPTY_PATON_FORM);
   const patonEditRef = useRef<PatonFormValues>(EMPTY_PATON_FORM);
   patonEditRef.current = patonEdit;
-  // The name being edited for a harbor / restricted area / mooring field (moorings use
-  // mooringEdit.label). Saved together with the geometry by the edit autosave pipeline.
+  // The name and waitlist status being edited for a mooring field (and name for harbor /
+  // restricted area). Saved together with the geometry by the edit autosave pipeline.
   const [editName, setEditName] = useState("");
   const editNameRef = useRef(editName);
   editNameRef.current = editName;
+  const [editFieldWaitlistOpen, setEditFieldWaitlistOpen] = useState(false);
+  const editFieldWaitlistOpenRef = useRef(editFieldWaitlistOpen);
+  editFieldWaitlistOpenRef.current = editFieldWaitlistOpen;
+  const [newFieldWaitlistOpen, setNewFieldWaitlistOpen] = useState(false);
+  const newFieldWaitlistOpenRef = useRef(newFieldWaitlistOpen);
+  newFieldWaitlistOpenRef.current = newFieldWaitlistOpen;
   const activeEditRef = useRef<{ kind: Target; id: string; geom: Geometry } | null>(null);
   const editGeomInvalidRef = useRef(false);
   const editErrors = useFormErrors();
@@ -507,7 +513,11 @@ export default function AdminHarbor() {
     } else if (kind === "mooring-field") {
       res = await api.PUT("/admin/mooring-fields/{id}", {
         params: { path: { id } },
-        body: { geom: geo(geom), name: editNameRef.current.trim() || undefined } as never,
+        body: {
+          geom: geo(geom),
+          name: editNameRef.current.trim() || undefined,
+          waitlistOpen: editFieldWaitlistOpenRef.current,
+        } as never,
       });
     } else if (kind === "paton") {
       res = await api.PUT("/admin/patons/{id}", {
@@ -751,7 +761,20 @@ export default function AdminHarbor() {
       },
       "mooring-field": {
         kind: "mooring-field", geometry: "polygon",
-        onCreate: async (geom) => { await api.POST("/admin/mooring-fields", { body: { geom: geo(geom), name: effectiveDrawNameRef.current } as never }); setDrawNameOverride(null); flash.success("Saved mooring field."); await refetch(); },
+        onCreate: async (geom) => {
+          await api.POST("/admin/mooring-fields", {
+            body: {
+              geom: geo(geom),
+              name: effectiveDrawNameRef.current,
+              waitlistOpen: newFieldWaitlistOpenRef.current,
+            } as never,
+          });
+          setDrawNameOverride(null);
+          setNewFieldWaitlistOpen(false);
+          newFieldWaitlistOpenRef.current = false;
+          flash.success("Saved mooring field.");
+          await refetch();
+        },
         onUpdate: (id, geom) => handleMapUpdate("mooring-field", id, geom),
       },
       mooring: {
@@ -997,6 +1020,11 @@ export default function AdminHarbor() {
     setActive(kind as Target);
     setEditName(name);
     editNameRef.current = name;
+    if (kind === "mooring-field") {
+      const open = Boolean(f.properties?.waitlistOpen);
+      setEditFieldWaitlistOpen(open);
+      editFieldWaitlistOpenRef.current = open;
+    }
     setHint("");
   }
 
@@ -1827,6 +1855,27 @@ export default function AdminHarbor() {
               </>
             )}
 
+            {editing?.kind === "mooring-field" && (
+              <div className="space-y-1">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={editFieldWaitlistOpen}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setEditFieldWaitlistOpen(next);
+                      editFieldWaitlistOpenRef.current = next;
+                      void editAutosave.saveNow();
+                    }}
+                  />
+                  <span>Field waitlist open</span>
+                </label>
+                <p className="text-[11px] text-slate-500">
+                  Applicants can join this field's waitlist when open.
+                </p>
+              </div>
+            )}
+
             <div>
               <div className="text-[11px] text-slate-500 mb-1">
                 {editingMooring || editingPaton
@@ -1919,6 +1968,20 @@ export default function AdminHarbor() {
                     value={effectiveDrawName}
                     onChange={(e) => setDrawNameOverride(e.target.value)}
                   />
+                </label>
+              )}
+              {active === "mooring-field" && (
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={newFieldWaitlistOpen}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setNewFieldWaitlistOpen(next);
+                      newFieldWaitlistOpenRef.current = next;
+                    }}
+                  />
+                  <span>Open waitlist for this field</span>
                 </label>
               )}
             </div>
@@ -2256,6 +2319,11 @@ export default function AdminHarbor() {
               onEdit={(id) => { const f = restricted.find((x) => String(x.properties?.id) === id); if (f) startEditFeature("restricted", f, String(f.properties?.name ?? "restricted area")); }}
               onDelete={(id) => void del("restricted-areas", id)} />
             <FeatureList title={`Mooring fields (${mooringFields.length})`} items={mooringFields} nameKey="name" editColor={kindMeta("mooring-field").color}
+              renderBadge={(f) => (
+                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${f.properties?.waitlistOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                  {f.properties?.waitlistOpen ? "Waitlist open" : "Waitlist closed"}
+                </span>
+              )}
               onEdit={(id) => { const f = mooringFields.find((x) => String(x.properties?.id) === id); if (f) startEditFeature("mooring-field", f, String(f.properties?.name ?? "mooring field")); }}
               onDelete={(id) => void del("mooring-fields", id)} />
           </>
@@ -2819,12 +2887,13 @@ function ArchivedSpatialList({
 // FeatureList renders a read-only list of features (name as text). "edit" opens the
 // pinned edit panel (where the name + shape are changed together); "delete" removes it.
 // `editColor` tints the edit link to match the feature type, echoing the panel's accent.
-function FeatureList({ title, items, nameKey, editColor, detailsHref, onEdit, onDelete }: {
+function FeatureList({ title, items, nameKey, editColor, detailsHref, renderBadge, onEdit, onDelete }: {
   title: string;
   items: Feat[];
   nameKey?: "name" | "label";
   editColor?: string;
   detailsHref?: (id: string) => string;
+  renderBadge?: (f: Feat) => ReactNode;
   onEdit?: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
@@ -2835,9 +2904,13 @@ function FeatureList({ title, items, nameKey, editColor, detailsHref, onEdit, on
         {items.map((f, i) => {
           const id = String(f.properties?.id ?? "");
           const name = String((nameKey && f.properties?.[nameKey]) || f.properties?.label || f.properties?.name || (id ? `Untitled (${id.slice(0, 8)})` : "Untitled"));
+          const badge = renderBadge ? renderBadge(f) : null;
           return (
             <li key={id || i} className="flex justify-between items-center gap-2">
-              <span className="flex-1 min-w-0 truncate text-slate-700">{name}</span>
+              <span className="flex flex-1 min-w-0 items-center gap-1.5">
+                <span className="truncate text-slate-700">{name}</span>
+                {badge}
+              </span>
               <span className="flex gap-2 text-xs shrink-0">
                 {id && detailsHref && <Link to={detailsHref(id)} className="text-slate-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-xs">Details</Link>}
                 {id && onEdit && <button onClick={() => onEdit(id)} className="hover:underline" style={editColor ? { color: editColor } : undefined}>edit</button>}

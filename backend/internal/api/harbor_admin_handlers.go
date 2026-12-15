@@ -48,7 +48,7 @@ func adminTenant(ctx context.Context) (uuid.UUID, bool) {
 }
 
 func areaToAPI(a spatial.Area) Area {
-	return Area{Id: a.ID, Name: a.Name, Geom: geomToMap(a.GeomJSON), RemovedAt: a.RemovedAt}
+	return Area{Id: a.ID, Name: a.Name, Geom: geomToMap(a.GeomJSON), WaitlistOpen: a.WaitlistOpen, RemovedAt: a.RemovedAt}
 }
 
 func mooringToAPI(m spatial.Mooring) Mooring {
@@ -404,7 +404,8 @@ func (s *Server) CreateMooringField(ctx context.Context, req CreateMooringFieldR
 	if !ok || req.Body == nil {
 		return nil, errNoTenant
 	}
-	a, err := s.spatial.CreateMooringField(ctx, tid, strOrEmpty(req.Body.Name), marshalGeom(req.Body.Geom))
+	waitlistOpen := req.Body.WaitlistOpen != nil && *req.Body.WaitlistOpen
+	a, err := s.spatial.CreateMooringField(ctx, tid, strOrEmpty(req.Body.Name), marshalGeom(req.Body.Geom), waitlistOpen)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +417,7 @@ func (s *Server) UpdateMooringField(ctx context.Context, req UpdateMooringFieldR
 	if !ok || req.Body == nil {
 		return nil, errNoTenant
 	}
-	err := s.spatial.UpdateMooringField(ctx, tid, req.Id, req.Body.Name, marshalGeomPtr(req.Body.Geom))
+	err := s.spatial.UpdateMooringField(ctx, tid, req.Id, req.Body.Name, marshalGeomPtr(req.Body.Geom), req.Body.WaitlistOpen)
 	if errors.Is(err, spatial.ErrMooringFieldNotFound) {
 		return UpdateMooringField404JSONResponse{Message: "We did not find that mooring field."}, nil
 	}

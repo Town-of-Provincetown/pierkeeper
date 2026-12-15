@@ -125,10 +125,10 @@ func setupInspectionHarness(t *testing.T) *inspectionHarness {
 
 	// Mooring field covering around (-70.18, 42.05) -> roughly 1100m x 1100m square.
 	fieldPoly := `{"type":"Polygon","coordinates":[[[-70.185,42.045],[-70.175,42.045],[-70.175,42.055],[-70.185,42.055],[-70.185,42.045]]]}`
-	if _, err := svc.CreateMooringField(ctx, tidA, "Main Field", fieldPoly); err != nil {
+	if _, err := svc.CreateMooringField(ctx, tidA, "Main Field", fieldPoly, false); err != nil {
 		t.Fatalf("CreateMooringField A: %v", err)
 	}
-	if _, err := svc.CreateMooringField(ctx, tidB, "Town B Field", fieldPoly); err != nil {
+	if _, err := svc.CreateMooringField(ctx, tidB, "Town B Field", fieldPoly, false); err != nil {
 		t.Fatalf("CreateMooringField B: %v", err)
 	}
 	// Restricted area in the NE corner of Town A's field.
