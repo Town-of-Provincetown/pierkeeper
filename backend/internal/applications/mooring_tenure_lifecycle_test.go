@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arelenglish/harbor_master/backend/internal/applications"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/applications"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 )
 
 func mooringPhysicalState(t *testing.T, f *fixture, mooringID uuid.UUID) string {

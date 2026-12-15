@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 // KeyPrefix starts each key, so a person and a secret scanner can see what the key is.

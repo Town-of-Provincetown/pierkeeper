@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
 )
 
 // TestFSStoreRoundTrip covers the filesystem store: Put streams bytes under a flattened key, Get

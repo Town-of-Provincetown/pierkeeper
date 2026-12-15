@@ -5,9 +5,9 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/search"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/search"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 func (s *Server) UniversalSearch(ctx context.Context, req UniversalSearchRequestObject) (UniversalSearchResponseObject, error) {

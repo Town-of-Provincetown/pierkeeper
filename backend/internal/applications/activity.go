@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 // ActivityEntry is one entry of a permit record's history: a message between the

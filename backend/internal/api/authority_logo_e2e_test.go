@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/images"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/images"
 )
 
 func makeValidTestPNG(w, h int) []byte {

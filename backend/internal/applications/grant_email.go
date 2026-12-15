@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
 )
 
 type permitConditions struct {

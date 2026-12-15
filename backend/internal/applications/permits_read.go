@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 )
 
 // Permit is the read DTO for a granted permit instance (the outcome of a granted

@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // PurchaseTokenHeader carries a guest's purchase token (migration 0088): the key the shop

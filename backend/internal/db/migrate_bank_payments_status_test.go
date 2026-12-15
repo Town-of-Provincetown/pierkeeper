@@ -7,7 +7,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 // Migration 0074 adds tenant_stripe_accounts.bank_payments_status. An existing account

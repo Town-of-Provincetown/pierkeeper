@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/billing"
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
-	"github.com/arelenglish/harbor_master/backend/internal/permits"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/permits"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // ---- service <-> API mapping ----

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // A signed-in person with no record in a town is answered as a person who has nothing there:

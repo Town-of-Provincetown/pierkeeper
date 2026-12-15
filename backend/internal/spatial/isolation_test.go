@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 // TestMooringRLSIsolation proves a tenant can neither read nor write another tenant's

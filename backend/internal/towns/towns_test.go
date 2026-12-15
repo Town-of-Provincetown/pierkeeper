@@ -9,8 +9,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
-	"github.com/arelenglish/harbor_master/backend/internal/towns"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/towns"
 )
 
 // gz compresses s.

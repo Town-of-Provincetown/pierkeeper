@@ -7,7 +7,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 // TestProductsSalesMigration applies 0082: products and sales have RLS forced, a product

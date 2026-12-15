@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
-	"github.com/arelenglish/harbor_master/backend/internal/phone"
-	"github.com/arelenglish/harbor_master/backend/internal/profile"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/phone"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // ---- service <-> API mapping ----

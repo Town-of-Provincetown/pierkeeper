@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/webui"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/webui"
 )
 
 func TestServesIndexAndFallback(t *testing.T) {

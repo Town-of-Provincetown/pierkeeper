@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // TestComplianceE2E drives the compliance section over HTTP (#266): only a super user reaches

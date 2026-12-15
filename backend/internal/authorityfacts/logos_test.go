@@ -12,9 +12,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/authorityfacts"
-	"github.com/arelenglish/harbor_master/backend/internal/config"
-	"github.com/arelenglish/harbor_master/backend/internal/storage"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/authorityfacts"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/storage"
 )
 
 func makeLogoTestPNG(w, h int) []byte {

@@ -3,7 +3,7 @@ package permits
 import (
 	"io"
 
-	"github.com/arelenglish/harbor_master/backend/internal/csv"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/csv"
 )
 
 // FeeSheetTemplateHeaders lists the columns of the downloadable fee-sheet CSV template.

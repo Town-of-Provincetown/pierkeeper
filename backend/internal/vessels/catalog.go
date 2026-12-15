@@ -1,6 +1,6 @@
 package vessels
 
-import "github.com/arelenglish/harbor_master/backend/internal/fields"
+import "github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
 
 // catalogField maps a built-in field_key to its label, field_type, and options
 // (for the catalog + seed).

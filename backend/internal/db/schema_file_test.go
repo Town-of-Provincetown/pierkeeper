@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 )
 
 // dropPreinstalledExtensions removes extensions that a container image pre-installs in its

@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 // ---- service <-> API mapping ----

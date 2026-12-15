@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // SuperUsersSignInStrong makes a password sign-in of a super user strong in the API tests, as

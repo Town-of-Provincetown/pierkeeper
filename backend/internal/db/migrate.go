@@ -15,7 +15,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/jackc/pgx/v5/stdlib" // register "pgx" database/sql driver
 
-	"github.com/arelenglish/harbor_master/backend/migrations"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/migrations"
 )
 
 // The migration tool stores only the highest version it applied, not which versions ran. A

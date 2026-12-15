@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/applications"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/applications"
 )
 
 // TestEmailTrackingRecordAndEvents proves the audit loop end to end at the service layer: sending

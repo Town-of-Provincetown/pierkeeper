@@ -19,8 +19,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/arelenglish/harbor_master/backend/internal/billing"
-	"github.com/arelenglish/harbor_master/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
 )
 
 const (

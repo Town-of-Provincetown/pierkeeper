@@ -14,10 +14,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/feed"
-	"github.com/arelenglish/harbor_master/backend/internal/finance"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
 )
 
 // walkItem is one row of GET /admin/activity, as the walk-through reads it.

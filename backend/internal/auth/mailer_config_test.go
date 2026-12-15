@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
 )
 
 func TestConfiguredMailerCapturesSyntheticMail(t *testing.T) {

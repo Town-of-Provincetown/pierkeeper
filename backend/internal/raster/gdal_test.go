@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/raster"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/raster"
 )
 
 // makeTestGeoTIFF creates a small 3-band projected GeoTIFF (EPSG:6348) via gdal_create, or skips

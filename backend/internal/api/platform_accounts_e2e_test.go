@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // TestPlatformAccountsE2E (#315): a super user lists every account and helps a person who cannot

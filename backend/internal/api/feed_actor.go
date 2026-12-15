@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 )
 
 // feedActor puts the signed-in person in the request context as the live feed's actor

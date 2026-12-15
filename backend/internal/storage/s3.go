@@ -10,7 +10,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"github.com/arelenglish/harbor_master/backend/internal/config"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/config"
 )
 
 // s3Store stages objects in an S3-compatible bucket (the Railway object-storage bucket) via

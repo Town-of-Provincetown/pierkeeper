@@ -2,8 +2,8 @@ package db_test
 
 import (
 	"context"
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
 	"github.com/jackc/pgx/v5"
 	"testing"
 )

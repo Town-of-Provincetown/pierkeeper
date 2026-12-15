@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/inventory"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inventory"
 )
 
 // TestInventoryCodes covers the code rules: units only, trimmed, at most 50 characters,

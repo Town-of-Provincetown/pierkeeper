@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
-	"github.com/arelenglish/harbor_master/backend/internal/tracker"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tracker"
 )
 
 // The tracker, part 4 (#305): the API keys, and the agent API under /api/v1/tracker/. The

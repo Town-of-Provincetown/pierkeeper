@@ -9,12 +9,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/arelenglish/harbor_master/backend/internal/db"
-	"github.com/arelenglish/harbor_master/backend/internal/permits"
-	"github.com/arelenglish/harbor_master/backend/internal/platform"
-	"github.com/arelenglish/harbor_master/backend/internal/profile"
-	"github.com/arelenglish/harbor_master/backend/internal/testutil"
-	"github.com/arelenglish/harbor_master/backend/internal/vessels"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/permits"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/platform"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/testutil"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/vessels"
 )
 
 // TestCreateRefusesReservedSlug proves that Create refuses a slug that the router uses for

@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/arelenglish/harbor_master/backend/internal/permits"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/permits"
 )
 
 // The town's rule: every product or service must have a GL code to be active. These tests

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // noTowns is a lookup with no municipalities, for router tests that have no database lookup.

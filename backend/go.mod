@@ -1,4 +1,4 @@
-module github.com/arelenglish/harbor_master/backend
+module github.com/Town-of-Provincetown/pierkeeper/backend
 
 go 1.27.0
 

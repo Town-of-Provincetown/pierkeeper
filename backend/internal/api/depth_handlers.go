@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
 )
 
 // maxDepthUploadBytes caps an uploaded bathymetry GeoTIFF at 256 MB (parse + Content-Length

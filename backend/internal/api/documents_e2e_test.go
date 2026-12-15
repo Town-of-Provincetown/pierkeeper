@@ -10,8 +10,8 @@ import (
 	"net/textproto"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/api"
-	"github.com/arelenglish/harbor_master/backend/internal/documents"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/documents"
 )
 
 // uploadDoc POSTs a multipart document with a chosen content-type (the allowlist key) + filename.

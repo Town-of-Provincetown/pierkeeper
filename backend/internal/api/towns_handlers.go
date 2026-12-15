@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/authorityfacts"
-	"github.com/arelenglish/harbor_master/backend/internal/platform"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/authorityfacts"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/platform"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // GET /towns: every New England town as GeoJSON, for the map of the region. The body is the

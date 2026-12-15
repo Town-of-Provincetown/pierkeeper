@@ -2,7 +2,7 @@ package api_test
 
 import (
 	"context"
-	"github.com/arelenglish/harbor_master/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
 	"testing"
 )
 

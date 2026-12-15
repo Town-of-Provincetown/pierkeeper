@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/ingest"
-	"github.com/arelenglish/harbor_master/backend/internal/spatial"
-	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/ingest"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/spatial"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // maxSonarUploadBytes caps an uploaded sonar GeoTIFF at 512 MB (parse + Content-Length guard).

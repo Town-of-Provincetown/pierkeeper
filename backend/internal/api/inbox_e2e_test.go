@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // TestInboxE2E: the three kinds of conversation in the resident's inbox, the sort (unread

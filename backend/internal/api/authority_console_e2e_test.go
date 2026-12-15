@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/arelenglish/harbor_master/backend/internal/api"
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 func TestAuthorityConsoleResearchReviewE2E(t *testing.T) {

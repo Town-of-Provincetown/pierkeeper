@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/arelenglish/harbor_master/backend/internal/auth"
-	"github.com/arelenglish/harbor_master/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
 )
 
 // Interval is the shortest time between two alert emails for the same key.

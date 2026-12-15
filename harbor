@@ -53,7 +53,7 @@ free_port() {  # kill whatever WE left on a port (api/web restarts)
 }
 
 stop_apps() {
-  pkill -9 -f 'harbor_master/.*cmd/server' 2>/dev/null || true
+  pkill -9 -f 'pierkeeper/.*cmd/server' 2>/dev/null || true
   pkill -9 -f 'go-build.*exe/server' 2>/dev/null || true
   pkill -9 -f 'node.*vite' 2>/dev/null || true
   pkill -9 -f 'esbuild' 2>/dev/null || true

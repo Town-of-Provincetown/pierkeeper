@@ -7,7 +7,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/billing"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
 )
 
 // GetEarnedReport returns the money received and refunded between two days (admin).

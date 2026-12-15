@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/arelenglish/harbor_master/backend/internal/authorityfacts"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
-	"github.com/arelenglish/harbor_master/backend/internal/images"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/authorityfacts"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/images"
 )
 
 func authorityLogoOut(rec *authorityfacts.AuthorityLogoRecord) AuthorityLogo {

@@ -2,7 +2,7 @@ package vessels
 
 import (
 	"context"
-	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/google/uuid"
 	"time"
 )
