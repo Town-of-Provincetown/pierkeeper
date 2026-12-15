@@ -22,7 +22,7 @@ menus in `web/src/nav/navLinks.ts`.
 ## 2. Paths and areas
 
 - **One host, towns by path.** All municipalities share one host (`pierkeeper.com`).
-  The root is the marketing page (signed out) or the map of the towns (signed in), sign-in,
+  The root is the public page (signed out) or the map of the towns (signed in), sign-in,
   the list of municipalities (`/towns`) and the platform console. The root never redirects:
   the landing by role applies only at sign-in.
   Each municipality is a path under it (`pierkeeper.com/provincetown`). The first path
@@ -186,7 +186,7 @@ Account menu: My account · Payments · Messages · My profile · My vessels · 
 - **Manifest:** one named entry per municipality inventory tree (`/console/inventory-records/:rootId`) · Accounting (`/console/accounting`) · People (`/console/users`) · Vessels (`/console/vessels`) · Moorings (`/console/moorings`) · Fields & areas (`/console/areas`) · Waitlists (`/console/waitlists`) · Permits & applications (`/console/permits?tab=permits`) · PATONs (`/console/patons`)
 - **Engine Room:** Harbor settings (`/console/harbor`) · Sign-in security (`/console/security`) · Finances (`/console/finances`) · Permits (`/console/permit-types`) · Manage Products (`/console/products`) · Set up Vessels (`/console/vessel-types`) · Edit Applications (`/console/profile-fields`)
 - **Platform:** Authority (`/console/authorities`) · User Accounts (`/console/platform/people`) · Two-factor sign-in (`/console/platform/two-factor`) (Superuser only, at the root `/console/*` and inside a town console; hidden from regular town admins)
-- **Compliance:** Overview · Program · Evidence · Providers · Devices · Training · Offboarding · Incidents and drills · Monitoring (Superuser only, at the root `/console/compliance/*`; never in a town menu; the company's security program, #266)
+- **Compliance:** Overview · Program · Evidence · Providers · Devices · Training · Offboarding · Incidents and drills · Monitoring (Superuser only, at the root `/console/compliance/*`; never in a town menu; the town's security program, #266)
 - **Tracker:** Items (Superuser only, at the root `/console/tracker/*`; never in a town menu; the bugs and feature requests about PierKeeper, #301). An item opens at `/console/tracker/<number>`; its comments and history close the page (#303).
 
 Inventory tree entries open `/console/inventory-records/:rootId`, listing all units, including nested and retired items.

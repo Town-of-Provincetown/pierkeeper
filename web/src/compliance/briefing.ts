@@ -3,7 +3,7 @@
 // compliance.BriefingVersion in backend/internal/compliance/people.go: everyone must then
 // read and confirm the new text.
 
-export const BRIEFING_VERSION = "2026-11";
+export const BRIEFING_VERSION = "2026-12";
 
 export const BRIEFING: { heading: string; points: string[] }[] = [
   {
@@ -62,7 +62,7 @@ export const BRIEFING: { heading: string; points: string[] }[] = [
   {
     heading: "Responsibility",
     points: [
-      "Breaking these rules can lead to the removal of access and to other measures under your agreement with the company.",
+      "Breaking these rules can lead to the removal of access and to other measures under the rules of the Town of Provincetown.",
     ],
   },
 ];

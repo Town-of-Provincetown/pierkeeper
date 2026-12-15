@@ -2,6 +2,9 @@
 
 **Status: draft for adoption. Version 1, October 26, 2026. Refs #10.**
 
+The Town of Provincetown now operates PierKeeper. Counsel must review the sections below
+that were written when a private company operated the software.
+
 This program covers PierKeeper's handling of personal information in electronic and paper records.
 It includes customer, employee, temporary worker, and contractor information when applicable.
 The [assessment](201-cmr-17-assessment.md) records implementation evidence and open work.
@@ -15,7 +18,7 @@ Role names below assign duties; they do not confirm that anyone has accepted the
 
 | Field | Required record |
 | --- | --- |
-| Legal entity operating PierKeeper | Menantic Aviation LLC (November 2, 2026; editable on the console's Program page) |
+| Legal entity operating PierKeeper | Town of Provincetown (migration 0174; editable on the console's Program page) |
 | Management approver and adoption date | Pending: record it on the console's Program page |
 | Designated employee responsible for this program | Arel English (November 2, 2026) |
 | Backup employee and incident contact method | Pete Whinn (November 2, 2026); the contact method is on the console's Program page |

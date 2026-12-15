@@ -18,7 +18,7 @@ import (
 
 // BriefingVersion names the security briefing in web/src/compliance/briefing.ts. Change both
 // together when the text changes; a confirmation records the version that was read.
-const BriefingVersion = "2026-11"
+const BriefingVersion = "2026-12"
 
 // TrainingRow is a super user's last confirmation of the briefing.
 type TrainingRow struct {

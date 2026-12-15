@@ -12204,7 +12204,7 @@ type TrackerExportItem struct {
 	GithubIssueNumber *int32  `json:"githubIssueNumber,omitempty"`
 	HowItDoesIt       *string `json:"howItDoesIt,omitempty"`
 
-	// Key The item in the instance that made it first, for example <instance id>#12 or github:arelplane/harbormaster#305.
+	// Key The item in the instance that made it first, for example <instance id>#12 or github:Town-of-Provincetown/pierkeeper#305.
 	Key  string `json:"key"`
 	Kind string `json:"kind"`
 

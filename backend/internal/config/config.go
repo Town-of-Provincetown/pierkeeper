@@ -35,7 +35,7 @@ type Config struct {
 	// a random key for the process (auth.LoadTwoFactorKey).
 	TwoFactorEncryptionKey string
 	// EmailAllowlist bounds who this deployment may email, as a comma-separated list of
-	// addresses ("dockmaster@town.example.gov") or domains ("@harbormaster.boats").
+	// addresses ("dockmaster@town.example.gov") or domains ("@pierkeeper.com").
 	// EMPTY means no restriction, which is production's setting. Staging sets it, because
 	// that site is public and its anonymous apply form mails whatever address a visitor
 	// types — without it a stranger could send mail from our sending domain.

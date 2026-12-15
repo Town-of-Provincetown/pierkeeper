@@ -12,6 +12,8 @@ import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 const release = process.env.VITE_RELEASE;
 // The deploy's environment uses the rule of sentryEnvironment (src/lib/sentry.ts): every PR
 // environment ("harbormaster-pr-321") is "preview".
+// org below is the Sentry organization this build uploads to. The slug is still the
+// former company's organization. Change it only when the town moves the projects.
 const railwayEnv = (process.env.VITE_SENTRY_ENVIRONMENT ?? "").trim();
 const deployEnv = /(^pr-|-pr-)/i.test(railwayEnv) ? "preview" : railwayEnv;
 const sentryPlugins =

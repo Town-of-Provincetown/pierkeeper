@@ -2,6 +2,9 @@
 
 **October 26, 2026 (updated December 9, 2026). Refs #10 (closed when the Compliance console shipped in production release `0d62290`, November 2, 2026). Compliance is not established; remaining adoption and evidence work lives in the Compliance Overview (`/console/compliance`).**
 
+The Town of Provincetown now operates PierKeeper. Counsel must review the sentences below
+that describe a private operator and municipal customers. Those sentences stay until counsel decides.
+
 **Update, November 2, 2026.** The application fixes for SEC-01, SEC-08 and SEC-09 are on production
 (release `bbc1b20`, October 28, 2026). Their live check on staging is still open.
 Scope decision (Arel): build only what the regulation requires, unless a change also improves the users' experience.

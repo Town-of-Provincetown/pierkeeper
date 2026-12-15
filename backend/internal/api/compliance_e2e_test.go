@@ -120,8 +120,8 @@ func TestComplianceE2E(t *testing.T) {
 		Reviews      []struct{ Notes string }
 		NextReviewOn *string
 	}
-	decode(t, ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Menantic Aviation LLC", "responsibleId", opsID, "backupId", bossID, "adoptedOn", today)), &prog)
-	if prog.LegalEntity != "Menantic Aviation LLC" || prog.BackupId == nil || *prog.BackupId != bossID || len(prog.SuperUsers) != 2 {
+	decode(t, ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Town of Provincetown", "responsibleId", opsID, "backupId", bossID, "adoptedOn", today)), &prog)
+	if prog.LegalEntity != "Town of Provincetown" || prog.BackupId == nil || *prog.BackupId != bossID || len(prog.SuperUsers) != 2 {
 		t.Fatalf("program: %+v", prog)
 	}
 	r = ops.put("/api/v1/admin/platform/people/"+bossID+"/super-user", obj("superUser", false))
@@ -602,7 +602,7 @@ func TestComplianceMonitoringE2E(t *testing.T) {
 
 	// The legal confirmation and the contacts.
 	var bad struct{ Field string }
-	r := ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Menantic Aviation LLC", "legalConfirmedOn", "x"))
+	r := ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Town of Provincetown", "legalConfirmedOn", "x"))
 	if r.StatusCode != 400 {
 		t.Fatalf("bad legal date: %d", r.StatusCode)
 	}
@@ -611,7 +611,7 @@ func TestComplianceMonitoringE2E(t *testing.T) {
 		t.Fatalf("field: %+v", bad)
 	}
 	var prog struct{ LegalConfirmedBy, CounselContact, MunicipalContacts string }
-	decode(t, ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Menantic Aviation LLC", "legalConfirmedOn", today, "legalConfirmedBy", "Firm LLP",
+	decode(t, ops.put("/api/v1/admin/compliance/program", obj("legalEntity", "Town of Provincetown", "legalConfirmedOn", today, "legalConfirmedBy", "Firm LLP",
 		"legalNotes", "Applies.", "backupContact", "555-0100", "counselContact", "555-0101", "municipalContacts", "Provincetown: the harbormaster")), &prog)
 	if prog.LegalConfirmedBy != "Firm LLP" || prog.MunicipalContacts != "Provincetown: the harbormaster" {
 		t.Fatalf("program: %+v", prog)

@@ -170,11 +170,11 @@ creation (`internal/platform`).
     confirmation actions use Chart magenta (`#C8197C`).
   - Sign-in help actions work on every account, except "Sign in as", which only works on non-super-user
     accounts. The reset of a second factor comes with multi-factor authentication (#11).
-- **Compliance (`/console/compliance/*`, #266).** The company's security program (201 CMR
+- **Compliance (`/console/compliance/*`, #266).** The town's security program (201 CMR
   17.00), its own section in the left bar (`COMPLIANCE_GROUP`, marker `section:compliance`).
   Migration 0101
-  adds the platform tables (no RLS) and sets Menantic Aviation LLC, Arel English
-  (responsible) and Pete Whinn (backup, made a super user). Pages: Overview (`Evaluate` in
+  adds the platform tables (no RLS). Migration 0174 sets the legal entity to the
+  Town of Provincetown when the former operator name is still stored. Pages: Overview (`Evaluate` in
   `compliance/status.go` gives each requirement OK, due soon, late or not done), Program
   (the legal entity, the two people, adoption, and settings that autosave with `SaveStatus`, plus the yearly review recorded with `Record the review`),
   Evidence (the register; files in the bucket under `compliance/`, at most 25 MB, PDF,

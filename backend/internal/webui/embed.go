@@ -22,7 +22,7 @@ var assets embed.FS
 // Open Graph / Twitter tags, so a single replace updates them all together.
 const (
 	defaultTitle = "PierKeeper — municipal harbor and mooring management"
-	defaultDesc  = "Find, apply for, and manage moorings and permits for your municipality."
+	defaultDesc  = "Moorings, permits, and payments for the Town of Provincetown."
 	// defaultBase is never the address of a request: www redirects to the platform host. If it
 	// were the platform host, the second replace below would add the town path twice.
 	defaultBase = "https://www.pierkeeper.com"

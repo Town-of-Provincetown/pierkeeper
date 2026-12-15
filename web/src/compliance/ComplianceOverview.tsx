@@ -38,7 +38,7 @@ export default function ComplianceOverview() {
   return (
     <PageShell
       title="Compliance"
-      subtitle="The company's security program under 201 CMR 17.00. Each line is one requirement and what to do next."
+      subtitle="The town's security program under 201 CMR 17.00. Each line is one requirement and what to do next."
       maxWidth="max-w-4xl"
     >
       <div className={tidelineSurfaceClass}>

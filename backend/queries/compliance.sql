@@ -1,4 +1,4 @@
--- The company's security program (#10, #266). Platform tables (no RLS): run on the plain
+-- The town's security program (#10, #266). Platform tables (no RLS): run on the plain
 -- pool or db.WithTx, never WithTenantTx. Only RequireSuperAdmin routes reach them.
 
 -- ---------- super users and accounts ----------

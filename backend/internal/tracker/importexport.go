@@ -47,7 +47,7 @@ type ExportInstance struct {
 }
 
 // ExportItem is one item of the file. Key is the item in the instance that made it first, for
-// example "<instance id>#12" or "github:arelplane/harbormaster#305". Label says where it comes
+// example "<instance id>#12" or "github:Town-of-Provincetown/pierkeeper#305". Label says where it comes
 // from, for the history. DuplicateOf is the key of the other item.
 type ExportItem struct {
 	Key                    string          `json:"key"`
