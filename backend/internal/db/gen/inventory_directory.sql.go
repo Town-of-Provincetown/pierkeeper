@@ -241,6 +241,211 @@ func (q *Queries) GetInventoryDirectoryRoot(ctx context.Context, rootID uuid.UUI
 	return i, err
 }
 
+const getInventoryPlaceDetailNode = `-- name: GetInventoryPlaceDetailNode :one
+WITH target_unit AS (
+  SELECT
+    u.id,
+    u.tenant_id,
+    u.parent_id,
+    u.root_id,
+    u.path,
+    u.kind,
+    u.name,
+    u.code,
+    COALESCE(NULLIF(btrim(u.code), ''), u.name)::text AS unit_title,
+    r.name AS root_name,
+    r.slug AS root_slug,
+    r.active AS root_active,
+    u.active,
+    u.capacity,
+    (u.capacity IS NULL)::boolean AS unlimited,
+    COALESCE(u.capacity, 0)::int AS unit_capacity,
+    (SELECT count(*)::int FROM permits h WHERE h.inventory_unit_id = u.id AND h.status = 'active') AS held_count,
+    u.geom,
+    COALESCE(ST_AsGeoJSON(u.geom), '')::text AS geom_json,
+    COALESCE(u.traits, '{}'::jsonb)::jsonb AS traits,
+    COALESCE((
+      SELECT string_agg(COALESCE(NULLIF(btrim(a.code), ''), a.name), ' › ' ORDER BY ord.pos)
+      FROM unnest(u.path) WITH ORDINALITY AS ord(aid, pos)
+      JOIN inventory_nodes a ON a.id = ord.aid AND a.removed_at IS NULL
+    ), COALESCE(NULLIF(btrim(u.code), ''), u.name))::text AS full_path_label,
+    COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'id', a.id,
+          'name', a.name,
+          'code', a.code,
+          'active', a.active,
+          'sharesLocation', a.shares_location
+        ) ORDER BY ord.pos ASC
+      )
+      FROM unnest(u.path) WITH ORDINALITY AS ord(aid, pos)
+      JOIN inventory_nodes a ON a.id = ord.aid AND a.removed_at IS NULL
+    ), '[]'::jsonb)::jsonb AS ancestors_json,
+    (
+      SELECT a.name
+      FROM unnest(u.path) WITH ORDINALITY AS ord(aid, pos)
+      JOIN inventory_nodes a ON a.id = ord.aid
+      WHERE ord.aid <> u.id
+        AND (NOT a.active OR a.removed_at IS NOT NULL)
+      ORDER BY ord.pos DESC
+      LIMIT 1
+    ) AS retired_ancestor_name_raw,
+    COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'slug', s.slug) ORDER BY s.name ASC, s.id ASC)
+      FROM (
+        SELECT DISTINCT pt.id, pt.name, pt.slug
+        FROM permit_type_inventory pti
+        JOIN permit_types pt ON pt.id = pti.permit_type_id AND pt.removed_at IS NULL
+        WHERE pti.node_id = ANY(u.path)
+      ) s
+    ), '[]'::jsonb)::jsonb AS permit_types_json
+  FROM inventory_nodes u
+  JOIN inventory_nodes r ON r.id = u.root_id AND r.removed_at IS NULL
+  WHERE u.id = $1::uuid
+    AND u.kind = 'unit'
+    AND u.removed_at IS NULL
+)
+SELECT
+  tu.id,
+  (tu.parent_id IS NOT NULL)::boolean AS has_parent_id,
+  COALESCE(tu.parent_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS parent_id,
+  tu.root_id,
+  tu.root_name,
+  tu.root_slug,
+  tu.root_active,
+  tu.kind,
+  tu.name,
+  tu.code,
+  tu.unit_title,
+  tu.full_path_label,
+  tu.ancestors_json,
+  tu.active,
+  (tu.active AND tu.retired_ancestor_name_raw IS NULL)::boolean AS effective_active,
+  (tu.active AND tu.retired_ancestor_name_raw IS NOT NULL)::boolean AS retired_by_ancestor,
+  COALESCE(tu.retired_ancestor_name_raw, '')::text AS retired_ancestor_name,
+  CASE
+    WHEN NOT (tu.active AND tu.retired_ancestor_name_raw IS NULL) THEN 'retired'
+    WHEN tu.unlimited THEN 'open'
+    WHEN tu.held_count < tu.unit_capacity THEN 'open'
+    ELSE 'taken'
+  END::text AS derived_status,
+  tu.unit_capacity,
+  tu.unlimited,
+  tu.held_count,
+  CASE
+    WHEN NOT (tu.active AND tu.retired_ancestor_name_raw IS NULL) THEN 0
+    WHEN tu.unlimited THEN 0
+    ELSE GREATEST(tu.unit_capacity - tu.held_count, 0)
+  END::int AS available_count,
+  CASE
+    WHEN tu.geom IS NOT NULL THEN 'own'
+    WHEN inh.lng IS NOT NULL THEN 'inherited'
+    ELSE 'none'
+  END::text AS gps_source,
+  (tu.geom IS NULL AND inh.lng IS NULL)::boolean AS gps_missing,
+  COALESCE(inh.from_name, '')::text AS inherited_from_name,
+  (tu.geom IS NOT NULL OR inh.lng IS NOT NULL)::boolean AS has_marker,
+  CASE
+    WHEN tu.geom IS NOT NULL THEN ST_X(ST_PointOnSurface(ST_MakeValid(tu.geom)))::float8
+    ELSE COALESCE(inh.lng, 0)::float8
+  END AS marker_lng,
+  CASE
+    WHEN tu.geom IS NOT NULL THEN ST_Y(ST_PointOnSurface(ST_MakeValid(tu.geom)))::float8
+    ELSE COALESCE(inh.lat, 0)::float8
+  END AS marker_lat,
+  tu.geom_json,
+  tu.traits,
+  tu.permit_types_json
+FROM target_unit tu
+LEFT JOIN LATERAL (
+  SELECT
+    a.name AS from_name,
+    ST_X(ST_PointOnSurface(ST_MakeValid(a.geom)))::float8 AS lng,
+    ST_Y(ST_PointOnSurface(ST_MakeValid(a.geom)))::float8 AS lat
+  FROM unnest(tu.path) WITH ORDINALITY AS ord(aid, pos)
+  JOIN inventory_nodes a ON a.id = ord.aid AND a.removed_at IS NULL
+  WHERE ord.aid <> tu.id
+    AND a.shares_location
+    AND a.geom IS NOT NULL
+  ORDER BY ord.pos DESC
+  LIMIT 1
+) inh ON tu.geom IS NULL
+`
+
+type GetInventoryPlaceDetailNodeRow struct {
+	ID                  uuid.UUID `json:"id"`
+	HasParentID         bool      `json:"has_parent_id"`
+	ParentID            uuid.UUID `json:"parent_id"`
+	RootID              uuid.UUID `json:"root_id"`
+	RootName            string    `json:"root_name"`
+	RootSlug            string    `json:"root_slug"`
+	RootActive          bool      `json:"root_active"`
+	Kind                string    `json:"kind"`
+	Name                string    `json:"name"`
+	Code                string    `json:"code"`
+	UnitTitle           string    `json:"unit_title"`
+	FullPathLabel       string    `json:"full_path_label"`
+	AncestorsJson       []byte    `json:"ancestors_json"`
+	Active              bool      `json:"active"`
+	EffectiveActive     bool      `json:"effective_active"`
+	RetiredByAncestor   bool      `json:"retired_by_ancestor"`
+	RetiredAncestorName string    `json:"retired_ancestor_name"`
+	DerivedStatus       string    `json:"derived_status"`
+	UnitCapacity        int32     `json:"unit_capacity"`
+	Unlimited           bool      `json:"unlimited"`
+	HeldCount           int32     `json:"held_count"`
+	AvailableCount      int32     `json:"available_count"`
+	GpsSource           string    `json:"gps_source"`
+	GpsMissing          bool      `json:"gps_missing"`
+	InheritedFromName   string    `json:"inherited_from_name"`
+	HasMarker           bool      `json:"has_marker"`
+	MarkerLng           float64   `json:"marker_lng"`
+	MarkerLat           float64   `json:"marker_lat"`
+	GeomJson            string    `json:"geom_json"`
+	Traits              []byte    `json:"traits"`
+	PermitTypesJson     []byte    `json:"permit_types_json"`
+}
+
+func (q *Queries) GetInventoryPlaceDetailNode(ctx context.Context, nodeID uuid.UUID) (GetInventoryPlaceDetailNodeRow, error) {
+	row := q.db.QueryRow(ctx, getInventoryPlaceDetailNode, nodeID)
+	var i GetInventoryPlaceDetailNodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.HasParentID,
+		&i.ParentID,
+		&i.RootID,
+		&i.RootName,
+		&i.RootSlug,
+		&i.RootActive,
+		&i.Kind,
+		&i.Name,
+		&i.Code,
+		&i.UnitTitle,
+		&i.FullPathLabel,
+		&i.AncestorsJson,
+		&i.Active,
+		&i.EffectiveActive,
+		&i.RetiredByAncestor,
+		&i.RetiredAncestorName,
+		&i.DerivedStatus,
+		&i.UnitCapacity,
+		&i.Unlimited,
+		&i.HeldCount,
+		&i.AvailableCount,
+		&i.GpsSource,
+		&i.GpsMissing,
+		&i.InheritedFromName,
+		&i.HasMarker,
+		&i.MarkerLng,
+		&i.MarkerLat,
+		&i.GeomJson,
+		&i.Traits,
+		&i.PermitTypesJson,
+	)
+	return i, err
+}
+
 const listInventoryDirectoryPermitTypes = `-- name: ListInventoryDirectoryPermitTypes :many
 SELECT DISTINCT pt.id, pt.name, pt.slug
 FROM permit_type_inventory pti
@@ -321,6 +526,274 @@ func (q *Queries) ListInventoryDirectorySites(ctx context.Context, rootID uuid.U
 			&i.Name,
 			&i.Label,
 			&i.Active,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInventoryPlaceActivity = `-- name: ListInventoryPlaceActivity :many
+SELECT
+  af.id,
+  af.kind,
+  af.category,
+  af.actor_name,
+  af.summary,
+  af.recorded_at,
+  (af.permit_id IS NOT NULL)::boolean AS has_permit_id,
+  COALESCE(af.permit_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS permit_id,
+  (af.application_id IS NOT NULL)::boolean AS has_application_id,
+  COALESCE(af.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS application_id
+FROM activity_feed af
+WHERE (
+  af.permit_id IN (SELECT p.id FROM permits p WHERE p.inventory_unit_id = $1::uuid)
+  OR af.application_id IN (SELECT pa.id FROM permit_applications pa WHERE pa.inventory_unit_id = $1::uuid)
+  OR (
+    af.kind = 'setup.inventory'
+    AND (
+      af.detail->>'id' = $1::uuid::text
+      OR af.detail->>'nodeId' = $1::uuid::text
+      OR af.detail->>'node_id' = $1::uuid::text
+    )
+  )
+)
+ORDER BY af.recorded_at DESC, af.id DESC
+LIMIT 50
+`
+
+type ListInventoryPlaceActivityRow struct {
+	ID               int64              `json:"id"`
+	Kind             string             `json:"kind"`
+	Category         string             `json:"category"`
+	ActorName        string             `json:"actor_name"`
+	Summary          string             `json:"summary"`
+	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	HasPermitID      bool               `json:"has_permit_id"`
+	PermitID         uuid.UUID          `json:"permit_id"`
+	HasApplicationID bool               `json:"has_application_id"`
+	ApplicationID    uuid.UUID          `json:"application_id"`
+}
+
+func (q *Queries) ListInventoryPlaceActivity(ctx context.Context, unitID uuid.UUID) ([]ListInventoryPlaceActivityRow, error) {
+	rows, err := q.db.Query(ctx, listInventoryPlaceActivity, unitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInventoryPlaceActivityRow
+	for rows.Next() {
+		var i ListInventoryPlaceActivityRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Category,
+			&i.ActorName,
+			&i.Summary,
+			&i.RecordedAt,
+			&i.HasPermitID,
+			&i.PermitID,
+			&i.HasApplicationID,
+			&i.ApplicationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInventoryPlacePendingApplications = `-- name: ListInventoryPlacePendingApplications :many
+SELECT
+  pa.id AS application_id,
+  pa.application_number::int AS application_number,
+  pa.status,
+  pa.permit_type_id,
+  pt.name AS permit_type_name,
+  pa.user_id AS applicant_user_id,
+  COALESCE(NULLIF(ai.display_name, ''), NULLIF(ai.phone, ''), COALESCE(ie.email, ''), '')::text AS applicant_name,
+  COALESCE(ie.email, '')::text AS applicant_email,
+  pa.created_at,
+  (v.id IS NOT NULL)::boolean AS has_vessel_id,
+  COALESCE(v.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS vessel_id,
+  COALESCE(v.name, '')::text AS vessel_name
+FROM permit_applications pa
+JOIN permit_types pt ON pt.id = pa.permit_type_id
+LEFT JOIN users au ON au.tenant_id = pa.tenant_id AND au.id = pa.user_id
+LEFT JOIN identities ai ON ai.id = au.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = ai.id AND ie.is_primary
+LEFT JOIN vessels v
+  ON v.id = pa.vessel_id
+ AND v.removed_at IS NULL
+ AND (
+   EXISTS (SELECT 1 FROM tenant_vessel_usage tvu WHERE tvu.tenant_id = pa.tenant_id AND tvu.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_applications pa2 WHERE pa2.tenant_id = pa.tenant_id AND pa2.vessel_id = v.id)
+ )
+WHERE pa.inventory_unit_id = $1::uuid
+  AND pa.status IN ('submitted', 'under_review', 'awaiting_applicant', 'proposed', 'approved', 'waitlisted', 'offered')
+ORDER BY pa.created_at DESC, pa.id DESC
+LIMIT 50
+`
+
+type ListInventoryPlacePendingApplicationsRow struct {
+	ApplicationID     uuid.UUID          `json:"application_id"`
+	ApplicationNumber int32              `json:"application_number"`
+	Status            string             `json:"status"`
+	PermitTypeID      uuid.UUID          `json:"permit_type_id"`
+	PermitTypeName    string             `json:"permit_type_name"`
+	ApplicantUserID   uuid.UUID          `json:"applicant_user_id"`
+	ApplicantName     string             `json:"applicant_name"`
+	ApplicantEmail    string             `json:"applicant_email"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	HasVesselID       bool               `json:"has_vessel_id"`
+	VesselID          uuid.UUID          `json:"vessel_id"`
+	VesselName        string             `json:"vessel_name"`
+}
+
+func (q *Queries) ListInventoryPlacePendingApplications(ctx context.Context, unitID uuid.UUID) ([]ListInventoryPlacePendingApplicationsRow, error) {
+	rows, err := q.db.Query(ctx, listInventoryPlacePendingApplications, unitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInventoryPlacePendingApplicationsRow
+	for rows.Next() {
+		var i ListInventoryPlacePendingApplicationsRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.ApplicationNumber,
+			&i.Status,
+			&i.PermitTypeID,
+			&i.PermitTypeName,
+			&i.ApplicantUserID,
+			&i.ApplicantName,
+			&i.ApplicantEmail,
+			&i.CreatedAt,
+			&i.HasVesselID,
+			&i.VesselID,
+			&i.VesselName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInventoryPlacePermits = `-- name: ListInventoryPlacePermits :many
+SELECT
+  p.id AS permit_id,
+  p.permit_number,
+  p.permit_type_id,
+  pt.name AS permit_type_name,
+  p.status,
+  p.conditional,
+  p.holder_user_id,
+  COALESCE(NULLIF(hi.display_name, ''), NULLIF(hi.phone, ''), COALESCE(ie.email, ''), '')::text AS holder_name,
+  COALESCE(ie.email, '')::text AS holder_email,
+  COALESCE(hi.phone, '')::text AS holder_phone,
+  (p.period_start IS NOT NULL)::boolean AS has_period_start,
+  COALESCE(p.period_start, '1970-01-01'::date)::date AS period_start,
+  (p.period_end IS NOT NULL)::boolean AS has_period_end,
+  COALESCE(p.period_end, '1970-01-01'::date)::date AS period_end,
+  (v.id IS NOT NULL)::boolean AS has_vessel_id,
+  COALESCE(v.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS vessel_id,
+  COALESCE(v.name, '')::text AS vessel_name,
+  COALESCE(v.vessel_type_name, '')::text AS vessel_type_name,
+  (v.id IS NOT NULL)::boolean AS has_vessel_length_ft,
+  COALESCE(v.length_ft, 0)::float8 AS vessel_length_ft
+FROM permits p
+JOIN permit_types pt ON pt.id = p.permit_type_id
+LEFT JOIN users hu ON hu.tenant_id = p.tenant_id AND hu.id = p.holder_user_id
+LEFT JOIN identities hi ON hi.id = hu.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = hi.id AND ie.is_primary
+LEFT JOIN permit_applications pa ON pa.tenant_id = p.tenant_id AND pa.id = p.application_id
+LEFT JOIN LATERAL (
+  SELECT pv.vessel_id
+  FROM permit_vessels pv
+  WHERE pv.tenant_id = p.tenant_id
+    AND pv.permit_id = p.id
+    AND pv.status = 'approved'
+    AND pv.removed_at IS NULL
+  ORDER BY pv.is_primary DESC, pv.created_at ASC, pv.id ASC
+  LIMIT 1
+) pvl ON true
+LEFT JOIN vessels v
+  ON v.id = COALESCE(pvl.vessel_id, pa.vessel_id)
+ AND v.removed_at IS NULL
+ AND (
+   EXISTS (SELECT 1 FROM tenant_vessel_usage tvu WHERE tvu.tenant_id = p.tenant_id AND tvu.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_vessels pv2 WHERE pv2.tenant_id = p.tenant_id AND pv2.vessel_id = v.id AND pv2.removed_at IS NULL)
+   OR EXISTS (SELECT 1 FROM permit_applications pa2 WHERE pa2.tenant_id = p.tenant_id AND pa2.vessel_id = v.id)
+ )
+WHERE p.inventory_unit_id = $1::uuid
+ORDER BY (p.status = 'active') DESC, p.created_at ASC, p.id ASC
+LIMIT 100
+`
+
+type ListInventoryPlacePermitsRow struct {
+	PermitID          uuid.UUID   `json:"permit_id"`
+	PermitNumber      string      `json:"permit_number"`
+	PermitTypeID      uuid.UUID   `json:"permit_type_id"`
+	PermitTypeName    string      `json:"permit_type_name"`
+	Status            string      `json:"status"`
+	Conditional       bool        `json:"conditional"`
+	HolderUserID      uuid.UUID   `json:"holder_user_id"`
+	HolderName        string      `json:"holder_name"`
+	HolderEmail       string      `json:"holder_email"`
+	HolderPhone       string      `json:"holder_phone"`
+	HasPeriodStart    bool        `json:"has_period_start"`
+	PeriodStart       pgtype.Date `json:"period_start"`
+	HasPeriodEnd      bool        `json:"has_period_end"`
+	PeriodEnd         pgtype.Date `json:"period_end"`
+	HasVesselID       bool        `json:"has_vessel_id"`
+	VesselID          uuid.UUID   `json:"vessel_id"`
+	VesselName        string      `json:"vessel_name"`
+	VesselTypeName    string      `json:"vessel_type_name"`
+	HasVesselLengthFt bool        `json:"has_vessel_length_ft"`
+	VesselLengthFt    float64     `json:"vessel_length_ft"`
+}
+
+func (q *Queries) ListInventoryPlacePermits(ctx context.Context, unitID uuid.UUID) ([]ListInventoryPlacePermitsRow, error) {
+	rows, err := q.db.Query(ctx, listInventoryPlacePermits, unitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInventoryPlacePermitsRow
+	for rows.Next() {
+		var i ListInventoryPlacePermitsRow
+		if err := rows.Scan(
+			&i.PermitID,
+			&i.PermitNumber,
+			&i.PermitTypeID,
+			&i.PermitTypeName,
+			&i.Status,
+			&i.Conditional,
+			&i.HolderUserID,
+			&i.HolderName,
+			&i.HolderEmail,
+			&i.HolderPhone,
+			&i.HasPeriodStart,
+			&i.PeriodStart,
+			&i.HasPeriodEnd,
+			&i.PeriodEnd,
+			&i.HasVesselID,
+			&i.VesselID,
+			&i.VesselName,
+			&i.VesselTypeName,
+			&i.HasVesselLengthFt,
+			&i.VesselLengthFt,
 		); err != nil {
 			return nil, err
 		}

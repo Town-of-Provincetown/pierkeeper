@@ -270,6 +270,7 @@ function renderWithAppLayout(route = `/console/inventory-records/${ROOT_ONE}`) {
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/console/inventory-records/:rootId" element={<AdminInventoryRecords />} />
+        <Route path="/console/inventory-records/:rootId/:unitId" element={<><LocationProbe /><h1>Place details</h1></>} />
         <Route path="/console/inventory/:slug" element={<><LocationProbe /><h1>Tree editor</h1></>} />
         <Route path="/console/permits/:id" element={<h1>Permit record</h1>} />
         <Route path="/console/vessels/:id" element={<h1>Vessel record</h1>} />
@@ -280,7 +281,7 @@ function renderWithAppLayout(route = `/console/inventory-records/${ROOT_ONE}`) {
 }
 
 describe("inventory record directory", () => {
-  it("renders dynamic root tabs, nested units, retired ancestors, GPS missing, holders, vessels, and ?node= links", async () => {
+  it("renders dynamic root tabs, nested units, retired ancestors, GPS missing, holders, vessels, and detail links", async () => {
     setupDirectoryHandlers(makeFixtureItems());
     const { user } = renderWithAppLayout();
 
@@ -317,10 +318,12 @@ describe("inventory record directory", () => {
     expect(await screen.findByRole("heading", { name: "Harbor Docks" })).toBeInTheDocument();
     expect(await screen.findByText("Slip 1")).toBeInTheDocument();
 
-    // Navigate via primary ?node= link back to tree editor.
+    // Navigate via row link to Place Details with returnTo preserved.
     await user.click(screen.getByRole("link", { name: /^Slip 1/ }));
-    expect(await screen.findByRole("heading", { name: "Tree editor" })).toBeInTheDocument();
-    expect(screen.getByTestId("location").textContent).toBe("/console/inventory/harbor-docks?node=dock-1");
+    expect(await screen.findByRole("heading", { name: "Place details" })).toBeInTheDocument();
+    expect(screen.getByTestId("location").textContent).toBe(
+      `/console/inventory-records/${ROOT_TWO}/dock-1?returnTo=${encodeURIComponent(`/console/inventory-records/${ROOT_TWO}`)}`,
+    );
   });
 
   it("supports pagination across >25 rows, saved views, search history, and preserves ?site=<uuid> on initial mount", async () => {
@@ -418,7 +421,10 @@ describe("inventory record directory", () => {
     );
 
     const slotLink = await screen.findByRole("link", { name: "A-01" });
-    expect(slotLink).toHaveAttribute("href", "/console/inventory/town-beach?node=unit-1");
+    expect(slotLink).toHaveAttribute(
+      "href",
+      `/console/inventory-records/${ROOT_ONE}/unit-1?returnTo=${encodeURIComponent(`/console/inventory-records/${ROOT_ONE}`)}`,
+    );
     expect(slotLink.className).toContain("min-h-11");
     expect(screen.getByText("GPS missing")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();

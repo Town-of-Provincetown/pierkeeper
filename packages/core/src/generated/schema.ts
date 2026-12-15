@@ -6581,6 +6581,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/inventory/nodes/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Full Spot or Location Details view for an inventory unit (#221)
+         * @description Returns the inventory unit node, full ancestor hierarchy, trait schema, linked permit types, all active and historical permits, pending applications, linked vessels, photos, and activity feed inside WithTenantTx.
+         */
+        get: operations["getInventoryPlaceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/inventory/photos/{photoId}": {
         parameters: {
             query?: never;
@@ -13141,6 +13161,127 @@ export interface components {
             permitTypes: components["schemas"]["InventoryRecordsPermitTypeOption"][];
             items: components["schemas"]["InventoryRecordItem"][];
             meta: components["schemas"]["DirectoryPageMeta"];
+        };
+        InventoryPlaceAncestor: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            code: string;
+            active: boolean;
+            sharesLocation: boolean;
+        };
+        InventoryPlacePermit: {
+            /** Format: uuid */
+            permitId: string;
+            permitNumber: string;
+            /** Format: uuid */
+            permitTypeId: string;
+            permitTypeName: string;
+            status: string;
+            conditional: boolean;
+            /** Format: uuid */
+            holderUserId: string;
+            holderName: string;
+            holderEmail: string;
+            holderPhone: string;
+            /** Format: date */
+            periodStart?: string | null;
+            /** Format: date */
+            periodEnd?: string | null;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            vesselTypeName?: string | null;
+            /** Format: double */
+            vesselLengthFt?: number | null;
+        };
+        InventoryPlaceApplication: {
+            /** Format: uuid */
+            applicationId: string;
+            applicationNumber: number;
+            status: string;
+            /** Format: uuid */
+            permitTypeId: string;
+            permitTypeName: string;
+            /** Format: uuid */
+            applicantUserId: string;
+            applicantName: string;
+            applicantEmail: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+        };
+        InventoryPlaceVessel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            typeName: string;
+            /** Format: double */
+            lengthFt?: number | null;
+            /** Format: uuid */
+            permitId: string;
+            permitNumber: string;
+        };
+        InventoryPlaceActivityItem: {
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            category: string;
+            actorName: string;
+            summary: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: uuid */
+            permitId?: string | null;
+            /** Format: uuid */
+            applicationId?: string | null;
+        };
+        InventoryPlaceNode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            /** Format: uuid */
+            rootId: string;
+            kind: string;
+            name: string;
+            code: string;
+            title: string;
+            pathLabel: string;
+            ancestors: components["schemas"]["InventoryPlaceAncestor"][];
+            active: boolean;
+            effectiveActive: boolean;
+            retiredByAncestor: boolean;
+            retiredAncestorName?: string | null;
+            status: components["schemas"]["InventoryRecordStatus"];
+            capacity: number;
+            unlimited: boolean;
+            heldCount: number;
+            availableCount: number;
+            gpsSource: components["schemas"]["InventoryRecordGpsSource"];
+            gpsMissing: boolean;
+            inheritedFromName?: string | null;
+            markerPoint?: number[] | null;
+            geom?: {
+                [key: string]: unknown;
+            } | null;
+            traits: {
+                [key: string]: unknown;
+            };
+            photos: components["schemas"]["InventoryPhoto"][];
+        };
+        InventoryPlaceDetail: {
+            root: components["schemas"]["InventoryRecordsRootSummary"];
+            node: components["schemas"]["InventoryPlaceNode"];
+            traitDefs: components["schemas"]["InventoryTraitDef"][];
+            permitTypes: components["schemas"]["InventoryRecordsPermitTypeOption"][];
+            activePermits: components["schemas"]["InventoryPlacePermit"][];
+            pastPermits: components["schemas"]["InventoryPlacePermit"][];
+            pendingApplications: components["schemas"]["InventoryPlaceApplication"][];
+            vessels: components["schemas"]["InventoryPlaceVessel"][];
+            activity: components["schemas"]["InventoryPlaceActivityItem"][];
         };
     };
     responses: never;
@@ -34606,6 +34747,49 @@ export interface operations {
                 content?: never;
             };
             /** @description no such node */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getInventoryPlaceDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description unit detail view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryPlaceDetail"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not a unit node in this municipality */
             404: {
                 headers: {
                     [name: string]: unknown;

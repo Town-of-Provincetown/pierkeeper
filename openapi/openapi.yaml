@@ -6114,6 +6114,22 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: no such node }
+  /admin/inventory/nodes/{id}/detail:
+    get:
+      operationId: getInventoryPlaceDetail
+      summary: Full Spot or Location Details view for an inventory unit (#221)
+      description: Returns the inventory unit node, full ancestor hierarchy, trait schema, linked permit types, all active and historical permits, pending applications, linked vessels, photos, and activity feed inside WithTenantTx.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: unit detail view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryPlaceDetail" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+        "404": { description: not a unit node in this municipality }
   /admin/inventory/photos/{photoId}:
     patch:
       operationId: updateInventoryPhoto
@@ -12070,4 +12086,178 @@ components:
           type: array
           items: { $ref: "#/components/schemas/InventoryRecordItem" }
         meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+    InventoryPlaceAncestor:
+      type: object
+      required: [id, name, code, active, sharesLocation]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        code: { type: string }
+        active: { type: boolean }
+        sharesLocation: { type: boolean }
+    InventoryPlacePermit:
+      type: object
+      required:
+        - permitId
+        - permitNumber
+        - permitTypeId
+        - permitTypeName
+        - status
+        - conditional
+        - holderUserId
+        - holderName
+        - holderEmail
+        - holderPhone
+      properties:
+        permitId: { type: string, format: uuid }
+        permitNumber: { type: string }
+        permitTypeId: { type: string, format: uuid }
+        permitTypeName: { type: string }
+        status: { type: string }
+        conditional: { type: boolean }
+        holderUserId: { type: string, format: uuid }
+        holderName: { type: string }
+        holderEmail: { type: string }
+        holderPhone: { type: string }
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date, nullable: true }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselTypeName: { type: string, nullable: true }
+        vesselLengthFt: { type: number, format: double, nullable: true }
+    InventoryPlaceApplication:
+      type: object
+      required:
+        - applicationId
+        - applicationNumber
+        - status
+        - permitTypeId
+        - permitTypeName
+        - applicantUserId
+        - applicantName
+        - applicantEmail
+        - createdAt
+      properties:
+        applicationId: { type: string, format: uuid }
+        applicationNumber: { type: integer }
+        status: { type: string }
+        permitTypeId: { type: string, format: uuid }
+        permitTypeName: { type: string }
+        applicantUserId: { type: string, format: uuid }
+        applicantName: { type: string }
+        applicantEmail: { type: string }
+        createdAt: { type: string, format: date-time }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+    InventoryPlaceVessel:
+      type: object
+      required: [id, name, typeName, permitId, permitNumber]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        typeName: { type: string }
+        lengthFt: { type: number, format: double, nullable: true }
+        permitId: { type: string, format: uuid }
+        permitNumber: { type: string }
+    InventoryPlaceActivityItem:
+      type: object
+      required: [id, kind, category, actorName, summary, recordedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string }
+        category: { type: string }
+        actorName: { type: string }
+        summary: { type: string }
+        recordedAt: { type: string, format: date-time }
+        permitId: { type: string, format: uuid, nullable: true }
+        applicationId: { type: string, format: uuid, nullable: true }
+    InventoryPlaceNode:
+      type: object
+      required:
+        - id
+        - rootId
+        - kind
+        - name
+        - code
+        - title
+        - pathLabel
+        - ancestors
+        - active
+        - effectiveActive
+        - retiredByAncestor
+        - status
+        - capacity
+        - unlimited
+        - heldCount
+        - availableCount
+        - gpsSource
+        - gpsMissing
+        - traits
+        - photos
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
+        rootId: { type: string, format: uuid }
+        kind: { type: string }
+        name: { type: string }
+        code: { type: string }
+        title: { type: string }
+        pathLabel: { type: string }
+        ancestors:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlaceAncestor" }
+        active: { type: boolean }
+        effectiveActive: { type: boolean }
+        retiredByAncestor: { type: boolean }
+        retiredAncestorName: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/InventoryRecordStatus" }
+        capacity: { type: integer }
+        unlimited: { type: boolean }
+        heldCount: { type: integer }
+        availableCount: { type: integer }
+        gpsSource: { $ref: "#/components/schemas/InventoryRecordGpsSource" }
+        gpsMissing: { type: boolean }
+        inheritedFromName: { type: string, nullable: true }
+        markerPoint: { type: array, items: { type: number, format: double }, nullable: true }
+        geom: { type: object, additionalProperties: true, nullable: true }
+        traits: { type: object, additionalProperties: true }
+        photos:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPhoto" }
+    InventoryPlaceDetail:
+      type: object
+      required:
+        - root
+        - node
+        - traitDefs
+        - permitTypes
+        - activePermits
+        - pastPermits
+        - pendingApplications
+        - vessels
+        - activity
+      properties:
+        root: { $ref: "#/components/schemas/InventoryRecordsRootSummary" }
+        node: { $ref: "#/components/schemas/InventoryPlaceNode" }
+        traitDefs:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryTraitDef" }
+        permitTypes:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecordsPermitTypeOption" }
+        activePermits:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlacePermit" }
+        pastPermits:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlacePermit" }
+        pendingApplications:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlaceApplication" }
+        vessels:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlaceVessel" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryPlaceActivityItem" }
 

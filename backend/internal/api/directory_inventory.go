@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/arelenglish/harbor_master/backend/internal/attachments"
 	"github.com/arelenglish/harbor_master/backend/internal/auth"
 	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
 	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -295,3 +297,252 @@ func (s *Server) ListInventoryRecords(ctx context.Context, req ListInventoryReco
 	}
 	return ListInventoryRecords200JSONResponse(resp), nil
 }
+
+// GetInventoryPlaceDetail returns full detail context for one inventory unit (#221).
+func (s *Server) GetInventoryPlaceDetail(ctx context.Context, req GetInventoryPlaceDetailRequestObject) (GetInventoryPlaceDetailResponseObject, error) {
+	tenant, _, authStatus := RequireTenantDirectoryContext(ctx)
+	if authStatus == http.StatusUnauthorized {
+		return GetInventoryPlaceDetail401Response{}, nil
+	}
+	if authStatus == http.StatusForbidden {
+		return GetInventoryPlaceDetail403Response{}, nil
+	}
+
+	var resp InventoryPlaceDetail
+	err := s.store.WithTenantTx(ctx, tenant.ID, func(q *gen.Queries) error {
+		nodeRow, err := q.GetInventoryPlaceDetailNode(ctx, req.Id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errInventoryRootNotFound
+		}
+		if err != nil {
+			return err
+		}
+
+		traitRows, err := q.ListInventoryTraitDefs(ctx, pgtype.UUID{Bytes: nodeRow.RootID, Valid: true})
+		if err != nil {
+			return err
+		}
+		traitDefs := make([]InventoryTraitDef, 0, len(traitRows))
+		for _, td := range traitRows {
+			var opts []string
+			if len(td.Options) > 0 {
+				if err := json.Unmarshal(td.Options, &opts); err != nil {
+					return fmt.Errorf("directory_inventory: decode place trait options: %w", err)
+				}
+			}
+			if opts == nil {
+				opts = []string{}
+			}
+			traitDefs = append(traitDefs, InventoryTraitDef{
+				RootId:    td.RootID,
+				Key:       td.Key,
+				Label:     td.Label,
+				FieldType: InventoryTraitDefFieldType(td.FieldType),
+				Options:   opts,
+				Position:  int(td.Position),
+			})
+		}
+
+		permitRows, err := q.ListInventoryPlacePermits(ctx, req.Id)
+		if err != nil {
+			return err
+		}
+		activePermits := make([]InventoryPlacePermit, 0, len(permitRows))
+		pastPermits := make([]InventoryPlacePermit, 0)
+		vessels := make([]InventoryPlaceVessel, 0)
+		seenVessels := make(map[uuid.UUID]struct{})
+
+		for _, pr := range permitRows {
+			var periodStart, periodEnd *openapi_types.Date
+			if pr.HasPeriodStart && pr.PeriodStart.Valid {
+				d := openapi_types.Date{Time: pr.PeriodStart.Time}
+				periodStart = &d
+			}
+			if pr.HasPeriodEnd && pr.PeriodEnd.Valid {
+				d := openapi_types.Date{Time: pr.PeriodEnd.Time}
+				periodEnd = &d
+			}
+
+			item := InventoryPlacePermit{
+				PermitId:       pr.PermitID,
+				PermitNumber:   pr.PermitNumber,
+				PermitTypeId:   pr.PermitTypeID,
+				PermitTypeName: pr.PermitTypeName,
+				Status:         pr.Status,
+				Conditional:    pr.Conditional,
+				HolderUserId:   pr.HolderUserID,
+				HolderName:     pr.HolderName,
+				HolderEmail:    pr.HolderEmail,
+				HolderPhone:    pr.HolderPhone,
+				PeriodStart:    periodStart,
+				PeriodEnd:      periodEnd,
+				VesselId:       hasUUIDPtr(pr.HasVesselID, pr.VesselID),
+				VesselName:     optStringPtr(pr.VesselName),
+				VesselTypeName: optStringPtr(pr.VesselTypeName),
+				VesselLengthFt: hasFloatPtr(pr.HasVesselLengthFt, pr.VesselLengthFt),
+			}
+			if pr.Status == "active" {
+				activePermits = append(activePermits, item)
+				if pr.HasVesselID {
+					if _, dup := seenVessels[pr.VesselID]; !dup {
+						seenVessels[pr.VesselID] = struct{}{}
+						vessels = append(vessels, InventoryPlaceVessel{
+							Id:           pr.VesselID,
+							Name:         pr.VesselName,
+							TypeName:     pr.VesselTypeName,
+							LengthFt:     hasFloatPtr(pr.HasVesselLengthFt, pr.VesselLengthFt),
+							PermitId:     pr.PermitID,
+							PermitNumber: pr.PermitNumber,
+						})
+					}
+				}
+			} else {
+				pastPermits = append(pastPermits, item)
+			}
+		}
+
+		appRows, err := q.ListInventoryPlacePendingApplications(ctx, req.Id)
+		if err != nil {
+			return err
+		}
+		pendingApps := make([]InventoryPlaceApplication, 0, len(appRows))
+		for _, ar := range appRows {
+			pendingApps = append(pendingApps, InventoryPlaceApplication{
+				ApplicationId:     ar.ApplicationID,
+				ApplicationNumber: int(ar.ApplicationNumber),
+				Status:            ar.Status,
+				PermitTypeId:      ar.PermitTypeID,
+				PermitTypeName:    ar.PermitTypeName,
+				ApplicantUserId:   ar.ApplicantUserID,
+				ApplicantName:     ar.ApplicantName,
+				ApplicantEmail:    ar.ApplicantEmail,
+				CreatedAt:         ar.CreatedAt.Time.UTC(),
+				VesselId:          hasUUIDPtr(ar.HasVesselID, ar.VesselID),
+				VesselName:        optStringPtr(ar.VesselName),
+			})
+		}
+
+		actRows, err := q.ListInventoryPlaceActivity(ctx, req.Id)
+		if err != nil {
+			return err
+		}
+		activity := make([]InventoryPlaceActivityItem, 0, len(actRows))
+		for _, af := range actRows {
+			activity = append(activity, InventoryPlaceActivityItem{
+				Id:            af.ID,
+				Kind:          af.Kind,
+				Category:      af.Category,
+				ActorName:     af.ActorName,
+				Summary:       af.Summary,
+				RecordedAt:    af.RecordedAt.Time.UTC(),
+				PermitId:      hasUUIDPtr(af.HasPermitID, af.PermitID),
+				ApplicationId: hasUUIDPtr(af.HasApplicationID, af.ApplicationID),
+			})
+		}
+
+		var ancestors []InventoryPlaceAncestor
+		if len(nodeRow.AncestorsJson) > 0 {
+			if err := json.Unmarshal(nodeRow.AncestorsJson, &ancestors); err != nil {
+				return fmt.Errorf("directory_inventory: decode ancestors: %w", err)
+			}
+		}
+		if ancestors == nil {
+			ancestors = []InventoryPlaceAncestor{}
+		}
+
+		var permitTypes []InventoryRecordsPermitTypeOption
+		if len(nodeRow.PermitTypesJson) > 0 {
+			if err := json.Unmarshal(nodeRow.PermitTypesJson, &permitTypes); err != nil {
+				return fmt.Errorf("directory_inventory: decode place permit types: %w", err)
+			}
+		}
+		if permitTypes == nil {
+			permitTypes = []InventoryRecordsPermitTypeOption{}
+		}
+
+		traitsMap := map[string]any{}
+		if len(nodeRow.Traits) > 0 {
+			if err := json.Unmarshal(nodeRow.Traits, &traitsMap); err != nil {
+				return fmt.Errorf("directory_inventory: decode place traits: %w", err)
+			}
+		}
+		if traitsMap == nil {
+			traitsMap = map[string]any{}
+		}
+
+		var markerPoint *[]float64
+		if nodeRow.HasMarker {
+			pts := []float64{nodeRow.MarkerLng, nodeRow.MarkerLat}
+			markerPoint = &pts
+		}
+
+		var geomMap *map[string]any
+		if nodeRow.GeomJson != "" {
+			gm := geomToMap(nodeRow.GeomJson)
+			geomMap = &gm
+		}
+
+		resp = InventoryPlaceDetail{
+			Root: InventoryRecordsRootSummary{
+				Id:     nodeRow.RootID,
+				Name:   nodeRow.RootName,
+				Slug:   nodeRow.RootSlug,
+				Active: nodeRow.RootActive,
+			},
+			Node: InventoryPlaceNode{
+				Id:                  nodeRow.ID,
+				ParentId:            hasUUIDPtr(nodeRow.HasParentID, nodeRow.ParentID),
+				RootId:              nodeRow.RootID,
+				Kind:                nodeRow.Kind,
+				Name:                nodeRow.Name,
+				Code:                nodeRow.Code,
+				Title:               nodeRow.UnitTitle,
+				PathLabel:           nodeRow.FullPathLabel,
+				Ancestors:           ancestors,
+				Active:              nodeRow.Active,
+				EffectiveActive:     nodeRow.EffectiveActive,
+				RetiredByAncestor:   nodeRow.RetiredByAncestor,
+				RetiredAncestorName: optStringPtr(nodeRow.RetiredAncestorName),
+				Status:              InventoryRecordStatus(nodeRow.DerivedStatus),
+				Capacity:            int(nodeRow.UnitCapacity),
+				Unlimited:           nodeRow.Unlimited,
+				HeldCount:           int(nodeRow.HeldCount),
+				AvailableCount:      int(nodeRow.AvailableCount),
+				GpsSource:           InventoryRecordGpsSource(nodeRow.GpsSource),
+				GpsMissing:          nodeRow.GpsMissing,
+				InheritedFromName:   optStringPtr(nodeRow.InheritedFromName),
+				MarkerPoint:         markerPoint,
+				Geom:                geomMap,
+				Traits:              traitsMap,
+				Photos:              []InventoryPhoto{},
+			},
+			TraitDefs:           traitDefs,
+			PermitTypes:         permitTypes,
+			ActivePermits:       activePermits,
+			PastPermits:         pastPermits,
+			PendingApplications: pendingApps,
+			Vessels:             vessels,
+			Activity:            activity,
+		}
+		return nil
+	})
+	if errors.Is(err, errInventoryRootNotFound) {
+		return GetInventoryPlaceDetail404Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if s.attachments != nil {
+		atts, attErr := s.attachments.ListForEntity(ctx, tenant.ID, attachments.EntityInventoryNode, req.Id)
+		if attErr != nil {
+			return nil, attErr
+		}
+		photos := make([]InventoryPhoto, 0, len(atts))
+		for _, a := range atts {
+			photos = append(photos, attachmentToInventoryPhoto(a))
+		}
+		resp.Node.Photos = photos
+	}
+	return GetInventoryPlaceDetail200JSONResponse(resp), nil
+}
+

@@ -1,4 +1,5 @@
 import AdminInventoryRecords from "./pages/AdminInventoryRecords";
+import PlacePage from "./inventory/PlacePage";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router";
 import { contextHref, currentBasePath, useContextSlug } from "./tenant/context";
 import { rootAuthHref } from "./auth/safeNext";
@@ -412,6 +413,7 @@ export default function App() {
             }
           />
           <Route path="/console/inventory-records/:rootId" element={<RequireAdmin><AdminInventoryRecords /></RequireAdmin>} />
+          <Route path="/console/inventory-records/:rootId/:unitId" element={<RequireAdmin><PlacePage /></RequireAdmin>} />
           <Route
             path="/console/inventory"
             element={
