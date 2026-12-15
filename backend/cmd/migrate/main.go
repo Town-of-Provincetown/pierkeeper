@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"log"
 	"os"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/arelenglish/harbor_master/backend/internal/previewdb"
 	"github.com/arelenglish/harbor_master/backend/internal/towns"
 )
+
+//go:embed release-mode
+var mode string
 
 func main() {
 	cfg := config.Load()
@@ -24,6 +28,17 @@ func main() {
 	}
 	ctx := context.Background()
 
+	switch mode {
+	case "rollback\n":
+		if err := db.CheckRollback(ctx, url); err != nil {
+			log.Fatal(err)
+		}
+		log.Println("rollback database compatibility verified")
+		return
+	case "release\n":
+	default:
+		log.Fatal("invalid release mode")
+	}
 	if err := db.RunMigrations(url); err != nil {
 		log.Fatalf("migrations failed: %v", err)
 	}

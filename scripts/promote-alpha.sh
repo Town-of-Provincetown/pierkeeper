@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Release only the current development commit, after Railway confirms each environment.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/rollback.sh"
 
 status_for() {
   local env=$1 sha=$2
@@ -65,8 +66,7 @@ promote() {
   wait_for_site development dev web-dev-f1fff8a3.up.railway.app "$sha"
   advance staging "$sha"
   wait_for_site staging staging staging.pierkeeper.com "$sha"
-  advance production "$sha"
-  wait_for_site production production pierkeeper.com "$sha"
+  release_production "$sha"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then promote "$1"; fi
