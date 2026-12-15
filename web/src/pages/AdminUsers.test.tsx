@@ -723,17 +723,19 @@ describe("AdminUsers People IndexPage (#199)", () => {
       path: "/console/users",
     });
 
-    const table = await screen.findByRole("table", { name: "People" });
-    await waitFor(() => expect(table).toHaveAttribute("data-density", "compact"));
     // Hydrated activeView="holders" applied when URL had no view param.
     await waitFor(() =>
       expect(
         within(screen.getByRole("tablist", { name: "Saved views" })).getByRole("tab", { name: /Holders/ }),
       ).toHaveAttribute("aria-selected", "true"),
     );
-    // Hidden residency column is absent, visible Preferred contact column is shown with Schema pending.
-    expect(within(table).queryByRole("columnheader", { name: "Residency" })).not.toBeInTheDocument();
-    expect(within(table).getByRole("columnheader", { name: "Preferred contact" })).toBeInTheDocument();
+    // Applying the saved view can remount the table. Check the live table after hydration.
+    await waitFor(() => {
+      const table = screen.getByRole("table", { name: "People" });
+      expect(table).toHaveAttribute("data-density", "compact");
+      expect(within(table).queryByRole("columnheader", { name: "Residency" })).not.toBeInTheDocument();
+      expect(within(table).getByRole("columnheader", { name: "Preferred contact" })).toBeInTheDocument();
+    });
 
     // Density toggle triggers PUT and surfaces inline preference error + Retry.
     await user.click(screen.getByRole("button", { name: "Comfortable" }));
