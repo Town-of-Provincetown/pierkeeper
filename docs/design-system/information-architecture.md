@@ -182,10 +182,10 @@ Account menu: My account · Payments · Messages · My profile · My vessels · 
 - **Platform:** municipalities (apex, super-admins)
 
 **Actual.** Grouped by purpose under `/<slug>/console/*` (for town admins and Superusers) and `/console/*` (root platform console for Superusers only via `RequireSuperAdmin`). An admin can save a personal arrangement without changing these application defaults.
-- **Helm Station:** Needs you (`/console/desk`) · Logbook · Issue a permit · Sell a Product · Review Applications · Send Messages
-- **Manifest:** one named entry per municipality inventory tree · Accounting · People · Vessels
-- **Engine Room:** Harbor settings · PATONs (`/console/patons`) · Finances · Permits · Manage Products · Set up Vessels · Edit Applications
-- **Platform:** Authorities (`/console/authorities`) · People (`/console/platform/people`) (Superuser only, at the root `/console/*`; a town console menu never shows it)
+- **Helm Station:** Logbook (`/console/activity`) · Needs you (`/console/desk`) · Issue a permit (`/console/issue`) · Sell a Product (`/console/sell`) · Review Applications (`/console/permits?tab=queue`) · Send Messages (`/console/messages`)
+- **Manifest:** one named entry per municipality inventory tree (`/console/inventory-records/:rootId`) · Accounting (`/console/accounting`) · People (`/console/users`) · Vessels (`/console/vessels`) · Moorings (`/console/moorings`) · Fields & areas (`/console/areas`) · Waitlists (`/console/waitlists`) · Permits & applications (`/console/permits?tab=permits`) · PATONs (`/console/patons`)
+- **Engine Room:** Harbor settings (`/console/harbor`) · Sign-in security (`/console/security`) · Finances (`/console/finances`) · Permits (`/console/permit-types`) · Manage Products (`/console/products`) · Set up Vessels (`/console/vessel-types`) · Edit Applications (`/console/profile-fields`)
+- **Platform:** Authority (`/console/authorities`) · User Accounts (`/console/platform/people`) · Two-factor sign-in (`/console/platform/two-factor`) (Superuser only, at the root `/console/*` and inside a town console; hidden from regular town admins)
 - **Compliance:** Overview · Program · Evidence · Providers · Devices · Training · Offboarding · Incidents and drills · Monitoring (Superuser only, at the root `/console/compliance/*`; never in a town menu; the company's security program, #266)
 - **Tracker:** Items (Superuser only, at the root `/console/tracker/*`; never in a town menu; the bugs and feature requests about PierKeeper, #301). An item opens at `/console/tracker/<number>`; its comments and history close the page (#303).
 

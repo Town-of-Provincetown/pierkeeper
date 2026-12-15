@@ -7,10 +7,20 @@
 export type NavArea = "resident" | "admin" | "none";
 
 // NavItem is one link. `badge` opts the link into a count: "open" = applications awaiting
-// review, "inbox" = unread conversations.
-// `activeFor` lists extra path prefixes that mark the link as the current page.
+// review, "inbox" = unread conversations, "action" = items needing the harbormaster.
+// `activeFor` lists extra paths or query patterns that mark the link as the current page.
+// `defaultQuery` fills in omitted query parameters when the bare path defaults to one tab.
 // `permission` hides the link from an admin who does not hold that permission.
-export type NavItem = { to: string; label: string; badge?: "open" | "inbox"; activeFor?: string[]; exclude?: string[]; permission?: string; menuKey?: string };
+export type NavItem = {
+  to: string;
+  label: string;
+  badge?: "open" | "inbox" | "action";
+  defaultQuery?: Record<string, string>;
+  activeFor?: string[];
+  exclude?: string[];
+  permission?: string;
+  menuKey?: string;
+};
 
 export const RESIDENT_LINKS: NavItem[] = [
   { to: "/", label: "Map" },
@@ -42,10 +52,16 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
     heading: "Helm Station",
     links: [
       { to: "/console/activity", label: "Logbook" },
-      { to: "/console/desk", label: "Needs you" },
+      { to: "/console/desk", label: "Needs you", badge: "action" },
       { to: "/console/issue", label: "Issue a permit" },
       { to: "/console/sell", label: "Sell a Product", permission: "sales.record" },
-      { to: "/console/permits?tab=queue", label: "Review Applications", badge: "open", activeFor: ["/console/applications/", "/console/invoices/"] },
+      {
+        to: "/console/permits?tab=queue",
+        label: "Review Applications",
+        badge: "open",
+        defaultQuery: { tab: "queue" },
+        activeFor: ["/console/applications/", "/console/invoices/", "/console/permits?tab=payments"],
+      },
       { to: "/console/messages", label: "Send Messages", badge: "inbox" },
     ],
   },
@@ -56,6 +72,9 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       { to: "/console/users", label: "People" },
       { to: "/console/vessels", label: "Vessels" },
       { to: "/console/moorings", label: "Moorings" },
+      { to: "/console/areas", label: "Fields & areas" },
+      { to: "/console/waitlists", label: "Waitlists", activeFor: ["/console/permits?tab=waitlists"] },
+      { to: "/console/permits?tab=permits", label: "Permits & applications", activeFor: ["/console/permits/"] },
       { to: "/console/patons", label: "PATONs" },
     ],
   },
@@ -122,15 +141,38 @@ export function navAreaForPath(pathname: string): NavArea {
     : "resident";
 }
 
-// isActive tells if a link names the current page. It compares paths only (a link's
-// ?query is ignored) and matches whole segments, so /admin/permits is not active on
-// /admin/permit-types.
-export function isActive(item: NavItem, pathname: string): boolean {
-  if ((item.exclude ?? []).some((p) => pathname === p || pathname.startsWith(p + "/"))) return false;
-  const path = item.to.split("?")[0];
-  if (path === "/") return pathname === "/";
-  if (pathname === path || pathname.startsWith(path + "/")) return true;
-  // An entry that ends in "/" is a prefix. Any other entry matches whole segments, so
-  // /admin/inventory is not active on /admin/inventory-records.
-  return (item.activeFor ?? []).some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(p + "/")));
+function matchesPattern(
+  pattern: string,
+  pathname: string,
+  search: string,
+  defaultQuery?: Record<string, string>,
+  exactRoot = false,
+): boolean {
+  const qIdx = pattern.indexOf("?");
+  if (qIdx >= 0) {
+    const patPath = pattern.slice(0, qIdx);
+    const patQuery = new URLSearchParams(pattern.slice(qIdx + 1));
+    if (pathname !== patPath) return false;
+    const actual = new URLSearchParams(search);
+    for (const [k, v] of patQuery.entries()) {
+      if (actual.has(k)) {
+        if (actual.get(k) !== v) return false;
+      } else if (defaultQuery?.[k] !== v) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (exactRoot && pattern === "/") return pathname === "/";
+  if (pattern.endsWith("/")) return pathname.startsWith(pattern);
+  return pathname === pattern || pathname.startsWith(pattern + "/");
+}
+
+// isActive tells if a link names the current page. When a pattern includes a ?query, it
+// compares those query values (using defaultQuery when omitted from the URL). Otherwise it
+// matches whole segments so /console/permits is not active on /console/permit-types.
+export function isActive(item: NavItem, pathname: string, search = ""): boolean {
+  if ((item.exclude ?? []).some((p) => matchesPattern(p, pathname, search))) return false;
+  if (matchesPattern(item.to, pathname, search, item.defaultQuery, true)) return true;
+  return (item.activeFor ?? []).some((p) => matchesPattern(p, pathname, search));
 }

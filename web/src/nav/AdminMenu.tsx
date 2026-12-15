@@ -14,11 +14,11 @@ import { SaveStatus } from "../ui/SaveStatus";
 type DragSource = { kind: "section"; id: AdminSection } | { kind: "link"; id: string };
 const sourceKey = (source: DragSource) => source.kind === "section" ? SECTION_MARKERS[source.id] : source.id;
 
-export function AdminMenu({ groups, openCount, inboxCount, municipality, loading = false }: {
-  groups: AdminNavGroup[]; openCount: number; inboxCount: number; municipality?: string; loading?: boolean;
+export function AdminMenu({ groups, openCount, inboxCount, actionCount = 0, municipality, loading = false }: {
+  groups: AdminNavGroup[]; openCount: number; inboxCount: number; actionCount?: number; municipality?: string; loading?: boolean;
 }) {
   const { me, refresh } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const saved = Array.from(new Set((me?.adminNavigationOrder ?? []).map(normalizeMenuEntry))).filter(knownMenuEntry);
   const [draft, setDraft] = useState<string[] | null>(null);
   const draftRef = useRef<string[] | null>(null);
@@ -216,13 +216,14 @@ export function AdminMenu({ groups, openCount, inboxCount, municipality, loading
     </button>;
 
   const item = (link: NavItem) => {
-    const active = isActive(link, pathname);
+    const active = isActive(link, pathname, search);
     const original = originalSection(menuDestination(link))!;
     const content = <>
       <span className="flex min-w-0 items-center gap-2">
         {(editing || mixed) && <AdminSectionIcon section={original} />}<span>{link.label}</span>
       </span>
       {link.badge === "open" && <CountBadge count={openCount} label="applications awaiting review" />}
+      {link.badge === "action" && <CountBadge count={actionCount} label="items needing your action" />}
       {link.badge === "inbox" && <CountBadge count={inboxCount} label="unread conversations" />}
     </>;
     const appearance = `flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${

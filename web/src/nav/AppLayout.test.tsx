@@ -525,11 +525,46 @@ describe("navLinks", () => {
     expect(navAreaForPath("/permits/P-1")).toBe("resident");
   });
 
-  it("matches whole path segments and ignores the query", () => {
-    const permits = { to: "/console/permits?tab=queue", label: "P", activeFor: ["/console/applications/"] };
-    expect(isActive(permits, "/console/permits")).toBe(true);
-    expect(isActive(permits, "/console/permit-types")).toBe(false);
-    expect(isActive(permits, "/console/applications/abc")).toBe(true);
+  it("matches whole path segments and distinguishes query-parameterized permit tabs", () => {
+    const review = {
+      to: "/console/permits?tab=queue",
+      label: "Review Applications",
+      defaultQuery: { tab: "queue" },
+      activeFor: ["/console/applications/", "/console/invoices/", "/console/permits?tab=payments"],
+    };
+    const registry = {
+      to: "/console/permits?tab=permits",
+      label: "Permits & applications",
+      activeFor: ["/console/permits/"],
+    };
+    const waitlists = {
+      to: "/console/waitlists",
+      label: "Waitlists",
+      activeFor: ["/console/permits?tab=waitlists"],
+    };
+    expect(isActive(review, "/console/permits", "")).toBe(true);
+    expect(isActive(review, "/console/permits", "?tab=queue")).toBe(true);
+    expect(isActive(review, "/console/permits", "?tab=payments")).toBe(true);
+    expect(isActive(review, "/console/permits", "?tab=permits&view=all")).toBe(false);
+    expect(isActive(review, "/console/permits", "?tab=waitlists")).toBe(false);
+    expect(isActive(review, "/console/permits/PT-1", "")).toBe(false);
+    expect(isActive(review, "/console/permit-types", "")).toBe(false);
+    expect(isActive(review, "/console/applications/abc", "")).toBe(true);
+
+    expect(isActive(registry, "/console/permits", "")).toBe(false);
+    expect(isActive(registry, "/console/permits", "?tab=queue")).toBe(false);
+    expect(isActive(registry, "/console/permits", "?tab=permits&view=all")).toBe(true);
+    expect(isActive(registry, "/console/permits", "?tab=waitlists")).toBe(false);
+    expect(isActive(registry, "/console/permits/PT-1", "")).toBe(true);
+
+    expect(isActive(waitlists, "/console/waitlists", "")).toBe(true);
+    expect(isActive(waitlists, "/console/waitlists/w-1", "")).toBe(true);
+    expect(isActive(waitlists, "/console/permits", "?tab=waitlists")).toBe(true);
+    expect(isActive(waitlists, "/console/permits", "?tab=permits")).toBe(false);
+
+    expect(isActive({ to: "/console/areas", label: "Fields & areas" }, "/console/areas/mooring_field/f-1", "")).toBe(true);
+    expect(isActive({ to: "/console/moorings", label: "Moorings" }, "/console/moorings/m-1", "")).toBe(true);
+    expect(isActive({ to: "/console/inventory-records/r1", label: "Racks" }, "/console/inventory-records/r1/u1", "")).toBe(true);
     expect(isActive({ to: "/", label: "Map" }, "/apply")).toBe(false);
     // The one Permits entry is also current on the Locations pages, but not on the records.
     const types = { to: "/console/permit-types", label: "Permits", activeFor: ["/console/inventory"] };
@@ -1083,5 +1118,99 @@ describe("Authority Logo in ResidentBar and AdminBar", () => {
       Object.defineProperty(window, "innerWidth", { value: prevWidth, writable: true, configurable: true });
       window.dispatchEvent(new Event("resize"));
     }
+  });
+});
+
+describe("console navigation updates (#217)", () => {
+  function mountConsoleNav(route: string) {
+    return renderWithProviders(
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/console/permits" element={<Page name="Permits console page" />} />
+          <Route path="/console/permits/:key" element={<Page name="Permit detail page" />} />
+          <Route path="/console/waitlists" element={<Page name="Waitlists page" />} />
+          <Route path="/console/waitlists/:id" element={<Page name="Waitlist entry page" />} />
+          <Route path="/console/areas" element={<Page name="Areas page" />} />
+          <Route path="/console/areas/:kind/:id" element={<Page name="Area detail page" />} />
+          <Route path="/console/users" element={<Page name="Users page" />} />
+        </Route>
+      </Routes>,
+      { route },
+    );
+  }
+
+  it.each([
+    ["/console/permits?tab=permits", "Permits & applications"],
+    ["/console/permits?tab=queue", "Review Applications"],
+    ["/console/permits?tab=waitlists", "Waitlists"],
+    ["/console/permits/PT-1", "Permits & applications"],
+    ["/console/areas/mooring_field/f-1", "Fields & areas"],
+    ["/console/waitlists/w-1", "Waitlists"],
+  ] as const)("marks only %s active as %s", async (route, activeLabel) => {
+    mountConsoleNav(route);
+    const menu = await screen.findByRole("complementary", { name: "Admin pages" });
+    await within(menu).findByRole("link", { name: "Fields & areas" });
+
+    const activeLinks = within(menu)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(activeLinks).toHaveLength(1);
+    expect(activeLinks[0].textContent).toContain(activeLabel);
+  });
+
+  it("shows the Needs you count badge only when action items exceed zero", async () => {
+    server.use(
+      http.get("*/api/v1/admin/action-items", () => HttpResponse.json({ items: [], count: 2 })),
+    );
+    const withCount = mountConsoleNav("/console/users");
+    const menu = await screen.findByRole("complementary", { name: "Admin pages" });
+    await within(menu).findByRole("link", { name: /Needs you/ });
+    await waitFor(() =>
+      expect(within(adminMenuLink(/Needs you/)).getByLabelText("2 items needing your action")).toHaveTextContent("2"),
+    );
+    withCount.unmount();
+
+    server.use(
+      http.get("*/api/v1/admin/action-items", () => HttpResponse.json({ items: [], count: 0 })),
+    );
+    mountConsoleNav("/console/users");
+    const zeroMenu = await screen.findByRole("complementary", { name: "Admin pages" });
+    await within(zeroMenu).findByRole("link", { name: /Needs you/ });
+    expect(within(adminMenuLink(/Needs you/)).queryByLabelText(/items needing your action/)).toBeNull();
+  });
+
+  it("keeps a saved custom order and appends new Manifest links inside Manifest", async () => {
+    server.use(
+      http.get("*/api/v1/auth/me", () =>
+        HttpResponse.json({
+          ...defaultMe,
+          adminNavigationOrder: [
+            "section:setup",
+            "/console/harbor",
+            "section:work",
+            "/console/activity",
+            "section:cargo",
+            "/console/users",
+            "section:platform",
+          ],
+        }),
+      ),
+    );
+    mountConsoleNav("/console/users");
+    const menu = await screen.findByRole("complementary", { name: "Admin pages" });
+    await within(menu).findByRole("link", { name: "Fields & areas" });
+
+    expect(within(menu).getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Engine Room",
+      "Helm Station",
+      "Manifest",
+    ]);
+    const manifestLabels = within(within(menu).getByRole("region", { name: "Manifest" }))
+      .getAllByRole("link")
+      .map((l) => l.querySelector("span")?.textContent);
+    expect(manifestLabels[0]).toBe("People");
+    expect(manifestLabels).toContain("Fields & areas");
+    expect(manifestLabels).toContain("Waitlists");
+    expect(manifestLabels).toContain("Permits & applications");
   });
 });
