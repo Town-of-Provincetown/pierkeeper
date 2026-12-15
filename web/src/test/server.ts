@@ -177,6 +177,10 @@ export const handlers = [
     HttpResponse.json({ items: [], latestRecordedAt: new Date().toISOString() }),
   ),
   http.get(`${API}/admin/activity/counts`, () => HttpResponse.json({ counts: {} })),
+  http.get(`${API}/admin/log-entries`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/incidents`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/incidents/shared`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/incidents/share-targets`, () => HttpResponse.json([])),
   // PersonComposer reads available messaging channels when the admin has messages.send.
   // Default: email + in_app available, sms not set up yet.
   http.get(`${API}/admin/messages/channels`, () =>

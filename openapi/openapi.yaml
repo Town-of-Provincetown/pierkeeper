@@ -6533,6 +6533,248 @@ paths:
       responses:
         "200": { description: "the account (the zero account when the person has nothing in this town)", content: { application/json: { schema: { $ref: "#/components/schemas/MyAccount" } } } }
         "401": { description: "no session. A signed-in person with no record in this town is never refused with 401" }
+  /admin/log-entries:
+    get:
+      operationId: listLogEntries
+      summary: List staff harbor log entries for the current municipality (admin)
+      parameters:
+        - { in: query, name: entryType, required: false, schema: { $ref: "#/components/schemas/LogEntryType" } }
+        - { in: query, name: person, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: vessel, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: mooring, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: permit, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: incidentId, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date-time } }
+        - { in: query, name: to, required: false, schema: { type: string, format: date-time } }
+        - { in: query, name: q, required: false, schema: { type: string } }
+        - { in: query, name: includeSuperseded, required: false, schema: { type: boolean, default: false } }
+        - { in: query, name: limit, required: false, schema: { type: integer, default: 100 } }
+      responses:
+        "200": { description: staff log entries, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/LogEntry" } } } } }
+        "400": { description: invalid filter, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality }
+    post:
+      operationId: createLogEntry
+      summary: Create a staff harbor log entry (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateLogEntryRequest" } } }
+      responses:
+        "201": { description: created log entry, content: { application/json: { schema: { $ref: "#/components/schemas/LogEntry" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality }
+  /admin/log-entries/{id}:
+    get:
+      operationId: getLogEntry
+      summary: Get one staff harbor log entry (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: log entry, content: { application/json: { schema: { $ref: "#/components/schemas/LogEntry" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    patch:
+      operationId: updateLogEntry
+      summary: Update event time, location, or linked subjects on a log entry (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateLogEntryRequest" } } }
+      responses:
+        "200": { description: updated log entry, content: { application/json: { schema: { $ref: "#/components/schemas/LogEntry" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/log-entries/{id}/correct:
+    post:
+      operationId: correctLogEntry
+      summary: Record a correction that supersedes an active log entry while preserving the original (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CorrectLogEntryRequest" } } }
+      responses:
+        "201": { description: correction log entry, content: { application/json: { schema: { $ref: "#/components/schemas/LogEntry" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: already superseded, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents:
+    get:
+      operationId: listIncidents
+      summary: List harbor incidents for the current municipality (admin)
+      parameters:
+        - { in: query, name: status, required: false, schema: { $ref: "#/components/schemas/IncidentStatus" } }
+        - { in: query, name: incidentType, required: false, schema: { $ref: "#/components/schemas/IncidentType" } }
+        - { in: query, name: q, required: false, schema: { type: string } }
+        - { in: query, name: limit, required: false, schema: { type: integer, default: 100 } }
+      responses:
+        "200": { description: incidents, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/IncidentSummary" } } } } }
+        "400": { description: invalid filter, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality }
+    post:
+      operationId: createIncident
+      summary: Create a harbor incident and optionally link log entries (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateIncidentRequest" } } }
+      responses:
+        "201": { description: created incident, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/share-targets:
+    get:
+      operationId: listIncidentShareTargets
+      summary: List other municipalities eligible to receive a shared incident report (admin)
+      responses:
+        "200": { description: share targets, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/IncidentShareTarget" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality }
+  /admin/incidents/shared:
+    get:
+      operationId: listSharedIncidentReports
+      summary: List active incident report shares granted to the current municipality (admin)
+      responses:
+        "200": { description: shared reports, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/SharedIncidentReportSummary" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality }
+  /admin/incidents/shared/{shareId}:
+    get:
+      operationId: getSharedIncidentReport
+      summary: View one active shared incident report version granted to the current municipality (admin)
+      parameters: [{ in: path, name: shareId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: shared report detail, content: { application/json: { schema: { $ref: "#/components/schemas/SharedIncidentReportDetail" } } } }
+        "400": { description: invalid share id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found or revoked, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}:
+    get:
+      operationId: getIncident
+      summary: Get one harbor incident workspace with timeline, evidence, custody, filed reports, and shares (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: incident detail, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    patch:
+      operationId: updateIncident
+      summary: Update draft or active incident facts, people involved, selected evidence, and narrative (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateIncidentRequest" } } }
+      responses:
+        "200": { description: updated incident, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/entries:
+    post:
+      operationId: linkIncidentEntries
+      summary: Link existing log entries to an incident without changing the original entries (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LinkIncidentEntriesRequest" } } }
+      responses:
+        "200": { description: updated incident, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/entries/{entryId}:
+    delete:
+      operationId: unlinkIncidentEntry
+      summary: Remove a log entry link from an incident while keeping the original log entry (admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: entryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: updated incident, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/custody:
+    post:
+      operationId: recordIncidentCustodyTransfer
+      summary: Record a chain-of-custody transfer for a physical item or evidence item (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateCustodyTransferRequest" } } }
+      responses:
+        "201": { description: custody transfer, content: { application/json: { schema: { $ref: "#/components/schemas/CustodyTransfer" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/reports:
+    post:
+      operationId: fileIncidentReport
+      summary: File an immutable initial or supplemental incident report version (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/FileIncidentReportRequest" } } }
+      responses:
+        "201": { description: incident with filed report version, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentDetail" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/reports/{reportId}/shares:
+    post:
+      operationId: createIncidentReportShare
+      summary: Approve sharing one filed report version and selected evidence with another municipality (admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateIncidentReportShareRequest" } } }
+      responses:
+        "201": { description: created share, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentReportShare" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: active share already exists, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/incidents/{id}/shares/{shareId}/revoke:
+    post:
+      operationId: revokeIncidentReportShare
+      summary: Revoke a cross-municipality incident report share (admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: shareId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/RevokeIncidentReportShareRequest" } } }
+      responses:
+        "200": { description: revoked share, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentReportShare" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: already revoked, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
 
 components:
   securitySchemes:
@@ -8496,7 +8738,7 @@ components:
         occurredAt: { type: string, format: date-time }
         recordedAt: { type: string, format: date-time }
         kind: { type: string, example: application.submitted }
-        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system] }
+        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system, harbor] }
         prominence: { type: string, enum: [major, minor] }
         actorKind: { type: string, enum: [resident, staff, system] }
         actorUserId: { type: string, format: uuid }
@@ -12823,4 +13065,638 @@ components:
           items: { $ref: "#/components/schemas/PermitsDirectoryItem" }
         meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
         filterOptions: { $ref: "#/components/schemas/PermitsDirectoryFilterOptions" }
+    LogEntryType:
+      type: string
+      enum: [observation, patrol, assist, enforcement, maintenance, other]
+    LogEntrySubjectKind:
+      type: string
+      enum: [person, vessel, mooring, application, permit, invoice]
+    LogEntrySubjectInput:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { $ref: "#/components/schemas/LogEntrySubjectKind" }
+        id: { type: string, format: uuid }
+        roleLabel: { type: string }
+    LogEntrySubject:
+      type: object
+      required: [kind, id, label, roleLabel]
+      properties:
+        kind: { $ref: "#/components/schemas/LogEntrySubjectKind" }
+        id: { type: string, format: uuid }
+        label: { type: string }
+        roleLabel: { type: string }
+        link: { type: string }
+    EvidenceAttachmentKind:
+      type: string
+      enum: [photo, document]
+    EvidenceAttachment:
+      type: object
+      required:
+        - id
+        - entityType
+        - entityId
+        - kind
+        - caption
+        - originalFilename
+        - contentType
+        - sizeBytes
+        - width
+        - height
+        - collectedByName
+        - collectedLocation
+        - evidenceTag
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/EvidenceAttachmentKind" }
+        caption: { type: string }
+        originalFilename: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        width: { type: integer }
+        height: { type: integer }
+        collectedByUserId: { type: string, format: uuid, nullable: true }
+        collectedByIdentityId: { type: string, format: uuid, nullable: true }
+        collectedByName: { type: string }
+        collectedAt: { type: string, format: date-time, nullable: true }
+        collectedLocation: { type: string }
+        evidenceTag: { type: string }
+        createdAt: { type: string, format: date-time }
+        downloadUrl: { type: string }
+        thumbUrl: { type: string }
+    IncidentType:
+      type: string
+      enum:
+        - navigation
+        - grounding
+        - collision
+        - mooring
+        - salvage_debris
+        - assist
+        - enforcement
+        - medical
+        - environmental
+        - weather
+        - property_damage
+        - theft_vandalism
+        - patrol
+        - other
+    IncidentStatus:
+      type: string
+      enum: [draft, open, filed, closed]
+    LinkedIncidentSummary:
+      type: object
+      required: [id, incidentNumber, title, status]
+      properties:
+        id: { type: string, format: uuid }
+        incidentNumber: { type: string }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+    LogEntry:
+      type: object
+      required:
+        - id
+        - entryType
+        - occurredAt
+        - recordedAt
+        - note
+        - locationText
+        - authorName
+        - subjects
+        - attachments
+        - incidents
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        entryType: { $ref: "#/components/schemas/LogEntryType" }
+        occurredAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        note: { type: string }
+        locationText: { type: string }
+        locationLat: { type: number, format: double, nullable: true }
+        locationLng: { type: number, format: double, nullable: true }
+        authorUserId: { type: string, format: uuid, nullable: true }
+        authorIdentityId: { type: string, format: uuid, nullable: true }
+        authorName: { type: string }
+        correctsEntryId: { type: string, format: uuid, nullable: true }
+        supersededAt: { type: string, format: date-time, nullable: true }
+        supersededById: { type: string, format: uuid, nullable: true }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntrySubject" }
+        attachments:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceAttachment" }
+        incidents:
+          type: array
+          items: { $ref: "#/components/schemas/LinkedIncidentSummary" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateLogEntryRequest:
+      type: object
+      properties:
+        entryType: { $ref: "#/components/schemas/LogEntryType" }
+        occurredAt: { type: string, format: date-time, nullable: true }
+        note: { type: string }
+        locationText: { type: string }
+        locationLat: { type: number, format: double, nullable: true }
+        locationLng: { type: number, format: double, nullable: true }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntrySubjectInput" }
+    UpdateLogEntryRequest:
+      type: object
+      properties:
+        occurredAt: { type: string, format: date-time, nullable: true }
+        locationText: { type: string, nullable: true }
+        locationLat: { type: number, format: double, nullable: true }
+        locationLng: { type: number, format: double, nullable: true }
+        clearLocationCoords: { type: boolean }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntrySubjectInput" }
+    CorrectLogEntryRequest:
+      type: object
+      required: [note]
+      properties:
+        entryType: { $ref: "#/components/schemas/LogEntryType" }
+        occurredAt: { type: string, format: date-time, nullable: true }
+        note: { type: string }
+        locationText: { type: string }
+        locationLat: { type: number, format: double, nullable: true }
+        locationLng: { type: number, format: double, nullable: true }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntrySubjectInput" }
+    IncidentPerson:
+      type: object
+      required: [name, role]
+      properties:
+        userId: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        role: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        notes: { type: string }
+    CustodyTransfer:
+      type: object
+      required:
+        - id
+        - incidentId
+        - itemLabel
+        - evidenceTag
+        - fromCustodian
+        - toCustodian
+        - transferredAt
+        - locationText
+        - notes
+        - recordedByName
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        incidentId: { type: string, format: uuid }
+        attachmentId: { type: string, format: uuid, nullable: true }
+        itemLabel: { type: string }
+        evidenceTag: { type: string }
+        fromCustodian: { type: string }
+        toCustodian: { type: string }
+        transferredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        notes: { type: string }
+        recordedByUserId: { type: string, format: uuid, nullable: true }
+        recordedByIdentityId: { type: string, format: uuid, nullable: true }
+        recordedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateCustodyTransferRequest:
+      type: object
+      required: [itemLabel, fromCustodian, toCustodian]
+      properties:
+        attachmentId: { type: string, format: uuid, nullable: true }
+        itemLabel: { type: string }
+        evidenceTag: { type: string }
+        fromCustodian: { type: string }
+        toCustodian: { type: string }
+        transferredAt: { type: string, format: date-time, nullable: true }
+        locationText: { type: string }
+        notes: { type: string }
+    IncidentReportTimelineEntry:
+      type: object
+      required:
+        - entryId
+        - entryType
+        - occurredAt
+        - recordedAt
+        - note
+        - locationText
+        - authorName
+        - subjects
+        - attachmentIds
+      properties:
+        entryId: { type: string, format: uuid }
+        entryType: { $ref: "#/components/schemas/LogEntryType" }
+        occurredAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        note: { type: string }
+        locationText: { type: string }
+        authorName: { type: string }
+        correctsEntryId: { type: string, format: uuid, nullable: true }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntrySubject" }
+        attachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+    IncidentReportKind:
+      type: string
+      enum: [initial, supplemental]
+    IncidentReportVersion:
+      type: object
+      required:
+        - id
+        - incidentId
+        - versionNumber
+        - reportKind
+        - title
+        - incidentNumber
+        - incidentType
+        - statusAtFiling
+        - occurredAt
+        - locationText
+        - weatherText
+        - responsibleName
+        - involvedPeople
+        - narrative
+        - findings
+        - actionsTaken
+        - outcome
+        - followUp
+        - timeline
+        - evidence
+        - custody
+        - filedByName
+        - filedAt
+      properties:
+        id: { type: string, format: uuid }
+        incidentId: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        reportKind: { $ref: "#/components/schemas/IncidentReportKind" }
+        title: { type: string }
+        incidentNumber: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        statusAtFiling: { $ref: "#/components/schemas/IncidentStatus" }
+        occurredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        weatherText: { type: string }
+        responsibleName: { type: string }
+        involvedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentPerson" }
+        narrative: { type: string }
+        findings: { type: string }
+        actionsTaken: { type: string }
+        outcome: { type: string }
+        followUp: { type: string }
+        timeline:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceAttachment" }
+        custody:
+          type: array
+          items: { $ref: "#/components/schemas/CustodyTransfer" }
+        filedByUserId: { type: string, format: uuid, nullable: true }
+        filedByIdentityId: { type: string, format: uuid, nullable: true }
+        filedByName: { type: string }
+        filedAt: { type: string, format: date-time }
+    IncidentShareTarget:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+    IncidentShareStatus:
+      type: string
+      enum: [active, revoked]
+    IncidentReportShare:
+      type: object
+      required:
+        - id
+        - incidentId
+        - reportId
+        - versionNumber
+        - reportKind
+        - recipientTenantId
+        - recipientTenantSlug
+        - recipientTenantName
+        - selectedAttachmentIds
+        - note
+        - status
+        - approvedByName
+        - approvedAt
+        - revokedByName
+        - revokeReason
+      properties:
+        id: { type: string, format: uuid }
+        incidentId: { type: string, format: uuid }
+        reportId: { type: string, format: uuid }
+        versionNumber: { type: integer }
+        reportKind: { $ref: "#/components/schemas/IncidentReportKind" }
+        recipientTenantId: { type: string, format: uuid }
+        recipientTenantSlug: { type: string }
+        recipientTenantName: { type: string }
+        selectedAttachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+        note: { type: string }
+        status: { $ref: "#/components/schemas/IncidentShareStatus" }
+        approvedByName: { type: string }
+        approvedAt: { type: string, format: date-time }
+        revokedByName: { type: string }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        revokeReason: { type: string }
+    CreateIncidentReportShareRequest:
+      type: object
+      required: [recipientTenantId]
+      properties:
+        recipientTenantId: { type: string, format: uuid }
+        selectedAttachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+        note: { type: string }
+    RevokeIncidentReportShareRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    IncidentSummary:
+      type: object
+      required:
+        - id
+        - incidentNumber
+        - title
+        - incidentType
+        - status
+        - occurredAt
+        - locationText
+        - responsibleName
+        - entryCount
+        - reportCount
+        - activeShareCount
+        - createdByName
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        incidentNumber: { type: string }
+        title: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        occurredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        responsibleName: { type: string }
+        entryCount: { type: integer }
+        reportCount: { type: integer }
+        activeShareCount: { type: integer }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    IncidentDetail:
+      type: object
+      required:
+        - id
+        - incidentNumber
+        - title
+        - incidentType
+        - status
+        - occurredAt
+        - locationText
+        - weatherText
+        - responsibleName
+        - involvedPeople
+        - selectedAttachmentIds
+        - narrative
+        - findings
+        - actionsTaken
+        - outcome
+        - followUp
+        - entries
+        - attachments
+        - custodyTransfers
+        - reports
+        - shares
+        - createdByName
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        incidentNumber: { type: string }
+        title: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        status: { $ref: "#/components/schemas/IncidentStatus" }
+        occurredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        weatherText: { type: string }
+        responsibleUserId: { type: string, format: uuid, nullable: true }
+        responsibleIdentityId: { type: string, format: uuid, nullable: true }
+        responsibleName: { type: string }
+        involvedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentPerson" }
+        selectedAttachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+        narrative: { type: string }
+        findings: { type: string }
+        actionsTaken: { type: string }
+        outcome: { type: string }
+        followUp: { type: string }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntry" }
+        attachments:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceAttachment" }
+        custodyTransfers:
+          type: array
+          items: { $ref: "#/components/schemas/CustodyTransfer" }
+        reports:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentReportVersion" }
+        shares:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentReportShare" }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateIncidentRequest:
+      type: object
+      properties:
+        title: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        occurredAt: { type: string, format: date-time, nullable: true }
+        locationText: { type: string }
+        weatherText: { type: string }
+        responsibleUserId: { type: string, format: uuid, nullable: true }
+        involvedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentPerson" }
+        narrative: { type: string }
+        findings: { type: string }
+        actionsTaken: { type: string }
+        outcome: { type: string }
+        followUp: { type: string }
+        logEntryIds:
+          type: array
+          items: { type: string, format: uuid }
+    UpdateIncidentRequest:
+      type: object
+      properties:
+        title: { type: string, nullable: true }
+        incidentType: { $ref: "#/components/schemas/IncidentType", nullable: true }
+        status: { $ref: "#/components/schemas/IncidentStatus", nullable: true }
+        occurredAt: { type: string, format: date-time, nullable: true }
+        locationText: { type: string, nullable: true }
+        weatherText: { type: string, nullable: true }
+        responsibleUserId: { type: string, format: uuid, nullable: true }
+        clearResponsibleUser: { type: boolean }
+        involvedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentPerson" }
+        selectedAttachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+        narrative: { type: string, nullable: true }
+        findings: { type: string, nullable: true }
+        actionsTaken: { type: string, nullable: true }
+        outcome: { type: string, nullable: true }
+        followUp: { type: string, nullable: true }
+    LinkIncidentEntriesRequest:
+      type: object
+      required: [logEntryIds]
+      properties:
+        logEntryIds:
+          type: array
+          items: { type: string, format: uuid }
+    FileIncidentReportRequest:
+      type: object
+      properties:
+        selectedAttachmentIds:
+          type: array
+          items: { type: string, format: uuid }
+    SharedIncidentReportSummary:
+      type: object
+      required:
+        - shareId
+        - originatingTenantId
+        - originatingTenantSlug
+        - originatingTenantName
+        - incidentId
+        - reportId
+        - incidentNumber
+        - versionNumber
+        - reportKind
+        - title
+        - incidentType
+        - occurredAt
+        - locationText
+        - approvedByName
+        - approvedAt
+        - note
+        - selectedAttachmentCount
+      properties:
+        shareId: { type: string, format: uuid }
+        originatingTenantId: { type: string, format: uuid }
+        originatingTenantSlug: { type: string }
+        originatingTenantName: { type: string }
+        incidentId: { type: string, format: uuid }
+        reportId: { type: string, format: uuid }
+        incidentNumber: { type: string }
+        versionNumber: { type: integer }
+        reportKind: { $ref: "#/components/schemas/IncidentReportKind" }
+        title: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        occurredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        approvedByName: { type: string }
+        approvedAt: { type: string, format: date-time }
+        note: { type: string }
+        selectedAttachmentCount: { type: integer }
+    SharedIncidentReportDetail:
+      type: object
+      required:
+        - shareId
+        - originatingTenantId
+        - originatingTenantSlug
+        - originatingTenantName
+        - incidentId
+        - reportId
+        - incidentNumber
+        - versionNumber
+        - reportKind
+        - title
+        - incidentType
+        - statusAtFiling
+        - occurredAt
+        - locationText
+        - weatherText
+        - responsibleName
+        - involvedPeople
+        - narrative
+        - findings
+        - actionsTaken
+        - outcome
+        - followUp
+        - timeline
+        - evidence
+        - custody
+        - filedByName
+        - filedAt
+        - approvedByName
+        - approvedAt
+        - note
+      properties:
+        shareId: { type: string, format: uuid }
+        originatingTenantId: { type: string, format: uuid }
+        originatingTenantSlug: { type: string }
+        originatingTenantName: { type: string }
+        incidentId: { type: string, format: uuid }
+        reportId: { type: string, format: uuid }
+        incidentNumber: { type: string }
+        versionNumber: { type: integer }
+        reportKind: { $ref: "#/components/schemas/IncidentReportKind" }
+        title: { type: string }
+        incidentType: { $ref: "#/components/schemas/IncidentType" }
+        statusAtFiling: { $ref: "#/components/schemas/IncidentStatus" }
+        occurredAt: { type: string, format: date-time }
+        locationText: { type: string }
+        weatherText: { type: string }
+        responsibleName: { type: string }
+        involvedPeople:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentPerson" }
+        narrative: { type: string }
+        findings: { type: string }
+        actionsTaken: { type: string }
+        outcome: { type: string }
+        followUp: { type: string }
+        timeline:
+          type: array
+          items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceAttachment" }
+        custody:
+          type: array
+          items: { $ref: "#/components/schemas/CustodyTransfer" }
+        filedByName: { type: string }
+        filedAt: { type: string, format: date-time }
+        approvedByName: { type: string }
+        approvedAt: { type: string, format: date-time }
+        note: { type: string }
+
 

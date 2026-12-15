@@ -3,12 +3,16 @@
 extension postgis
 extension postgis_raster
 function email_message_for_provider(text) md5=f022165d37b00097887fab4253c2d17d
+function get_shared_incident_attachment_for_recipient(uuid,uuid,uuid) md5=65a7f390655b5fa3b2c35a6135b8e35e
+function get_shared_incident_report_for_recipient(uuid,uuid) md5=da16c75ec49bb18a8f9021da609f2671
 function identity_in_other_towns(uuid,uuid) md5=c208dc7a12433f2c91b40088ec3d98e6
 function identity_memberships(uuid) md5=9dedbd297069fdd3060a96d4129d5a38
 function identity_town_records(uuid) md5=ea277af5fdb0cfd27c65d674df3376c0
+function list_shared_incident_reports_for_recipient(uuid) md5=370d4669cc1217b7a15568db4ca9277a
 function payments_channel_from_method() md5=f5f453bbf330c8e3cb7cff6d25ea0f49
 function permits_unit_capacity_check() md5=080d2a0e9efa69ff13d79a7ab0a550be
 function reject_charge_change_during_checkout() md5=8bf55df4b78840b62f498d83b19d3629
+function reject_incident_report_update() md5=3719ccc349b472dbce87ff201bca0f20
 grant harbor_app activity_feed DELETE,INSERT,SELECT,UPDATE
 grant harbor_app activity_subject_tags DELETE,INSERT,SELECT,UPDATE
 grant harbor_app admin_audit_log DELETE,INSERT,SELECT,UPDATE
@@ -41,6 +45,7 @@ grant harbor_app documents DELETE,INSERT,SELECT,UPDATE
 grant harbor_app email_change_tokens DELETE,INSERT,SELECT,UPDATE
 grant harbor_app email_events DELETE,INSERT,SELECT,UPDATE
 grant harbor_app email_messages DELETE,INSERT,SELECT,UPDATE
+grant harbor_app evidence_custody_transfers DELETE,INSERT,SELECT,UPDATE
 grant harbor_app evidence_records DELETE,INSERT,SELECT,UPDATE
 grant harbor_app finance_settings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app gl_codes DELETE,INSERT,SELECT,UPDATE
@@ -55,12 +60,19 @@ grant harbor_app identity_factors DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_merge_challenges DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_recovery_codes DELETE,INSERT,SELECT,UPDATE
 grant harbor_app identity_table_preferences DELETE,INSERT,SELECT,UPDATE
+grant harbor_app incident_counters DELETE,INSERT,SELECT,UPDATE
+grant harbor_app incident_entries DELETE,INSERT,SELECT,UPDATE
+grant harbor_app incident_report_shares DELETE,INSERT,SELECT,UPDATE
+grant harbor_app incident_reports DELETE,INSERT,SELECT,UPDATE
+grant harbor_app incidents DELETE,INSERT,SELECT,UPDATE
 grant harbor_app ingest_jobs DELETE,INSERT,SELECT,UPDATE
 grant harbor_app insurance_extractions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app insurance_policies DELETE,INSERT,SELECT,UPDATE
 grant harbor_app inventory_nodes DELETE,INSERT,SELECT,UPDATE
 grant harbor_app inventory_trait_defs DELETE,INSERT,SELECT,UPDATE
 grant harbor_app invoices DELETE,INSERT,SELECT,UPDATE
+grant harbor_app log_entries DELETE,INSERT,SELECT,UPDATE
+grant harbor_app log_entry_subjects DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_field_definitions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_inspections DELETE,INSERT,SELECT,UPDATE
@@ -158,7 +170,7 @@ table activity_feed column vessel_id uuid
 table activity_feed column vessel_name text not null default ''::text
 table activity_feed constraint activity_feed_actor_identity_id_fkey FOREIGN KEY (actor_identity_id) REFERENCES identities(id) ON DELETE SET NULL
 table activity_feed constraint activity_feed_actor_kind_check CHECK (actor_kind = ANY (ARRAY['resident'::text, 'staff'::text, 'system'::text]))
-table activity_feed constraint activity_feed_category_check CHECK (category = ANY (ARRAY['applications'::text, 'permits'::text, 'messages'::text, 'payments'::text, 'sales'::text, 'vessels'::text, 'people'::text, 'email'::text, 'setup'::text, 'system'::text]))
+table activity_feed constraint activity_feed_category_check CHECK (category = ANY (ARRAY['applications'::text, 'permits'::text, 'messages'::text, 'payments'::text, 'sales'::text, 'vessels'::text, 'people'::text, 'email'::text, 'setup'::text, 'system'::text, 'harbor'::text]))
 table activity_feed constraint activity_feed_pkey PRIMARY KEY (id)
 table activity_feed constraint activity_feed_prominence_check CHECK (prominence = ANY (ARRAY['major'::text, 'minor'::text]))
 table activity_feed constraint activity_feed_tenant_id_actor_user_id_fkey FOREIGN KEY (tenant_id, actor_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (actor_user_id)
@@ -242,12 +254,20 @@ table application_messages index idx_application_messages_tenant CREATE INDEX id
 table application_messages policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table application_messages rls=true forced=true
 table attachments column caption text not null default ''::text
+table attachments column collected_at timestamp with time zone
+table attachments column collected_by_identity_id uuid
+table attachments column collected_by_name text not null default ''::text
+table attachments column collected_by_user_id uuid
+table attachments column collected_location text not null default ''::text
 table attachments column content_type text not null
 table attachments column created_at timestamp with time zone not null default now()
 table attachments column entity_id uuid not null
 table attachments column entity_type text not null
+table attachments column evidence_tag text not null default ''::text
 table attachments column height integer not null default 0
 table attachments column id uuid not null default gen_random_uuid()
+table attachments column kind text not null default 'photo'::text
+table attachments column original_filename text not null default ''::text
 table attachments column removed_at timestamp with time zone
 table attachments column scope text not null default 'both'::text
 table attachments column size_bytes bigint not null
@@ -256,14 +276,20 @@ table attachments column tenant_id uuid not null
 table attachments column thumb_storage_key text not null default ''::text
 table attachments column uploaded_by_identity_id uuid
 table attachments column width integer not null default 0
+table attachments constraint attachments_collected_by_identity_id_fkey FOREIGN KEY (collected_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table attachments constraint attachments_collected_by_user_fkey FOREIGN KEY (tenant_id, collected_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (collected_by_user_id)
+table attachments constraint attachments_collected_location_check CHECK (char_length(collected_location) <= 200)
 table attachments constraint attachments_content_type_check CHECK (length(content_type) > 0)
 table attachments constraint attachments_entity_type_check CHECK (length(TRIM(BOTH FROM entity_type)) > 0)
+table attachments constraint attachments_evidence_tag_check CHECK (char_length(evidence_tag) <= 80)
 table attachments constraint attachments_height_check CHECK (height >= 0)
+table attachments constraint attachments_kind_check CHECK (kind = ANY (ARRAY['photo'::text, 'document'::text]))
 table attachments constraint attachments_pkey PRIMARY KEY (id)
 table attachments constraint attachments_scope_check CHECK (scope = ANY (ARRAY['group'::text, 'unit'::text, 'both'::text]))
 table attachments constraint attachments_size_bytes_check CHECK (size_bytes > 0)
 table attachments constraint attachments_storage_key_check CHECK (length(storage_key) > 0)
 table attachments constraint attachments_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table attachments constraint attachments_tenant_id_id_key UNIQUE (tenant_id, id)
 table attachments constraint attachments_uploaded_by_identity_id_fkey FOREIGN KEY (uploaded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
 table attachments constraint attachments_width_check CHECK (width >= 0)
 table attachments index idx_attachments_entity CREATE INDEX idx_attachments_entity ON public.attachments USING btree (tenant_id, entity_type, entity_id, created_at, id)
@@ -808,6 +834,37 @@ table email_messages index idx_email_messages_tenant CREATE INDEX idx_email_mess
 table email_messages index uq_email_messages_provider CREATE UNIQUE INDEX uq_email_messages_provider ON public.email_messages USING btree (provider_message_id) WHERE (provider_message_id IS NOT NULL)
 table email_messages policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table email_messages rls=true forced=true
+table evidence_custody_transfers column attachment_id uuid
+table evidence_custody_transfers column created_at timestamp with time zone not null default now()
+table evidence_custody_transfers column evidence_tag text not null default ''::text
+table evidence_custody_transfers column from_custodian text not null
+table evidence_custody_transfers column id uuid not null default gen_random_uuid()
+table evidence_custody_transfers column incident_id uuid not null
+table evidence_custody_transfers column item_label text not null
+table evidence_custody_transfers column location_text text not null default ''::text
+table evidence_custody_transfers column notes text not null default ''::text
+table evidence_custody_transfers column recorded_by_identity_id uuid
+table evidence_custody_transfers column recorded_by_name text not null default ''::text
+table evidence_custody_transfers column recorded_by_user_id uuid
+table evidence_custody_transfers column tenant_id uuid not null
+table evidence_custody_transfers column to_custodian text not null
+table evidence_custody_transfers column transferred_at timestamp with time zone not null default now()
+table evidence_custody_transfers constraint evidence_custody_transfers_evidence_tag_check CHECK (char_length(evidence_tag) <= 80)
+table evidence_custody_transfers constraint evidence_custody_transfers_from_custodian_check CHECK (char_length(TRIM(BOTH FROM from_custodian)) > 0 AND char_length(from_custodian) <= 160)
+table evidence_custody_transfers constraint evidence_custody_transfers_item_label_check CHECK (char_length(TRIM(BOTH FROM item_label)) > 0 AND char_length(item_label) <= 200)
+table evidence_custody_transfers constraint evidence_custody_transfers_location_text_check CHECK (char_length(location_text) <= 200)
+table evidence_custody_transfers constraint evidence_custody_transfers_notes_check CHECK (char_length(notes) <= 2000)
+table evidence_custody_transfers constraint evidence_custody_transfers_pkey PRIMARY KEY (id)
+table evidence_custody_transfers constraint evidence_custody_transfers_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table evidence_custody_transfers constraint evidence_custody_transfers_tenant_id_attachment_id_fkey FOREIGN KEY (tenant_id, attachment_id) REFERENCES attachments(tenant_id, id) ON DELETE SET NULL (attachment_id)
+table evidence_custody_transfers constraint evidence_custody_transfers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table evidence_custody_transfers constraint evidence_custody_transfers_tenant_id_id_key UNIQUE (tenant_id, id)
+table evidence_custody_transfers constraint evidence_custody_transfers_tenant_id_incident_id_fkey FOREIGN KEY (tenant_id, incident_id) REFERENCES incidents(tenant_id, id) ON DELETE CASCADE
+table evidence_custody_transfers constraint evidence_custody_transfers_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table evidence_custody_transfers constraint evidence_custody_transfers_to_custodian_check CHECK (char_length(TRIM(BOTH FROM to_custodian)) > 0 AND char_length(to_custodian) <= 160)
+table evidence_custody_transfers index idx_evidence_custody_transfers_incident CREATE INDEX idx_evidence_custody_transfers_incident ON public.evidence_custody_transfers USING btree (tenant_id, incident_id, transferred_at, created_at)
+table evidence_custody_transfers policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table evidence_custody_transfers rls=true forced=true
 table evidence_records column checked_at timestamp with time zone
 table evidence_records column checked_by_identity_id uuid
 table evidence_records column checked_by_user_id uuid
@@ -1065,6 +1122,156 @@ table identity_table_preferences constraint identity_table_preferences_schema_ve
 table identity_table_preferences constraint identity_table_preferences_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table identity_table_preferences index idx_identity_table_preferences_tenant CREATE INDEX idx_identity_table_preferences_tenant ON public.identity_table_preferences USING btree (tenant_id) WHERE (tenant_id IS NOT NULL)
 table identity_table_preferences rls=false forced=false
+table incident_counters column last_seq integer not null default 0
+table incident_counters column tenant_id uuid not null
+table incident_counters column year integer not null
+table incident_counters constraint incident_counters_last_seq_check CHECK (last_seq >= 0)
+table incident_counters constraint incident_counters_pkey PRIMARY KEY (tenant_id, year)
+table incident_counters constraint incident_counters_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incident_counters constraint incident_counters_year_check CHECK (year >= 2000 AND year <= 9999)
+table incident_counters policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table incident_counters rls=true forced=true
+table incident_entries column added_at timestamp with time zone not null default now()
+table incident_entries column added_by_identity_id uuid
+table incident_entries column added_by_user_id uuid
+table incident_entries column id uuid not null default gen_random_uuid()
+table incident_entries column incident_id uuid not null
+table incident_entries column log_entry_id uuid not null
+table incident_entries column tenant_id uuid not null
+table incident_entries constraint incident_entries_added_by_identity_id_fkey FOREIGN KEY (added_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incident_entries constraint incident_entries_incident_id_log_entry_id_key UNIQUE (incident_id, log_entry_id)
+table incident_entries constraint incident_entries_pkey PRIMARY KEY (id)
+table incident_entries constraint incident_entries_tenant_id_added_by_user_id_fkey FOREIGN KEY (tenant_id, added_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (added_by_user_id)
+table incident_entries constraint incident_entries_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incident_entries constraint incident_entries_tenant_id_id_key UNIQUE (tenant_id, id)
+table incident_entries constraint incident_entries_tenant_id_incident_id_fkey FOREIGN KEY (tenant_id, incident_id) REFERENCES incidents(tenant_id, id) ON DELETE CASCADE
+table incident_entries constraint incident_entries_tenant_id_log_entry_id_fkey FOREIGN KEY (tenant_id, log_entry_id) REFERENCES log_entries(tenant_id, id) ON DELETE RESTRICT
+table incident_entries index idx_incident_entries_entry CREATE INDEX idx_incident_entries_entry ON public.incident_entries USING btree (tenant_id, log_entry_id)
+table incident_entries index idx_incident_entries_incident CREATE INDEX idx_incident_entries_incident ON public.incident_entries USING btree (tenant_id, incident_id, added_at)
+table incident_entries policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table incident_entries rls=true forced=true
+table incident_report_shares column approved_at timestamp with time zone not null default clock_timestamp()
+table incident_report_shares column approved_by_identity_id uuid
+table incident_report_shares column approved_by_name text not null default ''::text
+table incident_report_shares column approved_by_user_id uuid
+table incident_report_shares column id uuid not null default gen_random_uuid()
+table incident_report_shares column incident_id uuid not null
+table incident_report_shares column note text not null default ''::text
+table incident_report_shares column recipient_tenant_id uuid not null
+table incident_report_shares column report_id uuid not null
+table incident_report_shares column revoke_reason text not null default ''::text
+table incident_report_shares column revoked_at timestamp with time zone
+table incident_report_shares column revoked_by_identity_id uuid
+table incident_report_shares column revoked_by_name text not null default ''::text
+table incident_report_shares column revoked_by_user_id uuid
+table incident_report_shares column selected_attachment_ids uuid[] not null default '{}'::uuid[]
+table incident_report_shares column status text not null default 'active'::text
+table incident_report_shares column tenant_id uuid not null
+table incident_report_shares constraint incident_report_shares_approved_by_identity_id_fkey FOREIGN KEY (approved_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incident_report_shares constraint incident_report_shares_no_self_share CHECK (recipient_tenant_id <> tenant_id)
+table incident_report_shares constraint incident_report_shares_note_check CHECK (char_length(note) <= 1000)
+table incident_report_shares constraint incident_report_shares_pkey PRIMARY KEY (id)
+table incident_report_shares constraint incident_report_shares_recipient_tenant_id_fkey FOREIGN KEY (recipient_tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incident_report_shares constraint incident_report_shares_revoke_check CHECK (status = 'active'::text AND revoked_at IS NULL AND revoked_by_user_id IS NULL AND revoked_by_identity_id IS NULL OR status = 'revoked'::text AND revoked_at IS NOT NULL)
+table incident_report_shares constraint incident_report_shares_revoke_reason_check CHECK (char_length(revoke_reason) <= 500)
+table incident_report_shares constraint incident_report_shares_revoked_by_identity_id_fkey FOREIGN KEY (revoked_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incident_report_shares constraint incident_report_shares_status_check CHECK (status = ANY (ARRAY['active'::text, 'revoked'::text]))
+table incident_report_shares constraint incident_report_shares_tenant_id_approved_by_user_id_fkey FOREIGN KEY (tenant_id, approved_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (approved_by_user_id)
+table incident_report_shares constraint incident_report_shares_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incident_report_shares constraint incident_report_shares_tenant_id_id_key UNIQUE (tenant_id, id)
+table incident_report_shares constraint incident_report_shares_tenant_id_incident_id_fkey FOREIGN KEY (tenant_id, incident_id) REFERENCES incidents(tenant_id, id) ON DELETE CASCADE
+table incident_report_shares constraint incident_report_shares_tenant_id_report_id_fkey FOREIGN KEY (tenant_id, report_id) REFERENCES incident_reports(tenant_id, id) ON DELETE CASCADE
+table incident_report_shares constraint incident_report_shares_tenant_id_revoked_by_user_id_fkey FOREIGN KEY (tenant_id, revoked_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (revoked_by_user_id)
+table incident_report_shares index idx_incident_report_shares_active_unique CREATE UNIQUE INDEX idx_incident_report_shares_active_unique ON public.incident_report_shares USING btree (report_id, recipient_tenant_id) WHERE (status = 'active'::text)
+table incident_report_shares index idx_incident_report_shares_incident CREATE INDEX idx_incident_report_shares_incident ON public.incident_report_shares USING btree (tenant_id, incident_id, approved_at DESC)
+table incident_report_shares index idx_incident_report_shares_recipient CREATE INDEX idx_incident_report_shares_recipient ON public.incident_report_shares USING btree (recipient_tenant_id, status, approved_at DESC)
+table incident_report_shares policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table incident_report_shares rls=true forced=true
+table incident_reports column actions_taken text not null default ''::text
+table incident_reports column custody_snapshot jsonb not null default '[]'::jsonb
+table incident_reports column evidence_snapshot jsonb not null default '[]'::jsonb
+table incident_reports column filed_at timestamp with time zone not null default clock_timestamp()
+table incident_reports column filed_by_identity_id uuid
+table incident_reports column filed_by_name text not null default ''::text
+table incident_reports column filed_by_user_id uuid
+table incident_reports column findings text not null default ''::text
+table incident_reports column follow_up text not null default ''::text
+table incident_reports column id uuid not null default gen_random_uuid()
+table incident_reports column incident_id uuid not null
+table incident_reports column incident_number text not null
+table incident_reports column incident_type text not null
+table incident_reports column involved_people jsonb not null default '[]'::jsonb
+table incident_reports column location_text text not null default ''::text
+table incident_reports column narrative text not null
+table incident_reports column occurred_at timestamp with time zone not null
+table incident_reports column outcome text not null default ''::text
+table incident_reports column report_kind text not null
+table incident_reports column responsible_name text not null default ''::text
+table incident_reports column status_at_filing text not null
+table incident_reports column tenant_id uuid not null
+table incident_reports column timeline_snapshot jsonb not null default '[]'::jsonb
+table incident_reports column title text not null
+table incident_reports column version_number integer not null
+table incident_reports column weather_text text not null default ''::text
+table incident_reports constraint incident_reports_filed_by_identity_id_fkey FOREIGN KEY (filed_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incident_reports constraint incident_reports_incident_id_version_number_key UNIQUE (incident_id, version_number)
+table incident_reports constraint incident_reports_pkey PRIMARY KEY (id)
+table incident_reports constraint incident_reports_report_kind_check CHECK (report_kind = ANY (ARRAY['initial'::text, 'supplemental'::text]))
+table incident_reports constraint incident_reports_tenant_id_filed_by_user_id_fkey FOREIGN KEY (tenant_id, filed_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (filed_by_user_id)
+table incident_reports constraint incident_reports_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incident_reports constraint incident_reports_tenant_id_id_key UNIQUE (tenant_id, id)
+table incident_reports constraint incident_reports_tenant_id_incident_id_fkey FOREIGN KEY (tenant_id, incident_id) REFERENCES incidents(tenant_id, id) ON DELETE CASCADE
+table incident_reports constraint incident_reports_version_number_check CHECK (version_number >= 1)
+table incident_reports policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table incident_reports rls=true forced=true
+table incident_reports trigger incident_reports_no_update CREATE TRIGGER incident_reports_no_update BEFORE UPDATE ON incident_reports FOR EACH ROW EXECUTE FUNCTION reject_incident_report_update()
+table incidents column actions_taken text not null default ''::text
+table incidents column created_at timestamp with time zone not null default now()
+table incidents column created_by_identity_id uuid
+table incidents column created_by_name text not null default ''::text
+table incidents column created_by_user_id uuid
+table incidents column findings text not null default ''::text
+table incidents column follow_up text not null default ''::text
+table incidents column id uuid not null default gen_random_uuid()
+table incidents column incident_number text not null
+table incidents column incident_type text not null default 'other'::text
+table incidents column involved_people jsonb not null default '[]'::jsonb
+table incidents column location_text text not null default ''::text
+table incidents column narrative text not null default ''::text
+table incidents column occurred_at timestamp with time zone not null default now()
+table incidents column outcome text not null default ''::text
+table incidents column responsible_identity_id uuid
+table incidents column responsible_name text not null default ''::text
+table incidents column responsible_user_id uuid
+table incidents column selected_attachment_ids uuid[] not null default '{}'::uuid[]
+table incidents column status text not null default 'draft'::text
+table incidents column tenant_id uuid not null
+table incidents column title text not null
+table incidents column updated_at timestamp with time zone not null default now()
+table incidents column weather_text text not null default ''::text
+table incidents constraint incidents_actions_taken_check CHECK (char_length(actions_taken) <= 10000)
+table incidents constraint incidents_created_by_identity_id_fkey FOREIGN KEY (created_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incidents constraint incidents_findings_check CHECK (char_length(findings) <= 10000)
+table incidents constraint incidents_follow_up_check CHECK (char_length(follow_up) <= 10000)
+table incidents constraint incidents_incident_number_check CHECK (char_length(TRIM(BOTH FROM incident_number)) > 0)
+table incidents constraint incidents_incident_type_check CHECK (incident_type = ANY (ARRAY['navigation'::text, 'grounding'::text, 'collision'::text, 'mooring'::text, 'salvage_debris'::text, 'assist'::text, 'enforcement'::text, 'medical'::text, 'environmental'::text, 'weather'::text, 'property_damage'::text, 'theft_vandalism'::text, 'patrol'::text, 'other'::text]))
+table incidents constraint incidents_location_text_check CHECK (char_length(location_text) <= 200)
+table incidents constraint incidents_narrative_check CHECK (char_length(narrative) <= 20000)
+table incidents constraint incidents_outcome_check CHECK (char_length(outcome) <= 10000)
+table incidents constraint incidents_pkey PRIMARY KEY (id)
+table incidents constraint incidents_responsible_identity_id_fkey FOREIGN KEY (responsible_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table incidents constraint incidents_status_check CHECK (status = ANY (ARRAY['draft'::text, 'open'::text, 'filed'::text, 'closed'::text]))
+table incidents constraint incidents_tenant_id_created_by_user_id_fkey FOREIGN KEY (tenant_id, created_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (created_by_user_id)
+table incidents constraint incidents_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table incidents constraint incidents_tenant_id_id_key UNIQUE (tenant_id, id)
+table incidents constraint incidents_tenant_id_incident_number_key UNIQUE (tenant_id, incident_number)
+table incidents constraint incidents_tenant_id_responsible_user_id_fkey FOREIGN KEY (tenant_id, responsible_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (responsible_user_id)
+table incidents constraint incidents_title_check CHECK (char_length(TRIM(BOTH FROM title)) > 0 AND char_length(title) <= 200)
+table incidents constraint incidents_weather_text_check CHECK (char_length(weather_text) <= 200)
+table incidents index idx_incidents_occurred CREATE INDEX idx_incidents_occurred ON public.incidents USING btree (tenant_id, occurred_at DESC, created_at DESC, id DESC)
+table incidents index idx_incidents_status CREATE INDEX idx_incidents_status ON public.incidents USING btree (tenant_id, status, updated_at DESC)
+table incidents policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table incidents rls=true forced=true
 table ingest_jobs column created_at timestamp with time zone not null default now()
 table ingest_jobs column error_message text not null default ''::text
 table ingest_jobs column id uuid not null default gen_random_uuid()
@@ -1197,6 +1404,57 @@ table invoices index idx_invoices_holder CREATE INDEX idx_invoices_holder ON pub
 table invoices index idx_invoices_tenant CREATE INDEX idx_invoices_tenant ON public.invoices USING btree (tenant_id)
 table invoices policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table invoices rls=true forced=true
+table log_entries column author_identity_id uuid
+table log_entries column author_name text not null default ''::text
+table log_entries column author_user_id uuid
+table log_entries column corrects_entry_id uuid
+table log_entries column created_at timestamp with time zone not null default now()
+table log_entries column entry_type text not null default 'observation'::text
+table log_entries column id uuid not null default gen_random_uuid()
+table log_entries column location_geom geometry(Point,4326)
+table log_entries column location_text text not null default ''::text
+table log_entries column note text not null default ''::text
+table log_entries column occurred_at timestamp with time zone not null default now()
+table log_entries column recorded_at timestamp with time zone not null default clock_timestamp()
+table log_entries column superseded_at timestamp with time zone
+table log_entries column superseded_by_id uuid
+table log_entries column tenant_id uuid not null
+table log_entries column updated_at timestamp with time zone not null default now()
+table log_entries constraint log_entries_author_identity_id_fkey FOREIGN KEY (author_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table log_entries constraint log_entries_entry_type_check CHECK (entry_type = ANY (ARRAY['observation'::text, 'patrol'::text, 'assist'::text, 'enforcement'::text, 'maintenance'::text, 'other'::text]))
+table log_entries constraint log_entries_location_text_check CHECK (char_length(location_text) <= 200)
+table log_entries constraint log_entries_not_self_corrects CHECK (corrects_entry_id IS DISTINCT FROM id)
+table log_entries constraint log_entries_not_self_superseded CHECK (superseded_by_id IS DISTINCT FROM id)
+table log_entries constraint log_entries_note_check CHECK (char_length(note) <= 10000)
+table log_entries constraint log_entries_pkey PRIMARY KEY (id)
+table log_entries constraint log_entries_supersession_check CHECK ((superseded_at IS NULL) = (superseded_by_id IS NULL))
+table log_entries constraint log_entries_tenant_id_author_user_id_fkey FOREIGN KEY (tenant_id, author_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (author_user_id)
+table log_entries constraint log_entries_tenant_id_corrects_entry_id_fkey FOREIGN KEY (tenant_id, corrects_entry_id) REFERENCES log_entries(tenant_id, id) ON DELETE RESTRICT
+table log_entries constraint log_entries_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table log_entries constraint log_entries_tenant_id_id_key UNIQUE (tenant_id, id)
+table log_entries constraint log_entries_tenant_id_superseded_by_id_fkey FOREIGN KEY (tenant_id, superseded_by_id) REFERENCES log_entries(tenant_id, id) ON DELETE SET NULL (superseded_by_id)
+table log_entries index idx_log_entries_corrections CREATE INDEX idx_log_entries_corrections ON public.log_entries USING btree (tenant_id, corrects_entry_id) WHERE (corrects_entry_id IS NOT NULL)
+table log_entries index idx_log_entries_timeline CREATE INDEX idx_log_entries_timeline ON public.log_entries USING btree (tenant_id, occurred_at DESC, recorded_at DESC, id DESC)
+table log_entries policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table log_entries rls=true forced=true
+table log_entry_subjects column created_at timestamp with time zone not null default now()
+table log_entry_subjects column id uuid not null default gen_random_uuid()
+table log_entry_subjects column log_entry_id uuid not null
+table log_entry_subjects column role_label text not null default ''::text
+table log_entry_subjects column subject_id uuid not null
+table log_entry_subjects column subject_kind text not null
+table log_entry_subjects column tenant_id uuid not null
+table log_entry_subjects constraint log_entry_subjects_log_entry_id_subject_kind_subject_id_key UNIQUE (log_entry_id, subject_kind, subject_id)
+table log_entry_subjects constraint log_entry_subjects_pkey PRIMARY KEY (id)
+table log_entry_subjects constraint log_entry_subjects_role_label_check CHECK (char_length(role_label) <= 80)
+table log_entry_subjects constraint log_entry_subjects_subject_kind_check CHECK (subject_kind = ANY (ARRAY['person'::text, 'vessel'::text, 'mooring'::text, 'application'::text, 'permit'::text, 'invoice'::text]))
+table log_entry_subjects constraint log_entry_subjects_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table log_entry_subjects constraint log_entry_subjects_tenant_id_id_key UNIQUE (tenant_id, id)
+table log_entry_subjects constraint log_entry_subjects_tenant_id_log_entry_id_fkey FOREIGN KEY (tenant_id, log_entry_id) REFERENCES log_entries(tenant_id, id) ON DELETE CASCADE
+table log_entry_subjects index idx_log_entry_subjects_entry CREATE INDEX idx_log_entry_subjects_entry ON public.log_entry_subjects USING btree (tenant_id, log_entry_id, created_at, id)
+table log_entry_subjects index idx_log_entry_subjects_subject CREATE INDEX idx_log_entry_subjects_subject ON public.log_entry_subjects USING btree (tenant_id, subject_kind, subject_id, log_entry_id)
+table log_entry_subjects policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table log_entry_subjects rls=true forced=true
 table mooring_field_definitions column archived boolean not null default false
 table mooring_field_definitions column created_at timestamp with time zone not null default now()
 table mooring_field_definitions column field_type text not null

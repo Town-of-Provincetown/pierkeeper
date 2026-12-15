@@ -1,0 +1,760 @@
+package incidents
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/attachments"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+)
+
+func normalizeEntryType(raw string) (string, error) {
+	et := strings.TrimSpace(strings.ToLower(raw))
+	if et == "" {
+		return EntryTypeObservation, nil
+	}
+	if !isValidEntryType(et) {
+		return "", invalidField("entryType", "Choose observation, patrol, assist, enforcement, maintenance, or other.")
+	}
+	return et, nil
+}
+
+func validateEvidenceFields(ev EvidenceMetadata) error {
+	if err := checkLen(strings.TrimSpace(ev.Caption), "caption", "Keep captions under 300 characters.", 300); err != nil {
+		return err
+	}
+	if err := checkLen(strings.TrimSpace(ev.CollectedLocation), "collectedLocation", "Keep collection locations under 200 characters.", 200); err != nil {
+		return err
+	}
+	if err := checkLen(strings.TrimSpace(ev.EvidenceTag), "evidenceTag", "Keep evidence tags under 80 characters.", 80); err != nil {
+		return err
+	}
+	return nil
+}
+
+// CreateEntry creates a standalone staff harbor log entry without opening an incident.
+func (s *Service) CreateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Identity, in CreateEntryInput) (LogEntry, error) {
+	return s.createEntryInternal(ctx, tid, actor, in, nil)
+}
+
+// CreateEntryWithEvidence creates a log entry and attaches one or more photos or documents atomically.
+func (s *Service) CreateEntryWithEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, in CreateEntryInput, files []EvidenceMetadata) (LogEntry, error) {
+	if len(files) == 0 {
+		return LogEntry{}, invalidField("file", "Choose at least one photo or document.")
+	}
+	return s.createEntryInternal(ctx, tid, actor, in, files)
+}
+
+func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor *auth.Identity, in CreateEntryInput, files []EvidenceMetadata) (LogEntry, error) {
+	if !isAdminForTenant(actor, tid) {
+		return LogEntry{}, ErrForbidden
+	}
+	entryType, err := normalizeEntryType(in.EntryType)
+	if err != nil {
+		return LogEntry{}, err
+	}
+	note := strings.TrimSpace(in.Note)
+	if len(files) == 0 && note == "" {
+		return LogEntry{}, invalidField("note", "Enter a note or attach a photo or document.")
+	}
+	if err := checkLen(note, "note", "Keep notes under 10,000 characters.", 10000); err != nil {
+		return LogEntry{}, err
+	}
+	locationText := strings.TrimSpace(in.LocationText)
+	if err := checkLen(locationText, "locationText", "Keep locations under 200 characters.", 200); err != nil {
+		return LogEntry{}, err
+	}
+	if err := validateCoords(in.LocationLat, in.LocationLng); err != nil {
+		return LogEntry{}, err
+	}
+	for _, f := range files {
+		if err := validateEvidenceFields(f); err != nil {
+			return LogEntry{}, err
+		}
+	}
+
+	entryID := uuid.New()
+	var staged []attachments.StagedFile
+	var cleanups []func()
+	cleanupAll := func() {
+		for _, fn := range cleanups {
+			fn()
+		}
+	}
+
+	// Stage evidence objects outside the transaction; clean up if anything fails.
+	if len(files) > 0 {
+		if s.attachments == nil {
+			return LogEntry{}, attachments.ErrNoStorage
+		}
+		var actIdent uuid.UUID
+		if actor != nil {
+			actIdent = actor.RealIdentityID()
+		}
+		for _, f := range files {
+			colAt := f.CollectedAt
+			if colAt == nil && in.OccurredAt != nil {
+				colAt = in.OccurredAt
+			}
+			colLoc := strings.TrimSpace(f.CollectedLocation)
+			if colLoc == "" {
+				colLoc = locationText
+			}
+			sf, cleanup, err := s.attachments.StageFile(ctx, tid, attachments.UploadFileInput{
+				EntityType:            attachments.EntityLogEntry,
+				EntityID:              entryID,
+				Caption:               f.Caption,
+				OriginalFilename:      f.OriginalFilename,
+				DeclaredContentType:   f.DeclaredContentType,
+				UploaderIdentityID:    actIdent,
+				CollectedByIdentityID: &actIdent,
+				CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
+				CollectedAt:           colAt,
+				CollectedLocation:     colLoc,
+				EvidenceTag:           f.EvidenceTag,
+				Raw:                   f.Raw,
+			})
+			if err != nil {
+				cleanupAll()
+				return LogEntry{}, err
+			}
+			staged = append(staged, sf)
+			cleanups = append(cleanups, cleanup)
+		}
+	}
+
+	var out LogEntry
+	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		act, err := resolveActor(ctx, q, actor, tid)
+		if err != nil {
+			return err
+		}
+		subjects, err := dedupeAndValidateSubjects(ctx, q, tid, in.Subjects)
+		if err != nil {
+			return err
+		}
+		row, err := q.CreateLogEntry(ctx, gen.CreateLogEntryParams{
+			ID:               entryID,
+			TenantID:         tid,
+			EntryType:        entryType,
+			OccurredAt:       timePtrToPG(in.OccurredAt),
+			Note:             note,
+			LocationText:     locationText,
+			LocationLng:      in.LocationLng,
+			LocationLat:      in.LocationLat,
+			AuthorUserID:     act.userID,
+			AuthorIdentityID: act.identityID,
+			AuthorName:       act.name,
+		})
+		if err != nil {
+			return err
+		}
+		for _, sub := range subjects {
+			if err := q.InsertLogEntrySubject(ctx, gen.InsertLogEntrySubjectParams{
+				TenantID:    tid,
+				LogEntryID:  entryID,
+				SubjectKind: sub.Kind,
+				SubjectID:   sub.ID,
+				RoleLabel:   sub.RoleLabel,
+			}); err != nil {
+				return err
+			}
+		}
+		for _, sf := range staged {
+			sf.Params.CollectedByUserID = act.userID
+			sf.Params.CollectedByIdentityID = act.identityID
+			sf.Params.CollectedByName = act.name
+			if !sf.Params.CollectedAt.Valid {
+				sf.Params.CollectedAt = row.OccurredAt
+			}
+			if _, err := s.attachments.CreateEvidenceTx(ctx, q, sf); err != nil {
+				return err
+			}
+		}
+
+		entries, err := s.hydrateEntriesTx(ctx, q, []rawLogEntry{createRowToRaw(row)})
+		if err != nil {
+			return err
+		}
+		out = entries[0]
+
+		summary := act.name + " logged a harbor " + entryType
+		if note != "" {
+			summary += ": " + feed.Excerpt(note, 90)
+		} else if len(staged) > 0 {
+			summary += " with evidence"
+		}
+		occ := out.OccurredAt
+		return recordAuditAndFeed(
+			ctx, q, tid, act,
+			"log_entry.create", pgtype.UUID{},
+			map[string]any{
+				"entryId":       entryID.String(),
+				"entryType":     entryType,
+				"evidenceCount": len(staged),
+				"subjectCount":  len(subjects),
+			},
+			"log_entry.created",
+			&occ,
+			subjectInputsToFeedTags(subjects),
+			summary,
+			"/console/activity",
+			map[string]any{
+				"entryId":       entryID.String(),
+				"entryType":     entryType,
+				"evidenceCount": len(staged),
+			},
+		)
+	})
+	if err != nil {
+		cleanupAll()
+		return LogEntry{}, err
+	}
+	return out, nil
+}
+
+// ListEntries returns staff log entries for the current municipality.
+func (s *Service) ListEntries(ctx context.Context, tid uuid.UUID, actor *auth.Identity, f ListEntriesFilter) ([]LogEntry, error) {
+	if !isAdminForTenant(actor, tid) {
+		return nil, ErrForbidden
+	}
+	var entryType *string
+	if strings.TrimSpace(f.EntryType) != "" {
+		et, err := normalizeEntryType(f.EntryType)
+		if err != nil {
+			return nil, err
+		}
+		entryType = &et
+	}
+	if f.From != nil && f.To != nil && f.From.After(*f.To) {
+		return nil, invalidField("from", "Choose a start time on or before the end time.")
+	}
+	qStr := strings.TrimSpace(f.Q)
+	if utf8.RuneCountInString(qStr) > 100 {
+		return nil, invalidField("q", "Search for at most 100 characters.")
+	}
+	var qPtr *string
+	if qStr != "" {
+		esc := likeEscaper.Replace(qStr)
+		qPtr = &esc
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
+	if limit > maxListLimit {
+		return nil, invalidField("limit", "Ask for at most 200 log entries.")
+	}
+
+	var out []LogEntry
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		rows, err := q.ListLogEntries(ctx, gen.ListLogEntriesParams{
+			EntryType:         entryType,
+			Person:            uuidPtrToPG(f.Person),
+			Vessel:            uuidPtrToPG(f.Vessel),
+			Mooring:           uuidPtrToPG(f.Mooring),
+			Permit:            uuidPtrToPG(f.Permit),
+			IncidentID:        uuidPtrToPG(f.IncidentID),
+			FromAt:            timePtrToPG(f.From),
+			ToAt:              timePtrToPG(f.To),
+			Q:                 qPtr,
+			IncludeSuperseded: f.IncludeSuperseded,
+			RowLimit:          int32(limit),
+		})
+		if err != nil {
+			return err
+		}
+		raws := make([]rawLogEntry, 0, len(rows))
+		for _, r := range rows {
+			raws = append(raws, listRowToRaw(r))
+		}
+		out, err = s.hydrateEntriesTx(ctx, q, raws)
+		return err
+	})
+	return out, err
+}
+
+// GetEntry returns one staff log entry with its subjects, attachments, and linked incidents.
+func (s *Service) GetEntry(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID uuid.UUID) (LogEntry, error) {
+	if !isAdminForTenant(actor, tid) {
+		return LogEntry{}, ErrForbidden
+	}
+	if entryID == uuid.Nil {
+		return LogEntry{}, invalidField("id", "Choose a valid log entry.")
+	}
+	var out LogEntry
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		row, err := q.GetLogEntry(ctx, entryID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		items, err := s.hydrateEntriesTx(ctx, q, []rawLogEntry{getRowToRaw(row)})
+		if err != nil {
+			return err
+		}
+		out = items[0]
+		return nil
+	})
+	return out, err
+}
+
+// UpdateEntry adjusts event time, location, and/or linked subjects while preserving the original note.
+func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID uuid.UUID, in UpdateEntryInput) (LogEntry, error) {
+	if !isAdminForTenant(actor, tid) {
+		return LogEntry{}, ErrForbidden
+	}
+	if entryID == uuid.Nil {
+		return LogEntry{}, invalidField("id", "Choose a valid log entry.")
+	}
+	var locPtr *string
+	if in.LocationText != nil {
+		trimmed := strings.TrimSpace(*in.LocationText)
+		if err := checkLen(trimmed, "locationText", "Keep locations under 200 characters.", 200); err != nil {
+			return LogEntry{}, err
+		}
+		locPtr = &trimmed
+	}
+	if !in.ClearLocationCoords {
+		if err := validateCoords(in.LocationLat, in.LocationLng); err != nil {
+			return LogEntry{}, err
+		}
+	}
+
+	var out LogEntry
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		act, err := resolveActor(ctx, q, actor, tid)
+		if err != nil {
+			return err
+		}
+		if _, err := q.GetLogEntryForUpdate(ctx, entryID); errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+
+		updated, err := q.UpdateLogEntryMeta(ctx, gen.UpdateLogEntryMetaParams{
+			OccurredAt:        timePtrToPG(in.OccurredAt),
+			LocationText:      locPtr,
+			ClearLocationGeom: in.ClearLocationCoords,
+			LocationLng:       in.LocationLng,
+			LocationLat:       in.LocationLat,
+			ID:                entryID,
+		})
+		if err != nil {
+			return err
+		}
+
+		if in.Subjects != nil {
+			subjects, err := dedupeAndValidateSubjects(ctx, q, tid, *in.Subjects)
+			if err != nil {
+				return err
+			}
+			if err := q.DeleteLogEntrySubjects(ctx, entryID); err != nil {
+				return err
+			}
+			for _, sub := range subjects {
+				if err := q.InsertLogEntrySubject(ctx, gen.InsertLogEntrySubjectParams{
+					TenantID:    tid,
+					LogEntryID:  entryID,
+					SubjectKind: sub.Kind,
+					SubjectID:   sub.ID,
+					RoleLabel:   sub.RoleLabel,
+				}); err != nil {
+					return err
+				}
+			}
+		}
+
+		items, err := s.hydrateEntriesTx(ctx, q, []rawLogEntry{updateRowToRaw(updated)})
+		if err != nil {
+			return err
+		}
+		out = items[0]
+		occ := out.OccurredAt
+
+		return recordAuditAndFeed(
+			ctx, q, tid, act,
+			"log_entry.update", pgtype.UUID{},
+			map[string]any{
+				"entryId":      entryID.String(),
+				"subjectCount": len(out.Subjects),
+			},
+			"log_entry.updated",
+			&occ,
+			subjectsToFeedTags(out.Subjects),
+			act.name+" updated details on a harbor log entry",
+			"/console/activity",
+			map[string]any{"entryId": entryID.String()},
+		)
+	})
+	return out, err
+}
+
+// CorrectEntry records a new entry referencing targetEntryID and marks the original superseded.
+func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.Identity, targetEntryID uuid.UUID, in CreateEntryInput) (LogEntry, error) {
+	if !isAdminForTenant(actor, tid) {
+		return LogEntry{}, ErrForbidden
+	}
+	if targetEntryID == uuid.Nil {
+		return LogEntry{}, invalidField("id", "Choose a valid log entry.")
+	}
+	note := strings.TrimSpace(in.Note)
+	if note == "" {
+		return LogEntry{}, invalidField("note", "Enter the corrected note.")
+	}
+	if err := checkLen(note, "note", "Keep notes under 10,000 characters.", 10000); err != nil {
+		return LogEntry{}, err
+	}
+	locationText := strings.TrimSpace(in.LocationText)
+	if err := checkLen(locationText, "locationText", "Keep locations under 200 characters.", 200); err != nil {
+		return LogEntry{}, err
+	}
+	if err := validateCoords(in.LocationLat, in.LocationLng); err != nil {
+		return LogEntry{}, err
+	}
+
+	var out LogEntry
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		act, err := resolveActor(ctx, q, actor, tid)
+		if err != nil {
+			return err
+		}
+		orig, err := q.GetLogEntryForUpdate(ctx, targetEntryID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if orig.SupersededAt.Valid {
+			return ErrEntrySuperseded
+		}
+
+		entryType := orig.EntryType
+		if strings.TrimSpace(in.EntryType) != "" {
+			entryType, err = normalizeEntryType(in.EntryType)
+			if err != nil {
+				return err
+			}
+		}
+
+		occPG := orig.OccurredAt
+		if in.OccurredAt != nil && !in.OccurredAt.IsZero() {
+			occPG = pgtype.Timestamptz{Time: in.OccurredAt.UTC(), Valid: true}
+		}
+		if locationText == "" {
+			locationText = orig.LocationText
+		}
+
+		var subjects []SubjectInput
+		if in.Subjects != nil {
+			subjects, err = dedupeAndValidateSubjects(ctx, q, tid, in.Subjects)
+			if err != nil {
+				return err
+			}
+		} else {
+			existingSubs, err := q.ListLogEntrySubjectsByEntryIDs(ctx, []uuid.UUID{targetEntryID})
+			if err != nil {
+				return err
+			}
+			for _, es := range existingSubs {
+				subjects = append(subjects, SubjectInput{
+					Kind:      es.SubjectKind,
+					ID:        es.SubjectID,
+					RoleLabel: es.RoleLabel,
+				})
+			}
+		}
+
+		newID := uuid.New()
+		row, err := q.CreateLogEntry(ctx, gen.CreateLogEntryParams{
+			ID:               newID,
+			TenantID:         tid,
+			EntryType:        entryType,
+			OccurredAt:       occPG,
+			Note:             note,
+			LocationText:     locationText,
+			LocationLng:      in.LocationLng,
+			LocationLat:      in.LocationLat,
+			AuthorUserID:     act.userID,
+			AuthorIdentityID: act.identityID,
+			AuthorName:       act.name,
+			CorrectsEntryID:  pgtype.UUID{Bytes: targetEntryID, Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.MarkLogEntrySuperseded(ctx, gen.MarkLogEntrySupersededParams{
+			SupersededByID: pgtype.UUID{Bytes: newID, Valid: true},
+			ID:             targetEntryID,
+		}); err != nil {
+			return err
+		}
+		for _, sub := range subjects {
+			if err := q.InsertLogEntrySubject(ctx, gen.InsertLogEntrySubjectParams{
+				TenantID:    tid,
+				LogEntryID:  newID,
+				SubjectKind: sub.Kind,
+				SubjectID:   sub.ID,
+				RoleLabel:   sub.RoleLabel,
+			}); err != nil {
+				return err
+			}
+		}
+
+		items, err := s.hydrateEntriesTx(ctx, q, []rawLogEntry{createRowToRaw(row)})
+		if err != nil {
+			return err
+		}
+		out = items[0]
+		occ := out.OccurredAt
+
+		return recordAuditAndFeed(
+			ctx, q, tid, act,
+			"log_entry.correct", pgtype.UUID{},
+			map[string]any{
+				"entryId":         newID.String(),
+				"correctsEntryId": targetEntryID.String(),
+			},
+			"log_entry.corrected",
+			&occ,
+			subjectInputsToFeedTags(subjects),
+			act.name+" corrected a harbor log entry: "+feed.Excerpt(note, 90),
+			"/console/activity",
+			map[string]any{
+				"entryId":         newID.String(),
+				"correctsEntryId": targetEntryID.String(),
+			},
+		)
+	})
+	return out, err
+}
+
+// AttachEntryEvidence uploads a photo or document and attaches it to an existing log entry.
+func (s *Service) AttachEntryEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID uuid.UUID, ev EvidenceMetadata) (attachments.Attachment, error) {
+	if !isAdminForTenant(actor, tid) {
+		return attachments.Attachment{}, ErrForbidden
+	}
+	if entryID == uuid.Nil {
+		return attachments.Attachment{}, invalidField("id", "Choose a valid log entry.")
+	}
+	if err := validateEvidenceFields(ev); err != nil {
+		return attachments.Attachment{}, err
+	}
+	if s.attachments == nil {
+		return attachments.Attachment{}, attachments.ErrNoStorage
+	}
+
+	var exists bool
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		_, err := q.GetLogEntry(ctx, entryID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		exists = true
+		return nil
+	})
+	if err != nil {
+		return attachments.Attachment{}, err
+	}
+	if !exists {
+		return attachments.Attachment{}, ErrNotFound
+	}
+
+	actIdent := actor.RealIdentityID()
+	staged, cleanup, err := s.attachments.StageFile(ctx, tid, attachments.UploadFileInput{
+		EntityType:            attachments.EntityLogEntry,
+		EntityID:              entryID,
+		Caption:               ev.Caption,
+		OriginalFilename:      ev.OriginalFilename,
+		DeclaredContentType:   ev.DeclaredContentType,
+		UploaderIdentityID:    actIdent,
+		CollectedByIdentityID: &actIdent,
+		CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
+		CollectedAt:           ev.CollectedAt,
+		CollectedLocation:     ev.CollectedLocation,
+		EvidenceTag:           ev.EvidenceTag,
+		Raw:                   ev.Raw,
+	})
+	if err != nil {
+		return attachments.Attachment{}, err
+	}
+
+	var out attachments.Attachment
+	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		act, err := resolveActor(ctx, q, actor, tid)
+		if err != nil {
+			return err
+		}
+		entry, err := q.GetLogEntry(ctx, entryID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		staged.Params.CollectedByUserID = act.userID
+		staged.Params.CollectedByIdentityID = act.identityID
+		staged.Params.CollectedByName = act.name
+		if !staged.Params.CollectedAt.Valid {
+			staged.Params.CollectedAt = entry.OccurredAt
+		}
+		if strings.TrimSpace(staged.Params.CollectedLocation) == "" {
+			staged.Params.CollectedLocation = entry.LocationText
+		}
+		out, err = s.attachments.CreateEvidenceTx(ctx, q, staged)
+		if err != nil {
+			return err
+		}
+
+		subRows, err := q.ListLogEntrySubjectsByEntryIDs(ctx, []uuid.UUID{entryID})
+		if err != nil {
+			return err
+		}
+		tags := make([]feed.SubjectTag, 0, len(subRows))
+		for _, sr := range subRows {
+			tags = append(tags, feed.SubjectTag{
+				Kind: feed.SubjectKind(sr.SubjectKind),
+				ID:   sr.SubjectID,
+			})
+		}
+
+		return recordAuditAndFeed(
+			ctx, q, tid, act,
+			"log_entry.evidence.add", pgtype.UUID{},
+			map[string]any{
+				"entryId":      entryID.String(),
+				"attachmentId": out.ID.String(),
+				"kind":         out.Kind,
+				"filename":     out.OriginalFilename,
+			},
+			"log_entry.evidence_added",
+			nil,
+			tags,
+			act.name+" added "+out.Kind+" evidence to a harbor log entry",
+			"/console/activity",
+			map[string]any{
+				"entryId":      entryID.String(),
+				"attachmentId": out.ID.String(),
+			},
+		)
+	})
+	if err != nil {
+		cleanup()
+		return attachments.Attachment{}, err
+	}
+	return out, nil
+}
+
+// OpenEntryEvidence streams one attachment attached to a log entry inside tid.
+func (s *Service) OpenEntryEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID, attachmentID uuid.UUID, thumb bool) ([]byte, string, string, error) {
+	if !isAdminForTenant(actor, tid) {
+		return nil, "", "", ErrForbidden
+	}
+	if entryID == uuid.Nil || attachmentID == uuid.Nil || s.attachments == nil {
+		return nil, "", "", ErrNotFound
+	}
+	var belongs bool
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		row, err := q.GetEvidenceAttachment(ctx, attachmentID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		belongs = row.EntityType == attachments.EntityLogEntry && row.EntityID == entryID
+		return nil
+	})
+	if err != nil {
+		return nil, "", "", err
+	}
+	if !belongs {
+		return nil, "", "", ErrNotFound
+	}
+	b, ct, name, err := s.attachments.GetFile(ctx, tid, attachmentID, thumb)
+	if errors.Is(err, attachments.ErrNotFound) {
+		return nil, "", "", ErrNotFound
+	}
+	return b, ct, name, err
+}
+
+func createRowToRaw(r gen.CreateLogEntryRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func getRowToRaw(r gen.GetLogEntryRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func listRowToRaw(r gen.ListLogEntriesRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func updateRowToRaw(r gen.UpdateLogEntryMetaRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func incidentEntryRowToRaw(r gen.ListIncidentEntriesByIncidentIDRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+func byIDsRowToRaw(r gen.ListLogEntriesByIDsRow) rawLogEntry {
+	return rawLogEntry{
+		ID: r.ID, TenantID: r.TenantID, EntryType: r.EntryType, OccurredAt: r.OccurredAt,
+		RecordedAt: r.RecordedAt, Note: r.Note, LocationText: r.LocationText,
+		LocationGeomJSON: r.LocationGeomJson, AuthorUserID: r.AuthorUserID,
+		AuthorIdentityID: r.AuthorIdentityID, AuthorName: r.AuthorName,
+		CorrectsEntryID: r.CorrectsEntryID, SupersededAt: r.SupersededAt,
+		SupersededByID: r.SupersededByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}

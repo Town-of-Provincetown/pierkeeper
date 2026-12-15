@@ -74,21 +74,29 @@ type ApplicationMessageRead struct {
 }
 
 type Attachment struct {
-	ID                   uuid.UUID          `json:"id"`
-	TenantID             uuid.UUID          `json:"tenant_id"`
-	EntityType           string             `json:"entity_type"`
-	EntityID             uuid.UUID          `json:"entity_id"`
-	Scope                string             `json:"scope"`
-	Caption              string             `json:"caption"`
-	StorageKey           string             `json:"storage_key"`
-	ThumbStorageKey      string             `json:"thumb_storage_key"`
-	ContentType          string             `json:"content_type"`
-	SizeBytes            int64              `json:"size_bytes"`
-	Width                int32              `json:"width"`
-	Height               int32              `json:"height"`
-	UploadedByIdentityID pgtype.UUID        `json:"uploaded_by_identity_id"`
-	CreatedAt            pgtype.Timestamptz `json:"created_at"`
-	RemovedAt            pgtype.Timestamptz `json:"removed_at"`
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EntityType            string             `json:"entity_type"`
+	EntityID              uuid.UUID          `json:"entity_id"`
+	Scope                 string             `json:"scope"`
+	Caption               string             `json:"caption"`
+	StorageKey            string             `json:"storage_key"`
+	ThumbStorageKey       string             `json:"thumb_storage_key"`
+	ContentType           string             `json:"content_type"`
+	SizeBytes             int64              `json:"size_bytes"`
+	Width                 int32              `json:"width"`
+	Height                int32              `json:"height"`
+	UploadedByIdentityID  pgtype.UUID        `json:"uploaded_by_identity_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	RemovedAt             pgtype.Timestamptz `json:"removed_at"`
+	OriginalFilename      string             `json:"original_filename"`
+	Kind                  string             `json:"kind"`
+	CollectedByUserID     pgtype.UUID        `json:"collected_by_user_id"`
+	CollectedByIdentityID pgtype.UUID        `json:"collected_by_identity_id"`
+	CollectedByName       string             `json:"collected_by_name"`
+	CollectedAt           pgtype.Timestamptz `json:"collected_at"`
+	CollectedLocation     string             `json:"collected_location"`
+	EvidenceTag           string             `json:"evidence_tag"`
 }
 
 type AuthorityFact struct {
@@ -485,6 +493,24 @@ type EmailMessage struct {
 	InvoiceID            pgtype.UUID        `json:"invoice_id"`
 }
 
+type EvidenceCustodyTransfer struct {
+	ID                   uuid.UUID          `json:"id"`
+	TenantID             uuid.UUID          `json:"tenant_id"`
+	IncidentID           uuid.UUID          `json:"incident_id"`
+	AttachmentID         pgtype.UUID        `json:"attachment_id"`
+	ItemLabel            string             `json:"item_label"`
+	EvidenceTag          string             `json:"evidence_tag"`
+	FromCustodian        string             `json:"from_custodian"`
+	ToCustodian          string             `json:"to_custodian"`
+	TransferredAt        pgtype.Timestamptz `json:"transferred_at"`
+	LocationText         string             `json:"location_text"`
+	Notes                string             `json:"notes"`
+	RecordedByUserID     pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID pgtype.UUID        `json:"recorded_by_identity_id"`
+	RecordedByName       string             `json:"recorded_by_name"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+}
+
 type EvidenceRecord struct {
 	ID                    uuid.UUID          `json:"id"`
 	TenantID              uuid.UUID          `json:"tenant_id"`
@@ -665,6 +691,98 @@ type IdentityTablePreference struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Incident struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	IncidentNumber        string             `json:"incident_number"`
+	Title                 string             `json:"title"`
+	IncidentType          string             `json:"incident_type"`
+	Status                string             `json:"status"`
+	OccurredAt            pgtype.Timestamptz `json:"occurred_at"`
+	LocationText          string             `json:"location_text"`
+	WeatherText           string             `json:"weather_text"`
+	ResponsibleUserID     pgtype.UUID        `json:"responsible_user_id"`
+	ResponsibleIdentityID pgtype.UUID        `json:"responsible_identity_id"`
+	ResponsibleName       string             `json:"responsible_name"`
+	InvolvedPeople        []byte             `json:"involved_people"`
+	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
+	Narrative             string             `json:"narrative"`
+	Findings              string             `json:"findings"`
+	ActionsTaken          string             `json:"actions_taken"`
+	Outcome               string             `json:"outcome"`
+	FollowUp              string             `json:"follow_up"`
+	CreatedByUserID       pgtype.UUID        `json:"created_by_user_id"`
+	CreatedByIdentityID   pgtype.UUID        `json:"created_by_identity_id"`
+	CreatedByName         string             `json:"created_by_name"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
+type IncidentCounter struct {
+	TenantID uuid.UUID `json:"tenant_id"`
+	Year     int32     `json:"year"`
+	LastSeq  int32     `json:"last_seq"`
+}
+
+type IncidentEntry struct {
+	ID                uuid.UUID          `json:"id"`
+	TenantID          uuid.UUID          `json:"tenant_id"`
+	IncidentID        uuid.UUID          `json:"incident_id"`
+	LogEntryID        uuid.UUID          `json:"log_entry_id"`
+	AddedByUserID     pgtype.UUID        `json:"added_by_user_id"`
+	AddedByIdentityID pgtype.UUID        `json:"added_by_identity_id"`
+	AddedAt           pgtype.Timestamptz `json:"added_at"`
+}
+
+type IncidentReport struct {
+	ID                uuid.UUID          `json:"id"`
+	TenantID          uuid.UUID          `json:"tenant_id"`
+	IncidentID        uuid.UUID          `json:"incident_id"`
+	VersionNumber     int32              `json:"version_number"`
+	ReportKind        string             `json:"report_kind"`
+	Title             string             `json:"title"`
+	IncidentNumber    string             `json:"incident_number"`
+	IncidentType      string             `json:"incident_type"`
+	StatusAtFiling    string             `json:"status_at_filing"`
+	OccurredAt        pgtype.Timestamptz `json:"occurred_at"`
+	LocationText      string             `json:"location_text"`
+	WeatherText       string             `json:"weather_text"`
+	ResponsibleName   string             `json:"responsible_name"`
+	InvolvedPeople    []byte             `json:"involved_people"`
+	Narrative         string             `json:"narrative"`
+	Findings          string             `json:"findings"`
+	ActionsTaken      string             `json:"actions_taken"`
+	Outcome           string             `json:"outcome"`
+	FollowUp          string             `json:"follow_up"`
+	TimelineSnapshot  []byte             `json:"timeline_snapshot"`
+	EvidenceSnapshot  []byte             `json:"evidence_snapshot"`
+	CustodySnapshot   []byte             `json:"custody_snapshot"`
+	FiledByUserID     pgtype.UUID        `json:"filed_by_user_id"`
+	FiledByIdentityID pgtype.UUID        `json:"filed_by_identity_id"`
+	FiledByName       string             `json:"filed_by_name"`
+	FiledAt           pgtype.Timestamptz `json:"filed_at"`
+}
+
+type IncidentReportShare struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	IncidentID            uuid.UUID          `json:"incident_id"`
+	ReportID              uuid.UUID          `json:"report_id"`
+	RecipientTenantID     uuid.UUID          `json:"recipient_tenant_id"`
+	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
+	Note                  string             `json:"note"`
+	Status                string             `json:"status"`
+	ApprovedByUserID      pgtype.UUID        `json:"approved_by_user_id"`
+	ApprovedByIdentityID  pgtype.UUID        `json:"approved_by_identity_id"`
+	ApprovedByName        string             `json:"approved_by_name"`
+	ApprovedAt            pgtype.Timestamptz `json:"approved_at"`
+	RevokedByUserID       pgtype.UUID        `json:"revoked_by_user_id"`
+	RevokedByIdentityID   pgtype.UUID        `json:"revoked_by_identity_id"`
+	RevokedByName         string             `json:"revoked_by_name"`
+	RevokedAt             pgtype.Timestamptz `json:"revoked_at"`
+	RevokeReason          string             `json:"revoke_reason"`
+}
+
 type IngestJob struct {
 	ID           uuid.UUID          `json:"id"`
 	TenantID     uuid.UUID          `json:"tenant_id"`
@@ -758,6 +876,35 @@ type Invoice struct {
 	PaidAt              pgtype.Timestamptz `json:"paid_at"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	CreatedByIdentityID pgtype.UUID        `json:"created_by_identity_id"`
+}
+
+type LogEntry struct {
+	ID               uuid.UUID          `json:"id"`
+	TenantID         uuid.UUID          `json:"tenant_id"`
+	EntryType        string             `json:"entry_type"`
+	OccurredAt       pgtype.Timestamptz `json:"occurred_at"`
+	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	Note             string             `json:"note"`
+	LocationText     string             `json:"location_text"`
+	LocationGeom     interface{}        `json:"location_geom"`
+	AuthorUserID     pgtype.UUID        `json:"author_user_id"`
+	AuthorIdentityID pgtype.UUID        `json:"author_identity_id"`
+	AuthorName       string             `json:"author_name"`
+	CorrectsEntryID  pgtype.UUID        `json:"corrects_entry_id"`
+	SupersededAt     pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID   pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
+type LogEntrySubject struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	LogEntryID  uuid.UUID          `json:"log_entry_id"`
+	SubjectKind string             `json:"subject_kind"`
+	SubjectID   uuid.UUID          `json:"subject_id"`
+	RoleLabel   string             `json:"role_label"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type Mooring struct {

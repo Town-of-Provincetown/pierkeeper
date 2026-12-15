@@ -49,6 +49,8 @@ import {
 } from "./RecordDetails";
 import { RecordHistory } from "./RecordHistory";
 import { RecordPermitPanel } from "./RecordPermitPanel";
+import { LogEntryComposer } from "../incidents/LogEntryComposer";
+import { Button } from "../ui/Button";
 import { fmtDate } from "./format";
 
 type PermitView = components["schemas"]["PermitView"];
@@ -126,6 +128,7 @@ export default function PermitRecord({
   const [loadState, setLoadState] = useState<"loading" | "ready" | "forbidden" | "missing" | "error">("loading");
   const [editingProfile, setEditingProfile] = useState(false);
   const [offeringSpot, setOfferingSpot] = useState(false);
+  const [showLogEntry, setShowLogEntry] = useState(false);
   const [publicOverride, setPublicOverride] = useState<{
     suppressed: boolean;
     redactedFields: WaitlistRedactedField[];
@@ -959,6 +962,29 @@ export default function PermitRecord({
           {asAdmin && <RecordPermitPanel view={view} brand={brand} onChanged={load} />}
           {!asAdmin && <RenewPanel view={view} brand={brand} onRenewed={() => void load()} />}
           {!asAdmin && <RecordCost view={view} brand={brand} onPaid={() => void load()} />}
+          {asAdmin && view.permitId && (
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <Button size="sm" variant="secondary" onClick={() => setShowLogEntry((v) => !v)}>
+                  {showLogEntry ? "Close composer" : "Log entry"}
+                </Button>
+              </div>
+              {showLogEntry && (
+                <LogEntryComposer
+                  fixedSubject={{
+                    kind: "permit",
+                    id: view.permitId,
+                    label: view.permitNumber ? `Permit #${view.permitNumber}` : "Permit",
+                  }}
+                  onCreated={() => {
+                    setShowLogEntry(false);
+                    void load();
+                  }}
+                  onCancel={() => setShowLogEntry(false)}
+                />
+              )}
+            </div>
+          )}
           <RecordHistory
             activity={view.activity ?? []}
             mode={mode}

@@ -1,0 +1,20 @@
+import type { components } from "@harbor/core";
+
+export type LogEntry = components["schemas"]["LogEntry"];
+export type LogEntryType = components["schemas"]["LogEntryType"];
+export type LogEntrySubject = components["schemas"]["LogEntrySubject"];
+export type LogEntrySubjectInput = components["schemas"]["LogEntrySubjectInput"];
+export type LogEntrySubjectKind = components["schemas"]["LogEntrySubjectKind"];
+export type EvidenceAttachment = components["schemas"]["EvidenceAttachment"];
+export type IncidentSummary = components["schemas"]["IncidentSummary"];
+export type IncidentDetail = components["schemas"]["IncidentDetail"];
+export type IncidentType = components["schemas"]["IncidentType"];
+export type IncidentStatus = components["schemas"]["IncidentStatus"];
+export type IncidentPerson = components["schemas"]["IncidentPerson"];
+export type CustodyTransfer = components["schemas"]["CustodyTransfer"];
+export type IncidentReportVersion = components["schemas"]["IncidentReportVersion"];
+export type IncidentReportTimelineEntry = components["schemas"]["IncidentReportTimelineEntry"];
+export type IncidentReportShare = components["schemas"]["IncidentReportShare"];
+export type IncidentShareTarget = components["schemas"]["IncidentShareTarget"];
+export type SharedIncidentReportSummary = components["schemas"]["SharedIncidentReportSummary"];
+export type SharedIncidentReportDetail = components["schemas"]["SharedIncidentReportDetail"];

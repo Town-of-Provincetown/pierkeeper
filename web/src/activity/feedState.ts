@@ -14,6 +14,7 @@ export const CATEGORIES: { key: Category; label: string; color: string; icon: st
   { key: "payments", label: "Payments", color: "#16a34a", icon: "$" },
   { key: "sales", label: "Sales", color: "#ca8a04", icon: "◆" },
   { key: "vessels", label: "Vessels", color: "#0f766e", icon: "⚓" },
+  { key: "harbor", label: "Harbor log", color: "#0d9488", icon: "◫" },
   { key: "people", label: "People", color: "#db2777", icon: "●" },
   { key: "email", label: "Email", color: "#64748b", icon: "@" },
   { key: "setup", label: "Setup", color: "#475569", icon: "⚙" },

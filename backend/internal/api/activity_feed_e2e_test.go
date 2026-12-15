@@ -1280,6 +1280,185 @@ func TestActivityFeedE2E(t *testing.T) {
 	check("accounts merged", newest("person.accounts_merged"), "major", "resident", "Jane Doe", jane, "Jane Doe",
 		"/admin/users/"+jane, "Jane Doe merged another account into theirs")
 
+	// ===== Harbor logbook, incidents, custody, reports & cross-municipality shares (#63) =====
+	var logEntryA, logEntryB struct {
+		ID          string `json:"id"`
+		Attachments []struct {
+			ID string `json:"id"`
+		} `json:"attachments"`
+	}
+	decode(t, admin.post("/api/v1/admin/log-entries", obj("entryType", "patrol", "note", "Walk-through channel patrol.")), &logEntryA)
+	check("log entry created", newest("log_entry.created"), "major", "staff", "Boss Admin", boss, "", "/console/activity",
+		"Boss Admin logged a harbor patrol: Walk-through channel patrol.")
+
+	upEv := uploadTo(admin, "/api/v1/admin/log-entries/"+logEntryA.ID+"/evidence", "image/png", "buoy.png", makeValidTestPNG(16, 16), map[string]string{
+		"caption": "Tilted channel marker",
+	})
+	if upEv.StatusCode != 201 {
+		t.Fatalf("upload log entry evidence: %d", upEv.StatusCode)
+	}
+	upEv.Body.Close()
+	if it := newest("log_entry.evidence_added"); it.Category != "harbor" || it.ActorUserID == nil {
+		t.Fatalf("log_entry.evidence_added: %+v", it)
+	}
+
+	if r := admin.patch("/api/v1/admin/log-entries/"+logEntryA.ID, obj("locationText", "Channel Marker 4")); r.StatusCode != 200 {
+		t.Fatalf("update log entry: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("log_entry.updated"); it.Category != "harbor" {
+		t.Fatalf("log_entry.updated: %+v", it)
+	}
+
+	if r := admin.post("/api/v1/admin/log-entries/"+logEntryA.ID+"/correct", obj("entryType", "patrol", "note", "Correction: Channel Marker 6.")); r.StatusCode != 201 {
+		t.Fatalf("correct log entry: %d", r.StatusCode)
+	} else {
+		decode(t, r, &logEntryB)
+	}
+	if it := newest("log_entry.corrected"); it.Category != "harbor" {
+		t.Fatalf("log_entry.corrected: %+v", it)
+	}
+
+	var incWalk struct {
+		ID             string `json:"id"`
+		IncidentNumber string `json:"incidentNumber"`
+		Reports        []struct {
+			ID string `json:"id"`
+		} `json:"reports"`
+	}
+	decode(t, admin.post("/api/v1/admin/incidents", obj(
+		"title", "Marker off station",
+		"incidentType", "navigation",
+		"narrative", "Secured marker buoy.",
+	)), &incWalk)
+	if it := newest("incident.created"); it.Category != "harbor" {
+		t.Fatalf("incident.created: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/entries", obj("logEntryIds", []string{logEntryB.ID})); r.StatusCode != 200 {
+		t.Fatalf("link entry: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.entry_linked"); it.Category != "harbor" {
+		t.Fatalf("incident.entry_linked: %+v", it)
+	}
+	if r := admin.del("/api/v1/admin/incidents/" + incWalk.ID + "/entries/" + logEntryB.ID); r.StatusCode != 200 {
+		t.Fatalf("unlink entry: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.entry_unlinked"); it.Category != "harbor" {
+		t.Fatalf("incident.entry_unlinked: %+v", it)
+	}
+
+	var incAtt struct {
+		ID string `json:"id"`
+	}
+	upIncEv := uploadTo(admin, "/api/v1/admin/incidents/"+incWalk.ID+"/evidence", "application/pdf", "diagram.pdf", []byte("%PDF-1.4 diagram"), nil)
+	if upIncEv.StatusCode != 201 {
+		t.Fatalf("upload incident evidence: %d", upIncEv.StatusCode)
+	}
+	decode(t, upIncEv, &incAtt)
+	if it := newest("incident.evidence_added"); it.Category != "harbor" {
+		t.Fatalf("incident.evidence_added: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/custody", obj(
+		"attachmentId", incAtt.ID,
+		"itemLabel", "Buoy shackle",
+		"fromCustodian", "Boss Admin",
+		"toCustodian", "Locker 1",
+	)); r.StatusCode != 201 {
+		t.Fatalf("custody transfer: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.custody_recorded"); it.Category != "harbor" {
+		t.Fatalf("incident.custody_recorded: %+v", it)
+	}
+	if r := admin.patch("/api/v1/admin/incidents/"+incWalk.ID, obj("selectedAttachmentIds", []string{incAtt.ID}, "weatherText", "Clear 10 kt")); r.StatusCode != 200 {
+		t.Fatalf("update incident: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.updated"); it.Category != "harbor" {
+		t.Fatalf("incident.updated: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/reports", obj()); r.StatusCode != 201 {
+		t.Fatalf("file incident report: %d", r.StatusCode)
+	} else {
+		decode(t, r, &incWalk)
+	}
+	if it := newest("incident.report_filed"); it.Category != "harbor" {
+		t.Fatalf("incident.report_filed: %+v", it)
+	}
+
+	wfID, wfAdmin := createIncidentTestAdmin(t, e, "wellfleet", "Wellfleet", "chief-walk@wellfleet.test", "Chief Brady")
+	var walkShare struct {
+		ID string `json:"id"`
+	}
+	decode(t, admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/reports/"+incWalk.Reports[0].ID+"/shares", obj(
+		"recipientTenantId", wfID.String(),
+		"selectedAttachmentIds", []string{incAtt.ID},
+	)), &walkShare)
+	if it := newest("incident.share_approved"); it.Category != "harbor" {
+		t.Fatalf("incident.share_approved: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/shares/"+walkShare.ID+"/revoke", obj("reason", "Complete")); r.StatusCode != 200 {
+		t.Fatalf("revoke walk share: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.share_revoked"); it.Category != "harbor" {
+		t.Fatalf("incident.share_revoked: %+v", it)
+	}
+
+	// Wellfleet files and shares one evidence item back to Provincetown so ptown records incident.shared_evidence_downloaded.
+	var wfInc struct {
+		ID      string `json:"id"`
+		Reports []struct {
+			ID string `json:"id"`
+		} `json:"reports"`
+	}
+	decode(t, wfAdmin.post("/api/v1/admin/incidents", obj(
+		"title", "Mutual aid drift check",
+		"incidentType", "navigation",
+		"narrative", "Checked drift track south of shoal.",
+	)), &wfInc)
+	var wfAtt struct {
+		ID string `json:"id"`
+	}
+	upWF := uploadTo(wfAdmin, "/api/v1/admin/incidents/"+wfInc.ID+"/evidence", "image/png", "track.png", makeValidTestPNG(16, 16), nil)
+	if upWF.StatusCode != 201 {
+		t.Fatalf("wf upload evidence: %d", upWF.StatusCode)
+	}
+	decode(t, upWF, &wfAtt)
+	if r := wfAdmin.patch("/api/v1/admin/incidents/"+wfInc.ID, obj("selectedAttachmentIds", []string{wfAtt.ID})); r.StatusCode != 200 {
+		t.Fatalf("wf select attachment: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if r := wfAdmin.post("/api/v1/admin/incidents/"+wfInc.ID+"/reports", obj()); r.StatusCode != 201 {
+		t.Fatalf("wf file report: %d", r.StatusCode)
+	} else {
+		decode(t, r, &wfInc)
+	}
+	var wfShare struct {
+		ID string `json:"id"`
+	}
+	decode(t, wfAdmin.post("/api/v1/admin/incidents/"+wfInc.ID+"/reports/"+wfInc.Reports[0].ID+"/shares", obj(
+		"recipientTenantId", e.tenantID.String(),
+		"selectedAttachmentIds", []string{wfAtt.ID},
+	)), &wfShare)
+	if r := admin.get("/api/v1/admin/incidents/shared/" + wfShare.ID + "/evidence/" + wfAtt.ID + "/file"); r.StatusCode != 200 {
+		t.Fatalf("ptown download shared evidence: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("incident.shared_evidence_downloaded"); it.Category != "harbor" {
+		t.Fatalf("incident.shared_evidence_downloaded: %+v", it)
+	}
+
 	// ===== Coverage: every catalog kind is written by an activity e2e test, or listed. =====
 	var seen []string
 	rows, err := e.superPool.Query(ctx, `SELECT DISTINCT kind FROM activity_feed WHERE tenant_id=$1`, e.tenantID)

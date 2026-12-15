@@ -43,6 +43,9 @@ import PersonPage from "./people/PersonPage";
 import IssuePermitPage from "./issue/IssuePermitPage";
 import SellPage from "./sales/SellPage";
 import LogbookPage from "./activity/LogbookPage";
+import HarborIncidentsPage from "./incidents/IncidentsPage";
+import IncidentDetailPage from "./incidents/IncidentDetailPage";
+import SharedIncidentReportPage from "./incidents/SharedIncidentReportPage";
 import AdminDesk from "./pages/AdminDesk";
 import AdminProducts from "./sales/AdminProducts";
 import AdminVessels from "./pages/AdminVessels";
@@ -316,6 +319,30 @@ export default function App() {
             element={
               <RequireAdmin>
                 <LogbookPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/incidents"
+            element={
+              <RequireAdmin>
+                <HarborIncidentsPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/incidents/shared/:shareId"
+            element={
+              <RequireAdmin>
+                <SharedIncidentReportPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/incidents/:id"
+            element={
+              <RequireAdmin>
+                <IncidentDetailPage />
               </RequireAdmin>
             }
           />
