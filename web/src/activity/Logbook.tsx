@@ -10,6 +10,7 @@ import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { ActivityFilters } from "./ActivityFilters";
 import { ActivityRow } from "./ActivityRow";
+import { LogEntryComposer } from "../incidents/LogEntryComposer";
 import {
   apiQuery, applyScope, countsQuery, filtersToQuery, groupByDay, isPastRange, mergeNew, queryToFilters,
   unseen, windowStart, DEFAULT_FILTERS, type ActivityItem, type Category, type Filters, type LogbookScope,
@@ -86,6 +87,8 @@ export function Logbook({ scope, filters: controlledFilters, onFiltersChange, he
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [vessels, setVessels] = useState<AdminVessel[]>([]);
   const [vesselNames, setVesselNames] = useState<Record<string, string>>({});
+  const [showScopedComposer, setShowScopedComposer] = useState(false);
+  const [localRefresh, setLocalRefresh] = useState(0);
 
   // Live values for the poll, which runs outside React's render.
   const itemsRef = useRef(items);
@@ -214,6 +217,7 @@ export function Logbook({ scope, filters: controlledFilters, onFiltersChange, he
 
   const pastRange = isPastRange(filters, new Date());
   useEffect(() => { if (refreshKey !== undefined) void poll(); }, [refreshKey, poll]);
+  useEffect(() => { if (localRefresh > 0) void poll(); }, [localRefresh, poll]);
   const oldestFirst = filters.order === "oldest";
   const polling = !loading && !hidden && !pastRange && !oldestFirst;
 
@@ -371,37 +375,65 @@ export function Logbook({ scope, filters: controlledFilters, onFiltersChange, he
             )}
           </div>
         </div>
-        {isPersonScope && (
-          <div
-            role="tablist"
-            aria-label="Filter logbook"
-            onKeyDown={onPersonTabKeyDown}
-            className="inline-flex flex-wrap rounded-xl border border-tideline-line bg-tideline-paper p-0.5"
-          >
-            {PERSON_LOGBOOK_TABS.map((t, idx) => {
-              const active = selectedPersonTab === t.key;
-              const count = t.key === "all" ? undefined : counts[t.key];
-              return (
-                <button
-                  key={t.key}
-                  ref={(el) => { personTabRefs.current[idx] = el; }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active || (selectedPersonTab === null && t.key === "all") ? 0 : -1}
-                  onClick={() => setFilters({ categories: t.categories })}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9 motion-reduce:transition-none ${
-                    active ? "bg-tideline-abyss text-white" : "text-tideline-slate hover:text-tideline-abyss"
-                  }`}
-                >
-                  <span>{t.label}</span>
-                  {count !== undefined && <span className="tideline-tabular opacity-80">{count}</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isPersonScope && (
+            <div
+              role="tablist"
+              aria-label="Filter logbook"
+              onKeyDown={onPersonTabKeyDown}
+              className="inline-flex flex-wrap rounded-xl border border-tideline-line bg-tideline-paper p-0.5"
+            >
+              {PERSON_LOGBOOK_TABS.map((t, idx) => {
+                const active = selectedPersonTab === t.key;
+                const count = t.key === "all" ? undefined : counts[t.key];
+                return (
+                  <button
+                    key={t.key}
+                    ref={(el) => { personTabRefs.current[idx] = el; }}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    tabIndex={active || (selectedPersonTab === null && t.key === "all") ? 0 : -1}
+                    onClick={() => setFilters({ categories: t.categories })}
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9 motion-reduce:transition-none ${
+                      active ? "bg-tideline-abyss text-white" : "text-tideline-slate hover:text-tideline-abyss"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    {count !== undefined && <span className="tideline-tabular opacity-80">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {scope && (scope.kind === "person" || scope.kind === "vessel" || scope.kind === "mooring" || scope.kind === "permit") && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowScopedComposer((v) => !v)}
+            >
+              {showScopedComposer ? "Close composer" : "Log entry"}
+            </Button>
+          )}
+        </div>
       </div>
+
+      {showScopedComposer && scope && (scope.kind === "person" || scope.kind === "vessel" || scope.kind === "mooring" || scope.kind === "permit") && (
+        <div className="mb-4">
+          <LogEntryComposer
+            fixedSubject={{
+              kind: scope.kind,
+              id: scope.id,
+              label: scope.kind === "person" ? personName || undefined : scope.kind === "vessel" ? vesselName || undefined : undefined,
+            }}
+            onCreated={() => {
+              setShowScopedComposer(false);
+              setLocalRefresh((n) => n + 1);
+            }}
+            onCancel={() => setShowScopedComposer(false)}
+          />
+        </div>
+      )}
 
       {before}
       <Card className="mb-4 p-4">

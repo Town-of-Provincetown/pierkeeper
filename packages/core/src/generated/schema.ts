@@ -6936,6 +6936,248 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/log-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List staff harbor log entries for the current municipality (admin) */
+        get: operations["listLogEntries"];
+        put?: never;
+        /** Create a staff harbor log entry (admin) */
+        post: operations["createLogEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/log-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one staff harbor log entry (admin) */
+        get: operations["getLogEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update event time, location, or linked subjects on a log entry (admin) */
+        patch: operations["updateLogEntry"];
+        trace?: never;
+    };
+    "/admin/log-entries/{id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a correction that supersedes an active log entry while preserving the original (admin) */
+        post: operations["correctLogEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List harbor incidents for the current municipality (admin) */
+        get: operations["listIncidents"];
+        put?: never;
+        /** Create a harbor incident and optionally link log entries (admin) */
+        post: operations["createIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/share-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List other municipalities eligible to receive a shared incident report (admin) */
+        get: operations["listIncidentShareTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active incident report shares granted to the current municipality (admin) */
+        get: operations["listSharedIncidentReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/shared/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View one active shared incident report version granted to the current municipality (admin) */
+        get: operations["getSharedIncidentReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one harbor incident workspace with timeline, evidence, custody, filed reports, and shares (admin) */
+        get: operations["getIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update draft or active incident facts, people involved, selected evidence, and narrative (admin) */
+        patch: operations["updateIncident"];
+        trace?: never;
+    };
+    "/admin/incidents/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link existing log entries to an incident without changing the original entries (admin) */
+        post: operations["linkIncidentEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a log entry link from an incident while keeping the original log entry (admin) */
+        delete: operations["unlinkIncidentEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}/custody": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a chain-of-custody transfer for a physical item or evidence item (admin) */
+        post: operations["recordIncidentCustodyTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** File an immutable initial or supplemental incident report version (admin) */
+        post: operations["fileIncidentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}/reports/{reportId}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve sharing one filed report version and selected evidence with another municipality (admin) */
+        post: operations["createIncidentReportShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/incidents/{id}/shares/{shareId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a cross-municipality incident report share (admin) */
+        post: operations["revokeIncidentReportShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9121,7 +9363,7 @@ export interface components {
             /** @example application.submitted */
             kind: string;
             /** @enum {string} */
-            category: "applications" | "permits" | "messages" | "payments" | "sales" | "vessels" | "people" | "email" | "setup" | "system";
+            category: "applications" | "permits" | "messages" | "payments" | "sales" | "vessels" | "people" | "email" | "setup" | "system" | "harbor";
             /** @enum {string} */
             prominence: "major" | "minor";
             /** @enum {string} */
@@ -13726,6 +13968,429 @@ export interface components {
             items: components["schemas"]["PermitsDirectoryItem"][];
             meta: components["schemas"]["DirectoryPageMeta"];
             filterOptions: components["schemas"]["PermitsDirectoryFilterOptions"];
+        };
+        /** @enum {string} */
+        LogEntryType: "observation" | "patrol" | "assist" | "enforcement" | "maintenance" | "other";
+        /** @enum {string} */
+        LogEntrySubjectKind: "person" | "vessel" | "mooring" | "application" | "permit" | "invoice";
+        LogEntrySubjectInput: {
+            kind: components["schemas"]["LogEntrySubjectKind"];
+            /** Format: uuid */
+            id: string;
+            roleLabel?: string;
+        };
+        LogEntrySubject: {
+            kind: components["schemas"]["LogEntrySubjectKind"];
+            /** Format: uuid */
+            id: string;
+            label: string;
+            roleLabel: string;
+            link?: string;
+        };
+        /** @enum {string} */
+        EvidenceAttachmentKind: "photo" | "document";
+        EvidenceAttachment: {
+            /** Format: uuid */
+            id: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId: string;
+            kind: components["schemas"]["EvidenceAttachmentKind"];
+            caption: string;
+            originalFilename: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            width: number;
+            height: number;
+            /** Format: uuid */
+            collectedByUserId?: string | null;
+            /** Format: uuid */
+            collectedByIdentityId?: string | null;
+            collectedByName: string;
+            /** Format: date-time */
+            collectedAt?: string | null;
+            collectedLocation: string;
+            evidenceTag: string;
+            /** Format: date-time */
+            createdAt: string;
+            downloadUrl?: string;
+            thumbUrl?: string;
+        };
+        /** @enum {string} */
+        IncidentType: "navigation" | "grounding" | "collision" | "mooring" | "salvage_debris" | "assist" | "enforcement" | "medical" | "environmental" | "weather" | "property_damage" | "theft_vandalism" | "patrol" | "other";
+        /** @enum {string} */
+        IncidentStatus: "draft" | "open" | "filed" | "closed";
+        LinkedIncidentSummary: {
+            /** Format: uuid */
+            id: string;
+            incidentNumber: string;
+            title: string;
+            status: components["schemas"]["IncidentStatus"];
+        };
+        LogEntry: {
+            /** Format: uuid */
+            id: string;
+            entryType: components["schemas"]["LogEntryType"];
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            note: string;
+            locationText: string;
+            /** Format: double */
+            locationLat?: number | null;
+            /** Format: double */
+            locationLng?: number | null;
+            /** Format: uuid */
+            authorUserId?: string | null;
+            /** Format: uuid */
+            authorIdentityId?: string | null;
+            authorName: string;
+            /** Format: uuid */
+            correctsEntryId?: string | null;
+            /** Format: date-time */
+            supersededAt?: string | null;
+            /** Format: uuid */
+            supersededById?: string | null;
+            subjects: components["schemas"]["LogEntrySubject"][];
+            attachments: components["schemas"]["EvidenceAttachment"][];
+            incidents: components["schemas"]["LinkedIncidentSummary"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateLogEntryRequest: {
+            entryType?: components["schemas"]["LogEntryType"];
+            /** Format: date-time */
+            occurredAt?: string | null;
+            note?: string;
+            locationText?: string;
+            /** Format: double */
+            locationLat?: number | null;
+            /** Format: double */
+            locationLng?: number | null;
+            subjects?: components["schemas"]["LogEntrySubjectInput"][];
+        };
+        UpdateLogEntryRequest: {
+            /** Format: date-time */
+            occurredAt?: string | null;
+            locationText?: string | null;
+            /** Format: double */
+            locationLat?: number | null;
+            /** Format: double */
+            locationLng?: number | null;
+            clearLocationCoords?: boolean;
+            subjects?: components["schemas"]["LogEntrySubjectInput"][];
+        };
+        CorrectLogEntryRequest: {
+            entryType?: components["schemas"]["LogEntryType"];
+            /** Format: date-time */
+            occurredAt?: string | null;
+            note: string;
+            locationText?: string;
+            /** Format: double */
+            locationLat?: number | null;
+            /** Format: double */
+            locationLng?: number | null;
+            subjects?: components["schemas"]["LogEntrySubjectInput"][];
+        };
+        IncidentPerson: {
+            /** Format: uuid */
+            userId?: string | null;
+            name: string;
+            role: string;
+            phone?: string;
+            email?: string;
+            notes?: string;
+        };
+        CustodyTransfer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            incidentId: string;
+            /** Format: uuid */
+            attachmentId?: string | null;
+            itemLabel: string;
+            evidenceTag: string;
+            fromCustodian: string;
+            toCustodian: string;
+            /** Format: date-time */
+            transferredAt: string;
+            locationText: string;
+            notes: string;
+            /** Format: uuid */
+            recordedByUserId?: string | null;
+            /** Format: uuid */
+            recordedByIdentityId?: string | null;
+            recordedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateCustodyTransferRequest: {
+            /** Format: uuid */
+            attachmentId?: string | null;
+            itemLabel: string;
+            evidenceTag?: string;
+            fromCustodian: string;
+            toCustodian: string;
+            /** Format: date-time */
+            transferredAt?: string | null;
+            locationText?: string;
+            notes?: string;
+        };
+        IncidentReportTimelineEntry: {
+            /** Format: uuid */
+            entryId: string;
+            entryType: components["schemas"]["LogEntryType"];
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            note: string;
+            locationText: string;
+            authorName: string;
+            /** Format: uuid */
+            correctsEntryId?: string | null;
+            subjects: components["schemas"]["LogEntrySubject"][];
+            attachmentIds: string[];
+        };
+        /** @enum {string} */
+        IncidentReportKind: "initial" | "supplemental";
+        IncidentReportVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            incidentId: string;
+            versionNumber: number;
+            reportKind: components["schemas"]["IncidentReportKind"];
+            title: string;
+            incidentNumber: string;
+            incidentType: components["schemas"]["IncidentType"];
+            statusAtFiling: components["schemas"]["IncidentStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            locationText: string;
+            weatherText: string;
+            responsibleName: string;
+            involvedPeople: components["schemas"]["IncidentPerson"][];
+            narrative: string;
+            findings: string;
+            actionsTaken: string;
+            outcome: string;
+            followUp: string;
+            timeline: components["schemas"]["IncidentReportTimelineEntry"][];
+            evidence: components["schemas"]["EvidenceAttachment"][];
+            custody: components["schemas"]["CustodyTransfer"][];
+            /** Format: uuid */
+            filedByUserId?: string | null;
+            /** Format: uuid */
+            filedByIdentityId?: string | null;
+            filedByName: string;
+            /** Format: date-time */
+            filedAt: string;
+        };
+        IncidentShareTarget: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+        };
+        /** @enum {string} */
+        IncidentShareStatus: "active" | "revoked";
+        IncidentReportShare: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            incidentId: string;
+            /** Format: uuid */
+            reportId: string;
+            versionNumber: number;
+            reportKind: components["schemas"]["IncidentReportKind"];
+            /** Format: uuid */
+            recipientTenantId: string;
+            recipientTenantSlug: string;
+            recipientTenantName: string;
+            selectedAttachmentIds: string[];
+            note: string;
+            status: components["schemas"]["IncidentShareStatus"];
+            approvedByName: string;
+            /** Format: date-time */
+            approvedAt: string;
+            revokedByName: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            revokeReason: string;
+        };
+        CreateIncidentReportShareRequest: {
+            /** Format: uuid */
+            recipientTenantId: string;
+            selectedAttachmentIds?: string[];
+            note?: string;
+        };
+        RevokeIncidentReportShareRequest: {
+            reason?: string;
+        };
+        IncidentSummary: {
+            /** Format: uuid */
+            id: string;
+            incidentNumber: string;
+            title: string;
+            incidentType: components["schemas"]["IncidentType"];
+            status: components["schemas"]["IncidentStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            locationText: string;
+            responsibleName: string;
+            entryCount: number;
+            reportCount: number;
+            activeShareCount: number;
+            createdByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IncidentDetail: {
+            /** Format: uuid */
+            id: string;
+            incidentNumber: string;
+            title: string;
+            incidentType: components["schemas"]["IncidentType"];
+            status: components["schemas"]["IncidentStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            locationText: string;
+            weatherText: string;
+            /** Format: uuid */
+            responsibleUserId?: string | null;
+            /** Format: uuid */
+            responsibleIdentityId?: string | null;
+            responsibleName: string;
+            involvedPeople: components["schemas"]["IncidentPerson"][];
+            selectedAttachmentIds: string[];
+            narrative: string;
+            findings: string;
+            actionsTaken: string;
+            outcome: string;
+            followUp: string;
+            entries: components["schemas"]["LogEntry"][];
+            attachments: components["schemas"]["EvidenceAttachment"][];
+            custodyTransfers: components["schemas"]["CustodyTransfer"][];
+            reports: components["schemas"]["IncidentReportVersion"][];
+            shares: components["schemas"]["IncidentReportShare"][];
+            createdByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateIncidentRequest: {
+            title?: string;
+            incidentType?: components["schemas"]["IncidentType"];
+            /** Format: date-time */
+            occurredAt?: string | null;
+            locationText?: string;
+            weatherText?: string;
+            /** Format: uuid */
+            responsibleUserId?: string | null;
+            involvedPeople?: components["schemas"]["IncidentPerson"][];
+            narrative?: string;
+            findings?: string;
+            actionsTaken?: string;
+            outcome?: string;
+            followUp?: string;
+            logEntryIds?: string[];
+        };
+        UpdateIncidentRequest: {
+            title?: string | null;
+            incidentType?: components["schemas"]["IncidentType"];
+            status?: components["schemas"]["IncidentStatus"];
+            /** Format: date-time */
+            occurredAt?: string | null;
+            locationText?: string | null;
+            weatherText?: string | null;
+            /** Format: uuid */
+            responsibleUserId?: string | null;
+            clearResponsibleUser?: boolean;
+            involvedPeople?: components["schemas"]["IncidentPerson"][];
+            selectedAttachmentIds?: string[];
+            narrative?: string | null;
+            findings?: string | null;
+            actionsTaken?: string | null;
+            outcome?: string | null;
+            followUp?: string | null;
+        };
+        LinkIncidentEntriesRequest: {
+            logEntryIds: string[];
+        };
+        FileIncidentReportRequest: {
+            selectedAttachmentIds?: string[];
+        };
+        SharedIncidentReportSummary: {
+            /** Format: uuid */
+            shareId: string;
+            /** Format: uuid */
+            originatingTenantId: string;
+            originatingTenantSlug: string;
+            originatingTenantName: string;
+            /** Format: uuid */
+            incidentId: string;
+            /** Format: uuid */
+            reportId: string;
+            incidentNumber: string;
+            versionNumber: number;
+            reportKind: components["schemas"]["IncidentReportKind"];
+            title: string;
+            incidentType: components["schemas"]["IncidentType"];
+            /** Format: date-time */
+            occurredAt: string;
+            locationText: string;
+            approvedByName: string;
+            /** Format: date-time */
+            approvedAt: string;
+            note: string;
+            selectedAttachmentCount: number;
+        };
+        SharedIncidentReportDetail: {
+            /** Format: uuid */
+            shareId: string;
+            /** Format: uuid */
+            originatingTenantId: string;
+            originatingTenantSlug: string;
+            originatingTenantName: string;
+            /** Format: uuid */
+            incidentId: string;
+            /** Format: uuid */
+            reportId: string;
+            incidentNumber: string;
+            versionNumber: number;
+            reportKind: components["schemas"]["IncidentReportKind"];
+            title: string;
+            incidentType: components["schemas"]["IncidentType"];
+            statusAtFiling: components["schemas"]["IncidentStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            locationText: string;
+            weatherText: string;
+            responsibleName: string;
+            involvedPeople: components["schemas"]["IncidentPerson"][];
+            narrative: string;
+            findings: string;
+            actionsTaken: string;
+            outcome: string;
+            followUp: string;
+            timeline: components["schemas"]["IncidentReportTimelineEntry"][];
+            evidence: components["schemas"]["EvidenceAttachment"][];
+            custody: components["schemas"]["CustodyTransfer"][];
+            filedByName: string;
+            /** Format: date-time */
+            filedAt: string;
+            approvedByName: string;
+            /** Format: date-time */
+            approvedAt: string;
+            note: string;
         };
     };
     responses: never;
@@ -36430,6 +37095,1025 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listLogEntries: {
+        parameters: {
+            query?: {
+                entryType?: components["schemas"]["LogEntryType"];
+                person?: string;
+                vessel?: string;
+                mooring?: string;
+                permit?: string;
+                incidentId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                includeSuperseded?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description staff log entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"][];
+                };
+            };
+            /** @description invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLogEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description created log entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description log entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"];
+                };
+            };
+            /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLogEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description updated log entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correctLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectLogEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description correction log entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already superseded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IncidentStatus"];
+                incidentType?: components["schemas"]["IncidentType"];
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description incidents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentSummary"][];
+                };
+            };
+            /** @description invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIncidentRequest"];
+            };
+        };
+        responses: {
+            /** @description created incident */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listIncidentShareTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description share targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentShareTarget"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSharedIncidentReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description shared reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedIncidentReportSummary"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSharedIncidentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description shared report detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedIncidentReportDetail"];
+                };
+            };
+            /** @description invalid share id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found or revoked */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description incident detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIncidentRequest"];
+            };
+        };
+        responses: {
+            /** @description updated incident */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    linkIncidentEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIncidentEntriesRequest"];
+            };
+        };
+        responses: {
+            /** @description updated incident */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unlinkIncidentEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description updated incident */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordIncidentCustodyTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustodyTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description custody transfer */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyTransfer"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fileIncidentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FileIncidentReportRequest"];
+            };
+        };
+        responses: {
+            /** @description incident with filed report version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentDetail"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createIncidentReportShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIncidentReportShareRequest"];
+            };
+        };
+        responses: {
+            /** @description created share */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentReportShare"];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description active share already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revokeIncidentReportShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeIncidentReportShareRequest"];
+            };
+        };
+        responses: {
+            /** @description revoked share */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentReportShare"];
+                };
+            };
+            /** @description invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already revoked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

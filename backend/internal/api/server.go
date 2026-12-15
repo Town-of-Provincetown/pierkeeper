@@ -25,6 +25,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inbox"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/incidents"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/ingest"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/insurance"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inventory"
@@ -71,6 +72,7 @@ type Server struct {
 	ingest     *ingest.Service
 	documents   *documents.Service
 	attachments *attachments.Service
+	incidents   *incidents.Service
 	docChecker documents.Checker // set by SetDocumentChecker; nil = document content check is skipped
 	people     *people.PhotoService // the person's profile photo (SetPeoplePhotos)
 	extraction *insurance.Service   // set by SetInsuranceExtraction; nil = certificate reading is off
@@ -119,7 +121,8 @@ func NewServer(store *db.Store, authsvc *auth.Service, sessions *scs.SessionMana
 	if len(stripeV2WebhookSecrets) > 0 {
 		stripeV2WebhookSecret = stripeV2WebhookSecrets[0]
 	}
-	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, attachments: attachments.NewService(store, nil), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
+	attSvc := attachments.NewService(store, nil)
+	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, attachments: attSvc, incidents: incidents.NewService(store, attSvc), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
 }
 
 func (s *Server) now() time.Time {

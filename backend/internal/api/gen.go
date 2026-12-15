@@ -153,6 +153,7 @@ func (e ActivityItemActorKind) Valid() bool {
 const (
 	ActivityItemCategoryApplications ActivityItemCategory = "applications"
 	ActivityItemCategoryEmail        ActivityItemCategory = "email"
+	ActivityItemCategoryHarbor       ActivityItemCategory = "harbor"
 	ActivityItemCategoryMessages     ActivityItemCategory = "messages"
 	ActivityItemCategoryPayments     ActivityItemCategory = "payments"
 	ActivityItemCategoryPeople       ActivityItemCategory = "people"
@@ -169,6 +170,8 @@ func (e ActivityItemCategory) Valid() bool {
 	case ActivityItemCategoryApplications:
 		return true
 	case ActivityItemCategoryEmail:
+		return true
+	case ActivityItemCategoryHarbor:
 		return true
 	case ActivityItemCategoryMessages:
 		return true
@@ -1436,6 +1439,24 @@ func (e DocumentEvidenceSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for EvidenceAttachmentKind.
+const (
+	EvidenceAttachmentKindDocument EvidenceAttachmentKind = "document"
+	EvidenceAttachmentKindPhoto    EvidenceAttachmentKind = "photo"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceAttachmentKind enum.
+func (e EvidenceAttachmentKind) Valid() bool {
+	switch e {
+	case EvidenceAttachmentKindDocument:
+		return true
+	case EvidenceAttachmentKindPhoto:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FactorKind.
 const (
 	FactorKindEmail   FactorKind = "email"
@@ -1883,6 +1904,120 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for IncidentReportKind.
+const (
+	Initial      IncidentReportKind = "initial"
+	Supplemental IncidentReportKind = "supplemental"
+)
+
+// Valid indicates whether the value is a known member of the IncidentReportKind enum.
+func (e IncidentReportKind) Valid() bool {
+	switch e {
+	case Initial:
+		return true
+	case Supplemental:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentShareStatus.
+const (
+	IncidentShareStatusActive  IncidentShareStatus = "active"
+	IncidentShareStatusRevoked IncidentShareStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the IncidentShareStatus enum.
+func (e IncidentShareStatus) Valid() bool {
+	switch e {
+	case IncidentShareStatusActive:
+		return true
+	case IncidentShareStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentStatus.
+const (
+	IncidentStatusClosed IncidentStatus = "closed"
+	IncidentStatusDraft  IncidentStatus = "draft"
+	IncidentStatusFiled  IncidentStatus = "filed"
+	IncidentStatusOpen   IncidentStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the IncidentStatus enum.
+func (e IncidentStatus) Valid() bool {
+	switch e {
+	case IncidentStatusClosed:
+		return true
+	case IncidentStatusDraft:
+		return true
+	case IncidentStatusFiled:
+		return true
+	case IncidentStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentType.
+const (
+	IncidentTypeAssist         IncidentType = "assist"
+	IncidentTypeCollision      IncidentType = "collision"
+	IncidentTypeEnforcement    IncidentType = "enforcement"
+	IncidentTypeEnvironmental  IncidentType = "environmental"
+	IncidentTypeGrounding      IncidentType = "grounding"
+	IncidentTypeMedical        IncidentType = "medical"
+	IncidentTypeMooring        IncidentType = "mooring"
+	IncidentTypeNavigation     IncidentType = "navigation"
+	IncidentTypeOther          IncidentType = "other"
+	IncidentTypePatrol         IncidentType = "patrol"
+	IncidentTypePropertyDamage IncidentType = "property_damage"
+	IncidentTypeSalvageDebris  IncidentType = "salvage_debris"
+	IncidentTypeTheftVandalism IncidentType = "theft_vandalism"
+	IncidentTypeWeather        IncidentType = "weather"
+)
+
+// Valid indicates whether the value is a known member of the IncidentType enum.
+func (e IncidentType) Valid() bool {
+	switch e {
+	case IncidentTypeAssist:
+		return true
+	case IncidentTypeCollision:
+		return true
+	case IncidentTypeEnforcement:
+		return true
+	case IncidentTypeEnvironmental:
+		return true
+	case IncidentTypeGrounding:
+		return true
+	case IncidentTypeMedical:
+		return true
+	case IncidentTypeMooring:
+		return true
+	case IncidentTypeNavigation:
+		return true
+	case IncidentTypeOther:
+		return true
+	case IncidentTypePatrol:
+		return true
+	case IncidentTypePropertyDamage:
+		return true
+	case IncidentTypeSalvageDebris:
+		return true
+	case IncidentTypeTheftVandalism:
+		return true
+	case IncidentTypeWeather:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IngestJobStatus.
 const (
 	IngestJobStatusFailed    IngestJobStatus = "failed"
@@ -2237,6 +2372,66 @@ func (e IssueResultPayment) Valid() bool {
 	case IssueResultPaymentPaid:
 		return true
 	case IssueResultPaymentWaived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogEntrySubjectKind.
+const (
+	LogEntrySubjectKindApplication LogEntrySubjectKind = "application"
+	LogEntrySubjectKindInvoice     LogEntrySubjectKind = "invoice"
+	LogEntrySubjectKindMooring     LogEntrySubjectKind = "mooring"
+	LogEntrySubjectKindPermit      LogEntrySubjectKind = "permit"
+	LogEntrySubjectKindPerson      LogEntrySubjectKind = "person"
+	LogEntrySubjectKindVessel      LogEntrySubjectKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the LogEntrySubjectKind enum.
+func (e LogEntrySubjectKind) Valid() bool {
+	switch e {
+	case LogEntrySubjectKindApplication:
+		return true
+	case LogEntrySubjectKindInvoice:
+		return true
+	case LogEntrySubjectKindMooring:
+		return true
+	case LogEntrySubjectKindPermit:
+		return true
+	case LogEntrySubjectKindPerson:
+		return true
+	case LogEntrySubjectKindVessel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogEntryType.
+const (
+	LogEntryTypeAssist      LogEntryType = "assist"
+	LogEntryTypeEnforcement LogEntryType = "enforcement"
+	LogEntryTypeMaintenance LogEntryType = "maintenance"
+	LogEntryTypeObservation LogEntryType = "observation"
+	LogEntryTypeOther       LogEntryType = "other"
+	LogEntryTypePatrol      LogEntryType = "patrol"
+)
+
+// Valid indicates whether the value is a known member of the LogEntryType enum.
+func (e LogEntryType) Valid() bool {
+	switch e {
+	case LogEntryTypeAssist:
+		return true
+	case LogEntryTypeEnforcement:
+		return true
+	case LogEntryTypeMaintenance:
+		return true
+	case LogEntryTypeObservation:
+		return true
+	case LogEntryTypeOther:
+		return true
+	case LogEntryTypePatrol:
 		return true
 	default:
 		return false
@@ -7505,6 +7700,17 @@ type ConversationKind string
 // ConversationLastFromRole defines model for Conversation.LastFromRole.
 type ConversationLastFromRole string
 
+// CorrectLogEntryRequest defines model for CorrectLogEntryRequest.
+type CorrectLogEntryRequest struct {
+	EntryType    *LogEntryType           `json:"entryType,omitempty"`
+	LocationLat  *float64                `json:"locationLat,omitempty"`
+	LocationLng  *float64                `json:"locationLng,omitempty"`
+	LocationText *string                 `json:"locationText,omitempty"`
+	Note         string                  `json:"note"`
+	OccurredAt   *time.Time              `json:"occurredAt,omitempty"`
+	Subjects     *[]LogEntrySubjectInput `json:"subjects,omitempty"`
+}
+
 // CreateAdminRequest defines model for CreateAdminRequest.
 type CreateAdminRequest struct {
 	DisplayName *string             `json:"displayName,omitempty"`
@@ -7525,6 +7731,42 @@ type CreateAuthorityFactRequest struct {
 	Value         json.RawMessage      `json:"value"`
 }
 
+// CreateCustodyTransferRequest defines model for CreateCustodyTransferRequest.
+type CreateCustodyTransferRequest struct {
+	AttachmentId  *openapi_types.UUID `json:"attachmentId,omitempty"`
+	EvidenceTag   *string             `json:"evidenceTag,omitempty"`
+	FromCustodian string              `json:"fromCustodian"`
+	ItemLabel     string              `json:"itemLabel"`
+	LocationText  *string             `json:"locationText,omitempty"`
+	Notes         *string             `json:"notes,omitempty"`
+	ToCustodian   string              `json:"toCustodian"`
+	TransferredAt *time.Time          `json:"transferredAt,omitempty"`
+}
+
+// CreateIncidentReportShareRequest defines model for CreateIncidentReportShareRequest.
+type CreateIncidentReportShareRequest struct {
+	Note                  *string               `json:"note,omitempty"`
+	RecipientTenantId     openapi_types.UUID    `json:"recipientTenantId"`
+	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
+}
+
+// CreateIncidentRequest defines model for CreateIncidentRequest.
+type CreateIncidentRequest struct {
+	ActionsTaken      *string               `json:"actionsTaken,omitempty"`
+	Findings          *string               `json:"findings,omitempty"`
+	FollowUp          *string               `json:"followUp,omitempty"`
+	IncidentType      *IncidentType         `json:"incidentType,omitempty"`
+	InvolvedPeople    *[]IncidentPerson     `json:"involvedPeople,omitempty"`
+	LocationText      *string               `json:"locationText,omitempty"`
+	LogEntryIds       *[]openapi_types.UUID `json:"logEntryIds,omitempty"`
+	Narrative         *string               `json:"narrative,omitempty"`
+	OccurredAt        *time.Time            `json:"occurredAt,omitempty"`
+	Outcome           *string               `json:"outcome,omitempty"`
+	ResponsibleUserId *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
+	Title             *string               `json:"title,omitempty"`
+	WeatherText       *string               `json:"weatherText,omitempty"`
+}
+
 // CreateInvoiceRequest defines model for CreateInvoiceRequest.
 type CreateInvoiceRequest struct {
 	HolderUserId openapi_types.UUID `json:"holderUserId"`
@@ -7536,6 +7778,17 @@ type CreateInvoiceRequest struct {
 
 	// SendEmail email the invoice to the holder now; false = create it only, send it later
 	SendEmail *bool `json:"sendEmail,omitempty"`
+}
+
+// CreateLogEntryRequest defines model for CreateLogEntryRequest.
+type CreateLogEntryRequest struct {
+	EntryType    *LogEntryType           `json:"entryType,omitempty"`
+	LocationLat  *float64                `json:"locationLat,omitempty"`
+	LocationLng  *float64                `json:"locationLng,omitempty"`
+	LocationText *string                 `json:"locationText,omitempty"`
+	Note         *string                 `json:"note,omitempty"`
+	OccurredAt   *time.Time              `json:"occurredAt,omitempty"`
+	Subjects     *[]LogEntrySubjectInput `json:"subjects,omitempty"`
 }
 
 // CreateMunicipalityRequest defines model for CreateMunicipalityRequest.
@@ -7606,6 +7859,24 @@ type CreateVesselTenderLinkInput struct {
 // CsrfToken defines model for CsrfToken.
 type CsrfToken struct {
 	Token string `json:"token"`
+}
+
+// CustodyTransfer defines model for CustodyTransfer.
+type CustodyTransfer struct {
+	AttachmentId         *openapi_types.UUID `json:"attachmentId,omitempty"`
+	CreatedAt            time.Time           `json:"createdAt"`
+	EvidenceTag          string              `json:"evidenceTag"`
+	FromCustodian        string              `json:"fromCustodian"`
+	Id                   openapi_types.UUID  `json:"id"`
+	IncidentId           openapi_types.UUID  `json:"incidentId"`
+	ItemLabel            string              `json:"itemLabel"`
+	LocationText         string              `json:"locationText"`
+	Notes                string              `json:"notes"`
+	RecordedByIdentityId *openapi_types.UUID `json:"recordedByIdentityId,omitempty"`
+	RecordedByName       string              `json:"recordedByName"`
+	RecordedByUserId     *openapi_types.UUID `json:"recordedByUserId,omitempty"`
+	ToCustodian          string              `json:"toCustodian"`
+	TransferredAt        time.Time           `json:"transferredAt"`
 }
 
 // CustomerAccount defines model for CustomerAccount.
@@ -7898,6 +8169,32 @@ type ErrorResponse struct {
 	Message string `json:"message"`
 }
 
+// EvidenceAttachment defines model for EvidenceAttachment.
+type EvidenceAttachment struct {
+	Caption               string                 `json:"caption"`
+	CollectedAt           *time.Time             `json:"collectedAt,omitempty"`
+	CollectedByIdentityId *openapi_types.UUID    `json:"collectedByIdentityId,omitempty"`
+	CollectedByName       string                 `json:"collectedByName"`
+	CollectedByUserId     *openapi_types.UUID    `json:"collectedByUserId,omitempty"`
+	CollectedLocation     string                 `json:"collectedLocation"`
+	ContentType           string                 `json:"contentType"`
+	CreatedAt             time.Time              `json:"createdAt"`
+	DownloadUrl           *string                `json:"downloadUrl,omitempty"`
+	EntityId              openapi_types.UUID     `json:"entityId"`
+	EntityType            string                 `json:"entityType"`
+	EvidenceTag           string                 `json:"evidenceTag"`
+	Height                int                    `json:"height"`
+	Id                    openapi_types.UUID     `json:"id"`
+	Kind                  EvidenceAttachmentKind `json:"kind"`
+	OriginalFilename      string                 `json:"originalFilename"`
+	SizeBytes             int64                  `json:"sizeBytes"`
+	ThumbUrl              *string                `json:"thumbUrl,omitempty"`
+	Width                 int                    `json:"width"`
+}
+
+// EvidenceAttachmentKind defines model for EvidenceAttachmentKind.
+type EvidenceAttachmentKind string
+
 // Factor defines model for Factor.
 type Factor struct {
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -8059,6 +8356,11 @@ type FeedbackInput struct {
 
 // FeedbackInputKind problem files a bug, idea files a feature request
 type FeedbackInputKind string
+
+// FileIncidentReportRequest defines model for FileIncidentReportRequest.
+type FileIncidentReportRequest struct {
+	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
+}
 
 // FinanceSettings A full overwrite: PUT sends every field. An absent contributionCapCents is saved as null (the municipality covers the whole fee), the same as the fee GL code. Checkout does not use the bank fee or the contribution cap until the method chooser ships.
 type FinanceSettings struct {
@@ -8292,6 +8594,146 @@ type InboxPage struct {
 	// NextBefore pass as `before` for the next page; absent on the last page
 	NextBefore *string `json:"nextBefore,omitempty"`
 }
+
+// IncidentDetail defines model for IncidentDetail.
+type IncidentDetail struct {
+	ActionsTaken          string                  `json:"actionsTaken"`
+	Attachments           []EvidenceAttachment    `json:"attachments"`
+	CreatedAt             time.Time               `json:"createdAt"`
+	CreatedByName         string                  `json:"createdByName"`
+	CustodyTransfers      []CustodyTransfer       `json:"custodyTransfers"`
+	Entries               []LogEntry              `json:"entries"`
+	Findings              string                  `json:"findings"`
+	FollowUp              string                  `json:"followUp"`
+	Id                    openapi_types.UUID      `json:"id"`
+	IncidentNumber        string                  `json:"incidentNumber"`
+	IncidentType          IncidentType            `json:"incidentType"`
+	InvolvedPeople        []IncidentPerson        `json:"involvedPeople"`
+	LocationText          string                  `json:"locationText"`
+	Narrative             string                  `json:"narrative"`
+	OccurredAt            time.Time               `json:"occurredAt"`
+	Outcome               string                  `json:"outcome"`
+	Reports               []IncidentReportVersion `json:"reports"`
+	ResponsibleIdentityId *openapi_types.UUID     `json:"responsibleIdentityId,omitempty"`
+	ResponsibleName       string                  `json:"responsibleName"`
+	ResponsibleUserId     *openapi_types.UUID     `json:"responsibleUserId,omitempty"`
+	SelectedAttachmentIds []openapi_types.UUID    `json:"selectedAttachmentIds"`
+	Shares                []IncidentReportShare   `json:"shares"`
+	Status                IncidentStatus          `json:"status"`
+	Title                 string                  `json:"title"`
+	UpdatedAt             time.Time               `json:"updatedAt"`
+	WeatherText           string                  `json:"weatherText"`
+}
+
+// IncidentPerson defines model for IncidentPerson.
+type IncidentPerson struct {
+	Email  *string             `json:"email,omitempty"`
+	Name   string              `json:"name"`
+	Notes  *string             `json:"notes,omitempty"`
+	Phone  *string             `json:"phone,omitempty"`
+	Role   string              `json:"role"`
+	UserId *openapi_types.UUID `json:"userId,omitempty"`
+}
+
+// IncidentReportKind defines model for IncidentReportKind.
+type IncidentReportKind string
+
+// IncidentReportShare defines model for IncidentReportShare.
+type IncidentReportShare struct {
+	ApprovedAt            time.Time            `json:"approvedAt"`
+	ApprovedByName        string               `json:"approvedByName"`
+	Id                    openapi_types.UUID   `json:"id"`
+	IncidentId            openapi_types.UUID   `json:"incidentId"`
+	Note                  string               `json:"note"`
+	RecipientTenantId     openapi_types.UUID   `json:"recipientTenantId"`
+	RecipientTenantName   string               `json:"recipientTenantName"`
+	RecipientTenantSlug   string               `json:"recipientTenantSlug"`
+	ReportId              openapi_types.UUID   `json:"reportId"`
+	ReportKind            IncidentReportKind   `json:"reportKind"`
+	RevokeReason          string               `json:"revokeReason"`
+	RevokedAt             *time.Time           `json:"revokedAt,omitempty"`
+	RevokedByName         string               `json:"revokedByName"`
+	SelectedAttachmentIds []openapi_types.UUID `json:"selectedAttachmentIds"`
+	Status                IncidentShareStatus  `json:"status"`
+	VersionNumber         int                  `json:"versionNumber"`
+}
+
+// IncidentReportTimelineEntry defines model for IncidentReportTimelineEntry.
+type IncidentReportTimelineEntry struct {
+	AttachmentIds   []openapi_types.UUID `json:"attachmentIds"`
+	AuthorName      string               `json:"authorName"`
+	CorrectsEntryId *openapi_types.UUID  `json:"correctsEntryId,omitempty"`
+	EntryId         openapi_types.UUID   `json:"entryId"`
+	EntryType       LogEntryType         `json:"entryType"`
+	LocationText    string               `json:"locationText"`
+	Note            string               `json:"note"`
+	OccurredAt      time.Time            `json:"occurredAt"`
+	RecordedAt      time.Time            `json:"recordedAt"`
+	Subjects        []LogEntrySubject    `json:"subjects"`
+}
+
+// IncidentReportVersion defines model for IncidentReportVersion.
+type IncidentReportVersion struct {
+	ActionsTaken      string                        `json:"actionsTaken"`
+	Custody           []CustodyTransfer             `json:"custody"`
+	Evidence          []EvidenceAttachment          `json:"evidence"`
+	FiledAt           time.Time                     `json:"filedAt"`
+	FiledByIdentityId *openapi_types.UUID           `json:"filedByIdentityId,omitempty"`
+	FiledByName       string                        `json:"filedByName"`
+	FiledByUserId     *openapi_types.UUID           `json:"filedByUserId,omitempty"`
+	Findings          string                        `json:"findings"`
+	FollowUp          string                        `json:"followUp"`
+	Id                openapi_types.UUID            `json:"id"`
+	IncidentId        openapi_types.UUID            `json:"incidentId"`
+	IncidentNumber    string                        `json:"incidentNumber"`
+	IncidentType      IncidentType                  `json:"incidentType"`
+	InvolvedPeople    []IncidentPerson              `json:"involvedPeople"`
+	LocationText      string                        `json:"locationText"`
+	Narrative         string                        `json:"narrative"`
+	OccurredAt        time.Time                     `json:"occurredAt"`
+	Outcome           string                        `json:"outcome"`
+	ReportKind        IncidentReportKind            `json:"reportKind"`
+	ResponsibleName   string                        `json:"responsibleName"`
+	StatusAtFiling    IncidentStatus                `json:"statusAtFiling"`
+	Timeline          []IncidentReportTimelineEntry `json:"timeline"`
+	Title             string                        `json:"title"`
+	VersionNumber     int                           `json:"versionNumber"`
+	WeatherText       string                        `json:"weatherText"`
+}
+
+// IncidentShareStatus defines model for IncidentShareStatus.
+type IncidentShareStatus string
+
+// IncidentShareTarget defines model for IncidentShareTarget.
+type IncidentShareTarget struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+	Slug string             `json:"slug"`
+}
+
+// IncidentStatus defines model for IncidentStatus.
+type IncidentStatus string
+
+// IncidentSummary defines model for IncidentSummary.
+type IncidentSummary struct {
+	ActiveShareCount int                `json:"activeShareCount"`
+	CreatedAt        time.Time          `json:"createdAt"`
+	CreatedByName    string             `json:"createdByName"`
+	EntryCount       int                `json:"entryCount"`
+	Id               openapi_types.UUID `json:"id"`
+	IncidentNumber   string             `json:"incidentNumber"`
+	IncidentType     IncidentType       `json:"incidentType"`
+	LocationText     string             `json:"locationText"`
+	OccurredAt       time.Time          `json:"occurredAt"`
+	ReportCount      int                `json:"reportCount"`
+	ResponsibleName  string             `json:"responsibleName"`
+	Status           IncidentStatus     `json:"status"`
+	Title            string             `json:"title"`
+	UpdatedAt        time.Time          `json:"updatedAt"`
+}
+
+// IncidentType defines model for IncidentType.
+type IncidentType string
 
 // IngestJob An async raster-ingest job (e.g. the windowed sonar mosaic ingest). Poll status/progress.
 type IngestJob struct {
@@ -9102,12 +9544,70 @@ type IssueResult struct {
 // IssueResultPayment failed = the permit was issued but the payment was not recorded; settle it from the invoice
 type IssueResultPayment string
 
+// LinkIncidentEntriesRequest defines model for LinkIncidentEntriesRequest.
+type LinkIncidentEntriesRequest struct {
+	LogEntryIds []openapi_types.UUID `json:"logEntryIds"`
+}
+
+// LinkedIncidentSummary defines model for LinkedIncidentSummary.
+type LinkedIncidentSummary struct {
+	Id             openapi_types.UUID `json:"id"`
+	IncidentNumber string             `json:"incidentNumber"`
+	Status         IncidentStatus     `json:"status"`
+	Title          string             `json:"title"`
+}
+
 // Location defines model for Location.
 type Location struct {
 	CenterLat float32 `json:"centerLat"`
 	CenterLng float32 `json:"centerLng"`
 	Zoom      float32 `json:"zoom"`
 }
+
+// LogEntry defines model for LogEntry.
+type LogEntry struct {
+	Attachments      []EvidenceAttachment    `json:"attachments"`
+	AuthorIdentityId *openapi_types.UUID     `json:"authorIdentityId,omitempty"`
+	AuthorName       string                  `json:"authorName"`
+	AuthorUserId     *openapi_types.UUID     `json:"authorUserId,omitempty"`
+	CorrectsEntryId  *openapi_types.UUID     `json:"correctsEntryId,omitempty"`
+	CreatedAt        time.Time               `json:"createdAt"`
+	EntryType        LogEntryType            `json:"entryType"`
+	Id               openapi_types.UUID      `json:"id"`
+	Incidents        []LinkedIncidentSummary `json:"incidents"`
+	LocationLat      *float64                `json:"locationLat,omitempty"`
+	LocationLng      *float64                `json:"locationLng,omitempty"`
+	LocationText     string                  `json:"locationText"`
+	Note             string                  `json:"note"`
+	OccurredAt       time.Time               `json:"occurredAt"`
+	RecordedAt       time.Time               `json:"recordedAt"`
+	Subjects         []LogEntrySubject       `json:"subjects"`
+	SupersededAt     *time.Time              `json:"supersededAt,omitempty"`
+	SupersededById   *openapi_types.UUID     `json:"supersededById,omitempty"`
+	UpdatedAt        time.Time               `json:"updatedAt"`
+}
+
+// LogEntrySubject defines model for LogEntrySubject.
+type LogEntrySubject struct {
+	Id        openapi_types.UUID  `json:"id"`
+	Kind      LogEntrySubjectKind `json:"kind"`
+	Label     string              `json:"label"`
+	Link      *string             `json:"link,omitempty"`
+	RoleLabel string              `json:"roleLabel"`
+}
+
+// LogEntrySubjectInput defines model for LogEntrySubjectInput.
+type LogEntrySubjectInput struct {
+	Id        openapi_types.UUID  `json:"id"`
+	Kind      LogEntrySubjectKind `json:"kind"`
+	RoleLabel *string             `json:"roleLabel,omitempty"`
+}
+
+// LogEntrySubjectKind defines model for LogEntrySubjectKind.
+type LogEntrySubjectKind string
+
+// LogEntryType defines model for LogEntryType.
+type LogEntryType string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -11288,6 +11788,11 @@ type ReviewComplianceFindingRequest struct {
 	Note string `json:"note"`
 }
 
+// RevokeIncidentReportShareRequest defines model for RevokeIncidentReportShareRequest.
+type RevokeIncidentReportShareRequest struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
 // RevokeRequest defines model for RevokeRequest.
 type RevokeRequest struct {
 	// Refund also refund, in full, every payment that paid for the permit (default false: payments stand)
@@ -11655,6 +12160,61 @@ type SettingsInput struct {
 
 // SettingsInputDepthUnit Per-municipality depth display unit (ft default); omit to keep the current value.
 type SettingsInputDepthUnit string
+
+// SharedIncidentReportDetail defines model for SharedIncidentReportDetail.
+type SharedIncidentReportDetail struct {
+	ActionsTaken          string                        `json:"actionsTaken"`
+	ApprovedAt            time.Time                     `json:"approvedAt"`
+	ApprovedByName        string                        `json:"approvedByName"`
+	Custody               []CustodyTransfer             `json:"custody"`
+	Evidence              []EvidenceAttachment          `json:"evidence"`
+	FiledAt               time.Time                     `json:"filedAt"`
+	FiledByName           string                        `json:"filedByName"`
+	Findings              string                        `json:"findings"`
+	FollowUp              string                        `json:"followUp"`
+	IncidentId            openapi_types.UUID            `json:"incidentId"`
+	IncidentNumber        string                        `json:"incidentNumber"`
+	IncidentType          IncidentType                  `json:"incidentType"`
+	InvolvedPeople        []IncidentPerson              `json:"involvedPeople"`
+	LocationText          string                        `json:"locationText"`
+	Narrative             string                        `json:"narrative"`
+	Note                  string                        `json:"note"`
+	OccurredAt            time.Time                     `json:"occurredAt"`
+	OriginatingTenantId   openapi_types.UUID            `json:"originatingTenantId"`
+	OriginatingTenantName string                        `json:"originatingTenantName"`
+	OriginatingTenantSlug string                        `json:"originatingTenantSlug"`
+	Outcome               string                        `json:"outcome"`
+	ReportId              openapi_types.UUID            `json:"reportId"`
+	ReportKind            IncidentReportKind            `json:"reportKind"`
+	ResponsibleName       string                        `json:"responsibleName"`
+	ShareId               openapi_types.UUID            `json:"shareId"`
+	StatusAtFiling        IncidentStatus                `json:"statusAtFiling"`
+	Timeline              []IncidentReportTimelineEntry `json:"timeline"`
+	Title                 string                        `json:"title"`
+	VersionNumber         int                           `json:"versionNumber"`
+	WeatherText           string                        `json:"weatherText"`
+}
+
+// SharedIncidentReportSummary defines model for SharedIncidentReportSummary.
+type SharedIncidentReportSummary struct {
+	ApprovedAt              time.Time          `json:"approvedAt"`
+	ApprovedByName          string             `json:"approvedByName"`
+	IncidentId              openapi_types.UUID `json:"incidentId"`
+	IncidentNumber          string             `json:"incidentNumber"`
+	IncidentType            IncidentType       `json:"incidentType"`
+	LocationText            string             `json:"locationText"`
+	Note                    string             `json:"note"`
+	OccurredAt              time.Time          `json:"occurredAt"`
+	OriginatingTenantId     openapi_types.UUID `json:"originatingTenantId"`
+	OriginatingTenantName   string             `json:"originatingTenantName"`
+	OriginatingTenantSlug   string             `json:"originatingTenantSlug"`
+	ReportId                openapi_types.UUID `json:"reportId"`
+	ReportKind              IncidentReportKind `json:"reportKind"`
+	SelectedAttachmentCount int                `json:"selectedAttachmentCount"`
+	ShareId                 openapi_types.UUID `json:"shareId"`
+	Title                   string             `json:"title"`
+	VersionNumber           int                `json:"versionNumber"`
+}
 
 // ShopProduct defines model for ShopProduct.
 type ShopProduct struct {
@@ -12658,6 +13218,35 @@ type UpdateComplianceProgramRequest struct {
 	ResponsibleId *openapi_types.UUID `json:"responsibleId,omitempty"`
 }
 
+// UpdateIncidentRequest defines model for UpdateIncidentRequest.
+type UpdateIncidentRequest struct {
+	ActionsTaken          *string               `json:"actionsTaken,omitempty"`
+	ClearResponsibleUser  *bool                 `json:"clearResponsibleUser,omitempty"`
+	Findings              *string               `json:"findings,omitempty"`
+	FollowUp              *string               `json:"followUp,omitempty"`
+	IncidentType          *IncidentType         `json:"incidentType,omitempty"`
+	InvolvedPeople        *[]IncidentPerson     `json:"involvedPeople,omitempty"`
+	LocationText          *string               `json:"locationText,omitempty"`
+	Narrative             *string               `json:"narrative,omitempty"`
+	OccurredAt            *time.Time            `json:"occurredAt,omitempty"`
+	Outcome               *string               `json:"outcome,omitempty"`
+	ResponsibleUserId     *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
+	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
+	Status                *IncidentStatus       `json:"status,omitempty"`
+	Title                 *string               `json:"title,omitempty"`
+	WeatherText           *string               `json:"weatherText,omitempty"`
+}
+
+// UpdateLogEntryRequest defines model for UpdateLogEntryRequest.
+type UpdateLogEntryRequest struct {
+	ClearLocationCoords *bool                   `json:"clearLocationCoords,omitempty"`
+	LocationLat         *float64                `json:"locationLat,omitempty"`
+	LocationLng         *float64                `json:"locationLng,omitempty"`
+	LocationText        *string                 `json:"locationText,omitempty"`
+	OccurredAt          *time.Time              `json:"occurredAt,omitempty"`
+	Subjects            *[]LogEntrySubjectInput `json:"subjects,omitempty"`
+}
+
 // UpdateMunicipalityRequest defines model for UpdateMunicipalityRequest.
 type UpdateMunicipalityRequest struct {
 	Features            *AuthorityFeatures `json:"features,omitempty"`
@@ -13514,6 +14103,14 @@ type ListAdminInboxParams struct {
 // ListAdminInboxParamsKind defines parameters for ListAdminInbox.
 type ListAdminInboxParamsKind string
 
+// ListIncidentsParams defines parameters for ListIncidents.
+type ListIncidentsParams struct {
+	Status       *IncidentStatus `form:"status,omitempty" json:"status,omitempty"`
+	IncidentType *IncidentType   `form:"incidentType,omitempty" json:"incidentType,omitempty"`
+	Q            *string         `form:"q,omitempty" json:"q,omitempty"`
+	Limit        *int            `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // CreateInventoryRootJSONBody defines body for CreateInventoryRoot for application/json ContentType.
 type CreateInventoryRootJSONBody struct {
 	Name string `json:"name"`
@@ -13601,6 +14198,21 @@ type RecordInvoicePaymentJSONBody struct {
 
 // RecordInvoicePaymentJSONBodyMethod defines model for RecordInvoicePaymentJSONBody.Method.
 type RecordInvoicePaymentJSONBodyMethod string
+
+// ListLogEntriesParams defines parameters for ListLogEntries.
+type ListLogEntriesParams struct {
+	EntryType         *LogEntryType       `form:"entryType,omitempty" json:"entryType,omitempty"`
+	Person            *openapi_types.UUID `form:"person,omitempty" json:"person,omitempty"`
+	Vessel            *openapi_types.UUID `form:"vessel,omitempty" json:"vessel,omitempty"`
+	Mooring           *openapi_types.UUID `form:"mooring,omitempty" json:"mooring,omitempty"`
+	Permit            *openapi_types.UUID `form:"permit,omitempty" json:"permit,omitempty"`
+	IncidentId        *openapi_types.UUID `form:"incidentId,omitempty" json:"incidentId,omitempty"`
+	From              *time.Time          `form:"from,omitempty" json:"from,omitempty"`
+	To                *time.Time          `form:"to,omitempty" json:"to,omitempty"`
+	Q                 *string             `form:"q,omitempty" json:"q,omitempty"`
+	IncludeSuperseded *bool               `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
+	Limit             *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListMooringFieldDefinitionsParams defines parameters for ListMooringFieldDefinitions.
 type ListMooringFieldDefinitionsParams struct {
@@ -14484,6 +15096,27 @@ type UpdateHarborJSONRequestBody = HarborUpdate
 // RestoreHarborJSONRequestBody defines body for RestoreHarbor for application/json ContentType.
 type RestoreHarborJSONRequestBody = RestoreSpatialNameRequest
 
+// CreateIncidentJSONRequestBody defines body for CreateIncident for application/json ContentType.
+type CreateIncidentJSONRequestBody = CreateIncidentRequest
+
+// UpdateIncidentJSONRequestBody defines body for UpdateIncident for application/json ContentType.
+type UpdateIncidentJSONRequestBody = UpdateIncidentRequest
+
+// RecordIncidentCustodyTransferJSONRequestBody defines body for RecordIncidentCustodyTransfer for application/json ContentType.
+type RecordIncidentCustodyTransferJSONRequestBody = CreateCustodyTransferRequest
+
+// LinkIncidentEntriesJSONRequestBody defines body for LinkIncidentEntries for application/json ContentType.
+type LinkIncidentEntriesJSONRequestBody = LinkIncidentEntriesRequest
+
+// FileIncidentReportJSONRequestBody defines body for FileIncidentReport for application/json ContentType.
+type FileIncidentReportJSONRequestBody = FileIncidentReportRequest
+
+// CreateIncidentReportShareJSONRequestBody defines body for CreateIncidentReportShare for application/json ContentType.
+type CreateIncidentReportShareJSONRequestBody = CreateIncidentReportShareRequest
+
+// RevokeIncidentReportShareJSONRequestBody defines body for RevokeIncidentReportShare for application/json ContentType.
+type RevokeIncidentReportShareJSONRequestBody = RevokeIncidentReportShareRequest
+
 // CreateInventoryRootJSONRequestBody defines body for CreateInventoryRoot for application/json ContentType.
 type CreateInventoryRootJSONRequestBody CreateInventoryRootJSONBody
 
@@ -14531,6 +15164,15 @@ type RecordInvoicePaymentJSONRequestBody RecordInvoicePaymentJSONBody
 
 // ResendInvoiceJSONRequestBody defines body for ResendInvoice for application/json ContentType.
 type ResendInvoiceJSONRequestBody = SendInvoiceRequest
+
+// CreateLogEntryJSONRequestBody defines body for CreateLogEntry for application/json ContentType.
+type CreateLogEntryJSONRequestBody = CreateLogEntryRequest
+
+// UpdateLogEntryJSONRequestBody defines body for UpdateLogEntry for application/json ContentType.
+type UpdateLogEntryJSONRequestBody = UpdateLogEntryRequest
+
+// CorrectLogEntryJSONRequestBody defines body for CorrectLogEntry for application/json ContentType.
+type CorrectLogEntryJSONRequestBody = CorrectLogEntryRequest
 
 // SendBroadcastJSONRequestBody defines body for SendBroadcast for application/json ContentType.
 type SendBroadcastJSONRequestBody = BroadcastRequest
@@ -15312,6 +15954,45 @@ type ServerInterface interface {
 	// GetAdminInboxCount How many conversations are unread for this admin (the menu badge)
 	// (GET /admin/inbox/count)
 	GetAdminInboxCount(w http.ResponseWriter, r *http.Request)
+	// ListIncidents List harbor incidents for the current municipality (admin)
+	// (GET /admin/incidents)
+	ListIncidents(w http.ResponseWriter, r *http.Request, params ListIncidentsParams)
+	// CreateIncident Create a harbor incident and optionally link log entries (admin)
+	// (POST /admin/incidents)
+	CreateIncident(w http.ResponseWriter, r *http.Request)
+	// ListIncidentShareTargets List other municipalities eligible to receive a shared incident report (admin)
+	// (GET /admin/incidents/share-targets)
+	ListIncidentShareTargets(w http.ResponseWriter, r *http.Request)
+	// ListSharedIncidentReports List active incident report shares granted to the current municipality (admin)
+	// (GET /admin/incidents/shared)
+	ListSharedIncidentReports(w http.ResponseWriter, r *http.Request)
+	// GetSharedIncidentReport View one active shared incident report version granted to the current municipality (admin)
+	// (GET /admin/incidents/shared/{shareId})
+	GetSharedIncidentReport(w http.ResponseWriter, r *http.Request, shareId openapi_types.UUID)
+	// GetIncident Get one harbor incident workspace with timeline, evidence, custody, filed reports, and shares (admin)
+	// (GET /admin/incidents/{id})
+	GetIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateIncident Update draft or active incident facts, people involved, selected evidence, and narrative (admin)
+	// (PATCH /admin/incidents/{id})
+	UpdateIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RecordIncidentCustodyTransfer Record a chain-of-custody transfer for a physical item or evidence item (admin)
+	// (POST /admin/incidents/{id}/custody)
+	RecordIncidentCustodyTransfer(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// LinkIncidentEntries Link existing log entries to an incident without changing the original entries (admin)
+	// (POST /admin/incidents/{id}/entries)
+	LinkIncidentEntries(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UnlinkIncidentEntry Remove a log entry link from an incident while keeping the original log entry (admin)
+	// (DELETE /admin/incidents/{id}/entries/{entryId})
+	UnlinkIncidentEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, entryId openapi_types.UUID)
+	// FileIncidentReport File an immutable initial or supplemental incident report version (admin)
+	// (POST /admin/incidents/{id}/reports)
+	FileIncidentReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CreateIncidentReportShare Approve sharing one filed report version and selected evidence with another municipality (admin)
+	// (POST /admin/incidents/{id}/reports/{reportId}/shares)
+	CreateIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, reportId openapi_types.UUID)
+	// RevokeIncidentReportShare Revoke a cross-municipality incident report share (admin)
+	// (POST /admin/incidents/{id}/shares/{shareId}/revoke)
+	RevokeIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, shareId openapi_types.UUID)
 	// ListInventoryRoots Every inventory tree (its root), with open and total unit counts (admin)
 	// (GET /admin/inventory)
 	ListInventoryRoots(w http.ResponseWriter, r *http.Request)
@@ -15399,6 +16080,21 @@ type ServerInterface interface {
 	// VoidInvoice Void an invoice's owed lines (admin; paid lines block — refund instead)
 	// (POST /admin/invoices/{id}/void)
 	VoidInvoice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListLogEntries List staff harbor log entries for the current municipality (admin)
+	// (GET /admin/log-entries)
+	ListLogEntries(w http.ResponseWriter, r *http.Request, params ListLogEntriesParams)
+	// CreateLogEntry Create a staff harbor log entry (admin)
+	// (POST /admin/log-entries)
+	CreateLogEntry(w http.ResponseWriter, r *http.Request)
+	// GetLogEntry Get one staff harbor log entry (admin)
+	// (GET /admin/log-entries/{id})
+	GetLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateLogEntry Update event time, location, or linked subjects on a log entry (admin)
+	// (PATCH /admin/log-entries/{id})
+	UpdateLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
+	// (POST /admin/log-entries/{id}/correct)
+	CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(w http.ResponseWriter, r *http.Request)
@@ -16991,6 +17687,84 @@ func (_ Unimplemented) GetAdminInboxCount(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListIncidents List harbor incidents for the current municipality (admin)
+// (GET /admin/incidents)
+func (_ Unimplemented) ListIncidents(w http.ResponseWriter, r *http.Request, params ListIncidentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateIncident Create a harbor incident and optionally link log entries (admin)
+// (POST /admin/incidents)
+func (_ Unimplemented) CreateIncident(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListIncidentShareTargets List other municipalities eligible to receive a shared incident report (admin)
+// (GET /admin/incidents/share-targets)
+func (_ Unimplemented) ListIncidentShareTargets(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSharedIncidentReports List active incident report shares granted to the current municipality (admin)
+// (GET /admin/incidents/shared)
+func (_ Unimplemented) ListSharedIncidentReports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSharedIncidentReport View one active shared incident report version granted to the current municipality (admin)
+// (GET /admin/incidents/shared/{shareId})
+func (_ Unimplemented) GetSharedIncidentReport(w http.ResponseWriter, r *http.Request, shareId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetIncident Get one harbor incident workspace with timeline, evidence, custody, filed reports, and shares (admin)
+// (GET /admin/incidents/{id})
+func (_ Unimplemented) GetIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateIncident Update draft or active incident facts, people involved, selected evidence, and narrative (admin)
+// (PATCH /admin/incidents/{id})
+func (_ Unimplemented) UpdateIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordIncidentCustodyTransfer Record a chain-of-custody transfer for a physical item or evidence item (admin)
+// (POST /admin/incidents/{id}/custody)
+func (_ Unimplemented) RecordIncidentCustodyTransfer(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LinkIncidentEntries Link existing log entries to an incident without changing the original entries (admin)
+// (POST /admin/incidents/{id}/entries)
+func (_ Unimplemented) LinkIncidentEntries(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlinkIncidentEntry Remove a log entry link from an incident while keeping the original log entry (admin)
+// (DELETE /admin/incidents/{id}/entries/{entryId})
+func (_ Unimplemented) UnlinkIncidentEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FileIncidentReport File an immutable initial or supplemental incident report version (admin)
+// (POST /admin/incidents/{id}/reports)
+func (_ Unimplemented) FileIncidentReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateIncidentReportShare Approve sharing one filed report version and selected evidence with another municipality (admin)
+// (POST /admin/incidents/{id}/reports/{reportId}/shares)
+func (_ Unimplemented) CreateIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, reportId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeIncidentReportShare Revoke a cross-municipality incident report share (admin)
+// (POST /admin/incidents/{id}/shares/{shareId}/revoke)
+func (_ Unimplemented) RevokeIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, shareId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListInventoryRoots Every inventory tree (its root), with open and total unit counts (admin)
 // (GET /admin/inventory)
 func (_ Unimplemented) ListInventoryRoots(w http.ResponseWriter, r *http.Request) {
@@ -17162,6 +17936,36 @@ func (_ Unimplemented) ResendInvoice(w http.ResponseWriter, r *http.Request, id 
 // VoidInvoice Void an invoice's owed lines (admin; paid lines block — refund instead)
 // (POST /admin/invoices/{id}/void)
 func (_ Unimplemented) VoidInvoice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLogEntries List staff harbor log entries for the current municipality (admin)
+// (GET /admin/log-entries)
+func (_ Unimplemented) ListLogEntries(w http.ResponseWriter, r *http.Request, params ListLogEntriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateLogEntry Create a staff harbor log entry (admin)
+// (POST /admin/log-entries)
+func (_ Unimplemented) CreateLogEntry(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLogEntry Get one staff harbor log entry (admin)
+// (GET /admin/log-entries/{id})
+func (_ Unimplemented) GetLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLogEntry Update event time, location, or linked subjects on a log entry (admin)
+// (PATCH /admin/log-entries/{id})
+func (_ Unimplemented) UpdateLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
+// (POST /admin/log-entries/{id}/correct)
+func (_ Unimplemented) CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21922,6 +22726,381 @@ func (siw *ServerInterfaceWrapper) GetAdminInboxCount(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListIncidents operation middleware
+func (siw *ServerInterfaceWrapper) ListIncidents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIncidentsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "incidentType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "incidentType", r.URL.Query(), &params.IncidentType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "incidentType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "incidentType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIncidents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIncident operation middleware
+func (siw *ServerInterfaceWrapper) CreateIncident(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIncident(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIncidentShareTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListIncidentShareTargets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIncidentShareTargets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSharedIncidentReports operation middleware
+func (siw *ServerInterfaceWrapper) ListSharedIncidentReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSharedIncidentReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSharedIncidentReport operation middleware
+func (siw *ServerInterfaceWrapper) GetSharedIncidentReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shareId" -------------
+	var shareId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shareId", chi.URLParam(r, "shareId"), &shareId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shareId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSharedIncidentReport(w, r, shareId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIncident operation middleware
+func (siw *ServerInterfaceWrapper) GetIncident(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIncident(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateIncident operation middleware
+func (siw *ServerInterfaceWrapper) UpdateIncident(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateIncident(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordIncidentCustodyTransfer operation middleware
+func (siw *ServerInterfaceWrapper) RecordIncidentCustodyTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordIncidentCustodyTransfer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LinkIncidentEntries operation middleware
+func (siw *ServerInterfaceWrapper) LinkIncidentEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkIncidentEntries(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkIncidentEntry operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkIncidentEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkIncidentEntry(w, r, id, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FileIncidentReport operation middleware
+func (siw *ServerInterfaceWrapper) FileIncidentReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FileIncidentReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIncidentReportShare operation middleware
+func (siw *ServerInterfaceWrapper) CreateIncidentReportShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "reportId" -------------
+	var reportId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reportId", chi.URLParam(r, "reportId"), &reportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIncidentReportShare(w, r, id, reportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeIncidentReportShare operation middleware
+func (siw *ServerInterfaceWrapper) RevokeIncidentReportShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "shareId" -------------
+	var shareId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shareId", chi.URLParam(r, "shareId"), &shareId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shareId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeIncidentReportShare(w, r, id, shareId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInventoryRoots operation middleware
 func (siw *ServerInterfaceWrapper) ListInventoryRoots(w http.ResponseWriter, r *http.Request) {
 
@@ -22712,6 +23891,261 @@ func (siw *ServerInterfaceWrapper) VoidInvoice(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VoidInvoice(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLogEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListLogEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLogEntriesParams
+
+	// ------------- Optional query parameter "entryType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entryType", r.URL.Query(), &params.EntryType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entryType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vessel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vessel", r.URL.Query(), &params.Vessel, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vessel"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vessel", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mooring" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mooring", r.URL.Query(), &params.Mooring, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mooring"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mooring", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "permit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "permit", r.URL.Query(), &params.Permit, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "incidentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "incidentId", r.URL.Query(), &params.IncidentId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "incidentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "incidentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLogEntries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLogEntry operation middleware
+func (siw *ServerInterfaceWrapper) CreateLogEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLogEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLogEntry operation middleware
+func (siw *ServerInterfaceWrapper) GetLogEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLogEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLogEntry operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLogEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLogEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CorrectLogEntry operation middleware
+func (siw *ServerInterfaceWrapper) CorrectLogEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CorrectLogEntry(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33808,6 +35242,60 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/account", wrapper.GetMyAccount)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/log-entries", wrapper.ListLogEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/log-entries", wrapper.CreateLogEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/log-entries/{id}", wrapper.GetLogEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/admin/log-entries/{id}", wrapper.UpdateLogEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/log-entries/{id}/correct", wrapper.CorrectLogEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/incidents", wrapper.ListIncidents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents", wrapper.CreateIncident)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/incidents/share-targets", wrapper.ListIncidentShareTargets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/incidents/shared", wrapper.ListSharedIncidentReports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/incidents/shared/{shareId}", wrapper.GetSharedIncidentReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/incidents/{id}", wrapper.GetIncident)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/admin/incidents/{id}", wrapper.UpdateIncident)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents/{id}/entries", wrapper.LinkIncidentEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/incidents/{id}/entries/{entryId}", wrapper.UnlinkIncidentEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents/{id}/custody", wrapper.RecordIncidentCustodyTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents/{id}/reports", wrapper.FileIncidentReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents/{id}/reports/{reportId}/shares", wrapper.CreateIncidentReportShare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/incidents/{id}/shares/{shareId}/revoke", wrapper.RevokeIncidentReportShare)
+	})
 
 	return r
 }
@@ -38628,6 +40116,853 @@ func (response GetAdminInboxCount404Response) VisitGetAdminInboxCountResponse(w 
 	return nil
 }
 
+type ListIncidentsRequestObject struct {
+	Params ListIncidentsParams
+}
+
+type ListIncidentsResponseObject interface {
+	VisitListIncidentsResponse(w http.ResponseWriter) error
+}
+
+type ListIncidents200JSONResponse []IncidentSummary
+
+func (response ListIncidents200JSONResponse) VisitListIncidentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIncidents400JSONResponse ErrorResponse
+
+func (response ListIncidents400JSONResponse) VisitListIncidentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIncidents401Response struct {
+}
+
+func (response ListIncidents401Response) VisitListIncidentsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListIncidents403Response struct {
+}
+
+func (response ListIncidents403Response) VisitListIncidentsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListIncidents404Response struct {
+}
+
+func (response ListIncidents404Response) VisitListIncidentsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type CreateIncidentRequestObject struct {
+	Body *CreateIncidentJSONRequestBody
+}
+
+type CreateIncidentResponseObject interface {
+	VisitCreateIncidentResponse(w http.ResponseWriter) error
+}
+
+type CreateIncident201JSONResponse IncidentDetail
+
+func (response CreateIncident201JSONResponse) VisitCreateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncident400JSONResponse ErrorResponse
+
+func (response CreateIncident400JSONResponse) VisitCreateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncident401Response struct {
+}
+
+func (response CreateIncident401Response) VisitCreateIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type CreateIncident403Response struct {
+}
+
+func (response CreateIncident403Response) VisitCreateIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type CreateIncident404JSONResponse ErrorResponse
+
+func (response CreateIncident404JSONResponse) VisitCreateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIncidentShareTargetsRequestObject struct {
+}
+
+type ListIncidentShareTargetsResponseObject interface {
+	VisitListIncidentShareTargetsResponse(w http.ResponseWriter) error
+}
+
+type ListIncidentShareTargets200JSONResponse []IncidentShareTarget
+
+func (response ListIncidentShareTargets200JSONResponse) VisitListIncidentShareTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIncidentShareTargets401Response struct {
+}
+
+func (response ListIncidentShareTargets401Response) VisitListIncidentShareTargetsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListIncidentShareTargets403Response struct {
+}
+
+func (response ListIncidentShareTargets403Response) VisitListIncidentShareTargetsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListIncidentShareTargets404Response struct {
+}
+
+func (response ListIncidentShareTargets404Response) VisitListIncidentShareTargetsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListSharedIncidentReportsRequestObject struct {
+}
+
+type ListSharedIncidentReportsResponseObject interface {
+	VisitListSharedIncidentReportsResponse(w http.ResponseWriter) error
+}
+
+type ListSharedIncidentReports200JSONResponse []SharedIncidentReportSummary
+
+func (response ListSharedIncidentReports200JSONResponse) VisitListSharedIncidentReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSharedIncidentReports401Response struct {
+}
+
+func (response ListSharedIncidentReports401Response) VisitListSharedIncidentReportsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListSharedIncidentReports403Response struct {
+}
+
+func (response ListSharedIncidentReports403Response) VisitListSharedIncidentReportsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListSharedIncidentReports404Response struct {
+}
+
+func (response ListSharedIncidentReports404Response) VisitListSharedIncidentReportsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetSharedIncidentReportRequestObject struct {
+	ShareId openapi_types.UUID `json:"shareId"`
+}
+
+type GetSharedIncidentReportResponseObject interface {
+	VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error
+}
+
+type GetSharedIncidentReport200JSONResponse SharedIncidentReportDetail
+
+func (response GetSharedIncidentReport200JSONResponse) VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSharedIncidentReport400JSONResponse ErrorResponse
+
+func (response GetSharedIncidentReport400JSONResponse) VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSharedIncidentReport401Response struct {
+}
+
+func (response GetSharedIncidentReport401Response) VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetSharedIncidentReport403Response struct {
+}
+
+func (response GetSharedIncidentReport403Response) VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetSharedIncidentReport404JSONResponse ErrorResponse
+
+func (response GetSharedIncidentReport404JSONResponse) VisitGetSharedIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncidentRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetIncidentResponseObject interface {
+	VisitGetIncidentResponse(w http.ResponseWriter) error
+}
+
+type GetIncident200JSONResponse IncidentDetail
+
+func (response GetIncident200JSONResponse) VisitGetIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncident400JSONResponse ErrorResponse
+
+func (response GetIncident400JSONResponse) VisitGetIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncident401Response struct {
+}
+
+func (response GetIncident401Response) VisitGetIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetIncident403Response struct {
+}
+
+func (response GetIncident403Response) VisitGetIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetIncident404JSONResponse ErrorResponse
+
+func (response GetIncident404JSONResponse) VisitGetIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIncidentRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateIncidentJSONRequestBody
+}
+
+type UpdateIncidentResponseObject interface {
+	VisitUpdateIncidentResponse(w http.ResponseWriter) error
+}
+
+type UpdateIncident200JSONResponse IncidentDetail
+
+func (response UpdateIncident200JSONResponse) VisitUpdateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIncident400JSONResponse ErrorResponse
+
+func (response UpdateIncident400JSONResponse) VisitUpdateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateIncident401Response struct {
+}
+
+func (response UpdateIncident401Response) VisitUpdateIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type UpdateIncident403Response struct {
+}
+
+func (response UpdateIncident403Response) VisitUpdateIncidentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type UpdateIncident404JSONResponse ErrorResponse
+
+func (response UpdateIncident404JSONResponse) VisitUpdateIncidentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordIncidentCustodyTransferRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RecordIncidentCustodyTransferJSONRequestBody
+}
+
+type RecordIncidentCustodyTransferResponseObject interface {
+	VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error
+}
+
+type RecordIncidentCustodyTransfer201JSONResponse CustodyTransfer
+
+func (response RecordIncidentCustodyTransfer201JSONResponse) VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordIncidentCustodyTransfer400JSONResponse ErrorResponse
+
+func (response RecordIncidentCustodyTransfer400JSONResponse) VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordIncidentCustodyTransfer401Response struct {
+}
+
+func (response RecordIncidentCustodyTransfer401Response) VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RecordIncidentCustodyTransfer403Response struct {
+}
+
+func (response RecordIncidentCustodyTransfer403Response) VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RecordIncidentCustodyTransfer404JSONResponse ErrorResponse
+
+func (response RecordIncidentCustodyTransfer404JSONResponse) VisitRecordIncidentCustodyTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkIncidentEntriesRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *LinkIncidentEntriesJSONRequestBody
+}
+
+type LinkIncidentEntriesResponseObject interface {
+	VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error
+}
+
+type LinkIncidentEntries200JSONResponse IncidentDetail
+
+func (response LinkIncidentEntries200JSONResponse) VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkIncidentEntries400JSONResponse ErrorResponse
+
+func (response LinkIncidentEntries400JSONResponse) VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkIncidentEntries401Response struct {
+}
+
+func (response LinkIncidentEntries401Response) VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type LinkIncidentEntries403Response struct {
+}
+
+func (response LinkIncidentEntries403Response) VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type LinkIncidentEntries404JSONResponse ErrorResponse
+
+func (response LinkIncidentEntries404JSONResponse) VisitLinkIncidentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkIncidentEntryRequestObject struct {
+	Id      openapi_types.UUID `json:"id"`
+	EntryId openapi_types.UUID `json:"entryId"`
+}
+
+type UnlinkIncidentEntryResponseObject interface {
+	VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error
+}
+
+type UnlinkIncidentEntry200JSONResponse IncidentDetail
+
+func (response UnlinkIncidentEntry200JSONResponse) VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkIncidentEntry400JSONResponse ErrorResponse
+
+func (response UnlinkIncidentEntry400JSONResponse) VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkIncidentEntry401Response struct {
+}
+
+func (response UnlinkIncidentEntry401Response) VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type UnlinkIncidentEntry403Response struct {
+}
+
+func (response UnlinkIncidentEntry403Response) VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type UnlinkIncidentEntry404JSONResponse ErrorResponse
+
+func (response UnlinkIncidentEntry404JSONResponse) VisitUnlinkIncidentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FileIncidentReportRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *FileIncidentReportJSONRequestBody
+}
+
+type FileIncidentReportResponseObject interface {
+	VisitFileIncidentReportResponse(w http.ResponseWriter) error
+}
+
+type FileIncidentReport201JSONResponse IncidentDetail
+
+func (response FileIncidentReport201JSONResponse) VisitFileIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FileIncidentReport400JSONResponse ErrorResponse
+
+func (response FileIncidentReport400JSONResponse) VisitFileIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FileIncidentReport401Response struct {
+}
+
+func (response FileIncidentReport401Response) VisitFileIncidentReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type FileIncidentReport403Response struct {
+}
+
+func (response FileIncidentReport403Response) VisitFileIncidentReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type FileIncidentReport404JSONResponse ErrorResponse
+
+func (response FileIncidentReport404JSONResponse) VisitFileIncidentReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncidentReportShareRequestObject struct {
+	Id       openapi_types.UUID `json:"id"`
+	ReportId openapi_types.UUID `json:"reportId"`
+	Body     *CreateIncidentReportShareJSONRequestBody
+}
+
+type CreateIncidentReportShareResponseObject interface {
+	VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error
+}
+
+type CreateIncidentReportShare201JSONResponse IncidentReportShare
+
+func (response CreateIncidentReportShare201JSONResponse) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncidentReportShare400JSONResponse ErrorResponse
+
+func (response CreateIncidentReportShare400JSONResponse) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncidentReportShare401Response struct {
+}
+
+func (response CreateIncidentReportShare401Response) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type CreateIncidentReportShare403Response struct {
+}
+
+func (response CreateIncidentReportShare403Response) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type CreateIncidentReportShare404JSONResponse ErrorResponse
+
+func (response CreateIncidentReportShare404JSONResponse) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIncidentReportShare409JSONResponse ErrorResponse
+
+func (response CreateIncidentReportShare409JSONResponse) VisitCreateIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeIncidentReportShareRequestObject struct {
+	Id      openapi_types.UUID `json:"id"`
+	ShareId openapi_types.UUID `json:"shareId"`
+	Body    *RevokeIncidentReportShareJSONRequestBody
+}
+
+type RevokeIncidentReportShareResponseObject interface {
+	VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error
+}
+
+type RevokeIncidentReportShare200JSONResponse IncidentReportShare
+
+func (response RevokeIncidentReportShare200JSONResponse) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeIncidentReportShare400JSONResponse ErrorResponse
+
+func (response RevokeIncidentReportShare400JSONResponse) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeIncidentReportShare401Response struct {
+}
+
+func (response RevokeIncidentReportShare401Response) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RevokeIncidentReportShare403Response struct {
+}
+
+func (response RevokeIncidentReportShare403Response) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RevokeIncidentReportShare404JSONResponse ErrorResponse
+
+func (response RevokeIncidentReportShare404JSONResponse) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeIncidentReportShare409JSONResponse ErrorResponse
+
+func (response RevokeIncidentReportShare409JSONResponse) VisitRevokeIncidentReportShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListInventoryRootsRequestObject struct {
 }
 
@@ -40285,6 +42620,340 @@ type VoidInvoice409Response struct {
 func (response VoidInvoice409Response) VisitVoidInvoiceResponse(w http.ResponseWriter) error {
 	w.WriteHeader(409)
 	return nil
+}
+
+type ListLogEntriesRequestObject struct {
+	Params ListLogEntriesParams
+}
+
+type ListLogEntriesResponseObject interface {
+	VisitListLogEntriesResponse(w http.ResponseWriter) error
+}
+
+type ListLogEntries200JSONResponse []LogEntry
+
+func (response ListLogEntries200JSONResponse) VisitListLogEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLogEntries400JSONResponse ErrorResponse
+
+func (response ListLogEntries400JSONResponse) VisitListLogEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLogEntries401Response struct {
+}
+
+func (response ListLogEntries401Response) VisitListLogEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListLogEntries403Response struct {
+}
+
+func (response ListLogEntries403Response) VisitListLogEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListLogEntries404Response struct {
+}
+
+func (response ListLogEntries404Response) VisitListLogEntriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type CreateLogEntryRequestObject struct {
+	Body *CreateLogEntryJSONRequestBody
+}
+
+type CreateLogEntryResponseObject interface {
+	VisitCreateLogEntryResponse(w http.ResponseWriter) error
+}
+
+type CreateLogEntry201JSONResponse LogEntry
+
+func (response CreateLogEntry201JSONResponse) VisitCreateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLogEntry400JSONResponse ErrorResponse
+
+func (response CreateLogEntry400JSONResponse) VisitCreateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLogEntry401Response struct {
+}
+
+func (response CreateLogEntry401Response) VisitCreateLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type CreateLogEntry403Response struct {
+}
+
+func (response CreateLogEntry403Response) VisitCreateLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type CreateLogEntry404Response struct {
+}
+
+func (response CreateLogEntry404Response) VisitCreateLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetLogEntryRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetLogEntryResponseObject interface {
+	VisitGetLogEntryResponse(w http.ResponseWriter) error
+}
+
+type GetLogEntry200JSONResponse LogEntry
+
+func (response GetLogEntry200JSONResponse) VisitGetLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLogEntry400JSONResponse ErrorResponse
+
+func (response GetLogEntry400JSONResponse) VisitGetLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLogEntry401Response struct {
+}
+
+func (response GetLogEntry401Response) VisitGetLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetLogEntry403Response struct {
+}
+
+func (response GetLogEntry403Response) VisitGetLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetLogEntry404JSONResponse ErrorResponse
+
+func (response GetLogEntry404JSONResponse) VisitGetLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLogEntryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateLogEntryJSONRequestBody
+}
+
+type UpdateLogEntryResponseObject interface {
+	VisitUpdateLogEntryResponse(w http.ResponseWriter) error
+}
+
+type UpdateLogEntry200JSONResponse LogEntry
+
+func (response UpdateLogEntry200JSONResponse) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLogEntry400JSONResponse ErrorResponse
+
+func (response UpdateLogEntry400JSONResponse) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLogEntry401Response struct {
+}
+
+func (response UpdateLogEntry401Response) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type UpdateLogEntry403Response struct {
+}
+
+func (response UpdateLogEntry403Response) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type UpdateLogEntry404JSONResponse ErrorResponse
+
+func (response UpdateLogEntry404JSONResponse) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectLogEntryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CorrectLogEntryJSONRequestBody
+}
+
+type CorrectLogEntryResponseObject interface {
+	VisitCorrectLogEntryResponse(w http.ResponseWriter) error
+}
+
+type CorrectLogEntry201JSONResponse LogEntry
+
+func (response CorrectLogEntry201JSONResponse) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectLogEntry400JSONResponse ErrorResponse
+
+func (response CorrectLogEntry400JSONResponse) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectLogEntry401Response struct {
+}
+
+func (response CorrectLogEntry401Response) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type CorrectLogEntry403Response struct {
+}
+
+func (response CorrectLogEntry403Response) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type CorrectLogEntry404JSONResponse ErrorResponse
+
+func (response CorrectLogEntry404JSONResponse) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectLogEntry409JSONResponse ErrorResponse
+
+func (response CorrectLogEntry409JSONResponse) VisitCorrectLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListBroadcastsRequestObject struct {
@@ -58833,6 +61502,45 @@ type StrictServerInterface interface {
 	// GetAdminInboxCount How many conversations are unread for this admin (the menu badge)
 	// (GET /admin/inbox/count)
 	GetAdminInboxCount(ctx context.Context, request GetAdminInboxCountRequestObject) (GetAdminInboxCountResponseObject, error)
+	// ListIncidents List harbor incidents for the current municipality (admin)
+	// (GET /admin/incidents)
+	ListIncidents(ctx context.Context, request ListIncidentsRequestObject) (ListIncidentsResponseObject, error)
+	// CreateIncident Create a harbor incident and optionally link log entries (admin)
+	// (POST /admin/incidents)
+	CreateIncident(ctx context.Context, request CreateIncidentRequestObject) (CreateIncidentResponseObject, error)
+	// ListIncidentShareTargets List other municipalities eligible to receive a shared incident report (admin)
+	// (GET /admin/incidents/share-targets)
+	ListIncidentShareTargets(ctx context.Context, request ListIncidentShareTargetsRequestObject) (ListIncidentShareTargetsResponseObject, error)
+	// ListSharedIncidentReports List active incident report shares granted to the current municipality (admin)
+	// (GET /admin/incidents/shared)
+	ListSharedIncidentReports(ctx context.Context, request ListSharedIncidentReportsRequestObject) (ListSharedIncidentReportsResponseObject, error)
+	// GetSharedIncidentReport View one active shared incident report version granted to the current municipality (admin)
+	// (GET /admin/incidents/shared/{shareId})
+	GetSharedIncidentReport(ctx context.Context, request GetSharedIncidentReportRequestObject) (GetSharedIncidentReportResponseObject, error)
+	// GetIncident Get one harbor incident workspace with timeline, evidence, custody, filed reports, and shares (admin)
+	// (GET /admin/incidents/{id})
+	GetIncident(ctx context.Context, request GetIncidentRequestObject) (GetIncidentResponseObject, error)
+	// UpdateIncident Update draft or active incident facts, people involved, selected evidence, and narrative (admin)
+	// (PATCH /admin/incidents/{id})
+	UpdateIncident(ctx context.Context, request UpdateIncidentRequestObject) (UpdateIncidentResponseObject, error)
+	// RecordIncidentCustodyTransfer Record a chain-of-custody transfer for a physical item or evidence item (admin)
+	// (POST /admin/incidents/{id}/custody)
+	RecordIncidentCustodyTransfer(ctx context.Context, request RecordIncidentCustodyTransferRequestObject) (RecordIncidentCustodyTransferResponseObject, error)
+	// LinkIncidentEntries Link existing log entries to an incident without changing the original entries (admin)
+	// (POST /admin/incidents/{id}/entries)
+	LinkIncidentEntries(ctx context.Context, request LinkIncidentEntriesRequestObject) (LinkIncidentEntriesResponseObject, error)
+	// UnlinkIncidentEntry Remove a log entry link from an incident while keeping the original log entry (admin)
+	// (DELETE /admin/incidents/{id}/entries/{entryId})
+	UnlinkIncidentEntry(ctx context.Context, request UnlinkIncidentEntryRequestObject) (UnlinkIncidentEntryResponseObject, error)
+	// FileIncidentReport File an immutable initial or supplemental incident report version (admin)
+	// (POST /admin/incidents/{id}/reports)
+	FileIncidentReport(ctx context.Context, request FileIncidentReportRequestObject) (FileIncidentReportResponseObject, error)
+	// CreateIncidentReportShare Approve sharing one filed report version and selected evidence with another municipality (admin)
+	// (POST /admin/incidents/{id}/reports/{reportId}/shares)
+	CreateIncidentReportShare(ctx context.Context, request CreateIncidentReportShareRequestObject) (CreateIncidentReportShareResponseObject, error)
+	// RevokeIncidentReportShare Revoke a cross-municipality incident report share (admin)
+	// (POST /admin/incidents/{id}/shares/{shareId}/revoke)
+	RevokeIncidentReportShare(ctx context.Context, request RevokeIncidentReportShareRequestObject) (RevokeIncidentReportShareResponseObject, error)
 	// ListInventoryRoots Every inventory tree (its root), with open and total unit counts (admin)
 	// (GET /admin/inventory)
 	ListInventoryRoots(ctx context.Context, request ListInventoryRootsRequestObject) (ListInventoryRootsResponseObject, error)
@@ -58920,6 +61628,21 @@ type StrictServerInterface interface {
 	// VoidInvoice Void an invoice's owed lines (admin; paid lines block — refund instead)
 	// (POST /admin/invoices/{id}/void)
 	VoidInvoice(ctx context.Context, request VoidInvoiceRequestObject) (VoidInvoiceResponseObject, error)
+	// ListLogEntries List staff harbor log entries for the current municipality (admin)
+	// (GET /admin/log-entries)
+	ListLogEntries(ctx context.Context, request ListLogEntriesRequestObject) (ListLogEntriesResponseObject, error)
+	// CreateLogEntry Create a staff harbor log entry (admin)
+	// (POST /admin/log-entries)
+	CreateLogEntry(ctx context.Context, request CreateLogEntryRequestObject) (CreateLogEntryResponseObject, error)
+	// GetLogEntry Get one staff harbor log entry (admin)
+	// (GET /admin/log-entries/{id})
+	GetLogEntry(ctx context.Context, request GetLogEntryRequestObject) (GetLogEntryResponseObject, error)
+	// UpdateLogEntry Update event time, location, or linked subjects on a log entry (admin)
+	// (PATCH /admin/log-entries/{id})
+	UpdateLogEntry(ctx context.Context, request UpdateLogEntryRequestObject) (UpdateLogEntryResponseObject, error)
+	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
+	// (POST /admin/log-entries/{id}/correct)
+	CorrectLogEntry(ctx context.Context, request CorrectLogEntryRequestObject) (CorrectLogEntryResponseObject, error)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(ctx context.Context, request ListBroadcastsRequestObject) (ListBroadcastsResponseObject, error)
@@ -62649,6 +65372,396 @@ func (sh *strictHandler) GetAdminInboxCount(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListIncidents operation middleware
+func (sh *strictHandler) ListIncidents(w http.ResponseWriter, r *http.Request, params ListIncidentsParams) {
+	var request ListIncidentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIncidents(ctx, request.(ListIncidentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIncidents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIncidentsResponseObject); ok {
+		if err := validResponse.VisitListIncidentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIncident operation middleware
+func (sh *strictHandler) CreateIncident(w http.ResponseWriter, r *http.Request) {
+	var request CreateIncidentRequestObject
+
+	var body CreateIncidentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIncident(ctx, request.(CreateIncidentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIncident")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIncidentResponseObject); ok {
+		if err := validResponse.VisitCreateIncidentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIncidentShareTargets operation middleware
+func (sh *strictHandler) ListIncidentShareTargets(w http.ResponseWriter, r *http.Request) {
+	var request ListIncidentShareTargetsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIncidentShareTargets(ctx, request.(ListIncidentShareTargetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIncidentShareTargets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIncidentShareTargetsResponseObject); ok {
+		if err := validResponse.VisitListIncidentShareTargetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSharedIncidentReports operation middleware
+func (sh *strictHandler) ListSharedIncidentReports(w http.ResponseWriter, r *http.Request) {
+	var request ListSharedIncidentReportsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSharedIncidentReports(ctx, request.(ListSharedIncidentReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSharedIncidentReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSharedIncidentReportsResponseObject); ok {
+		if err := validResponse.VisitListSharedIncidentReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSharedIncidentReport operation middleware
+func (sh *strictHandler) GetSharedIncidentReport(w http.ResponseWriter, r *http.Request, shareId openapi_types.UUID) {
+	var request GetSharedIncidentReportRequestObject
+
+	request.ShareId = shareId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSharedIncidentReport(ctx, request.(GetSharedIncidentReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSharedIncidentReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSharedIncidentReportResponseObject); ok {
+		if err := validResponse.VisitGetSharedIncidentReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIncident operation middleware
+func (sh *strictHandler) GetIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetIncidentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIncident(ctx, request.(GetIncidentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIncident")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIncidentResponseObject); ok {
+		if err := validResponse.VisitGetIncidentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateIncident operation middleware
+func (sh *strictHandler) UpdateIncident(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateIncidentRequestObject
+
+	request.Id = id
+
+	var body UpdateIncidentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateIncident(ctx, request.(UpdateIncidentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateIncident")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateIncidentResponseObject); ok {
+		if err := validResponse.VisitUpdateIncidentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordIncidentCustodyTransfer operation middleware
+func (sh *strictHandler) RecordIncidentCustodyTransfer(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RecordIncidentCustodyTransferRequestObject
+
+	request.Id = id
+
+	var body RecordIncidentCustodyTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordIncidentCustodyTransfer(ctx, request.(RecordIncidentCustodyTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordIncidentCustodyTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordIncidentCustodyTransferResponseObject); ok {
+		if err := validResponse.VisitRecordIncidentCustodyTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LinkIncidentEntries operation middleware
+func (sh *strictHandler) LinkIncidentEntries(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request LinkIncidentEntriesRequestObject
+
+	request.Id = id
+
+	var body LinkIncidentEntriesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LinkIncidentEntries(ctx, request.(LinkIncidentEntriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LinkIncidentEntries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LinkIncidentEntriesResponseObject); ok {
+		if err := validResponse.VisitLinkIncidentEntriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlinkIncidentEntry operation middleware
+func (sh *strictHandler) UnlinkIncidentEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, entryId openapi_types.UUID) {
+	var request UnlinkIncidentEntryRequestObject
+
+	request.Id = id
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnlinkIncidentEntry(ctx, request.(UnlinkIncidentEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlinkIncidentEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlinkIncidentEntryResponseObject); ok {
+		if err := validResponse.VisitUnlinkIncidentEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FileIncidentReport operation middleware
+func (sh *strictHandler) FileIncidentReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request FileIncidentReportRequestObject
+
+	request.Id = id
+
+	var body FileIncidentReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FileIncidentReport(ctx, request.(FileIncidentReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FileIncidentReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FileIncidentReportResponseObject); ok {
+		if err := validResponse.VisitFileIncidentReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIncidentReportShare operation middleware
+func (sh *strictHandler) CreateIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, reportId openapi_types.UUID) {
+	var request CreateIncidentReportShareRequestObject
+
+	request.Id = id
+	request.ReportId = reportId
+
+	var body CreateIncidentReportShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIncidentReportShare(ctx, request.(CreateIncidentReportShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIncidentReportShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIncidentReportShareResponseObject); ok {
+		if err := validResponse.VisitCreateIncidentReportShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeIncidentReportShare operation middleware
+func (sh *strictHandler) RevokeIncidentReportShare(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, shareId openapi_types.UUID) {
+	var request RevokeIncidentReportShareRequestObject
+
+	request.Id = id
+	request.ShareId = shareId
+
+	var body RevokeIncidentReportShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeIncidentReportShare(ctx, request.(RevokeIncidentReportShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeIncidentReportShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeIncidentReportShareResponseObject); ok {
+		if err := validResponse.VisitRevokeIncidentReportShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListInventoryRoots operation middleware
 func (sh *strictHandler) ListInventoryRoots(w http.ResponseWriter, r *http.Request) {
 	var request ListInventoryRootsRequestObject
@@ -63497,6 +66610,155 @@ func (sh *strictHandler) VoidInvoice(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidInvoiceResponseObject); ok {
 		if err := validResponse.VisitVoidInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLogEntries operation middleware
+func (sh *strictHandler) ListLogEntries(w http.ResponseWriter, r *http.Request, params ListLogEntriesParams) {
+	var request ListLogEntriesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLogEntries(ctx, request.(ListLogEntriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLogEntries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLogEntriesResponseObject); ok {
+		if err := validResponse.VisitListLogEntriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateLogEntry operation middleware
+func (sh *strictHandler) CreateLogEntry(w http.ResponseWriter, r *http.Request) {
+	var request CreateLogEntryRequestObject
+
+	var body CreateLogEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLogEntry(ctx, request.(CreateLogEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLogEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLogEntryResponseObject); ok {
+		if err := validResponse.VisitCreateLogEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLogEntry operation middleware
+func (sh *strictHandler) GetLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetLogEntryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLogEntry(ctx, request.(GetLogEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLogEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLogEntryResponseObject); ok {
+		if err := validResponse.VisitGetLogEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLogEntry operation middleware
+func (sh *strictHandler) UpdateLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateLogEntryRequestObject
+
+	request.Id = id
+
+	var body UpdateLogEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLogEntry(ctx, request.(UpdateLogEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLogEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLogEntryResponseObject); ok {
+		if err := validResponse.VisitUpdateLogEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CorrectLogEntry operation middleware
+func (sh *strictHandler) CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CorrectLogEntryRequestObject
+
+	request.Id = id
+
+	var body CorrectLogEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CorrectLogEntry(ctx, request.(CorrectLogEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CorrectLogEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CorrectLogEntryResponseObject); ok {
+		if err := validResponse.VisitCorrectLogEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

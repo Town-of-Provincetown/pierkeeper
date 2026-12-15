@@ -51,7 +51,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
   {
     heading: "Helm Station",
     links: [
-      { to: "/console/activity", label: "Logbook" },
+      { to: "/console/activity", label: "Logbook", activeFor: ["/console/incidents"] },
       { to: "/console/desk", label: "Needs you", badge: "action" },
       { to: "/console/issue", label: "Issue a permit" },
       { to: "/console/sell", label: "Sell a Product", permission: "sales.record" },
