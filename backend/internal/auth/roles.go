@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,6 +41,8 @@ var (
 	ErrOwnRole = errors.New("you cannot change your own role")
 	// ErrLastAdmin: the last active admin cannot stop being an admin.
 	ErrLastAdmin = errors.New("the last admin cannot be removed")
+	// ErrAdminRequiresEmail: an identity without an email address cannot hold the admin role.
+	ErrAdminRequiresEmail = errors.New("add an email address before granting admin access")
 )
 
 // SetMemberRole changes a member's role at this tenant and writes the change to the admin
@@ -59,6 +62,15 @@ func (s *Service) SetMemberRole(ctx context.Context, tid uuid.UUID, actor *Ident
 		}
 		if e != nil {
 			return e
+		}
+		if role == RoleAdmin {
+			ident, e := q.GetIdentityByID(ctx, m.IdentityID)
+			if e != nil {
+				return e
+			}
+			if strings.TrimSpace(ident.Email) == "" {
+				return ErrAdminRequiresEmail
+			}
 		}
 		if m.Role == role {
 			return nil

@@ -3,6 +3,7 @@
 extension postgis
 extension postgis_raster
 function email_message_for_provider(text) md5=f022165d37b00097887fab4253c2d17d
+function enforce_admin_requires_email() md5=c5d9f09371b4af02a52d8caf24066b69
 function get_shared_incident_attachment_for_recipient(uuid,uuid,uuid) md5=65a7f390655b5fa3b2c35a6135b8e35e
 function get_shared_incident_report_for_recipient(uuid,uuid) md5=da16c75ec49bb18a8f9021da609f2671
 function identity_in_other_towns(uuid,uuid) md5=c208dc7a12433f2c91b40088ec3d98e6
@@ -11,6 +12,7 @@ function identity_town_records(uuid) md5=ea277af5fdb0cfd27c65d674df3376c0
 function list_shared_incident_reports_for_recipient(uuid) md5=370d4669cc1217b7a15568db4ca9277a
 function payments_channel_from_method() md5=f5f453bbf330c8e3cb7cff6d25ea0f49
 function permits_unit_capacity_check() md5=080d2a0e9efa69ff13d79a7ab0a550be
+function prevent_removing_last_admin_email() md5=b40b14864befc8428fc89af61c0c535e
 function reject_charge_change_during_checkout() md5=8bf55df4b78840b62f498d83b19d3629
 function reject_incident_report_update() md5=3719ccc349b472dbce87ff201bca0f20
 grant harbor_app activity_feed DELETE,INSERT,SELECT,UPDATE
@@ -84,6 +86,8 @@ grant harbor_app mooring_tenure_history DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_threads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app moorings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app oidc_signing_keys DELETE,INSERT,SELECT,UPDATE
+grant harbor_app organization_town_records DELETE,INSERT,SELECT,UPDATE
+grant harbor_app organizations DELETE,INSERT,SELECT,UPDATE
 grant harbor_app paton_check_photos DELETE,INSERT,SELECT,UPDATE
 grant harbor_app paton_checks DELETE,INSERT,SELECT,UPDATE
 grant harbor_app patons DELETE,INSERT,SELECT,UPDATE
@@ -1043,6 +1047,7 @@ table identity_emails index idx_identity_emails_email CREATE UNIQUE INDEX idx_id
 table identity_emails index idx_identity_emails_identity CREATE INDEX idx_identity_emails_identity ON public.identity_emails USING btree (identity_id)
 table identity_emails index idx_identity_emails_primary CREATE UNIQUE INDEX idx_identity_emails_primary ON public.identity_emails USING btree (identity_id) WHERE is_primary
 table identity_emails rls=false forced=false
+table identity_emails trigger identity_emails_admin_requires_email CREATE CONSTRAINT TRIGGER identity_emails_admin_requires_email AFTER DELETE OR UPDATE OF identity_id ON identity_emails DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION prevent_removing_last_admin_email()
 table identity_factor_attempts column failures integer not null default 0
 table identity_factor_attempts column identity_id uuid not null
 table identity_factor_attempts column locked_until timestamp with time zone
@@ -1734,6 +1739,62 @@ table oidc_signing_keys column public_jwk jsonb not null
 table oidc_signing_keys constraint oidc_signing_keys_pkey PRIMARY KEY (kid)
 table oidc_signing_keys index oidc_signing_keys_expires_at CREATE INDEX oidc_signing_keys_expires_at ON public.oidc_signing_keys USING btree (expires_at)
 table oidc_signing_keys rls=false forced=false
+table organization_town_records column account_allowed boolean not null default false
+table organization_town_records column account_limit_cents integer
+table organization_town_records column created_at timestamp with time zone not null default now()
+table organization_town_records column created_by_identity_id uuid
+table organization_town_records column created_by_user_id uuid
+table organization_town_records column id uuid not null default gen_random_uuid()
+table organization_town_records column local_display_name text
+table organization_town_records column organization_id uuid not null
+table organization_town_records column source_kind text not null default 'staff_entry'::text
+table organization_town_records column source_ref text
+table organization_town_records column status text not null default 'active'::text
+table organization_town_records column tenant_id uuid not null
+table organization_town_records column updated_at timestamp with time zone not null default now()
+table organization_town_records constraint organization_town_records_account_limit_cents_check CHECK (account_limit_cents IS NULL OR account_limit_cents >= 0)
+table organization_town_records constraint organization_town_records_created_by_identity_id_fkey FOREIGN KEY (created_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table organization_town_records constraint organization_town_records_local_display_name_check CHECK (local_display_name IS NULL OR length(TRIM(BOTH FROM local_display_name)) > 0)
+table organization_town_records constraint organization_town_records_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT
+table organization_town_records constraint organization_town_records_pkey PRIMARY KEY (id)
+table organization_town_records constraint organization_town_records_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'application'::text, 'document_evidence'::text, 'import_migration'::text, 'self_service'::text]))
+table organization_town_records constraint organization_town_records_status_check CHECK (status = ANY (ARRAY['active'::text, 'deactivated'::text]))
+table organization_town_records constraint organization_town_records_tenant_id_created_by_user_id_fkey FOREIGN KEY (tenant_id, created_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (created_by_user_id)
+table organization_town_records constraint organization_town_records_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table organization_town_records constraint organization_town_records_tenant_id_id_key UNIQUE (tenant_id, id)
+table organization_town_records constraint organization_town_records_tenant_id_organization_id_key UNIQUE (tenant_id, organization_id)
+table organization_town_records index idx_organization_town_records_org CREATE INDEX idx_organization_town_records_org ON public.organization_town_records USING btree (organization_id)
+table organization_town_records policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table organization_town_records rls=true forced=true
+table organizations column contact_email text
+table organizations column created_at timestamp with time zone not null default now()
+table organizations column created_by_identity_id uuid
+table organizations column entity_kind text not null
+table organizations column id uuid not null default gen_random_uuid()
+table organizations column legal_name text not null
+table organizations column mailing_address jsonb not null default '{}'::jsonb
+table organizations column normalized_name text not null
+table organizations column phone text
+table organizations column registration_number text not null default ''::text
+table organizations column source_kind text not null default 'staff_entry'::text
+table organizations column source_ref text
+table organizations column state text not null default ''::text
+table organizations column status text not null default 'active'::text
+table organizations column updated_at timestamp with time zone not null default now()
+table organizations constraint organizations_contact_email_check CHECK (contact_email IS NULL OR contact_email = lower(TRIM(BOTH FROM contact_email)) AND length(contact_email) > 0)
+table organizations constraint organizations_created_by_identity_id_fkey FOREIGN KEY (created_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table organizations constraint organizations_entity_kind_check CHECK (entity_kind = ANY (ARRAY['corporation'::text, 'llc'::text, 'nonprofit'::text, 'trust'::text, 'municipal'::text, 'other'::text]))
+table organizations constraint organizations_legal_name_check CHECK (length(TRIM(BOTH FROM legal_name)) > 0)
+table organizations constraint organizations_normalized_name_check CHECK (length(TRIM(BOTH FROM normalized_name)) > 0)
+table organizations constraint organizations_phone_check CHECK (phone IS NULL OR phone ~ '^\+[1-9][0-9]{7,14}$'::text)
+table organizations constraint organizations_pkey PRIMARY KEY (id)
+table organizations constraint organizations_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'application'::text, 'document_evidence'::text, 'import_migration'::text, 'self_service'::text]))
+table organizations constraint organizations_state_check CHECK (state = ''::text OR state ~ '^[A-Z]{2}$'::text)
+table organizations constraint organizations_status_check CHECK (status = ANY (ARRAY['active'::text, 'deactivated'::text]))
+table organizations index idx_organizations_active_name_state CREATE UNIQUE INDEX idx_organizations_active_name_state ON public.organizations USING btree (normalized_name, state) WHERE ((state <> ''::text) AND (status = 'active'::text))
+table organizations index idx_organizations_active_state_reg CREATE UNIQUE INDEX idx_organizations_active_state_reg ON public.organizations USING btree (state, lower(registration_number)) WHERE ((state <> ''::text) AND (registration_number <> ''::text) AND (status = 'active'::text))
+table organizations index idx_organizations_lookup CREATE INDEX idx_organizations_lookup ON public.organizations USING btree (normalized_name, state)
+table organizations rls=false forced=false
 table paton_check_photos column caption text not null default ''::text
 table paton_check_photos column check_id uuid not null
 table paton_check_photos column content_type text not null
@@ -2638,6 +2699,7 @@ table users constraint users_tenant_identity_key UNIQUE (tenant_id, identity_id)
 table users index idx_users_tenant_id CREATE INDEX idx_users_tenant_id ON public.users USING btree (tenant_id)
 table users policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table users rls=true forced=true
+table users trigger users_admin_requires_email CREATE CONSTRAINT TRIGGER users_admin_requires_email AFTER INSERT OR UPDATE OF role, identity_id ON users DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION enforce_admin_requires_email()
 table vessel_message_photos column message_id uuid not null
 table vessel_message_photos column photo_id uuid not null
 table vessel_message_photos column position integer not null default 0

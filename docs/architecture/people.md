@@ -203,15 +203,16 @@ covers every town where the admin holds an admin grant. A confirmation comes fir
 - `PersonPage` shows `Waiting since <date>` on each waitlist row when `waitlistedAt` exists, and omits the line when `waitlistedAt` is missing.
 - Client year and tab filters do not change the header pills or the server-computed waitlist ranks.
 
-## Contact, organization, and credential boundaries (issue #158)
+## Contact, organization, and credential boundaries (issues #158 and #168)
 
 The Architecture Decision Record for contacts, organizations, credentials, and relationship roles lives in `docs/superpowers/specs/2026-12-09-contact-organization-credential-adr.md`.
 
-- **Global organizations (`d1`):** One global `organizations` table (`rls=false`) serves `#280` and `#168`. Tenant-scoped `organization_town_records` (`rls=true`, `FORCE`) link organizations to each town.
-- **Cross-town lookup (`d2`):** Town `Admin` users can search `organizations` by name and state across towns to prevent duplicates. Lookup results exclude other towns' names, billing data, permits, and linked people.
-- **Individual credentials only:** Only `identities` rows with an email address can authenticate or hold `users.role = 'admin'`. Organizations and contacts without email never sign in and never gain staff roles.
+- **Global organizations (`d1`, migration `0176`):** One global `organizations` table (`rls=false`) serves `#280` and `#168` with normalized names and active unique indexes on `(normalized_name, state)` and `(state, lower(registration_number))`. Tenant-scoped `organization_town_records` (`rls=true`, `FORCE`) link organizations to each town with provenance fields and zero role or permission columns.
+- **Cross-town lookup (`d2`, `backend/queries/organizations.sql`):** `SearchGlobalOrganizations` runs inside `WithTenantTx` and lets `Admin` callers search active `organizations` by normalized name, state, or registration number. Results return only allowed global fields plus `already_in_this_town` and `local_record_id` for the caller's town, and exclude other towns' names, billing settings, linked people, and unlinked contact fields.
+- **Individual credentials and admin email guards:** Only `identities` rows with an email row in `identity_emails` can sign in or hold `users.role = 'admin'`. Migration `0176` enforces this at the database layer with `SECURITY DEFINER`, `DEFERRABLE INITIALLY DEFERRED` constraint triggers (`users_admin_requires_email` and `identity_emails_admin_requires_email`), while `SetMemberRole` (`400` on `role`), `CreateTenantAdmin`, and `resolveIdentityWithOpts` enforce it in Go.
+- **Deferred work:** `vessels.owner_organization_id` and organization-held `insurance_policies` move to `#188`; `record_migration_flags` waits for a later migration-review slice; HTTP endpoints and People directory wiring move to `#226` and `#475`.
 - **Two relationship roles:** Dated relationships (`#188`) use `start_at`, `end_at`, provenance fields, and only `Manager` (full edit and billing authority, replacing `Owner`) or `Associate` (no edit or billing rights).
-- **Safe migration:** Legacy ambiguous matches (corporate names on `identities`, shared phones, plain-text holder or agent names, joint names) go to a human review queue instead of silent auto-linking.
+- **Safe migration:** Legacy ambiguous matches (corporate names on `identities`, shared phones, plain-text holder or agent names, joint names) stay unmerged until a human review slice handles them.
 
 ## Paged People directory (issues #180 and #199)
 

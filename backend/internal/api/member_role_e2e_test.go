@@ -174,4 +174,27 @@ func TestMemberRoleE2E(t *testing.T) {
 	if err := e.superPool.QueryRow(ctx, `SELECT status FROM users WHERE id=$1`, adminID).Scan(&status); err != nil || status != "active" {
 		t.Fatalf("the last admin was deactivated: %q %v", status, err)
 	}
+
+	// --- a person without an email cannot be made an admin (400 on field role) ---
+	r = admin.post("/api/v1/admin/people", obj("displayName", "Phone Only Sailor", "phone", "508-555-0193"))
+	if r.StatusCode != 200 {
+		t.Fatalf("create phone-only person: %d", r.StatusCode)
+	}
+	var phonePerson struct {
+		Person struct {
+			ID string `json:"id"`
+		} `json:"person"`
+	}
+	decode(t, r, &phonePerson)
+	r = admin.put("/api/v1/admin/users/"+phonePerson.Person.ID+"/role", obj("role", "admin"))
+	if r.StatusCode != 400 {
+		t.Fatalf("promote phone-only person: want 400, got %d", r.StatusCode)
+	}
+	decode(t, r, &eb)
+	if eb.Field != "role" || eb.Message != "Add an email address before granting Admin access." {
+		t.Fatalf("promote phone-only body: %+v", eb)
+	}
+	if role, _ := roleOf(phonePerson.Person.ID); role != "user" {
+		t.Fatalf("phone-only person role changed to %q", role)
+	}
 }

@@ -635,7 +635,10 @@ func TestAccountMerge_LastActiveAdminLockout_And_PhoneOnlySurvivor_E2E(t *testin
 
 	// Add a backup admin in lock1, then test symmetric Case 2 in lock2: primary deactivated, secondary active sole admin -> 409.
 	var backupID uuid.UUID
-	if err := superPool.QueryRow(ctx, `INSERT INTO identities (phone, status) VALUES ('+15085550777', 'active') RETURNING id`).Scan(&backupID); err != nil {
+	if err := superPool.QueryRow(ctx, `
+		WITH i AS (INSERT INTO identities (phone, status) VALUES ('+15085550777', 'active') RETURNING id),
+		     e AS (INSERT INTO identity_emails (identity_id, email, is_primary, verified_at) SELECT id, 'backup-admin@x.test', true, now() FROM i)
+		SELECT id FROM i`).Scan(&backupID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := superPool.Exec(ctx, `INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'admin', 'active')`, lockTown1, backupID); err != nil {

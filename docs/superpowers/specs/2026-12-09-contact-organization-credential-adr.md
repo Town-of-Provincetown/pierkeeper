@@ -29,14 +29,14 @@ Before `#168` (`GH151-P01`) changes the database schema, the team settled the ru
 
 | Entity | Scope and RLS | Primary key | Natural and unique keys | Duplicate rule | Provenance and temporal fields |
 |---|---|---|---|---|---|
-| `identities` | Global (`rls=false`) | `id` (`uuid`) | `email` (`UNIQUE`, nullable, lowercase); `phone` (nullable E.164, non-unique) | Reject duplicate non-null `email`. Warn on matching `phone` inside a town (`allowDuplicatePhone` overrides). | `created_at`; `identities_contact_check` requires `email IS NOT NULL OR phone IS NOT NULL`. |
-| `organizations` | Global (`rls=false`) | `id` (`uuid`) | `(normalized_name, state)` when `state <> ''` (`UNIQUE`) | Normalize name before insert. Reject or reuse exact `(normalized_name, state)` match. Warn when `state` is empty and names match. | `created_at`, `updated_at`, `created_by_identity_id`, `source_kind`, `source_ref`. |
-| `organization_town_records` | Town (`rls=true`, `FORCE`) | `id` (`uuid`), `UNIQUE (tenant_id, id)` | `UNIQUE (tenant_id, organization_id)` | Allow at most one town record per organization in each town. Return `409` with `ExistingID` when already linked. | `created_at`, `created_by_identity_id`, `created_by_user_id`, `source_kind`, `source_ref`. |
-| `users` | Town (`rls=true`, `FORCE`) | `id` (`uuid`), `UNIQUE (tenant_id, id)` | `UNIQUE (tenant_id, identity_id)`; `UNIQUE (tenant_id, email)` | Allow at most one town record per person in each town. Return `409` with `ExistingID` on duplicate email. | `created_at`. Links only to `identities(id)`, never to `organizations(id)`. |
+| `identities` | Global (`rls=false`) | `id` (`uuid`) | `identity_emails.email` (`UNIQUE`, lowercase); `identities.phone` (nullable E.164, non-unique) | Reject duplicate email in `identity_emails`. Warn on matching `phone` inside a town (`allowDuplicatePhone` overrides). | `created_at`; migration `0155` moved emails to `identity_emails` and dropped `identities_contact_check`. |
+| `organizations` | Global (`rls=false`) | `id` (`uuid`) | Active `(normalized_name, state)` when `state <> ''`; active `(state, lower(registration_number))` when both are non-empty | Normalize name before insert. Reject or reuse exact `(normalized_name, state)` match. Warn when `state` is empty and names match. | `created_at`, `updated_at`, `created_by_identity_id`, `source_kind`, `source_ref`. |
+| `organization_town_records` | Town (`rls=true`, `FORCE`) | `id` (`uuid`), `UNIQUE (tenant_id, id)` | `UNIQUE (tenant_id, organization_id)` | Allow at most one town record per organization in each town. Return `409` with `ExistingID` when already linked. | `created_at`, `updated_at`, `created_by_identity_id`, `created_by_user_id`, `source_kind`, `source_ref`. |
+| `users` | Town (`rls=true`, `FORCE`) | `id` (`uuid`), `UNIQUE (tenant_id, id)` | `UNIQUE (tenant_id, identity_id)`; `UNIQUE (tenant_id, email)` (legacy copy) | Allow at most one town record per person in each town. Return `409` with `ExistingID` on duplicate email. | `created_at`. Links only to `identities(id)`, never to `organizations(id)`. `role = 'admin'` requires a row in `identity_emails`. |
 | Relationships (`#188`) | Town (`rls=true`, `FORCE`) | `id` (`uuid`) | Active partial index on `(tenant_id, subject_kind, subject_id, object_kind, object_id, role)` where `end_at IS NULL` | Reject self-links, invalid date windows, cross-town targets, and overlapping active links for the same role. | `start_at`, `end_at`, `source_kind`, `source_ref`, `recorded_by_identity_id`, `recorded_by_user_id`, `recorded_at`. |
 | `identities.profile_values` | Global (`identities` row) | `identity_id` (`identities.id`) | JSONB keys matching `profile_fields.field_key` | Merge non-blank keys (`mergeProfileNotBlank`). `phone` syncs to `identities.phone`; `full_name` syncs to `identities.display_name`. | Applies only to individual `identities`. Organizations store profile data on `organizations`, never in `profile_values`. |
-| `vessels` | Global (`rls=false`, `FORCE`) | `id` (`uuid`) | `identity_id` (nullable FK to `identities.id`); optional holder organization link (`#168` / `#188`) | No automatic deduplication across towns. Town `Admin` reads require a row in `tenant_vessel_usage` inside `WithTenantTx`. | `origin_tenant_id` (creation origin only, never an access gate), `created_at`, `updated_at`, `removed_at`. |
-| `insurance_policies` | Global (`rls=false`, `FORCE`) | `id` (`uuid`) | `identity_id` or linked organization holder (`#168` / `#188`) | Reusable across vessels of the holder. Town `Admin` reads require a usage join through `tenant_vessel_usage`. | `created_at`, `updated_at`. `agent_name`, `agent_email`, and `agent_phone` stay text metadata only. |
+| `vessels` | Global (`rls=false`, `FORCE`) | `id` (`uuid`) | `identity_id` (nullable FK to `identities.id`); optional holder organization link (deferred from `#168` to `#188`) | No automatic deduplication across towns. Town `Admin` reads require a row in `tenant_vessel_usage` inside `WithTenantTx`. | `origin_tenant_id` (creation origin only, never an access gate), `created_at`, `updated_at`, `removed_at`. |
+| `insurance_policies` | Global (`rls=false`, `FORCE`) | `id` (`uuid`) | `identity_id` or linked organization holder (deferred from `#168` to `#188`) | Reusable across vessels of the holder. Town `Admin` reads require a usage join through `tenant_vessel_usage`. | `created_at`, `updated_at`. `agent_name`, `agent_email`, and `agent_phone` stay text metadata only. |
 
 ### 3.1 `organizations` schema contract
 
@@ -125,34 +125,35 @@ Cross-town lookup responses MUST NOT return:
 
 ## 5. Blocking authentication and staff access
 
-Organizations and contacts without an email address (`identities.email IS NULL`) MUST NOT authenticate or hold staff roles. Every layer enforces this boundary:
+Organizations and contacts without an email row in `identity_emails` MUST NOT authenticate or hold staff roles. (Migration `0155_identity_emails_and_account_merge` moved email addresses from `identities.email` into `identity_emails`.) Every layer enforces this boundary:
 
 1. **Database layer:**
    - `organizations` has no credential, session, token, or platform-admin columns.
    - `organization_town_records` has no `role` or `permissions` columns.
    - `users.identity_id` references `identities(id)` only.
-   - Enforce that `users.role = 'admin'` cannot exist when `identities.email IS NULL`.
+   - Enforce that `users.role = 'admin'` cannot exist without a matching row in `identity_emails`: migration `0176_organizations_foundation` adds `SECURITY DEFINER`, `DEFERRABLE INITIALLY DEFERRED` constraint triggers `users_admin_requires_email` (on `users`) and `identity_emails_admin_requires_email` (on `identity_emails`).
 2. **Authentication layer (`internal/auth`):**
-   - `LoginIdentity` looks up `identities` by non-null lowercased `email`. Empty email returns `auth.ErrInvalidCredentials` (`401`).
-   - `IssueIdentityToken` (`set_password` and `email_verification`) rejects any identity with `email IS NULL` and returns `auth.ErrNoRecipient`.
+   - `LoginIdentity` looks up `identities` by non-null lowercased email in `identity_emails`. Empty email returns `auth.ErrInvalidCredentials` (`401`).
+   - `IssueIdentityToken` (`set_password` and `email_verification`) rejects any identity without a primary email and returns `auth.ErrNoRecipient`.
    - `TestLogin` and `StartImpersonation` query `identities` only; organizations and email-less contacts never appear in test-login lists or active sessions.
-3. **Authorization layer (`resolvePrincipal`, `SetMemberRole`, `POST /admin/users`):**
-   - `SetMemberRole` (`PUT /admin/users/{id}/role`) and requests that grant `admin` reject `role = 'admin'` when `email IS NULL`. Return `400` `ErrorResponse { field: "role", message: "Add an email address before granting Admin access." }`.
-   - `resolvePrincipal` builds principals from `identities` only and checks `identities.email IS NOT NULL` before honoring an `admin` role or `permissions`.
+3. **Authorization layer (`resolvePrincipal`, `SetMemberRole`, `CreateTenantAdmin`):**
+   - `SetMemberRole` (`PUT /admin/users/{id}/role`) and `CreateTenantAdmin` reject `role = 'admin'` when `identity_emails` has no primary email (`auth.ErrAdminRequiresEmail`). `SetMemberRole` returns `400` `ErrorResponse { field: "role", message: "Add an email address before granting Admin access." }`.
+   - `resolveIdentityWithOpts` builds principals from `identities` only and checks `ident.Email != ""` before honoring an `admin` role or `permissions`.
 4. **API and UI creation layer (`#226`, `#475`):**
    - `POST /admin/people` with `kind = 'organization'` never writes to `identities` or `users`, never issues `identity_auth_tokens`, and rejects `sendSetPasswordLink: true` with `400`.
-   - Creating a contact without an email writes `identities.email = NULL` and `password_hash = NULL`, skips all email delivery (`auth.ErrNoRecipient`), and forces `users.role = 'user'`.
+   - Creating a contact without an email writes zero `identity_emails` rows and `password_hash = NULL`, skips all email delivery (`auth.ErrNoRecipient`), and forces `users.role = 'user'`.
    - The People creation form hides `Send a link to set a password` for organizations and for individuals without an email address.
 
 ## 6. Legacy migration rules
 
 Migrations in `#168`, `#188`, and `#210` MUST NOT guess links silently from ambiguous plain text.
 
-### 6.1 Safe deterministic actions
+### 6.1 Safe deterministic actions and `#168` scope boundary
 
-- Keep all existing `identities`, `users`, `vessels`, and `insurance_policies` rows intact when `#168` adds `organizations` and `organization_town_records`.
+- Keep all existing `identities`, `users`, `vessels`, and `insurance_policies` rows intact when `#168` (migration `0176_organizations_foundation`) adds `organizations` and `organization_town_records`.
+- `#168` ships the `organizations` and `organization_town_records` schema, `sqlc` queries, cross-town lookup query, and `identity_emails` admin guards. It defers `vessels.owner_organization_id` and organization-held `insurance_policies` columns to `#188`, defers creating `record_migration_flags` to a later migration-review slice, and defers HTTP endpoints and People directory wiring to `#226` and `#475`.
 - Auto-link only on exact, unambiguous keys:
-  - Existing unified `identities.email` matches (already collapsed in migration `0045`).
+  - Existing unified email matches (already collapsed in migration `0045` and moved to `identity_emails` in migration `0155`).
   - Clean structured organization imports where `(normalized_name, state)` matches one active `organizations` row with zero conflicting registration numbers.
 
 ### 6.2 Ambiguous cases flagged for human review

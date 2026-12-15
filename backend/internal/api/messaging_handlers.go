@@ -348,6 +348,8 @@ func (s *Server) SetMemberRole(ctx context.Context, req SetMemberRoleRequestObje
 	switch {
 	case errors.Is(err, auth.ErrUnknownRole):
 		return SetMemberRole400JSONResponse{Message: "That role does not exist.", Field: fieldPtr("role")}, nil
+	case errors.Is(err, auth.ErrAdminRequiresEmail):
+		return SetMemberRole400JSONResponse{Message: "Add an email address before granting Admin access.", Field: fieldPtr("role")}, nil
 	case errors.Is(err, auth.ErrMemberNotFound):
 		return SetMemberRole404JSONResponse{Message: "We did not find this person in this town."}, nil
 	case errors.Is(err, auth.ErrOwnRole):

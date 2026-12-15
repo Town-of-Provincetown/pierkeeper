@@ -448,19 +448,25 @@ func (q *Queries) ListMyBroadcasts(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const lockMemberForRole = `-- name: LockMemberForRole :one
-SELECT id, role, status FROM users WHERE id = $1 FOR UPDATE
+SELECT id, identity_id, role, status FROM users WHERE id = $1 FOR UPDATE
 `
 
 type LockMemberForRoleRow struct {
-	ID     uuid.UUID `json:"id"`
-	Role   string    `json:"role"`
-	Status string    `json:"status"`
+	ID         uuid.UUID `json:"id"`
+	IdentityID uuid.UUID `json:"identity_id"`
+	Role       string    `json:"role"`
+	Status     string    `json:"status"`
 }
 
 func (q *Queries) LockMemberForRole(ctx context.Context, id uuid.UUID) (LockMemberForRoleRow, error) {
 	row := q.db.QueryRow(ctx, lockMemberForRole, id)
 	var i LockMemberForRoleRow
-	err := row.Scan(&i.ID, &i.Role, &i.Status)
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.Role,
+		&i.Status,
+	)
 	return i, err
 }
 

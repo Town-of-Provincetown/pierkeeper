@@ -1076,6 +1076,40 @@ type OidcSigningKey struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
+type Organization struct {
+	ID                  uuid.UUID          `json:"id"`
+	LegalName           string             `json:"legal_name"`
+	NormalizedName      string             `json:"normalized_name"`
+	State               string             `json:"state"`
+	RegistrationNumber  string             `json:"registration_number"`
+	EntityKind          string             `json:"entity_kind"`
+	MailingAddress      []byte             `json:"mailing_address"`
+	Phone               *string            `json:"phone"`
+	ContactEmail        *string            `json:"contact_email"`
+	Status              string             `json:"status"`
+	SourceKind          string             `json:"source_kind"`
+	SourceRef           *string            `json:"source_ref"`
+	CreatedByIdentityID pgtype.UUID        `json:"created_by_identity_id"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+}
+
+type OrganizationTownRecord struct {
+	ID                  uuid.UUID          `json:"id"`
+	TenantID            uuid.UUID          `json:"tenant_id"`
+	OrganizationID      uuid.UUID          `json:"organization_id"`
+	LocalDisplayName    *string            `json:"local_display_name"`
+	Status              string             `json:"status"`
+	AccountAllowed      bool               `json:"account_allowed"`
+	AccountLimitCents   *int32             `json:"account_limit_cents"`
+	SourceKind          string             `json:"source_kind"`
+	SourceRef           *string            `json:"source_ref"`
+	CreatedByIdentityID pgtype.UUID        `json:"created_by_identity_id"`
+	CreatedByUserID     pgtype.UUID        `json:"created_by_user_id"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Paton struct {
 	ID                     uuid.UUID          `json:"id"`
 	TenantID               uuid.UUID          `json:"tenant_id"`

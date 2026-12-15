@@ -172,6 +172,7 @@ sql:
       - "migrations/0172_mooring_field_waitlists.up.sql"
       - "migrations/0173_tracker_project_status.up.sql"
       - "migrations/0175_harbor_log_and_incidents.up.sql"
+      - "migrations/0176_organizations_foundation.up.sql"
     queries: "queries"
     gen:
       go:

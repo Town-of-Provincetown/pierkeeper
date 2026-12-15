@@ -5,7 +5,7 @@
 SELECT id, role, status, permissions FROM users WHERE id = $1;
 
 -- name: LockMemberForRole :one
-SELECT id, role, status FROM users WHERE id = $1 FOR UPDATE;
+SELECT id, identity_id, role, status FROM users WHERE id = $1 FOR UPDATE;
 
 -- name: LockOtherActiveAdmins :many
 -- The other active admins, locked, so two demotions cannot remove the last admin together.

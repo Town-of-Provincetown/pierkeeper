@@ -116,8 +116,13 @@ func resolveIdentityWithOpts(ctx context.Context, store *db.Store, identityID uu
 			m, e := q.GetMembership(ctx, gen.GetMembershipParams{IdentityID: identityID, TenantID: tenant.ID})
 			if e == nil && m.Status == "active" {
 				id.MembershipID = m.ID
-				id.Role = m.Role
-				id.Permissions = m.Permissions
+				if m.Role == RoleAdmin && strings.TrimSpace(ident.Email) == "" {
+					id.Role = RoleUser
+					id.Permissions = nil
+				} else {
+					id.Role = m.Role
+					id.Permissions = m.Permissions
+				}
 			}
 			return nil
 		})

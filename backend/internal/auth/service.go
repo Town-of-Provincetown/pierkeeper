@@ -523,7 +523,10 @@ func ensureIdentityID(ctx context.Context, q *gen.Queries, email, displayName st
 // actor is the person who grants. When the actor is a super user, the grant is also written to
 // the platform audit log (`platform.town_admin.grant`) in the same transaction.
 func (s *Service) CreateTenantAdmin(ctx context.Context, actor *Identity, tenantID uuid.UUID, base, email, displayName string) (AdminMembership, error) {
-	email = strings.ToLower(email)
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return AdminMembership{}, ErrAdminRequiresEmail
+	}
 	var out AdminMembership
 	var rawToken string
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
