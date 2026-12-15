@@ -7,6 +7,10 @@ describe("safeNext", () => {
   it("keeps a same-app path and refuses others", () => {
     expect(safeNext("/permits/PV-1")).toBe("/permits/PV-1");
     expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("/\\evil.example.com")).toBe("/");
+    expect(safeNext("/\\t/evil.example.com")).toBe("/");
+    expect(safeNext("/\t/evil.example.com")).toBe("/");
+    expect(safeNext("/permits\\evil")).toBe("/");
     expect(safeNext("https://evil.com")).toBe("/");
     expect(safeNext(null)).toBe("/");
   });
@@ -29,6 +33,7 @@ describe("rootAuthHref", () => {
     expect(rootAuthHref("login", "?next=%2Finvoices%2Finv-9", "/provincetown")).toBe("/login?next=%2Fprovincetown%2Finvoices%2Finv-9");
     expect(rootAuthHref("login", "?next=%2Fgloucester%2Fapply", "/provincetown")).toBe("/login?next=%2Fgloucester%2Fapply");
     expect(rootAuthHref("login", "?next=%2F%2Fevil.com", "/provincetown")).toBe("/login?next=%2Fprovincetown%2F");
+    expect(rootAuthHref("login", "?next=%2F%5Cevil.example.com", "/provincetown")).toBe("/login?next=%2Fprovincetown%2F");
     expect(rootAuthHref("login", "?next=https%3A%2F%2Fevil.com", "/provincetown")).toBe("/login?next=%2Fprovincetown%2F");
     expect(rootAuthHref("set-password", "?token=abc", "/provincetown")).toBe("/set-password?token=abc&next=%2Fprovincetown%2F");
   });

@@ -3,11 +3,20 @@ import { tenantSlugFromPath } from "../tenant/base";
 import { canonicalHref, currentSlug, switchContext } from "../tenant/context";
 
 // safeNext accepts only a same-app relative path (starts with a single "/"), guarding
-// against open redirects and protocol-relative ("//evil.com") targets; anything else →
-// home. Shared by Login and Register so a post-auth detour (e.g. ?next=/invoices/x)
+// against open redirects, backslashes ("/\evil.com"), and protocol-relative ("//evil.com") targets;
+// anything else becomes "/". Shared by Login and Register so a post-auth detour (e.g. ?next=/invoices/x)
 // survives either door.
 export function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
+    return "/";
+  }
+  try {
+    const parsed = new URL(raw, "https://pierkeeper.invalid");
+    if (parsed.origin !== "https://pierkeeper.invalid") return "/";
+  } catch {
+    return "/";
+  }
+  return raw;
 }
 
 // leavesRootRouter is true when `next` names a town. A town path is outside the base path

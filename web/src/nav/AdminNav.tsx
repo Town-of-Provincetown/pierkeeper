@@ -12,6 +12,7 @@ import { UniversalSearch } from "./UniversalSearch";
 import { AuthorityLogo } from "../tideline/AuthorityLogo";
 import { PierKeeperMark } from "../tideline/PierKeeperMark";
 import { ADMIN_GROUPS, COMPLIANCE_GROUP, PLATFORM_GROUP, TRACKER_GROUP, inventoryMenuKey, type NavItem } from "./navLinks";
+import { useActionItems } from "./useActionItems";
 import { useInboxCount } from "./useInboxCount";
 import { useOpenCount } from "./useOpenCount";
 import "./AdminNav.css";
@@ -118,6 +119,7 @@ export function AdminSidebar({
   const { me } = useAuth();
   const isTenantAdmin = !!tenant && isTownAdmin(me);
   const openCount = useOpenCount(isTenantAdmin);
+  const { count: actionCount } = useActionItems("admin", isTenantAdmin);
   const inboxCount = useInboxCount("admin", isTenantAdmin);
 
   const { pathname } = useLocation();
@@ -206,6 +208,7 @@ export function AdminSidebar({
               groups={groups}
               openCount={openCount}
               inboxCount={inboxCount}
+              actionCount={actionCount}
               municipality={loaded ? tenant?.slug : undefined}
               loading={isTenantAdmin && (!loaded || loadError)}
             />
