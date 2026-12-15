@@ -2309,6 +2309,117 @@ func (e MooringPhysicalState) Valid() bool {
 	}
 }
 
+// Defines values for MooringTenureEndReason.
+const (
+	MooringTenureEndReasonCorrection MooringTenureEndReason = "correction"
+	MooringTenureEndReasonExpired    MooringTenureEndReason = "expired"
+	MooringTenureEndReasonReleased   MooringTenureEndReason = "released"
+	MooringTenureEndReasonRenewed    MooringTenureEndReason = "renewed"
+	MooringTenureEndReasonReplaced   MooringTenureEndReason = "replaced"
+	MooringTenureEndReasonRevoked    MooringTenureEndReason = "revoked"
+	MooringTenureEndReasonSuperseded MooringTenureEndReason = "superseded"
+	MooringTenureEndReasonUnknown    MooringTenureEndReason = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MooringTenureEndReason enum.
+func (e MooringTenureEndReason) Valid() bool {
+	switch e {
+	case MooringTenureEndReasonCorrection:
+		return true
+	case MooringTenureEndReasonExpired:
+		return true
+	case MooringTenureEndReasonReleased:
+		return true
+	case MooringTenureEndReasonRenewed:
+		return true
+	case MooringTenureEndReasonReplaced:
+		return true
+	case MooringTenureEndReasonRevoked:
+		return true
+	case MooringTenureEndReasonSuperseded:
+		return true
+	case MooringTenureEndReasonUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MooringTenureSourceKind.
+const (
+	MooringTenureSourceKindBackfill         MooringTenureSourceKind = "backfill"
+	MooringTenureSourceKindCounterIssue     MooringTenureSourceKind = "counter_issue"
+	MooringTenureSourceKindDocumentEvidence MooringTenureSourceKind = "document_evidence"
+	MooringTenureSourceKindGrant            MooringTenureSourceKind = "grant"
+	MooringTenureSourceKindImportMigration  MooringTenureSourceKind = "import_migration"
+	MooringTenureSourceKindOfferAccept      MooringTenureSourceKind = "offer_accept"
+	MooringTenureSourceKindRenewal          MooringTenureSourceKind = "renewal"
+	MooringTenureSourceKindStaffEntry       MooringTenureSourceKind = "staff_entry"
+	MooringTenureSourceKindUnknown          MooringTenureSourceKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MooringTenureSourceKind enum.
+func (e MooringTenureSourceKind) Valid() bool {
+	switch e {
+	case MooringTenureSourceKindBackfill:
+		return true
+	case MooringTenureSourceKindCounterIssue:
+		return true
+	case MooringTenureSourceKindDocumentEvidence:
+		return true
+	case MooringTenureSourceKindGrant:
+		return true
+	case MooringTenureSourceKindImportMigration:
+		return true
+	case MooringTenureSourceKindOfferAccept:
+		return true
+	case MooringTenureSourceKindRenewal:
+		return true
+	case MooringTenureSourceKindStaffEntry:
+		return true
+	case MooringTenureSourceKindUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MooringTenureState.
+const (
+	MooringTenureStateAppliedFor      MooringTenureState = "applied_for"
+	MooringTenureStateAssigned        MooringTenureState = "assigned"
+	MooringTenureStateAvailable       MooringTenureState = "available"
+	MooringTenureStateDerelict        MooringTenureState = "derelict"
+	MooringTenureStateExpired         MooringTenureState = "expired"
+	MooringTenureStateExpiredReserved MooringTenureState = "expired_reserved"
+	MooringTenureStateInactive        MooringTenureState = "inactive"
+	MooringTenureStateRemoved         MooringTenureState = "removed"
+)
+
+// Valid indicates whether the value is a known member of the MooringTenureState enum.
+func (e MooringTenureState) Valid() bool {
+	switch e {
+	case MooringTenureStateAppliedFor:
+		return true
+	case MooringTenureStateAssigned:
+		return true
+	case MooringTenureStateAvailable:
+		return true
+	case MooringTenureStateDerelict:
+		return true
+	case MooringTenureStateExpired:
+		return true
+	case MooringTenureStateExpiredReserved:
+		return true
+	case MooringTenureStateInactive:
+		return true
+	case MooringTenureStateRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OnlineSale.
 const (
 	OnlineSaleAnyone  OnlineSale = "anyone"
@@ -8593,9 +8704,12 @@ type Mooring struct {
 
 	// ShallowestSwingDepthM Shallowest depth across the swing circle below MLLW in meters
 	ShallowestSwingDepthM *float32 `json:"shallowestSwingDepthM,omitempty"`
-	Status                string   `json:"status"`
-	TransientUse          *bool    `json:"transientUse,omitempty"`
-	UseClass              *string  `json:"useClass,omitempty"`
+
+	// Status Read-only backward-compatible alias of derived tenure.
+	Status       string             `json:"status"`
+	Tenure       MooringTenureState `json:"tenure"`
+	TransientUse *bool              `json:"transientUse,omitempty"`
+	UseClass     *string            `json:"useClass,omitempty"`
 }
 
 // MooringFieldDefinition defines model for MooringFieldDefinition.
@@ -8758,6 +8872,65 @@ type MooringPhotoUpdate struct {
 // MooringPhysicalState defines model for MooringPhysicalState.
 type MooringPhysicalState string
 
+// MooringTenureEndReason defines model for MooringTenureEndReason.
+type MooringTenureEndReason string
+
+// MooringTenureEntry defines model for MooringTenureEntry.
+type MooringTenureEntry struct {
+	Active          bool                    `json:"active"`
+	ApplicationId   *openapi_types.UUID     `json:"applicationId,omitempty"`
+	EndReason       *MooringTenureEndReason `json:"endReason,omitempty"`
+	EndedAt         *time.Time              `json:"endedAt,omitempty"`
+	EndedRecordedAt *time.Time              `json:"endedRecordedAt,omitempty"`
+	Holder          MooringTenureHolder     `json:"holder"`
+	Id              openapi_types.UUID      `json:"id"`
+	MooringId       openapi_types.UUID      `json:"mooringId"`
+	Notes           string                  `json:"notes"`
+	Permit          *MooringTenurePermit    `json:"permit,omitempty"`
+	RecordedAt      time.Time               `json:"recordedAt"`
+	SourceKind      MooringTenureSourceKind `json:"sourceKind"`
+	SourceRef       *string                 `json:"sourceRef,omitempty"`
+	StartedAt       *time.Time              `json:"startedAt,omitempty"`
+	Vessel          *MooringTenureVessel    `json:"vessel,omitempty"`
+}
+
+// MooringTenureHistoryResponse defines model for MooringTenureHistoryResponse.
+type MooringTenureHistoryResponse struct {
+	Current   *MooringTenureEntry  `json:"current,omitempty"`
+	History   []MooringTenureEntry `json:"history"`
+	MooringId openapi_types.UUID   `json:"mooringId"`
+}
+
+// MooringTenureHolder defines model for MooringTenureHolder.
+type MooringTenureHolder struct {
+	Email  *string            `json:"email,omitempty"`
+	Name   string             `json:"name"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// MooringTenurePermit defines model for MooringTenurePermit.
+type MooringTenurePermit struct {
+	Id           openapi_types.UUID  `json:"id"`
+	PeriodEnd    *openapi_types.Date `json:"periodEnd,omitempty"`
+	PeriodStart  *openapi_types.Date `json:"periodStart,omitempty"`
+	PermitNumber string              `json:"permitNumber"`
+	Status       string              `json:"status"`
+}
+
+// MooringTenureSourceKind defines model for MooringTenureSourceKind.
+type MooringTenureSourceKind string
+
+// MooringTenureState defines model for MooringTenureState.
+type MooringTenureState string
+
+// MooringTenureVessel defines model for MooringTenureVessel.
+type MooringTenureVessel struct {
+	Id             openapi_types.UUID `json:"id"`
+	LengthFt       *float32           `json:"lengthFt,omitempty"`
+	Name           string             `json:"name"`
+	VesselTypeName *string            `json:"vesselTypeName,omitempty"`
+}
+
 // MooringUpdate Partial update; omitted fields are left unchanged.
 type MooringUpdate struct {
 	// ClearMeasuredDepthM true clears measuredDepthM to null
@@ -8794,9 +8967,14 @@ type MooringUpdate struct {
 
 	// ShallowestSwingDepthM Optional manual shallowest swing depth below MLLW in meters
 	ShallowestSwingDepthM *float32 `json:"shallowestSwingDepthM,omitempty"`
-	Status                *string  `json:"status,omitempty"`
-	TransientUse          *bool    `json:"transientUse,omitempty"`
-	UseClass              *string  `json:"useClass,omitempty"`
+
+	// Status Read-only legacy alias of tenure. Direct writes are rejected with 400 ErrorResponse.
+	Status *string `json:"status,omitempty"`
+
+	// Tenure Derived from permits and tenure history. Direct writes are rejected with 400 ErrorResponse.
+	Tenure       *string `json:"tenure,omitempty"`
+	TransientUse *bool   `json:"transientUse,omitempty"`
+	UseClass     *string `json:"useClass,omitempty"`
 }
 
 // Municipality defines model for Municipality.
@@ -14183,6 +14361,9 @@ type ServerInterface interface {
 	// RestoreMooring Restore an archived mooring (admin)
 	// (POST /admin/moorings/{id}/restore)
 	RestoreMooring(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListMooringTenures Read current and historical holders, permits, and vessels for a mooring (admin)
+	// (GET /admin/moorings/{id}/tenures)
+	ListMooringTenures(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SaveAdminNavigation Save the signed-in administrator's personal menu order
 	// (PUT /admin/navigation)
 	SaveAdminNavigation(w http.ResponseWriter, r *http.Request)
@@ -15986,6 +16167,12 @@ func (_ Unimplemented) CreateMooringPositionCheck(w http.ResponseWriter, r *http
 // RestoreMooring Restore an archived mooring (admin)
 // (POST /admin/moorings/{id}/restore)
 func (_ Unimplemented) RestoreMooring(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMooringTenures Read current and historical holders, permits, and vessels for a mooring (admin)
+// (GET /admin/moorings/{id}/tenures)
+func (_ Unimplemented) ListMooringTenures(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21723,6 +21910,32 @@ func (siw *ServerInterfaceWrapper) RestoreMooring(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreMooring(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMooringTenures operation middleware
+func (siw *ServerInterfaceWrapper) ListMooringTenures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMooringTenures(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30671,6 +30884,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/admin/moorings/inspections/bulk", wrapper.BulkCreateMooringInspections)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/moorings/{id}/tenures", wrapper.ListMooringTenures)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/moorings/{id}/inspections", wrapper.ListMooringInspections)
 	})
 	r.Group(func(r chi.Router) {
@@ -39310,6 +39526,72 @@ func (response RestoreMooring403Response) VisitRestoreMooringResponse(w http.Res
 type RestoreMooring404JSONResponse ErrorResponse
 
 func (response RestoreMooring404JSONResponse) VisitRestoreMooringResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringTenuresRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListMooringTenuresResponseObject interface {
+	VisitListMooringTenuresResponse(w http.ResponseWriter) error
+}
+
+type ListMooringTenures200JSONResponse MooringTenureHistoryResponse
+
+func (response ListMooringTenures200JSONResponse) VisitListMooringTenuresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringTenures400JSONResponse ErrorResponse
+
+func (response ListMooringTenures400JSONResponse) VisitListMooringTenuresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMooringTenures401Response struct {
+}
+
+func (response ListMooringTenures401Response) VisitListMooringTenuresResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListMooringTenures403Response struct {
+}
+
+func (response ListMooringTenures403Response) VisitListMooringTenuresResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListMooringTenures404JSONResponse ErrorResponse
+
+func (response ListMooringTenures404JSONResponse) VisitListMooringTenuresResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -55973,6 +56255,9 @@ type StrictServerInterface interface {
 	// RestoreMooring Restore an archived mooring (admin)
 	// (POST /admin/moorings/{id}/restore)
 	RestoreMooring(ctx context.Context, request RestoreMooringRequestObject) (RestoreMooringResponseObject, error)
+	// ListMooringTenures Read current and historical holders, permits, and vessels for a mooring (admin)
+	// (GET /admin/moorings/{id}/tenures)
+	ListMooringTenures(ctx context.Context, request ListMooringTenuresRequestObject) (ListMooringTenuresResponseObject, error)
 	// SaveAdminNavigation Save the signed-in administrator's personal menu order
 	// (PUT /admin/navigation)
 	SaveAdminNavigation(ctx context.Context, request SaveAdminNavigationRequestObject) (SaveAdminNavigationResponseObject, error)
@@ -61226,6 +61511,32 @@ func (sh *strictHandler) RestoreMooring(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMooringResponseObject); ok {
 		if err := validResponse.VisitRestoreMooringResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMooringTenures operation middleware
+func (sh *strictHandler) ListMooringTenures(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListMooringTenuresRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMooringTenures(ctx, request.(ListMooringTenuresRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMooringTenures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMooringTenuresResponseObject); ok {
+		if err := validResponse.VisitListMooringTenuresResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

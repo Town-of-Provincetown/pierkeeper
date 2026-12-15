@@ -527,7 +527,6 @@ export default function AdminHarbor() {
       const manualDepthAllowed = !dataRef.current?.settings.hasDepthSurvey || liveValidation?.minDepthM == null;
       const body: Record<string, unknown> = {
         geom: geo(geom),
-        status: m.status,
         physicalState: m.physicalState,
         ownerUserId: m.ownerUserId || undefined,
         label: m.label || undefined,
@@ -1027,7 +1026,7 @@ export default function AdminHarbor() {
       ? (p.physicalState as MooringPhysicalState)
       : "unknown";
     const next = {
-      status: String(p.status ?? "available"),
+      status: String(p.tenure ?? p.status ?? "available"),
       physicalState: rawPhysical,
       ownerUserId: String(p.ownerUserId ?? ""),
       reservedRadiusM: radNum != null ? formatRadiusDisplay(radNum, unitRef.current) : "",
@@ -1608,25 +1607,14 @@ export default function AdminHarbor() {
 
             {editingMooring && (
               <>
-                <label className="block text-xs font-medium text-slate-600">Status
-                  <select
-                    className="w-full border rounded-sm px-2 py-1 mt-0.5 font-normal"
-                    value={mooringEdit.status}
-                    onChange={(e) => {
-                      const next = { ...mooringEdit, status: e.target.value };
-                      setMooringEdit(next);
-                      mooringEditRef.current = next;
-                      if (!isUnclaimedMooring(next.status, next.ownerUserId)) {
-                        cancelEditValidation();
-                        editErrors.clearField("ratedCapacityFt");
-                        editErrors.clearField("draftFt");
-                      }
-                      void editAutosave.saveNow();
-                    }}
-                  >
-                    {MOORING_STATUS_OPTIONS.map((s) => <option key={s} value={s}>{MOORING_STATUS_LABELS[s]}</option>)}
-                  </select>
-                </label>
+                <div className="block text-xs font-medium text-slate-600">Status
+                  <div className="mt-0.5 font-normal text-slate-800">
+                    {MOORING_STATUS_LABELS[mooringEdit.status as keyof typeof MOORING_STATUS_LABELS] ?? mooringEdit.status}
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-normal text-slate-500">
+                    Derived from permits. Use Physical state for gear condition.
+                  </p>
+                </div>
                 <label className="block text-xs font-medium text-slate-600">Physical state
                   <select
                     className={`w-full border ${fieldBorder(editErrors.errors.physicalState)} rounded-sm px-2 py-1 mt-0.5 font-normal`}

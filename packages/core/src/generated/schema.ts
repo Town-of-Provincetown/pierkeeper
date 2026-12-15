@@ -3473,6 +3473,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/moorings/{id}/tenures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read current and historical holders, permits, and vessels for a mooring (admin) */
+        get: operations["listMooringTenures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/moorings/{id}/inspections": {
         parameters: {
             query?: never;
@@ -7483,6 +7500,8 @@ export interface components {
         };
         /** @enum {string} */
         MooringPhysicalState: "unknown" | "planned" | "set_in_service" | "out_of_water" | "damaged" | "derelict" | "removed";
+        /** @enum {string} */
+        MooringTenureState: "available" | "applied_for" | "assigned" | "inactive" | "expired_reserved" | "expired" | "removed" | "derelict";
         Mooring: {
             /** Format: uuid */
             id: string;
@@ -7490,7 +7509,10 @@ export interface components {
                 [key: string]: unknown;
             };
             reservedRadiusM?: number | null;
+            /** @description Read-only backward-compatible alias of derived tenure. */
             status: string;
+            /** @description Read-only derived permit-tenure state for this mooring. */
+            tenure: components["schemas"]["MooringTenureState"];
             physicalState: components["schemas"]["MooringPhysicalState"];
             /** Format: uuid */
             ownerUserId?: string | null;
@@ -7542,7 +7564,10 @@ export interface components {
             reservedRadiusM?: number | null;
             /** @description true clears reservedRadiusM to null */
             clearReservedRadiusM?: boolean;
+            /** @description Read-only legacy alias of tenure. Direct writes are rejected with 400 ErrorResponse. */
             status?: string;
+            /** @description Derived from permits and tenure history. Direct writes are rejected with 400 ErrorResponse. */
+            tenure?: string;
             physicalState?: components["schemas"]["MooringPhysicalState"];
             /** Format: uuid */
             ownerUserId?: string | null;
@@ -7570,6 +7595,63 @@ export interface components {
             fieldValues?: {
                 [key: string]: unknown;
             };
+        };
+        /** @enum {string} */
+        MooringTenureSourceKind: "grant" | "renewal" | "offer_accept" | "counter_issue" | "staff_entry" | "document_evidence" | "import_migration" | "backfill" | "unknown";
+        /** @enum {string} */
+        MooringTenureEndReason: "renewed" | "expired" | "revoked" | "released" | "replaced" | "superseded" | "correction" | "unknown";
+        MooringTenureHolder: {
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email?: string | null;
+        };
+        MooringTenurePermit: {
+            /** Format: uuid */
+            id: string;
+            permitNumber: string;
+            status: string;
+            /** Format: date */
+            periodStart?: string | null;
+            /** Format: date */
+            periodEnd?: string | null;
+        };
+        MooringTenureVessel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            vesselTypeName?: string | null;
+            lengthFt?: number | null;
+        };
+        MooringTenureEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            mooringId: string;
+            active: boolean;
+            holder: components["schemas"]["MooringTenureHolder"];
+            permit?: components["schemas"]["MooringTenurePermit"] | null;
+            /** Format: uuid */
+            applicationId?: string | null;
+            vessel?: components["schemas"]["MooringTenureVessel"] | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: date-time */
+            endedRecordedAt?: string | null;
+            sourceKind: components["schemas"]["MooringTenureSourceKind"];
+            sourceRef?: string | null;
+            endReason?: components["schemas"]["MooringTenureEndReason"] | null;
+            notes: string;
+        };
+        MooringTenureHistoryResponse: {
+            /** Format: uuid */
+            mooringId: string;
+            current?: components["schemas"]["MooringTenureEntry"] | null;
+            history: components["schemas"]["MooringTenureEntry"][];
         };
         /** @enum {string} */
         MooringInspectionResult: "pass" | "needs_work" | "fail";
@@ -23959,6 +24041,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMooringTenures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description current and historical mooring tenure records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MooringTenureHistoryResponse"];
+                };
+            };
+            /** @description invalid mooring id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

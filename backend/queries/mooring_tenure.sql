@@ -44,6 +44,12 @@ VALUES (
 )
 RETURNING *;
 
+-- name: MooringExists :one
+SELECT EXISTS (
+    SELECT 1 FROM moorings
+    WHERE id = sqlc.arg(id)
+)::bool;
+
 -- name: GetMooringTenureByID :one
 SELECT mth.id, mth.tenant_id, mth.mooring_id, mth.holder_user_id,
        mth.permit_id, mth.application_id, mth.vessel_id,
@@ -62,7 +68,13 @@ JOIN users u ON u.tenant_id = mth.tenant_id AND u.id = mth.holder_user_id
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 LEFT JOIN permits p ON p.tenant_id = mth.tenant_id AND p.id = mth.permit_id
-LEFT JOIN vessels v ON v.id = mth.vessel_id
+LEFT JOIN vessels v
+  ON v.id = mth.vessel_id
+ AND (
+   EXISTS (SELECT 1 FROM tenant_vessel_usage tvu WHERE tvu.tenant_id = mth.tenant_id AND tvu.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_vessels pv WHERE pv.tenant_id = mth.tenant_id AND pv.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_applications pa WHERE pa.tenant_id = mth.tenant_id AND pa.vessel_id = v.id)
+ )
 WHERE mth.id = sqlc.arg(id);
 
 -- name: GetActiveMooringTenure :one
@@ -83,7 +95,13 @@ JOIN users u ON u.tenant_id = mth.tenant_id AND u.id = mth.holder_user_id
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 LEFT JOIN permits p ON p.tenant_id = mth.tenant_id AND p.id = mth.permit_id
-LEFT JOIN vessels v ON v.id = mth.vessel_id
+LEFT JOIN vessels v
+  ON v.id = mth.vessel_id
+ AND (
+   EXISTS (SELECT 1 FROM tenant_vessel_usage tvu WHERE tvu.tenant_id = mth.tenant_id AND tvu.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_vessels pv WHERE pv.tenant_id = mth.tenant_id AND pv.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_applications pa WHERE pa.tenant_id = mth.tenant_id AND pa.vessel_id = v.id)
+ )
 WHERE mth.mooring_id = sqlc.arg(mooring_id)
   AND mth.ended_recorded_at IS NULL;
 
@@ -105,7 +123,13 @@ JOIN users u ON u.tenant_id = mth.tenant_id AND u.id = mth.holder_user_id
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 LEFT JOIN permits p ON p.tenant_id = mth.tenant_id AND p.id = mth.permit_id
-LEFT JOIN vessels v ON v.id = mth.vessel_id
+LEFT JOIN vessels v
+  ON v.id = mth.vessel_id
+ AND (
+   EXISTS (SELECT 1 FROM tenant_vessel_usage tvu WHERE tvu.tenant_id = mth.tenant_id AND tvu.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_vessels pv WHERE pv.tenant_id = mth.tenant_id AND pv.vessel_id = v.id)
+   OR EXISTS (SELECT 1 FROM permit_applications pa WHERE pa.tenant_id = mth.tenant_id AND pa.vessel_id = v.id)
+ )
 WHERE mth.mooring_id = sqlc.arg(mooring_id)
 ORDER BY mth.ended_recorded_at IS NULL DESC,
          COALESCE(mth.started_at, mth.recorded_at) DESC,
