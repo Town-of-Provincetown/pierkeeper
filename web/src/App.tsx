@@ -55,6 +55,7 @@ import MessageDetail from "./messages/MessageDetail";
 import { Inbox, InboxMessagePage } from "./messages/Inbox";
 import { OfficeThreadPage } from "./messages/OfficeThreadPage";
 import AdminConsole from "./pages/AdminConsole";
+import AdminWaitlists from "./pages/AdminWaitlists";
 import AdminHarbor from "./pages/AdminHarbor";
 import AdminSecurity from "./pages/AdminSecurity";
 import AdminMoorings from "./pages/AdminMoorings";
@@ -273,6 +274,14 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminConsole />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/waitlists"
+            element={
+              <RequireAdmin>
+                <AdminWaitlists />
               </RequireAdmin>
             }
           />

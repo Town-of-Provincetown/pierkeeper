@@ -995,3 +995,13 @@ See [Typed evidence metadata](./vessels.md#typed-evidence-metadata-issue-193-mig
 - **Backfill and binary reads:** Migration `0137` keeps existing `documents` and `insurance_policies` rows intact.
   Ambiguous legacy uploads stay `unverified` instead of receiving automatic approval.
   Referencing a `document_id` respects owner and town authorization in [`DocumentReferencedInTenant`](../../backend/queries/documents.sql).
+
+### Admin waitlists directory (issue #184, issue #203)
+
+Staff view queued applicants at `/console/waitlists` (`web/src/pages/AdminWaitlists.tsx` on `IndexPage`, registered in `webui/embed.go` `routeTable` and `App.tsx`). `/console/permits?tab=waitlists` (`AdminConsole.tsx`) mounts `<AdminWaitlists embedded />` so existing bookmarks keep working.
+
+- **Server paging and full-queue rank:** `GET /api/v1/admin/waitlist/directory` (`directory_waitlist.go`, `queries/waitlist.sql`) computes FIFO rank (`rank() OVER (PARTITION BY permit_type_id ORDER BY waitlisted_at ASC NULLS LAST)`) and queue size across every `waitlisted` and `offered` entry inside `WithTenantTx` before applying search, queue tabs, visibility filters, sorting, or pagination. Ties share the same rank and use deterministic tie-breakers for stable page order.
+- **Unpaged endpoints stay intact:** `GET /api/v1/admin/waitlist` stays available for existing callers, and `GET /api/v1/public/waitlists` never exposes emails, private identifiers, or foreign-municipality rows.
+- **Table preferences and UI placeholders:** Staff column visibility and density persist under `listKey = "waitlists"` (`backend/internal/api/table_preferences.go`). Inline `Suppress row` and `Redact` checkboxes save via `PUT /admin/applications/{id}/public-waitlist`, and `Offer to next` refreshes directory counts and queue ranks. Columns for `Rate class`, `This season`, and `Offer history` display `— · Schema pending` until `#160` lands.
+- **Tests:** `api/directory_waitlist_e2e_test.go` (`TestWaitlistDirectoryPreDBGuards`, `TestWaitlistDirectoryE2E`), `web/src/pages/AdminWaitlists.test.tsx`, and `web/src/pages/AdminConsole.test.tsx`.
+
