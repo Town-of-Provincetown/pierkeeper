@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/arelenglish/harbor_master/backend/internal/auth"
 	"github.com/arelenglish/harbor_master/backend/internal/db/gen"
 	"github.com/arelenglish/harbor_master/backend/internal/tenancy"
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 var areasDirectorySpec = DirectorySpec{
@@ -299,4 +302,213 @@ func (s *Server) ListAreasDirectoryMap(ctx context.Context, req ListAreasDirecto
 		return nil, err
 	}
 	return ListAreasDirectoryMap200JSONResponse(resp), nil
+}
+
+var errAreaNotFound = errors.New("area not found")
+
+// GetAreaDetail returns full detail context for one mooring field or restricted area (#223).
+func (s *Server) GetAreaDetail(ctx context.Context, req GetAreaDetailRequestObject) (GetAreaDetailResponseObject, error) {
+	tenant, _, authStatus := RequireTenantDirectoryContext(ctx)
+	if authStatus == http.StatusUnauthorized {
+		return GetAreaDetail401Response{}, nil
+	}
+	if authStatus == http.StatusForbidden {
+		return GetAreaDetail403Response{}, nil
+	}
+	if req.Kind != string(AreaDirectoryKindMooringField) && req.Kind != string(AreaDirectoryKindRestrictedArea) {
+		return GetAreaDetail400JSONResponse{
+			Message: "Area kind must be mooring_field or restricted_area.",
+			Field:   fieldPtr("kind"),
+		}, nil
+	}
+
+	var resp AreaDetail
+	err := s.store.WithTenantTx(ctx, tenant.ID, func(q *gen.Queries) error {
+		row, err := q.GetAreaDetailRecord(ctx, gen.GetAreaDetailRecordParams{
+			AreaKind: req.Kind,
+			AreaID:   req.Id,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errAreaNotFound
+		}
+		if err != nil {
+			return err
+		}
+
+		var geomPtr *map[string]any
+		if row.HasGeometry && row.GeomJson != "" {
+			var geomObj map[string]any
+			if err := json.Unmarshal([]byte(row.GeomJson), &geomObj); err != nil {
+				return fmt.Errorf("directory_areas_detail: decode geometry: %w", err)
+			}
+			geomPtr = &geomObj
+		}
+
+		var bboxPtr *[]float64
+		if row.HasBbox {
+			b := []float64{row.BboxWest, row.BboxSouth, row.BboxEast, row.BboxNorth}
+			bboxPtr = &b
+		}
+
+		var countsPtr *AreaDetailMooringCounts
+		if row.HasMooringCounts {
+			countsPtr = &AreaDetailMooringCounts{
+				Total:      int(row.TotalMoorings),
+				Assigned:   int(row.AssignedMoorings),
+				Available:  int(row.AvailableMoorings),
+				AppliedFor: int(row.AppliedForMoorings),
+				Expired:    int(row.ExpiredMoorings),
+				Inactive:   int(row.InactiveMoorings),
+				Other:      int(row.OtherMoorings),
+			}
+		}
+
+		moorings := make([]AreaDetailMooring, 0)
+		if row.Kind == string(AreaDirectoryKindMooringField) && row.HasGeometry {
+			mRows, err := q.ListAreaDetailMoorings(ctx, row.ID)
+			if err != nil {
+				return err
+			}
+			moorings = make([]AreaDetailMooring, 0, len(mRows))
+			for _, mr := range mRows {
+				assigned := mr.Status == "assigned"
+				var holderUserID, permitID, vesselID *openapi_types.UUID
+				var holderName, holderEmail, permitNumber, vesselName *string
+				var vesselLengthFt *float64
+				if assigned {
+					holderUserID = hasUUIDPtr(mr.HasHolderUserID, mr.HolderUserID)
+					holderName = optStringPtr(mr.HolderName)
+					holderEmail = optStringPtr(mr.HolderEmail)
+					permitID = hasUUIDPtr(mr.HasPermitID, mr.PermitID)
+					permitNumber = optStringPtr(mr.PermitNumber)
+					vesselID = hasUUIDPtr(mr.HasVesselID, mr.VesselID)
+					vesselName = optStringPtr(mr.VesselName)
+					vesselLengthFt = hasFloatPtr(mr.HasVesselLengthFt, mr.VesselLengthFt)
+				}
+				moorings = append(moorings, AreaDetailMooring{
+					Id:              mr.ID,
+					Label:           mr.Label,
+					Status:          mr.Status,
+					PhysicalState:   mr.PhysicalState,
+					HolderUserId:    holderUserID,
+					HolderName:      holderName,
+					HolderEmail:     holderEmail,
+					PermitId:        permitID,
+					PermitNumber:    permitNumber,
+					VesselId:        vesselID,
+					VesselName:      vesselName,
+					VesselLengthFt:  vesselLengthFt,
+					SurveyDepthM:    hasFloatPtr(mr.HasSurveyDepthM, mr.SurveyDepthM),
+					MeasuredDepthM:  hasFloatPtr(mr.HasMeasuredDepthM, mr.MeasuredDepthM),
+					RatedCapacityFt: hasFloatPtr(mr.HasRatedCapacityFt, mr.RatedCapacityFt),
+					IsOffPosition:   mr.IsOffPosition,
+				})
+			}
+		}
+
+		waitlist := make([]AreaDetailWaitlistEntry, 0)
+		if row.Kind == string(AreaDirectoryKindMooringField) {
+			wRows, err := q.ListAreaDetailWaitlistEntries(ctx, row.ID)
+			if err != nil {
+				return err
+			}
+			waitlist = make([]AreaDetailWaitlistEntry, 0, len(wRows))
+			for _, wr := range wRows {
+				waitlist = append(waitlist, AreaDetailWaitlistEntry{
+					ApplicationId:     wr.ApplicationID,
+					ApplicationNumber: int(wr.ApplicationNumber),
+					Reference:         wr.ReferenceStr,
+					Status:            wr.Status,
+					Position:          int(wr.Position),
+					QueueSize:         int(wr.QueueSize),
+					PermitTypeId:      wr.PermitTypeID,
+					PermitTypeName:    wr.PermitTypeName,
+					ApplicantUserId:   wr.ApplicantUserID,
+					ApplicantName:     wr.ApplicantName,
+					ApplicantEmail:    wr.ApplicantEmail,
+					VesselId:          hasUUIDPtr(wr.HasVesselID, wr.VesselID),
+					VesselName:        optStringPtr(wr.VesselName),
+					VesselLengthFt:    hasFloatPtr(wr.HasVesselLengthFt, wr.VesselLengthFt),
+					WaitlistedAt:      optTSToPtr(wr.WaitlistedAt),
+					CreatedAt:         wr.CreatedAt.Time.UTC(),
+				})
+			}
+		}
+
+		aRows, err := q.ListAreaDetailActivity(ctx, gen.ListAreaDetailActivityParams{
+			AreaKind: row.Kind,
+			AreaID:   row.ID,
+		})
+		if err != nil {
+			return err
+		}
+		activity := make([]AreaDetailActivityItem, 0, len(aRows))
+		for _, ar := range aRows {
+			detailMap := map[string]any{}
+			if len(ar.Detail) > 0 {
+				if err := json.Unmarshal(ar.Detail, &detailMap); err != nil {
+					return fmt.Errorf("directory_areas_detail: decode activity detail: %w", err)
+				}
+				if detailMap == nil {
+					detailMap = map[string]any{}
+				}
+			}
+			activity = append(activity, AreaDetailActivityItem{
+				Id:            ar.ID,
+				OccurredAt:    ar.OccurredAt.Time.UTC(),
+				RecordedAt:    ar.RecordedAt.Time.UTC(),
+				Kind:          ar.Kind,
+				Category:      ar.Category,
+				Prominence:    ar.Prominence,
+				ActorKind:     ar.ActorKind,
+				ActorUserId:   hasUUIDPtr(ar.HasActorUserID, ar.ActorUserID),
+				ActorName:     ar.ActorName,
+				SubjectUserId: hasUUIDPtr(ar.HasSubjectUserID, ar.SubjectUserID),
+				SubjectName:   ar.SubjectName,
+				VesselId:      hasUUIDPtr(ar.HasVesselID, ar.VesselID),
+				VesselName:    ar.VesselName,
+				MooringId:     hasUUIDPtr(ar.HasMooringID, ar.MooringID),
+				ApplicationId: hasUUIDPtr(ar.HasApplicationID, ar.ApplicationID),
+				PermitId:      hasUUIDPtr(ar.HasPermitID, ar.PermitID),
+				InvoiceId:     hasUUIDPtr(ar.HasInvoiceID, ar.InvoiceID),
+				Summary:       ar.Summary,
+				Link:          ar.Link,
+				Detail:        detailMap,
+			})
+		}
+
+		resp = AreaDetail{
+			Area: AreaDetailRecord{
+				Id:            row.ID,
+				Kind:          AreaDirectoryKind(row.Kind),
+				Name:          row.Name,
+				HarborName:    row.HarborName,
+				Archived:      row.Archived,
+				RemovedAt:     optTSToPtr(row.RemovedAt),
+				CreatedAt:     row.CreatedAt.Time.UTC(),
+				HasGeometry:   row.HasGeometry,
+				Geometry:      geomPtr,
+				Bbox:          bboxPtr,
+				CentroidLng:   hasFloatPtr(row.HasCentroid, row.CentroidLng),
+				CentroidLat:   hasFloatPtr(row.HasCentroid, row.CentroidLat),
+				AreaSqM:       hasFloatPtr(row.HasAreaSqM, row.AreaSqM),
+				MinDepthM:     hasFloatPtr(row.HasMinDepthM, row.MinDepthM),
+				MaxDepthM:     hasFloatPtr(row.HasMaxDepthM, row.MaxDepthM),
+				WaitlistOpen:  hasBoolPtr(row.HasWaitlistOpen, row.WaitlistOpen),
+				WaitingCount:  hasIntPtr(row.HasWaitingCount, row.WaitingCount),
+				MooringCounts: countsPtr,
+			},
+			Moorings: moorings,
+			Waitlist: waitlist,
+			Activity: activity,
+		}
+		return nil
+	})
+	if errors.Is(err, errAreaNotFound) {
+		return GetAreaDetail404Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return GetAreaDetail200JSONResponse(resp), nil
 }

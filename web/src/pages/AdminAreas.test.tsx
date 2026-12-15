@@ -334,13 +334,22 @@ describe("AdminAreas page (#185, #204)", () => {
 
     const table = await screen.findByRole("table");
 
-    // Alpha Inner Field shows counts + Open waitlist + link to Harbor settings.
+    // Alpha Inner Field shows counts + Open waitlist + Area Details row link and Editor link to Harbor settings.
     const alphaRow = within(table).getByRole("row", { name: /Alpha Inner Field/ });
     expect(within(alphaRow).getByText("12")).toBeInTheDocument();
     expect(within(alphaRow).getByText("5")).toBeInTheDocument();
     expect(within(alphaRow).getByText("Open")).toBeInTheDocument();
-    const harborLinks = within(alphaRow).getAllByRole("link");
-    expect(harborLinks.every((el) => el.getAttribute("href")?.endsWith("/console/harbor"))).toBe(true);
+    const alphaLinks = within(alphaRow).getAllByRole("link");
+    expect(
+      alphaLinks.some((el) =>
+        (el.getAttribute("href") ?? "").includes(
+          `/console/areas/mooring_field/mf-alpha?returnTo=${encodeURIComponent("/console/areas")}`,
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      within(alphaRow).getByRole("link", { name: "Edit in Harbor settings" }),
+    ).toHaveAttribute("href", expect.stringContaining("/console/harbor"));
 
     // Bravo Empty Field renders explicit 0 rather than —.
     const bravoRow = within(table).getByRole("row", { name: /Bravo Empty Field/ });
@@ -449,7 +458,12 @@ describe("AdminAreas page (#185, #204)", () => {
     );
 
     const charlieLink = await screen.findByRole("link", { name: "Charlie No Geom Field" });
-    expect(charlieLink).toHaveAttribute("href", expect.stringContaining("/console/harbor"));
+    expect(charlieLink).toHaveAttribute(
+      "href",
+      expect.stringContaining(
+        `/console/areas/mooring_field/mf-charlie?returnTo=${encodeURIComponent("/console/areas")}`,
+      ),
+    );
     expect(screen.getByText("No geometry")).toBeInTheDocument();
 
     const mapButtons = screen.getAllByRole("button", { name: "Map" });

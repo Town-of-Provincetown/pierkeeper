@@ -2316,9 +2316,11 @@ export default function AdminHarbor() {
               onEdit={(id) => startEditMooring(id)}
               onDelete={(id) => void del("moorings", id)} />
             <FeatureList title={`Restricted areas (${restricted.length})`} items={restricted} nameKey="name" editColor={kindMeta("restricted").color}
+              detailsHref={(id) => `/console/areas/restricted_area/${encodeURIComponent(id)}`}
               onEdit={(id) => { const f = restricted.find((x) => String(x.properties?.id) === id); if (f) startEditFeature("restricted", f, String(f.properties?.name ?? "restricted area")); }}
               onDelete={(id) => void del("restricted-areas", id)} />
             <FeatureList title={`Mooring fields (${mooringFields.length})`} items={mooringFields} nameKey="name" editColor={kindMeta("mooring-field").color}
+              detailsHref={(id) => `/console/areas/mooring_field/${encodeURIComponent(id)}`}
               renderBadge={(f) => (
                 <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${f.properties?.waitlistOpen ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                   {f.properties?.waitlistOpen ? "Waitlist open" : "Waitlist closed"}
