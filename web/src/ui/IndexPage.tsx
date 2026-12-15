@@ -184,12 +184,22 @@ const PRIMARY_CTA_CLASS =
 const SECONDARY_BUTTON_CLASS =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none";
 
+const EXPORT_ACTION_KEYS = [
+  "onClick",
+  "href",
+  "label",
+  "disabled",
+  "loading",
+  "ariaLabel",
+] as const;
+
 function isPrimaryActionObject(
   value: IndexPagePrimaryAction | ReactNode,
 ): value is IndexPagePrimaryAction {
   return (
     typeof value === "object" &&
     value !== null &&
+    !Array.isArray(value) &&
     !isValidElement(value) &&
     "label" in value &&
     typeof (value as IndexPagePrimaryAction).label === "string"
@@ -199,11 +209,23 @@ function isPrimaryActionObject(
 function isExportActionObject(
   value: IndexPageExportAction | ReactNode,
 ): value is IndexPageExportAction {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    isValidElement(value) ||
+    Symbol.iterator in value ||
+    "$$typeof" in value
+  ) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    return false;
+  }
   return (
-    typeof value === "object" &&
-    value !== null &&
-    !isValidElement(value) &&
-    ("onClick" in value || "href" in value || "label" in value)
+    Object.keys(value).length === 0 ||
+    EXPORT_ACTION_KEYS.some((key) => key in value)
   );
 }
 
@@ -459,7 +481,7 @@ export function IndexPage<T, V extends string = string>({
       const label = exportAction.loading ? "Exporting…" : (exportAction.label ?? "Export");
       const isBlocked = Boolean(exportAction.disabled || exportAction.loading);
       const desktopOnlyClass = `hidden md:inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none`;
-      if (exportAction.href) {
+      if (exportAction.href !== undefined) {
         if (!isSafeInternalPath(exportAction.href) || isBlocked) {
           return (
             <button
@@ -502,7 +524,7 @@ export function IndexPage<T, V extends string = string>({
   function renderPrimaryControl() {
     if (!primaryAction) return null;
     if (isPrimaryActionObject(primaryAction)) {
-      if (primaryAction.to) {
+      if (primaryAction.to !== undefined) {
         if (!isSafeInternalPath(primaryAction.to) || primaryAction.disabled) {
           return (
             <button

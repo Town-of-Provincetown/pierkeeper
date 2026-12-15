@@ -849,6 +849,139 @@ describe("IndexPage", () => {
     expect(screen.getByRole("button", { name: "Custom export" })).toBeInTheDocument();
     unmountCustomNodes();
 
+    // Empty-string to/href fail URL validation and render disabled buttons with zero <a> links (inside and outside Router).
+    const { unmount: unmountEmptyInRouter } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        backLink={{ to: "", label: "Empty back" }}
+        primaryAction={{ label: "New person", to: "" }}
+        exportAction={{ label: "Export CSV", href: "" }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+    const emptyPrimaryIn = await screen.findByRole("button", { name: "New person" });
+    expect(emptyPrimaryIn).toBeDisabled();
+    expect(emptyPrimaryIn).toHaveAttribute("aria-disabled", "true");
+    const emptyExportIn = screen.getByRole("button", { name: "Export CSV" });
+    expect(emptyExportIn).toBeDisabled();
+    expect(emptyExportIn).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    unmountEmptyInRouter();
+
+    const { unmount: unmountEmptyOutside } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        backLink={{ to: "", label: "Empty back" }}
+        primaryAction={{ label: "New person", to: "" }}
+        exportAction={{ label: "Export CSV", href: "" }}
+      />,
+    );
+    const emptyPrimaryOut = screen.getByRole("button", { name: "New person" });
+    expect(emptyPrimaryOut).toBeDisabled();
+    expect(emptyPrimaryOut).toHaveAttribute("aria-disabled", "true");
+    const emptyExportOut = screen.getByRole("button", { name: "Export CSV" });
+    expect(emptyExportOut).toBeDisabled();
+    expect(emptyExportOut).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    unmountEmptyOutside();
+
+    // Valid TypeScript partial exportAction objects render cleanly without throwing.
+    const partialCases = [
+      { action: { loading: true }, name: "Exporting…", disabled: true },
+      { action: { disabled: true }, name: "Export", disabled: true },
+      { action: {}, name: "Export", disabled: false },
+      { action: { ariaLabel: "Export CSV" }, name: "Export CSV", disabled: false },
+      { action: Object.assign(Object.create(null) as object, { disabled: true }), name: "Export", disabled: true },
+    ];
+    for (const testCase of partialCases) {
+      const { unmount: unmountPartial } = render(
+        <IndexPage
+          title="People"
+          items={[]}
+          columns={COLUMNS}
+          getRowId={(p) => p.id}
+          exportAction={testCase.action}
+        />,
+      );
+      const btn = screen.getByRole("button", { name: testCase.name });
+      expect(btn.tagName).toBe("BUTTON");
+      if (testCase.disabled) {
+        expect(btn).toBeDisabled();
+        expect(btn).toHaveAttribute("aria-disabled", "true");
+      } else {
+        expect(btn).toBeEnabled();
+      }
+      unmountPartial();
+    }
+
+    // Custom ReactNode variants (fragments, arrays, strings, iterables) still render cleanly.
+    const { unmount: unmountFragmentExport } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction={
+          <>
+            <span>Fragment export</span>
+          </>
+        }
+      />,
+    );
+    expect(screen.getByText("Fragment export")).toBeInTheDocument();
+    unmountFragmentExport();
+
+    const { unmount: unmountArrayExport } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction={[
+          <button key="csv" type="button">
+            Export CSV
+          </button>,
+          <button key="pdf" type="button">
+            Export PDF
+          </button>,
+        ]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
+    unmountArrayExport();
+
+    const { unmount: unmountStringExport } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction="Export ready"
+      />,
+    );
+    expect(screen.getByText("Export ready")).toBeInTheDocument();
+    unmountStringExport();
+
+    const { unmount: unmountTextAndIterable } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction={new Set(["Set export"])}
+      />,
+    );
+    expect(screen.getByText("Set export")).toBeInTheDocument();
+    unmountTextAndIterable();
+
     // Outside Router context, SafeLink still renders safe anchors cleanly.
     const { unmount: unmountOutside } = render(
       <IndexPage
@@ -868,13 +1001,13 @@ describe("IndexPage", () => {
     unmountOutside();
   });
 
-  it("keeps views, search, filters, toolbarExtras, and preferencesError mounted when hideTable is true, and never nests forms", async () => {
+  it("keeps views, search, filters, toolbarExtras, and preferencesError mounted when hideTable is true, hides table-only controls, closes Choose columns, preserves indeterminate selection, and never nests forms", async () => {
     setViewportWidth(1440);
     const onViewChange = vi.fn();
     const onSearchChange = vi.fn();
     const onRetryPreferences = vi.fn();
 
-    function MapToggleHarness() {
+    function MapToggleHarness({ syncColumnsProp = false }: { syncColumnsProp?: boolean }) {
       const [mode, setMode] = useState<"list" | "map">("list");
       return (
         <IndexPage<DirectoryPerson, ViewKey>
@@ -894,6 +1027,8 @@ describe("IndexPage", () => {
           }}
           columns={COLUMNS}
           getRowId={(p) => p.id}
+          selectable
+          defaultSelectedIds={[ALL_PEOPLE[0].id]}
           views={VIEWS}
           activeView="all"
           onViewChange={onViewChange}
@@ -916,6 +1051,7 @@ describe("IndexPage", () => {
           }
           preferencesError="Could not load column choices."
           onRetryPreferences={onRetryPreferences}
+          showColumnsChooser={syncColumnsProp ? mode === "list" : true}
           hideTable={mode === "map"}
         >
           {mode === "map" && <div data-testid="map-canvas">Harbor map</div>}
@@ -923,18 +1059,34 @@ describe("IndexPage", () => {
       );
     }
 
-    const { user, container } = renderWithProviders(<MapToggleHarness />, {
+    const { user, container, unmount } = renderWithProviders(<MapToggleHarness />, {
       route: "/console/moorings",
       path: "/console/moorings",
     });
 
     expect(await screen.findByRole("table", { name: "Moorings" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comfortable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compact" })).toBeInTheDocument();
+
+    const selectAllBefore = screen.getByRole("checkbox", {
+      name: "Select every row on this page",
+    }) as HTMLInputElement;
+    expect(selectAllBefore.checked).toBe(false);
+    expect(selectAllBefore.indeterminate).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("region", { name: "Choose columns" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Switch to Map" }));
 
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+    expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Comfortable" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Compact" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
     expect(screen.getByTestId("map-canvas")).toBeInTheDocument();
 
     // Controls stay mounted and interactive in Map mode.
@@ -946,15 +1098,50 @@ describe("IndexPage", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetryPreferences).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("tab", { name: /Holders/ }));
-    expect(onViewChange).toHaveBeenCalledWith("holders");
-
     expect(container.querySelectorAll("form form")).toHaveLength(0);
 
-    // Switch back to List cleanly.
+    // Switch back to List cleanly: Choose columns stays closed and select-all stays indeterminate.
     await user.click(screen.getByRole("button", { name: "Switch to List" }));
     expect(screen.getByRole("table", { name: "Moorings" })).toBeInTheDocument();
     expect(screen.queryByTestId("map-canvas")).not.toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comfortable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compact" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+
+    const selectAllAfter = screen.getByRole("checkbox", {
+      name: "Select every row on this page",
+    }) as HTMLInputElement;
+    expect(selectAllAfter.checked).toBe(false);
+    expect(selectAllAfter.indeterminate).toBe(true);
+    expect(container.querySelectorAll("form form")).toHaveLength(0);
+
+    // Saved-view tabs remain interactive in Map mode too.
+    await user.click(screen.getByRole("button", { name: "Switch to Map" }));
+    await user.click(screen.getByRole("tab", { name: /Holders/ }));
+    expect(onViewChange).toHaveBeenCalledWith("holders");
+    unmount();
+
+    // Also verify when caller toggles showColumnsChooser alongside hideTable.
+    const { user: user2 } = renderWithProviders(<MapToggleHarness syncColumnsProp />, {
+      route: "/console/moorings",
+      path: "/console/moorings",
+    });
+    expect(await screen.findByRole("table", { name: "Moorings" })).toBeInTheDocument();
+    await user2.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("region", { name: "Choose columns" })).toBeInTheDocument();
+    await user2.click(screen.getByRole("button", { name: "Switch to Map" }));
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    await user2.click(screen.getByRole("button", { name: "Switch to List" }));
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 
   it("hides stale Total badge and pagination bar when a refetch fails with an error", async () => {

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -175,7 +176,7 @@ export interface SortableTableProps<T, V extends string = string> {
   maxHeight?: string;
   /** Footer slot rendered below the table (for example, pagination). */
   footer?: ReactNode;
-  /** Hide the table/card body, bulk selection bar, and footer while keeping views, search, filters, and toolbar mounted. */
+  /** Hide the table body, density controls, column chooser, bulk bar, and footer. Keep views, search, filters, toolbar controls, and alerts mounted. */
   hideBody?: boolean;
   /** Optional wrapper class name. */
   className?: string;
@@ -360,10 +361,11 @@ function SortableTableInner<T, V extends string = string>({
   navigate: ((to: string) => void) | undefined;
 }) {
   const isPhone = useIsPhone();
+  const canShowDensityToggle = showDensityToggle && !hideBody;
+  const canShowColumnsChooser = showColumnsChooser && !isPhone && !hideBody;
   const columnsPanelId = useId();
   const searchInputId = useId();
   const columnsButtonRef = useRef<HTMLButtonElement>(null);
-  const selectAllRef = useRef<HTMLInputElement>(null);
   const wasColumnsOpenRef = useRef(false);
 
   const hasExplicitLocked = useMemo(
@@ -427,12 +429,12 @@ function SortableTableInner<T, V extends string = string>({
     wasColumnsOpenRef.current = columnsOpen;
   }, [columnsOpen]);
 
-  // Close desktop-only Columns panel if viewport narrows to phone.
+  // Close the Columns panel when phone layout, Map mode, or caller props hide the chooser.
   useEffect(() => {
-    if (isPhone && columnsOpen) {
+    if (!canShowColumnsChooser && columnsOpen) {
       setColumnsOpen(false);
     }
-  }, [isPhone, columnsOpen]);
+  }, [canShowColumnsChooser, columnsOpen]);
 
   // Density state (controlled or uncontrolled + localStorage persistence).
   const [internalDensity, setInternalDensity] = useState<TableDensity>(() =>
@@ -738,11 +740,14 @@ function SortableTableInner<T, V extends string = string>({
   const allOnPageSelected = pageRowIds.length > 0 && selectedOnPageCount === pageRowIds.length;
   const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected;
 
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = someOnPageSelected;
-    }
-  }, [someOnPageSelected]);
+  const setSelectAllRef = useCallback(
+    (node: HTMLInputElement | null) => {
+      if (node) {
+        node.indeterminate = someOnPageSelected;
+      }
+    },
+    [someOnPageSelected],
+  );
 
   function toggleAllOnPage() {
     if (pageRowIds.length === 0) return;
@@ -795,8 +800,8 @@ function SortableTableInner<T, V extends string = string>({
     showSearchInput ||
     Boolean(filters) ||
     Boolean(toolbarEnd) ||
-    showDensityToggle ||
-    (!isPhone && showColumnsChooser);
+    canShowDensityToggle ||
+    canShowColumnsChooser;
 
   const cellPadClass =
     activeDensity === "compact" ? "px-3 py-1.5 text-[13px]" : "px-4 py-3 text-[13.5px]";
@@ -909,55 +914,57 @@ function SortableTableInner<T, V extends string = string>({
             <div className="flex flex-wrap items-center gap-2">{filters}</div>
           )}
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {toolbarEnd}
+          {(toolbarEnd || canShowDensityToggle || canShowColumnsChooser) && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {toolbarEnd}
 
-            {showDensityToggle && (
-              <div
-                role="group"
-                aria-label="Row density"
-                className="inline-flex overflow-hidden rounded-lg border border-tideline-line bg-tideline-paper p-0.5 text-xs font-medium"
-              >
-                <button
-                  type="button"
-                  aria-pressed={activeDensity === "comfortable"}
-                  onClick={() => changeDensity("comfortable")}
-                  className={`rounded-md px-2.5 py-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
-                    activeDensity === "comfortable"
-                      ? "bg-tideline-abyss text-white"
-                      : "text-tideline-slate hover:bg-tideline-fog"
-                  }`}
+              {canShowDensityToggle && (
+                <div
+                  role="group"
+                  aria-label="Row density"
+                  className="inline-flex overflow-hidden rounded-lg border border-tideline-line bg-tideline-paper p-0.5 text-xs font-medium"
                 >
-                  Comfortable
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={activeDensity === "compact"}
-                  onClick={() => changeDensity("compact")}
-                  className={`rounded-md px-2.5 py-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
-                    activeDensity === "compact"
-                      ? "bg-tideline-abyss text-white"
-                      : "text-tideline-slate hover:bg-tideline-fog"
-                  }`}
-                >
-                  Compact
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    aria-pressed={activeDensity === "comfortable"}
+                    onClick={() => changeDensity("comfortable")}
+                    className={`rounded-md px-2.5 py-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
+                      activeDensity === "comfortable"
+                        ? "bg-tideline-abyss text-white"
+                        : "text-tideline-slate hover:bg-tideline-fog"
+                    }`}
+                  >
+                    Comfortable
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeDensity === "compact"}
+                    onClick={() => changeDensity("compact")}
+                    className={`rounded-md px-2.5 py-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
+                      activeDensity === "compact"
+                        ? "bg-tideline-abyss text-white"
+                        : "text-tideline-slate hover:bg-tideline-fog"
+                    }`}
+                  >
+                    Compact
+                  </button>
+                </div>
+              )}
 
-            {!isPhone && showColumnsChooser && (
-              <button
-                ref={columnsButtonRef}
-                type="button"
-                aria-expanded={columnsOpen}
-                aria-controls={columnsPanelId}
-                onClick={() => setColumnsOpen((open) => !open)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-tideline-line bg-tideline-paper px-3 py-2 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
-              >
-                Columns
-              </button>
-            )}
-          </div>
+              {canShowColumnsChooser && (
+                <button
+                  ref={columnsButtonRef}
+                  type="button"
+                  aria-expanded={columnsOpen}
+                  aria-controls={columnsPanelId}
+                  onClick={() => setColumnsOpen((open) => !open)}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-tideline-line bg-tideline-paper px-3 py-2 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
+                >
+                  Columns
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -979,7 +986,7 @@ function SortableTableInner<T, V extends string = string>({
         </div>
       )}
 
-      {!isPhone && showColumnsChooser && columnsOpen && (
+      {canShowColumnsChooser && columnsOpen && (
         <SortableTableColumnsPanel
           panelId={columnsPanelId}
           tableLabel={label}
@@ -1115,7 +1122,7 @@ function SortableTableInner<T, V extends string = string>({
                     className={`sticky top-0 left-0 z-30 w-11 min-w-11 bg-tideline-deep ${headerPadClass} whitespace-nowrap`}
                   >
                     <input
-                      ref={selectAllRef}
+                      ref={setSelectAllRef}
                       type="checkbox"
                       aria-label="Select every row on this page"
                       checked={allOnPageSelected}
