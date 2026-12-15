@@ -130,6 +130,22 @@ var (
 			Views:      []string{"all", "waitlisted", "offered"},
 			FilterKeys: []string{"q", "view", "queue", "publicVisibility"},
 		},
+		"areas": {
+			LockedColumn: "area",
+			Columns: []string{
+				"area",
+				"kind",
+				"moorings",
+				"waiting",
+				"rules",
+				"depthRange",
+				"notices",
+				"geometry",
+				"actions",
+			},
+			Views:      []string{"all", "mooring_fields", "restricted", "archived"},
+			FilterKeys: []string{"q", "view", "kind", "waitlist", "geometry"},
+		},
 	}
 
 	savedViewIDPattern = regexp.MustCompile(`^[a-z0-9_-]{1,40}$`)

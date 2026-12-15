@@ -3368,6 +3368,87 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { description: not authenticated }
         "403": { description: administrator required }
+  /admin/areas/directory:
+    get:
+      operationId: listAreasDirectory
+      summary: Paged Areas directory for a municipality (#185)
+      description: Lists mooring fields and restricted areas only (excluding harbors and permit areas, per #185 D1 C) with shared #165 pagination, search, saved views (all, mooring_fields, restricted, archived), sort keys (name, kind, moorings, waiting), filters (kind, waitlist, geometry), mooring counts, and depth ranges inside WithTenantTx.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - in: query
+          name: kind
+          required: false
+          description: "Filter by area kind (mooring_field or restricted_area)."
+          schema: { $ref: "#/components/schemas/AreaDirectoryKind" }
+        - in: query
+          name: waitlist
+          required: false
+          description: "Filter mooring fields by waitlist open or closed status."
+          schema: { $ref: "#/components/schemas/AreaDirectoryWaitlistFilter" }
+        - in: query
+          name: geometry
+          required: false
+          description: "Filter by geometry presence (has_geometry or missing)."
+          schema: { $ref: "#/components/schemas/AreaDirectoryGeometryFilter" }
+      responses:
+        "200":
+          description: paged areas directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AreasDirectoryPage" }
+        "400":
+          description: invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+  /admin/areas/directory/map:
+    get:
+      operationId: listAreasDirectoryMap
+      summary: Filtered Areas GeoJSON features synced with directory filters (#185, #204)
+      description: Returns bounded GeoJSON mooring field and restricted area features matching the same filter and view predicates as listAreasDirectory, excluding missing geometry from features while reporting mappedTotal and missingGeometryCount.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - in: query
+          name: kind
+          required: false
+          description: "Filter by area kind (mooring_field or restricted_area)."
+          schema: { $ref: "#/components/schemas/AreaDirectoryKind" }
+        - in: query
+          name: waitlist
+          required: false
+          description: "Filter mooring fields by waitlist open or closed status."
+          schema: { $ref: "#/components/schemas/AreaDirectoryWaitlistFilter" }
+        - in: query
+          name: geometry
+          required: false
+          description: "Filter by geometry presence (has_geometry or missing)."
+          schema: { $ref: "#/components/schemas/AreaDirectoryGeometryFilter" }
+        - in: query
+          name: cap
+          required: false
+          description: "Maximum map features to return (1..2000, default 1000)."
+          schema: { type: integer, minimum: 1, maximum: 2000 }
+      responses:
+        "200":
+          description: filtered area GeoJSON features with cap and missing geometry metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AreasDirectoryMapResponse" }
+        "400":
+          description: invalid filter or cap query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /admin/moorings/{id}:
     get:
       operationId: getMooring
@@ -12024,6 +12105,64 @@ components:
             type: object
             additionalProperties: true
         total: { type: integer, minimum: 0 }
+        cap: { type: integer, minimum: 1 }
+        truncated: { type: boolean }
+    AreaDirectoryKind:
+      type: string
+      enum: [mooring_field, restricted_area]
+    AreaDirectoryWaitlistFilter:
+      type: string
+      enum: [open, closed]
+    AreaDirectoryGeometryFilter:
+      type: string
+      enum: [has_geometry, missing]
+    AreasDirectoryItem:
+      type: object
+      description: "One mooring field or restricted area row in the paged Areas directory (#185)."
+      required: [id, kind, name, hasGeometry, archived, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/AreaDirectoryKind" }
+        name: { type: string }
+        harborName: { type: string, nullable: true }
+        hasGeometry: { type: boolean }
+        areaSqM: { type: number, format: double, nullable: true }
+        centroidLng: { type: number, format: double, nullable: true }
+        centroidLat: { type: number, format: double, nullable: true }
+        archived: { type: boolean }
+        removedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        mooringCount: { type: integer, nullable: true }
+        assignedMooringCount: { type: integer, nullable: true }
+        availableMooringCount: { type: integer, nullable: true }
+        waitlistOpen: { type: boolean, nullable: true }
+        waitingCount: { type: integer, nullable: true }
+        minDepthM: { type: number, format: double, nullable: true }
+        maxDepthM: { type: number, format: double, nullable: true }
+    AreasDirectoryPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AreasDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+    AreasDirectoryMapResponse:
+      type: object
+      required: [type, features, total, mappedTotal, missingGeometryCount, cap, truncated]
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+          x-enum-varnames: [AreasDirectoryMapResponseTypeFeatureCollection]
+        features:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer, minimum: 0 }
+        mappedTotal: { type: integer, minimum: 0 }
+        missingGeometryCount: { type: integer, minimum: 0 }
         cap: { type: integer, minimum: 1 }
         truncated: { type: boolean }
     InventoryRecordStatus:

@@ -425,6 +425,75 @@ func (e ArchivedInventoryNodeKind) Valid() bool {
 	}
 }
 
+// Defines values for AreaDirectoryGeometryFilter.
+const (
+	AreaDirectoryGeometryFilterHasGeometry AreaDirectoryGeometryFilter = "has_geometry"
+	AreaDirectoryGeometryFilterMissing     AreaDirectoryGeometryFilter = "missing"
+)
+
+// Valid indicates whether the value is a known member of the AreaDirectoryGeometryFilter enum.
+func (e AreaDirectoryGeometryFilter) Valid() bool {
+	switch e {
+	case AreaDirectoryGeometryFilterHasGeometry:
+		return true
+	case AreaDirectoryGeometryFilterMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AreaDirectoryKind.
+const (
+	AreaDirectoryKindMooringField   AreaDirectoryKind = "mooring_field"
+	AreaDirectoryKindRestrictedArea AreaDirectoryKind = "restricted_area"
+)
+
+// Valid indicates whether the value is a known member of the AreaDirectoryKind enum.
+func (e AreaDirectoryKind) Valid() bool {
+	switch e {
+	case AreaDirectoryKindMooringField:
+		return true
+	case AreaDirectoryKindRestrictedArea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AreaDirectoryWaitlistFilter.
+const (
+	AreaDirectoryWaitlistFilterClosed AreaDirectoryWaitlistFilter = "closed"
+	AreaDirectoryWaitlistFilterOpen   AreaDirectoryWaitlistFilter = "open"
+)
+
+// Valid indicates whether the value is a known member of the AreaDirectoryWaitlistFilter enum.
+func (e AreaDirectoryWaitlistFilter) Valid() bool {
+	switch e {
+	case AreaDirectoryWaitlistFilterClosed:
+		return true
+	case AreaDirectoryWaitlistFilterOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AreasDirectoryMapResponseType.
+const (
+	AreasDirectoryMapResponseTypeFeatureCollection AreasDirectoryMapResponseType = "FeatureCollection"
+)
+
+// Valid indicates whether the value is a known member of the AreasDirectoryMapResponseType enum.
+func (e AreasDirectoryMapResponseType) Valid() bool {
+	switch e {
+	case AreasDirectoryMapResponseTypeFeatureCollection:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AudienceApplicantStatuses.
 const (
 	AudienceApplicantStatusesApproved          AudienceApplicantStatuses = "approved"
@@ -6212,6 +6281,15 @@ type Area struct {
 	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
 }
 
+// AreaDirectoryGeometryFilter defines model for AreaDirectoryGeometryFilter.
+type AreaDirectoryGeometryFilter string
+
+// AreaDirectoryKind defines model for AreaDirectoryKind.
+type AreaDirectoryKind string
+
+// AreaDirectoryWaitlistFilter defines model for AreaDirectoryWaitlistFilter.
+type AreaDirectoryWaitlistFilter string
+
 // AreaInput defines model for AreaInput.
 type AreaInput struct {
 	Geom map[string]any `json:"geom"`
@@ -6228,6 +6306,50 @@ type AreaUpdate struct {
 
 	// WaitlistOpen Open or close this mooring field's waitlist (mooring fields only; omitted leaves it unchanged).
 	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
+}
+
+// AreasDirectoryItem One mooring field or restricted area row in the paged Areas directory (#185).
+type AreasDirectoryItem struct {
+	Archived              bool               `json:"archived"`
+	AreaSqM               *float64           `json:"areaSqM,omitempty"`
+	AssignedMooringCount  *int               `json:"assignedMooringCount,omitempty"`
+	AvailableMooringCount *int               `json:"availableMooringCount,omitempty"`
+	CentroidLat           *float64           `json:"centroidLat,omitempty"`
+	CentroidLng           *float64           `json:"centroidLng,omitempty"`
+	CreatedAt             time.Time          `json:"createdAt"`
+	HarborName            *string            `json:"harborName,omitempty"`
+	HasGeometry           bool               `json:"hasGeometry"`
+	Id                    openapi_types.UUID `json:"id"`
+	Kind                  AreaDirectoryKind  `json:"kind"`
+	MaxDepthM             *float64           `json:"maxDepthM,omitempty"`
+	MinDepthM             *float64           `json:"minDepthM,omitempty"`
+	MooringCount          *int               `json:"mooringCount,omitempty"`
+	Name                  string             `json:"name"`
+	RemovedAt             *time.Time         `json:"removedAt,omitempty"`
+	WaitingCount          *int               `json:"waitingCount,omitempty"`
+	WaitlistOpen          *bool              `json:"waitlistOpen,omitempty"`
+}
+
+// AreasDirectoryMapResponse defines model for AreasDirectoryMapResponse.
+type AreasDirectoryMapResponse struct {
+	Cap                  int                           `json:"cap"`
+	Features             []map[string]any              `json:"features"`
+	MappedTotal          int                           `json:"mappedTotal"`
+	MissingGeometryCount int                           `json:"missingGeometryCount"`
+	Total                int                           `json:"total"`
+	Truncated            bool                          `json:"truncated"`
+	Type                 AreasDirectoryMapResponseType `json:"type"`
+}
+
+// AreasDirectoryMapResponseType defines model for AreasDirectoryMapResponse.Type.
+type AreasDirectoryMapResponseType string
+
+// AreasDirectoryPage defines model for AreasDirectoryPage.
+type AreasDirectoryPage struct {
+	Items []AreasDirectoryItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta DirectoryPageMeta `json:"meta"`
 }
 
 // AssignRequest defines model for AssignRequest.
@@ -13091,6 +13213,57 @@ type ListApplicationQueueParams struct {
 	UserId *openapi_types.UUID `form:"userId,omitempty" json:"userId,omitempty"`
 }
 
+// ListAreasDirectoryParams defines parameters for ListAreasDirectory.
+type ListAreasDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Kind Filter by area kind (mooring_field or restricted_area).
+	Kind *AreaDirectoryKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Waitlist Filter mooring fields by waitlist open or closed status.
+	Waitlist *AreaDirectoryWaitlistFilter `form:"waitlist,omitempty" json:"waitlist,omitempty"`
+
+	// Geometry Filter by geometry presence (has_geometry or missing).
+	Geometry *AreaDirectoryGeometryFilter `form:"geometry,omitempty" json:"geometry,omitempty"`
+}
+
+// ListAreasDirectoryMapParams defines parameters for ListAreasDirectoryMap.
+type ListAreasDirectoryMapParams struct {
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Kind Filter by area kind (mooring_field or restricted_area).
+	Kind *AreaDirectoryKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Waitlist Filter mooring fields by waitlist open or closed status.
+	Waitlist *AreaDirectoryWaitlistFilter `form:"waitlist,omitempty" json:"waitlist,omitempty"`
+
+	// Geometry Filter by geometry presence (has_geometry or missing).
+	Geometry *AreaDirectoryGeometryFilter `form:"geometry,omitempty" json:"geometry,omitempty"`
+
+	// Cap Maximum map features to return (1..2000, default 1000).
+	Cap *int `form:"cap,omitempty" json:"cap,omitempty"`
+}
+
 // ListAuthorityTownsParams defines parameters for ListAuthorityTowns.
 type ListAuthorityTownsParams struct {
 	ResearchStatus *AuthorityResearchStatus `form:"researchStatus,omitempty" json:"researchStatus,omitempty"`
@@ -14743,6 +14916,12 @@ type ServerInterface interface {
 	// WaitlistApplication HM moves an application onto the waitlist (→ waitlisted) and opens the type's waitlist
 	// (POST /admin/applications/{id}/waitlist)
 	WaitlistApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAreasDirectory Paged Areas directory for a municipality (#185)
+	// (GET /admin/areas/directory)
+	ListAreasDirectory(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryParams)
+	// ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
+	// (GET /admin/areas/directory/map)
+	ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryMapParams)
 	// ListAuthorityTowns List all New England towns with Authority activation and research state (super-admin only)
 	// (GET /admin/authorities)
 	ListAuthorityTowns(w http.ResponseWriter, r *http.Request, params ListAuthorityTownsParams)
@@ -16190,6 +16369,18 @@ func (_ Unimplemented) StartReviewApplication(w http.ResponseWriter, r *http.Req
 // WaitlistApplication HM moves an application onto the waitlist (→ waitlisted) and opens the type's waitlist
 // (POST /admin/applications/{id}/waitlist)
 func (_ Unimplemented) WaitlistApplication(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAreasDirectory Paged Areas directory for a municipality (#185)
+// (GET /admin/areas/directory)
+func (_ Unimplemented) ListAreasDirectory(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
+// (GET /admin/areas/directory/map)
+func (_ Unimplemented) ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryMapParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19611,6 +19802,241 @@ func (siw *ServerInterfaceWrapper) WaitlistApplication(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WaitlistApplication(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAreasDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListAreasDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAreasDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "waitlist" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitlist", r.URL.Query(), &params.Waitlist, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitlist"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitlist", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "geometry" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "geometry", r.URL.Query(), &params.Geometry, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "geometry"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "geometry", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAreasDirectory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAreasDirectoryMap operation middleware
+func (siw *ServerInterfaceWrapper) ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAreasDirectoryMapParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "waitlist" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitlist", r.URL.Query(), &params.Waitlist, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitlist"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitlist", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "geometry" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "geometry", r.URL.Query(), &params.Geometry, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "geometry"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "geometry", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cap" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cap", r.URL.Query(), &params.Cap, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cap"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cap", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAreasDirectoryMap(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32311,6 +32737,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/moorings/directory/map", wrapper.ListMooringsDirectoryMap)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/areas/directory", wrapper.ListAreasDirectory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/areas/directory/map", wrapper.ListAreasDirectoryMap)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/moorings/{id}", wrapper.DeleteMooring)
 	})
 	r.Group(func(r chi.Router) {
@@ -33910,6 +34342,110 @@ type WaitlistApplication409Response struct {
 
 func (response WaitlistApplication409Response) VisitWaitlistApplicationResponse(w http.ResponseWriter) error {
 	w.WriteHeader(409)
+	return nil
+}
+
+type ListAreasDirectoryRequestObject struct {
+	Params ListAreasDirectoryParams
+}
+
+type ListAreasDirectoryResponseObject interface {
+	VisitListAreasDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListAreasDirectory200JSONResponse AreasDirectoryPage
+
+func (response ListAreasDirectory200JSONResponse) VisitListAreasDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAreasDirectory400JSONResponse ErrorResponse
+
+func (response ListAreasDirectory400JSONResponse) VisitListAreasDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAreasDirectory401Response struct {
+}
+
+func (response ListAreasDirectory401Response) VisitListAreasDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListAreasDirectory403Response struct {
+}
+
+func (response ListAreasDirectory403Response) VisitListAreasDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListAreasDirectoryMapRequestObject struct {
+	Params ListAreasDirectoryMapParams
+}
+
+type ListAreasDirectoryMapResponseObject interface {
+	VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error
+}
+
+type ListAreasDirectoryMap200JSONResponse AreasDirectoryMapResponse
+
+func (response ListAreasDirectoryMap200JSONResponse) VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAreasDirectoryMap400JSONResponse ErrorResponse
+
+func (response ListAreasDirectoryMap400JSONResponse) VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAreasDirectoryMap401Response struct {
+}
+
+func (response ListAreasDirectoryMap401Response) VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListAreasDirectoryMap403Response struct {
+}
+
+func (response ListAreasDirectoryMap403Response) VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
 	return nil
 }
 
@@ -57592,6 +58128,12 @@ type StrictServerInterface interface {
 	// WaitlistApplication HM moves an application onto the waitlist (→ waitlisted) and opens the type's waitlist
 	// (POST /admin/applications/{id}/waitlist)
 	WaitlistApplication(ctx context.Context, request WaitlistApplicationRequestObject) (WaitlistApplicationResponseObject, error)
+	// ListAreasDirectory Paged Areas directory for a municipality (#185)
+	// (GET /admin/areas/directory)
+	ListAreasDirectory(ctx context.Context, request ListAreasDirectoryRequestObject) (ListAreasDirectoryResponseObject, error)
+	// ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
+	// (GET /admin/areas/directory/map)
+	ListAreasDirectoryMap(ctx context.Context, request ListAreasDirectoryMapRequestObject) (ListAreasDirectoryMapResponseObject, error)
 	// ListAuthorityTowns List all New England towns with Authority activation and research state (super-admin only)
 	// (GET /admin/authorities)
 	ListAuthorityTowns(ctx context.Context, request ListAuthorityTownsRequestObject) (ListAuthorityTownsResponseObject, error)
@@ -59530,6 +60072,58 @@ func (sh *strictHandler) WaitlistApplication(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WaitlistApplicationResponseObject); ok {
 		if err := validResponse.VisitWaitlistApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAreasDirectory operation middleware
+func (sh *strictHandler) ListAreasDirectory(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryParams) {
+	var request ListAreasDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAreasDirectory(ctx, request.(ListAreasDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAreasDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAreasDirectoryResponseObject); ok {
+		if err := validResponse.VisitListAreasDirectoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAreasDirectoryMap operation middleware
+func (sh *strictHandler) ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryMapParams) {
+	var request ListAreasDirectoryMapRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAreasDirectoryMap(ctx, request.(ListAreasDirectoryMapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAreasDirectoryMap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAreasDirectoryMapResponseObject); ok {
+		if err := validResponse.VisitListAreasDirectoryMapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
