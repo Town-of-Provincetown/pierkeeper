@@ -27,7 +27,7 @@ Review environment:
 ## Checklist
 
 - [ ] This pull request links a GitHub issue (`Fixes #N` or `Refs #N`) and stays small (under about 1,000 changed lines, not counting generated code, lockfiles, and docs). Otherwise add the label `large-change` and say why it cannot be split.
-- [ ] I pulled the latest `staging` before I started.
+- [ ] I pulled the latest `development` before I started.
 - [ ] API change? I edited `openapi/openapi.yaml` first and ran `make generate`.
 - [ ] New database migration? It has an up-and-down test.
 - [ ] New table holding municipality data? It has `tenant_id` and forced row-level security.

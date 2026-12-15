@@ -64,6 +64,11 @@ promote() {
   local sha=$1
   [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
   wait_for_site development dev web-dev-f1fff8a3.up.railway.app "$sha"
+  require_tip development "$sha"
+  gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+    -f name="PierKeeper verified development" -f head_sha="$sha" \
+    -f status=completed -f conclusion=success \
+    -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
   advance staging "$sha"
   wait_for_site staging staging staging.pierkeeper.com "$sha"
   release_production "$sha"

@@ -10,6 +10,7 @@ on:
 permissions:
   contents: write
   deployments: read
+  checks: write
 concurrency:
   group: pierkeeper-promotion
   cancel-in-progress: false

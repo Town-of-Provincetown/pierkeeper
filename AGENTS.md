@@ -22,7 +22,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
-4. **Push to development.** Rebase task work on `origin/development` and push the finished commit to `development`.
+4. **Push to development.** Target development for every task PR. Only Promote Alpha advances staging. Rebase task work on `origin/development` and push the finished commit to `development`.
    Never force-push a shared branch. Never use `--no-verify`.
 5. **Watch Promote Alpha.** Railway deploys development. Automation advances staging and production after each successful deployment and health check.
    A failed deployment, stale source or divergent target stops the release. Never bypass a stopped promotion.
