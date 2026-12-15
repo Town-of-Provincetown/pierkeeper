@@ -175,6 +175,8 @@ export interface SortableTableProps<T, V extends string = string> {
   maxHeight?: string;
   /** Footer slot rendered below the table (for example, pagination). */
   footer?: ReactNode;
+  /** Hide the table/card body, bulk selection bar, and footer while keeping views, search, filters, and toolbar mounted. */
+  hideBody?: boolean;
   /** Optional wrapper class name. */
   className?: string;
 }
@@ -349,6 +351,7 @@ function SortableTableInner<T, V extends string = string>({
   renderMobileCard,
   maxHeight,
   footer,
+  hideBody = false,
   className = "",
   inRouter,
   navigate,
@@ -992,7 +995,7 @@ function SortableTableInner<T, V extends string = string>({
         />
       )}
 
-      {!isPhone && selectable && currentSelectedIds.length > 0 && (
+      {!hideBody && !isPhone && selectable && currentSelectedIds.length > 0 && (
         <div
           role="status"
           aria-live="polite"
@@ -1030,7 +1033,7 @@ function SortableTableInner<T, V extends string = string>({
             </button>
           )}
         </div>
-      ) : loading ? (
+      ) : hideBody ? null : loading ? (
         <div
           role="status"
           aria-live="polite"
@@ -1233,7 +1236,7 @@ function SortableTableInner<T, V extends string = string>({
         </div>
       )}
 
-      {footer && <div>{footer}</div>}
+      {!hideBody && footer && <div>{footer}</div>}
     </div>
   );
 }

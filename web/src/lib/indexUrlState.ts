@@ -563,12 +563,16 @@ export function toDirectoryApiQuery<
 
 /** Validate that a return path is a safe same-origin relative path (rejecting protocol-relative/external URLs). */
 export function isSafeInternalPath(raw: unknown): raw is string {
-  return (
-    typeof raw === "string" &&
-    raw.length > 0 &&
-    safeNext(raw) === raw &&
-    !raw.startsWith("/\\")
-  );
+  if (typeof raw !== "string" || raw.length === 0) return false;
+  if (raw !== raw.trim()) return false;
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return false;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return false;
+  if (safeNext(raw) !== raw) return false;
+  try {
+    return new URL(raw, "https://pierkeeper.invalid").origin === "https://pierkeeper.invalid";
+  } catch {
+    return false;
+  }
 }
 
 /** Build a relative return path (`pathname + search`) for detail-page navigation (`useListDetail` / `returnTo`). */
@@ -645,6 +649,40 @@ export interface UseIndexUrlStateResult<
   reset: (options?: IndexUrlNavOptions) => void;
 }
 
+function buildIndexConfigSignature<V extends string, S extends string, F extends string>(
+  config: IndexUrlConfig<V, S, F>,
+): string {
+  const sortsSig = Array.isArray(config.sorts)
+    ? ["arr", config.sorts]
+    : [
+        "obj",
+        (Object.keys(config.sorts) as S[]).map((key) => {
+          const spec = (config.sorts as Readonly<Record<S, IndexSortSpec>>)[key];
+          return [key, spec?.defaultDir ?? null];
+        }),
+      ];
+  const filtersSig = config.filters
+    ? (Object.keys(config.filters) as F[]).map((key) => {
+        const spec = config.filters![key];
+        return [key, Boolean(spec.multi), Boolean(spec.normalize), spec.values ?? null];
+      })
+    : null;
+  return JSON.stringify([
+    config.views,
+    config.defaultView ?? null,
+    sortsSig,
+    config.defaultSort,
+    config.defaultDir ?? null,
+    filtersSig,
+    config.scopeParam ?? null,
+    config.scopes ?? null,
+    config.defaultScope ?? null,
+    config.preserveParams ?? null,
+    config.maxPage ?? DEFAULT_MAX_DIRECTORY_PAGE,
+    config.maxQueryLength ?? DEFAULT_MAX_DIRECTORY_QUERY_LEN,
+  ]);
+}
+
 /**
  * React Router hook synchronizing directory `q`, `view`, `filters`, `sort`, `dir`, `page`, and optional `scope`
  * with `URLSearchParams`. Drops defaults, resets `page` to `1` on filter/search/view/sort changes,
@@ -661,22 +699,18 @@ export function useIndexUrlState<
   configRef.current = config;
 
   const searchRaw = searchParams.toString();
+  const configSignature = buildIndexConfigSignature(config);
   const state = useMemo(
     () => parseIndexUrlState(searchRaw, configRef.current),
+    // configSignature captures all structural/allowlist config fields deterministically.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      searchRaw,
-      config.defaultView,
-      config.defaultSort,
-      config.defaultDir,
-      config.scopeParam,
-      config.defaultScope,
-    ],
+    [searchRaw, configSignature],
   );
 
   const searchString = useMemo(
     () => serializeIndexUrlState(state, configRef.current, searchRaw),
-    [state, searchRaw],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, searchRaw, configSignature],
   );
 
   const update = useCallback(
@@ -949,8 +983,6 @@ export function useAbortableDirectoryFetch<TQuery, TResult>(
 
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
-  const queryRef = useRef(query);
-  queryRef.current = query;
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
   const fallbackRef = useRef(fallbackErrorMessage);
@@ -971,14 +1003,16 @@ export function useAbortableDirectoryFetch<TQuery, TResult>(
       return;
     }
 
+    const activeQuery = query;
     const handle = manager.start();
     setLoading(true);
     setError(null);
     setStatus(null);
 
     Promise.resolve()
-      .then(() => fetcherRef.current(queryRef.current, handle.signal))
-      .then((nextData) => {
+      .then(async () => {
+        if (handle.signal.aborted || !handle.isCurrent()) return;
+        const nextData = await fetcherRef.current(activeQuery, handle.signal);
         if (!handle.isCurrent()) return;
         setData(nextData);
         setLoading(false);
@@ -987,7 +1021,7 @@ export function useAbortableDirectoryFetch<TQuery, TResult>(
         onSuccessRef.current?.(nextData);
       })
       .catch((err: unknown) => {
-        if (!handle.isCurrent() || isAbortError(err)) return;
+        if (!handle.isCurrent()) return;
         const errStatus = readErrorStatus(err);
         setStatus(errStatus);
         setError(errStatus === 403 ? null : readErrorMessage(err, fallbackRef.current));
@@ -997,6 +1031,8 @@ export function useAbortableDirectoryFetch<TQuery, TResult>(
     return () => {
       handle.abort();
     };
+    // queryKey tracks structural equality of query so inline query objects do not refetch needlessly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, queryKey, reloadNonce]);
 
   const reload = useCallback(() => {

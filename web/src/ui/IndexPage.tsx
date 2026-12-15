@@ -1,6 +1,7 @@
 import { isValidElement, useEffect, useId, useMemo, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router";
 import type { components } from "@harbor/core";
+import { isSafeInternalPath } from "../lib/indexUrlState";
 import { useIsPhone } from "../lib/useIsPhone";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { StateGlyph, type TidelineState } from "../tideline/StateGlyph";
@@ -219,6 +220,13 @@ function SafeLink({
   ariaLabel?: string;
   children: ReactNode;
 }) {
+  if (!isSafeInternalPath(to)) {
+    return (
+      <span aria-disabled="true" aria-label={ariaLabel} className={className}>
+        {children}
+      </span>
+    );
+  }
   if (inRouter) {
     return (
       <Link to={to} className={className} aria-label={ariaLabel}>
@@ -332,25 +340,30 @@ export function IndexPage<T, V extends string = string>({
         ? { key: meta.sort, direction: meta.dir }
         : undefined;
 
+  const safeBackLink = backLink && isSafeInternalPath(backLink.to) ? backLink : undefined;
+
   // 403 permission screen: never render table rows, pagination, or bulk controls.
   if (forbidden) {
-    const resolvedForbiddenAction = forbiddenAction ?? backLink ?? {
-      to: "/console",
-      label: "Back to console",
-    };
+    const resolvedForbiddenAction =
+      forbiddenAction && isSafeInternalPath(forbiddenAction.to)
+        ? forbiddenAction
+        : (safeBackLink ?? {
+            to: "/console",
+            label: "Back to console",
+          });
     return (
       <main
         className={`tideline-surface tideline-type min-h-full p-4 sm:p-6 ${className}`.trim()}
       >
         <div className={`${maxWidth} mx-auto space-y-5`}>
-          {backLink && (
+          {safeBackLink && (
             <nav aria-label="Breadcrumb">
               <SafeLink
-                to={backLink.to}
+                to={safeBackLink.to}
                 inRouter={inRouter}
                 className="inline-flex min-h-11 items-center rounded-xs text-sm font-medium text-tideline-slate transition-colors hover:text-tideline-abyss hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
               >
-                {`← ${backLink.label}`}
+                {`← ${safeBackLink.label}`}
               </SafeLink>
             </nav>
           )}
@@ -404,7 +417,7 @@ export function IndexPage<T, V extends string = string>({
         ? Math.min(total, (currentPage - 1) * pageSize + items.length)
         : 0;
 
-  const showPaginationBar = Boolean(meta && total > 0);
+  const showPaginationBar = Boolean(meta && total > 0 && !hideTable && !error);
   const canGoPrev = !loading && Boolean(onPageChange) && currentPage > 1;
   const canGoNext = !loading && Boolean(onPageChange) && currentPage < totalPages;
 
@@ -444,8 +457,22 @@ export function IndexPage<T, V extends string = string>({
     if (isPhone || !exportAction) return null;
     if (isExportActionObject(exportAction)) {
       const label = exportAction.loading ? "Exporting…" : (exportAction.label ?? "Export");
+      const isBlocked = Boolean(exportAction.disabled || exportAction.loading);
       const desktopOnlyClass = `hidden md:inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none`;
       if (exportAction.href) {
+        if (!isSafeInternalPath(exportAction.href) || isBlocked) {
+          return (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              aria-label={exportAction.ariaLabel}
+              className={desktopOnlyClass}
+            >
+              {label}
+            </button>
+          );
+        }
         return (
           <a
             href={exportAction.href}
@@ -459,7 +486,8 @@ export function IndexPage<T, V extends string = string>({
       return (
         <button
           type="button"
-          disabled={exportAction.disabled || exportAction.loading}
+          disabled={isBlocked}
+          aria-disabled={isBlocked ? "true" : undefined}
           aria-label={exportAction.ariaLabel}
           onClick={exportAction.onClick}
           className={desktopOnlyClass}
@@ -475,6 +503,19 @@ export function IndexPage<T, V extends string = string>({
     if (!primaryAction) return null;
     if (isPrimaryActionObject(primaryAction)) {
       if (primaryAction.to) {
+        if (!isSafeInternalPath(primaryAction.to) || primaryAction.disabled) {
+          return (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              aria-label={primaryAction.ariaLabel}
+              className={PRIMARY_CTA_CLASS}
+            >
+              {primaryAction.label}
+            </button>
+          );
+        }
         return (
           <SafeLink
             to={primaryAction.to}
@@ -490,6 +531,7 @@ export function IndexPage<T, V extends string = string>({
         <button
           type="button"
           disabled={primaryAction.disabled}
+          aria-disabled={primaryAction.disabled ? "true" : undefined}
           aria-label={primaryAction.ariaLabel}
           onClick={primaryAction.onClick}
           className={PRIMARY_CTA_CLASS}
@@ -507,14 +549,14 @@ export function IndexPage<T, V extends string = string>({
     >
       <div className={`${maxWidth} mx-auto space-y-5`}>
         <header className="space-y-2">
-          {backLink && (
+          {safeBackLink && (
             <nav aria-label="Breadcrumb">
               <SafeLink
-                to={backLink.to}
+                to={safeBackLink.to}
                 inRouter={inRouter}
                 className="inline-flex min-h-11 items-center rounded-xs text-sm font-medium text-tideline-slate transition-colors hover:text-tideline-abyss hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
               >
-                {`← ${backLink.label}`}
+                {`← ${safeBackLink.label}`}
               </SafeLink>
             </nav>
           )}
@@ -525,7 +567,7 @@ export function IndexPage<T, V extends string = string>({
                 <h1 className="text-2xl font-semibold tracking-tight text-tideline-abyss">
                   {title}
                 </h1>
-                {showTotalBadge && meta && (
+                {!error && showTotalBadge && meta && (
                   <span
                     aria-label={`Total ${total}`}
                     className="tideline-tabular inline-flex items-center rounded-full border border-tideline-line bg-tideline-paper px-2.5 py-0.5 text-xs font-medium text-tideline-slate"
@@ -562,52 +604,51 @@ export function IndexPage<T, V extends string = string>({
 
         {aboveTable}
 
-        {!hideTable && (
-          <SortableTable<T, V>
-            label={tableLabel ?? title}
-            storageKey={storageKey}
-            columns={columns}
-            rows={items}
-            getRowId={getRowId}
-            getRowLabel={getRowLabel}
-            getRowHref={getRowHref}
-            onRowOpen={onRowOpen}
-            sort={resolvedSort}
-            onSortChange={onSortChange}
-            density={density}
-            defaultDensity={defaultDensity}
-            onDensityChange={onDensityChange}
-            showDensityToggle={showDensityToggle}
-            views={resolvedViews}
-            activeView={resolvedActiveView}
-            onViewChange={onViewChange}
-            viewsLabel={viewsLabel}
-            searchValue={searchValue}
-            onSearchChange={onSearchChange}
-            searchLabel={searchLabel}
-            searchPlaceholder={searchPlaceholder}
-            filters={filters}
-            toolbarEnd={toolbarExtras}
-            showColumnsChooser={showColumnsChooser}
-            onColumnsSave={onColumnsSave}
-            onColumnsReset={onColumnsReset}
-            serverPreferences={serverPreferences}
-            preferencesError={preferencesError}
-            onRetryPreferences={onRetryPreferences}
-            selectable={selectable}
-            selectedIds={selectedIds}
-            defaultSelectedIds={defaultSelectedIds}
-            onSelectionChange={onSelectionChange}
-            bulkActions={bulkActions}
-            loading={loading}
-            error={error}
-            onRetry={onRetry}
-            emptyMessage={emptyMessage}
-            renderMobileCard={renderPhoneCard}
-            maxHeight={maxHeight}
-            footer={paginationFooter}
-          />
-        )}
+        <SortableTable<T, V>
+          label={tableLabel ?? title}
+          storageKey={storageKey}
+          columns={columns}
+          rows={items}
+          getRowId={getRowId}
+          getRowLabel={getRowLabel}
+          getRowHref={getRowHref}
+          onRowOpen={onRowOpen}
+          sort={resolvedSort}
+          onSortChange={onSortChange}
+          density={density}
+          defaultDensity={defaultDensity}
+          onDensityChange={onDensityChange}
+          showDensityToggle={showDensityToggle}
+          views={resolvedViews}
+          activeView={resolvedActiveView}
+          onViewChange={onViewChange}
+          viewsLabel={viewsLabel}
+          searchValue={searchValue}
+          onSearchChange={onSearchChange}
+          searchLabel={searchLabel}
+          searchPlaceholder={searchPlaceholder}
+          filters={filters}
+          toolbarEnd={toolbarExtras}
+          showColumnsChooser={showColumnsChooser}
+          onColumnsSave={onColumnsSave}
+          onColumnsReset={onColumnsReset}
+          serverPreferences={serverPreferences}
+          preferencesError={preferencesError}
+          onRetryPreferences={onRetryPreferences}
+          selectable={selectable}
+          selectedIds={selectedIds}
+          defaultSelectedIds={defaultSelectedIds}
+          onSelectionChange={onSelectionChange}
+          bulkActions={bulkActions}
+          loading={loading}
+          error={error}
+          onRetry={onRetry}
+          emptyMessage={emptyMessage}
+          renderMobileCard={renderPhoneCard}
+          maxHeight={maxHeight}
+          footer={paginationFooter}
+          hideBody={hideTable}
+        />
 
         {children}
       </div>

@@ -1099,4 +1099,112 @@ describe("SortableTable", () => {
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
     expect(onRetryPreferences).toHaveBeenCalledTimes(1);
   });
+
+  it("hides table/phone body, bulk selection bar, and footer when hideBody is true while keeping views, search, filters, toolbarEnd, and preferencesError mounted", async () => {
+    const user = userEvent.setup();
+    const onRetryPreferences = vi.fn();
+
+    const { rerender } = render(
+      <SortableTable
+        label="Moorings"
+        storageKey="moorings-hide-body"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        selectable
+        defaultSelectedIds={["p-1"]}
+        views={[
+          { key: "all", label: "All", count: 3 },
+          { key: "waiting", label: "Waiting", count: 1 },
+        ]}
+        defaultView="all"
+        searchValue=""
+        onSearchChange={vi.fn()}
+        filters={<select aria-label="Field filter"><option value="">All fields</option></select>}
+        toolbarEnd={<button type="button">Map</button>}
+        preferencesError="Could not save preferences."
+        onRetryPreferences={onRetryPreferences}
+        footer={<nav aria-label="Pagination">Page 1</nav>}
+        hideBody={true}
+      />,
+    );
+
+    expect(screen.getByRole("tablist", { name: "Saved views" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search Moorings" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Field filter" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Map" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save preferences.");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Moorings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetryPreferences).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <SortableTable
+        label="Moorings"
+        storageKey="moorings-hide-body"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        selectable
+        defaultSelectedIds={["p-1"]}
+        views={[
+          { key: "all", label: "All", count: 3 },
+          { key: "waiting", label: "Waiting", count: 1 },
+        ]}
+        defaultView="all"
+        searchValue=""
+        onSearchChange={vi.fn()}
+        filters={<select aria-label="Field filter"><option value="">All fields</option></select>}
+        toolbarEnd={<button type="button">List</button>}
+        footer={<nav aria-label="Pagination">Page 1</nav>}
+        hideBody={false}
+      />,
+    );
+
+    expect(screen.getByRole("table", { name: "Moorings" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+
+    // At 390 px with hideBody and an error, phone cards stay hidden while error alert + toolbar controls render.
+    Object.defineProperty(window, "innerWidth", {
+      value: 390,
+      writable: true,
+      configurable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const onRetry = vi.fn();
+    rerender(
+      <SortableTable
+        label="Moorings"
+        storageKey="moorings-hide-body"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        views={[
+          { key: "all", label: "All", count: 3 },
+          { key: "waiting", label: "Waiting", count: 1 },
+        ]}
+        defaultView="all"
+        searchValue=""
+        onSearchChange={vi.fn()}
+        toolbarEnd={<button type="button">List</button>}
+        error="Could not load moorings."
+        onRetry={onRetry}
+        hideBody={true}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    expect(screen.queryByRole("list", { name: "Moorings" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "List" })).toBeInTheDocument();
+    const errorAlert = screen.getByRole("alert");
+    expect(errorAlert).toHaveTextContent("Could not load moorings.");
+    await user.click(within(errorAlert).getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
 });

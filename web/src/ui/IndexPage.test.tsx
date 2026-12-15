@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { Link, useLocation, useNavigate } from "react-router";
 import { server } from "../test/server";
@@ -433,11 +434,16 @@ describe("IndexPage", () => {
     expect(screen.getByText("Harbor Person 26")).toBeInTheDocument();
     expect(screen.getByTestId("current-url")).toHaveTextContent("/console/people?page=2");
 
-    // Page 3 -> Showing 51–58 of 58, Next disabled
+    // Page 3 -> Showing 51–58 of 58, Next disabled; Previous returns to Page 2, then Next back to Page 3.
     await user.click(within(pagination).getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Showing 51–58 of 58")).toBeInTheDocument();
     expect(within(pagination).getByText("Page 3 of 3")).toBeInTheDocument();
     expect(within(pagination).getByRole("button", { name: "Next" })).toBeDisabled();
+
+    await user.click(within(pagination).getByRole("button", { name: "Previous" }));
+    expect(await screen.findByText("Showing 26–50 of 58")).toBeInTheDocument();
+    await user.click(within(pagination).getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Showing 51–58 of 58")).toBeInTheDocument();
 
     // Open a detail row on page 3 and return -> restores exact page 3 state!
     await user.click(screen.getByRole("link", { name: "Harbor Person 51" }));
@@ -696,5 +702,310 @@ describe("IndexPage", () => {
     );
     const fallbackLink = await screen.findByRole("link", { name: "Back to console" });
     expect(fallbackLink).toHaveAttribute("href", "/console");
+  });
+
+  it("rejects unsafe URLs on 403, backLink, primaryAction.to, and exportAction.href, and sets aria-disabled on disabled/loading link CTAs", async () => {
+    setViewportWidth(1440);
+    const unsafePayloads = [
+      "javascript:alert(1)",
+      "//evil.example/steal",
+      "/\\evil.example",
+      "https://evil.example/phish",
+      "/\t/evil.com",
+      "/console\r\nSet-Cookie: a=b",
+      "/console ",
+    ];
+
+    for (const payload of unsafePayloads) {
+      const { unmount } = renderWithProviders(
+        <IndexPage
+          title="People"
+          items={[]}
+          columns={COLUMNS}
+          getRowId={(p) => p.id}
+          forbidden
+          backLink={{ to: payload, label: "Unsafe back" }}
+          forbiddenAction={{ to: payload, label: "Unsafe action" }}
+        />,
+        { route: "/console/people", path: "/console/people" },
+      );
+
+      const safeFallback = await screen.findByRole("link", { name: "Back to console" });
+      expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
+      expect(safeFallback).toHaveAttribute("href", "/console");
+      unmount();
+    }
+
+    // When forbiddenAction is unsafe but backLink is safe, 403 falls back cleanly to safe backLink.
+    const { unmount: unmountSafeFallback } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        forbidden
+        backLink={{ to: "/console/harbor", label: "Harbor" }}
+        forbiddenAction={{ to: "//evil.example/steal", label: "Evil" }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+    expect(await screen.findByRole("link", { name: "← Harbor" })).toHaveAttribute("href", "/console/harbor");
+    expect(screen.getByRole("link", { name: "Harbor" })).toHaveAttribute("href", "/console/harbor");
+    unmountSafeFallback();
+
+    // Non-403: unsafe backLink omitted; unsafe primaryAction.to & exportAction.href render disabled buttons (no <a>/<Link>);
+    // disabled/loading link CTAs carry aria-disabled="true".
+    const { unmount: unmountUnsafeMain } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        backLink={{ to: "/\\evil.example", label: "Unsafe back" }}
+        primaryAction={{ label: "New person", to: "//evil.example/new" }}
+        exportAction={{ label: "Export CSV", href: "javascript:alert(1)" }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+
+    const unsafePrimaryBtn = await screen.findByRole("button", { name: "New person" });
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
+    expect(unsafePrimaryBtn).toBeDisabled();
+    expect(unsafePrimaryBtn).toHaveAttribute("aria-disabled", "true");
+    expect(unsafePrimaryBtn.tagName).toBe("BUTTON");
+
+    const unsafeExportBtn = screen.getByRole("button", { name: "Export CSV" });
+    expect(unsafeExportBtn).toBeDisabled();
+    expect(unsafeExportBtn).toHaveAttribute("aria-disabled", "true");
+    expect(unsafeExportBtn.tagName).toBe("BUTTON");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    unmountUnsafeMain();
+
+    // Safe primaryAction.to with disabled=true and safe exportAction.href with loading=true set aria-disabled="true" without active links.
+    const { unmount: unmountDisabledLinks } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        backLink={{ to: "/console", label: "Console" }}
+        primaryAction={{ label: "New person", to: "/console/people/new", disabled: true }}
+        exportAction={{ label: "Export CSV", href: "/provincetown/api/v1/people.csv", loading: true }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+
+    expect(await screen.findByRole("link", { name: "← Console" })).toHaveAttribute("href", "/console");
+    expect(screen.getByRole("button", { name: "New person" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Exporting…" })).toHaveAttribute("aria-disabled", "true");
+    unmountDisabledLinks();
+
+    // Safe exportAction.href with disabled=true sets aria-disabled="true" without active link.
+    const { unmount: unmountDisabledHref } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction={{ label: "Export CSV", href: "/provincetown/api/v1/people.csv", disabled: true }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+    const disabledExportBtn = await screen.findByRole("button", { name: "Export CSV" });
+    expect(disabledExportBtn).toBeDisabled();
+    expect(disabledExportBtn).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("link", { name: "Export CSV" })).not.toBeInTheDocument();
+    unmountDisabledHref();
+
+    // Enabled safe exportAction.href renders an anchor link on desktop; custom ReactNode actions also render.
+    const { unmount: unmountSafeExport } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        exportAction={{ label: "Export CSV", href: "/provincetown/api/v1/people.csv" }}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+    expect(await screen.findByRole("link", { name: "Export CSV" })).toHaveAttribute(
+      "href",
+      "/provincetown/api/v1/people.csv",
+    );
+    unmountSafeExport();
+
+    const { unmount: unmountCustomNodes } = renderWithProviders(
+      <IndexPage
+        title="People"
+        items={ALL_PEOPLE.slice(0, 1)}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        primaryAction={<button type="button">Custom primary</button>}
+        exportAction={<button type="button">Custom export</button>}
+      />,
+      { route: "/console/people", path: "/console/people" },
+    );
+    expect(await screen.findByRole("button", { name: "Custom primary" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Custom export" })).toBeInTheDocument();
+    unmountCustomNodes();
+
+    // Outside Router context, SafeLink still renders safe anchors cleanly.
+    const { unmount: unmountOutside } = render(
+      <IndexPage
+        title="People"
+        items={[]}
+        columns={COLUMNS}
+        getRowId={(p) => p.id}
+        backLink={{ to: "/console", label: "Console" }}
+        primaryAction={{ label: "New person", to: "/console/people/new" }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "← Console" })).toHaveAttribute("href", "/console");
+    expect(screen.getByRole("link", { name: "New person" })).toHaveAttribute(
+      "href",
+      "/console/people/new",
+    );
+    unmountOutside();
+  });
+
+  it("keeps views, search, filters, toolbarExtras, and preferencesError mounted when hideTable is true, and never nests forms", async () => {
+    setViewportWidth(1440);
+    const onViewChange = vi.fn();
+    const onSearchChange = vi.fn();
+    const onRetryPreferences = vi.fn();
+
+    function MapToggleHarness() {
+      const [mode, setMode] = useState<"list" | "map">("list");
+      return (
+        <IndexPage<DirectoryPerson, ViewKey>
+          title="Moorings"
+          storageKey="moorings-map-test"
+          items={ALL_PEOPLE.slice(0, 5)}
+          meta={{
+            page: 1,
+            pageSize: 25,
+            total: 5,
+            from: 1,
+            to: 5,
+            view: "all",
+            sort: "name",
+            dir: "asc",
+            viewCounts: { all: 5, holders: 2, waiting: 1 },
+          }}
+          columns={COLUMNS}
+          getRowId={(p) => p.id}
+          views={VIEWS}
+          activeView="all"
+          onViewChange={onViewChange}
+          searchValue="Harbor"
+          onSearchChange={onSearchChange}
+          filters={
+            <form onSubmit={(e) => e.preventDefault()}>
+              <select aria-label="Field filter" defaultValue="">
+                <option value="">All fields</option>
+              </select>
+            </form>
+          }
+          toolbarExtras={
+            <button
+              type="button"
+              onClick={() => setMode((m) => (m === "list" ? "map" : "list"))}
+            >
+              {mode === "list" ? "Switch to Map" : "Switch to List"}
+            </button>
+          }
+          preferencesError="Could not load column choices."
+          onRetryPreferences={onRetryPreferences}
+          hideTable={mode === "map"}
+        >
+          {mode === "map" && <div data-testid="map-canvas">Harbor map</div>}
+        </IndexPage>
+      );
+    }
+
+    const { user, container } = renderWithProviders(<MapToggleHarness />, {
+      route: "/console/moorings",
+      path: "/console/moorings",
+    });
+
+    expect(await screen.findByRole("table", { name: "Moorings" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Switch to Map" }));
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("map-canvas")).toBeInTheDocument();
+
+    // Controls stay mounted and interactive in Map mode.
+    expect(screen.getByRole("tablist", { name: "Saved views" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search Moorings" })).toHaveValue("Harbor");
+    expect(screen.getByRole("combobox", { name: "Field filter" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load column choices.");
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetryPreferences).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("tab", { name: /Holders/ }));
+    expect(onViewChange).toHaveBeenCalledWith("holders");
+
+    expect(container.querySelectorAll("form form")).toHaveLength(0);
+
+    // Switch back to List cleanly.
+    await user.click(screen.getByRole("button", { name: "Switch to List" }));
+    expect(screen.getByRole("table", { name: "Moorings" })).toBeInTheDocument();
+    expect(screen.queryByTestId("map-canvas")).not.toBeInTheDocument();
+  });
+
+  it("hides stale Total badge and pagination bar when a refetch fails with an error", async () => {
+    setViewportWidth(1440);
+    let failPage2 = true;
+
+    server.use(
+      http.get(`${API}/admin/people/directory`, ({ request }) => {
+        const url = new URL(request.url);
+        const page = Number(url.searchParams.get("page") ?? "1");
+        if (page === 2 && failPage2) {
+          return HttpResponse.json({ message: "Timeout loading page 2" }, { status: 500 });
+        }
+        const pageSize = 25;
+        const start = (page - 1) * pageSize;
+        const slice = ALL_PEOPLE.slice(start, start + pageSize);
+        return HttpResponse.json({
+          items: slice,
+          meta: {
+            page,
+            pageSize,
+            total: ALL_PEOPLE.length,
+            from: start + 1,
+            to: start + slice.length,
+            view: "all",
+            sort: "name",
+            dir: "asc",
+            viewCounts: { all: ALL_PEOPLE.length, holders: 29, waiting: 10 },
+          },
+        });
+      }),
+    );
+
+    const { user } = renderWithProviders(<PeopleDirectoryHarness />, {
+      route: "/console/people",
+      path: "/console/people",
+    });
+
+    expect(await screen.findByLabelText("Total 58")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Timeout loading page 2");
+    expect(screen.queryByLabelText("Total 58")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+
+    failPage2 = false;
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Showing 26–50 of 58")).toBeInTheDocument();
+    expect(screen.getByLabelText("Total 58")).toBeInTheDocument();
   });
 });

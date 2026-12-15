@@ -1,8 +1,8 @@
-import { createElement } from "react";
+import { StrictMode, createElement, useLayoutEffect, useState } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, MemoryRouter, useLocation, useNavigate } from "react-router";
 import { server } from "../test/server";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { useListDetail } from "./useListDetail";
@@ -11,6 +11,8 @@ import {
   buildIndexSearchParams,
   createAbortableRequestManager,
   DirectoryRequestError,
+  isAbortError,
+  isSafeInternalPath,
   parseIndexUrlState,
   resolveReturnTo,
   serializeIndexUrlState,
@@ -467,5 +469,248 @@ describe("useIndexUrlState + useAbortableDirectoryFetch integration", () => {
 
     await user.click(screen.getByRole("button", { name: "Reset all" }));
     expect(screen.getByTestId("qs")).toHaveTextContent("empty");
+  });
+
+  it("rejects control characters, surrounding whitespace, and host-relative tricks in isSafeInternalPath, withReturnTo, and resolveReturnTo", () => {
+    const unsafePayloads: unknown[] = [
+      "",
+      null,
+      undefined,
+      123,
+      {},
+      "console",
+      " //evil.com",
+      "/console ",
+      "\t/console",
+      "/\t/evil.com",
+      "/\n/evil.com",
+      "/\r/evil.com",
+      "/\t\\evil.com",
+      "/\n\\evil.com",
+      "/\u0000/evil.com",
+      "/\u001f/evil.com",
+      "/\u007f/evil.com",
+      "/console\r\nSet-Cookie: a=b",
+      "//evil.com",
+      "///evil.com",
+      "/\\evil.com",
+      "\\/evil.com",
+      "https://evil.com/console",
+      "javascript:alert(1)",
+    ];
+
+    for (const payload of unsafePayloads) {
+      expect(isSafeInternalPath(payload)).toBe(false);
+    }
+
+    expect(isSafeInternalPath("/console")).toBe(true);
+    expect(isSafeInternalPath("/console/people?view=all&page=2#top")).toBe(true);
+
+    expect(withReturnTo("/console/people/p-1", "/\t/evil.com")).toBe("/console/people/p-1");
+    expect(withReturnTo("/console/people/p-1", "/\r\n/evil.com")).toBe("/console/people/p-1");
+    expect(withReturnTo("/console/people/p-1", "/console\r\nSet-Cookie: a=b")).toBe(
+      "/console/people/p-1",
+    );
+    expect(withReturnTo("/console/people/p-1", "/console ")).toBe("/console/people/p-1");
+
+    expect(
+      resolveReturnTo({
+        searchParams: "?returnTo=%2F%09%2Fevil.com",
+        state: { returnTo: "/console/people?page=2" },
+        fallback: "/console/people",
+      }),
+    ).toBe("/console/people?page=2");
+
+    expect(
+      resolveReturnTo({
+        searchParams: "?returnTo=%2F%0D%0A%2Fevil.com",
+        state: { returnTo: "/console\r\nSet-Cookie: a=b", from: "/console " },
+        fallback: "/console/people",
+      }),
+    ).toBe("/console/people");
+  });
+
+  it("clears loading and surfaces a retryable error when the active request rejects with AbortError, and skips aborted StrictMode mounts", async () => {
+    expect(isAbortError(new DOMException("Aborted", "AbortError"))).toBe(true);
+    expect(isAbortError({ name: "AbortError" })).toBe(true);
+    expect(isAbortError(new Error("Other"))).toBe(false);
+
+    let failWithAbort = true;
+    const calls: Array<{ q: string; abortedAtCall: boolean }> = [];
+
+    function AbortHarness() {
+      const [query, setQuery] = useState("first");
+      const res = useAbortableDirectoryFetch(
+        async (qObj, signal) => {
+          calls.push({ q: qObj.q, abortedAtCall: signal.aborted });
+          if (failWithAbort) {
+            throw new DOMException("The operation was aborted due to timeout", "AbortError");
+          }
+          return { label: `ok:${qObj.q}` };
+        },
+        { q: query },
+      );
+
+      useLayoutEffect(() => {
+        if (query === "first") {
+          setQuery("second");
+        }
+      }, [query]);
+
+      return createElement(
+        "div",
+        null,
+        createElement("div", { "data-testid": "loading" }, String(res.loading)),
+        createElement("div", { "data-testid": "error" }, res.error ?? "NO_ERR"),
+        createElement("div", { "data-testid": "forbidden" }, String(res.forbidden)),
+        createElement("div", { "data-testid": "data" }, res.data?.label ?? "NO_DATA"),
+        createElement("button", { type: "button", onClick: () => res.retry() }, "Retry"),
+      );
+    }
+
+    const { user } = renderWithProviders(
+      createElement(StrictMode, null, createElement(AbortHarness)),
+      { route: "/console/items", path: "/console/items" },
+    );
+
+    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
+    expect(screen.getByTestId("error")).toHaveTextContent(
+      "The operation was aborted due to timeout",
+    );
+    expect(screen.getByTestId("forbidden")).toHaveTextContent("false");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => !call.abortedAtCall)).toBe(true);
+    expect(calls[calls.length - 1]).toEqual({ q: "second", abortedAtCall: false });
+
+    failWithAbort = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByTestId("data")).toHaveTextContent("ok:second"));
+    expect(screen.getByTestId("error")).toHaveTextContent("NO_ERR");
+  });
+
+  it("re-parses dynamic allowlists and config changes in useIndexUrlState while keeping inline config object references stable", async () => {
+    const seenStates: Array<ReturnType<typeof useIndexUrlState>["state"]> = [];
+
+    function DynamicHarness({
+      views,
+      sorts,
+      fieldValues,
+      scopes,
+      preserveParams,
+      maxPage,
+      maxQueryLength,
+    }: {
+      views: readonly string[];
+      sorts: readonly string[] | Readonly<Record<string, { defaultDir?: "asc" | "desc" }>>;
+      fieldValues: readonly string[];
+      scopes: readonly string[];
+      preserveParams?: readonly string[];
+      maxPage?: number;
+      maxQueryLength?: number;
+    }) {
+      const urlState = useIndexUrlState({
+        views,
+        defaultView: "all",
+        sorts,
+        defaultSort: "name",
+        filters: {
+          field: { values: fieldValues, multi: false },
+        },
+        scopeParam: "scope",
+        scopes,
+        defaultScope: "default",
+        preserveParams,
+        maxPage,
+        maxQueryLength,
+      });
+      seenStates.push(urlState.state);
+      return createElement(
+        "div",
+        null,
+        createElement("div", { "data-testid": "view" }, urlState.state.view),
+        createElement("div", { "data-testid": "field" }, String(urlState.state.filters.field ?? "NONE")),
+        createElement("div", { "data-testid": "scope" }, urlState.state.scope ?? "NONE"),
+        createElement("div", { "data-testid": "sort" }, `${urlState.state.sort}:${urlState.state.dir}`),
+        createElement("div", { "data-testid": "page" }, String(urlState.state.page)),
+        createElement("div", { "data-testid": "q" }, urlState.state.q),
+        createElement("div", { "data-testid": "qs" }, urlState.searchString || "empty"),
+      );
+    }
+
+    const baseProps = {
+      views: ["all"],
+      sorts: ["name"],
+      fieldValues: [] as string[],
+      scopes: ["default"],
+      preserveParams: ["keep"],
+      maxPage: 10,
+      maxQueryLength: 5,
+    };
+
+    const view = render(
+      createElement(
+        MemoryRouter,
+        {
+          initialEntries: [
+            "/console/areas?view=custom&field=mooring-field-1&scope=moorings&sort=rank&page=2&q=abcdef&keep=1&drop=2",
+          ],
+        },
+        createElement(DynamicHarness, baseProps),
+      ),
+    );
+
+    expect(screen.getByTestId("view")).toHaveTextContent("all");
+    expect(screen.getByTestId("field")).toHaveTextContent("NONE");
+    expect(screen.getByTestId("scope")).toHaveTextContent("default");
+    expect(screen.getByTestId("sort")).toHaveTextContent("name:asc");
+    expect(screen.getByTestId("page")).toHaveTextContent("2");
+    expect(screen.getByTestId("q")).toHaveTextContent("abcde");
+    expect(screen.getByTestId("qs")).toHaveTextContent("?keep=1&q=abcde&page=2");
+
+    // Re-render with a fresh inline config containing identical values -> state reference stays identical.
+    view.rerender(
+      createElement(
+        MemoryRouter,
+        {
+          initialEntries: [
+            "/console/areas?view=custom&field=mooring-field-1&scope=moorings&sort=rank&page=2&q=abcdef&keep=1&drop=2",
+          ],
+        },
+        createElement(DynamicHarness, { ...baseProps }),
+      ),
+    );
+    expect(seenStates).toHaveLength(2);
+    expect(seenStates[1]).toBe(seenStates[0]);
+
+    // Update dynamic allowlists and bounds -> state and searchString immediately re-parse without URL changes.
+    view.rerender(
+      createElement(
+        MemoryRouter,
+        {
+          initialEntries: [
+            "/console/areas?view=custom&field=mooring-field-1&scope=moorings&sort=rank&page=2&q=abcdef&keep=1&drop=2",
+          ],
+        },
+        createElement(DynamicHarness, {
+          views: ["all", "custom"],
+          sorts: { name: { defaultDir: "asc" }, rank: { defaultDir: "desc" } },
+          fieldValues: ["mooring-field-1"],
+          scopes: ["default", "moorings"],
+          preserveParams: ["keep", "drop"],
+          maxPage: 1,
+          maxQueryLength: 10,
+        }),
+      ),
+    );
+
+    expect(screen.getByTestId("view")).toHaveTextContent("custom");
+    expect(screen.getByTestId("field")).toHaveTextContent("mooring-field-1");
+    expect(screen.getByTestId("scope")).toHaveTextContent("moorings");
+    expect(screen.getByTestId("sort")).toHaveTextContent("rank:desc");
+    expect(screen.getByTestId("page")).toHaveTextContent("1");
+    expect(screen.getByTestId("q")).toHaveTextContent("abcdef");
+    expect(screen.getByTestId("qs")).toHaveTextContent(
+      "?keep=1&drop=2&scope=moorings&q=abcdef&view=custom&field=mooring-field-1&sort=rank",
+    );
   });
 });
