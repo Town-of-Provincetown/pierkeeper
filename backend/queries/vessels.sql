@@ -230,3 +230,281 @@ WHERE v.id = $1;
 -- name: RegisterVesselAtTenant :exec
 INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id)
 VALUES (sqlc.arg(tenant_id), sqlc.arg(vessel_id));
+
+-- name: CountVesselsDirectoryViews :one
+-- Paged Vessels directory counts and filtered total (#181). Runs inside WithTenantTx so RLS
+-- roots every row through tenant_vessel_usage UNION permit_vessels; never exposes unlinked
+-- global vessels or uncoalesced emails.
+WITH usage_vessels AS (
+  SELECT vessel_id FROM tenant_vessel_usage
+  UNION
+  SELECT pv.vessel_id FROM permit_vessels pv
+),
+active_locations AS (
+  SELECT DISTINCT av_map.vessel_id
+  FROM permits pm
+  JOIN (
+    SELECT pm2.id AS permit_id, pa.vessel_id
+    FROM permits pm2
+    JOIN permit_applications pa ON pa.id = pm2.application_id
+    WHERE pa.vessel_id IS NOT NULL
+    UNION
+    SELECT pv.permit_id, pv.vessel_id
+    FROM permit_vessels pv
+    WHERE pv.status = 'approved'
+  ) av_map ON av_map.permit_id = pm.id
+  WHERE pm.status = 'active'
+    AND (
+      (pm.mooring_id IS NOT NULL AND EXISTS (SELECT 1 FROM moorings m WHERE m.id = pm.mooring_id AND m.removed_at IS NULL))
+      OR (pm.inventory_unit_id IS NOT NULL AND EXISTS (SELECT 1 FROM inventory_nodes n WHERE n.id = pm.inventory_unit_id AND n.removed_at IS NULL))
+    )
+),
+base AS (
+  SELECT
+    v.id,
+    v.identity_id,
+    COALESCE(NULLIF(i.display_name, ''), NULLIF(ie.email, ''), NULLIF(i.phone, ''))::text AS owner_name,
+    COALESCE(ie.email, '')::text AS owner_email,
+    COALESCE(i.phone, '')::text AS owner_phone,
+    v.vessel_type_id,
+    COALESCE(NULLIF(vt.name, ''), v.vessel_type_name)::text AS type_name,
+    v.name,
+    v.commercial,
+    NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) AS insurance_needed,
+    CASE
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date < CURRENT_DATE THEN 'expired'
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date <= (CURRENT_DATE + INTERVAL '30 days')::date THEN 'expiring'
+      WHEN ip.id IS NOT NULL THEN 'valid'
+      WHEN COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) THEN 'missing'
+      ELSE 'not_needed'
+    END::text AS insurance_status,
+    v.removed_at,
+    (al.vessel_id IS NOT NULL) AS has_active_location
+  FROM vessels v
+  JOIN usage_vessels uv ON uv.vessel_id = v.id
+  LEFT JOIN vessel_types vt ON vt.id = v.vessel_type_id
+  LEFT JOIN identities i ON i.id = v.identity_id
+  LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+  LEFT JOIN insurance_policies ip ON ip.id = v.insurance_policy_id AND ip.removed_at IS NULL
+  LEFT JOIN active_locations al ON al.vessel_id = v.id
+),
+filtered_scope AS (
+  SELECT *
+  FROM base b
+  WHERE (
+    sqlc.arg(q_pattern)::text = ''
+    OR b.name ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.registration_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.town_permit_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.hull_id, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.owner_name, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.owner_email ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.owner_phone ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.type_name ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+  )
+    AND (sqlc.narg(vessel_type_id)::uuid IS NULL OR b.vessel_type_id = sqlc.narg(vessel_type_id)::uuid)
+    AND (sqlc.arg(insurance_filter)::text = '' OR b.insurance_status = sqlc.arg(insurance_filter)::text)
+    AND (
+      sqlc.arg(location_filter)::text = ''
+      OR (sqlc.arg(location_filter)::text = 'on_location' AND b.has_active_location)
+      OR (sqlc.arg(location_filter)::text = 'not_on_location' AND NOT b.has_active_location)
+    )
+    AND (
+      sqlc.arg(commercial_filter)::text = ''
+      OR (sqlc.arg(commercial_filter)::text = 'true' AND b.commercial)
+      OR (sqlc.arg(commercial_filter)::text = 'false' AND NOT b.commercial)
+    )
+)
+SELECT
+  COUNT(*)::bigint AS all_count,
+  COUNT(*) FILTER (WHERE has_active_location)::bigint AS on_location_count,
+  COUNT(*) FILTER (WHERE removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))::bigint AS insurance_needed_count,
+  COUNT(*) FILTER (WHERE removed_at IS NOT NULL)::bigint AS removed_count,
+  COUNT(*) FILTER (
+    WHERE sqlc.arg(view_name)::text = 'all'
+       OR (sqlc.arg(view_name)::text = 'on_location' AND has_active_location)
+       OR (sqlc.arg(view_name)::text = 'insurance_needed' AND removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))
+       OR (sqlc.arg(view_name)::text = 'removed' AND removed_at IS NOT NULL)
+  )::bigint AS filtered_total
+FROM filtered_scope;
+
+-- name: ListVesselsDirectory :many
+WITH usage_vessels AS (
+  SELECT vessel_id FROM tenant_vessel_usage
+  UNION
+  SELECT pv.vessel_id FROM permit_vessels pv
+),
+active_locations AS (
+  SELECT DISTINCT av_map.vessel_id
+  FROM permits pm
+  JOIN (
+    SELECT pm2.id AS permit_id, pa.vessel_id
+    FROM permits pm2
+    JOIN permit_applications pa ON pa.id = pm2.application_id
+    WHERE pa.vessel_id IS NOT NULL
+    UNION
+    SELECT pv.permit_id, pv.vessel_id
+    FROM permit_vessels pv
+    WHERE pv.status = 'approved'
+  ) av_map ON av_map.permit_id = pm.id
+  WHERE pm.status = 'active'
+    AND (
+      (pm.mooring_id IS NOT NULL AND EXISTS (SELECT 1 FROM moorings m WHERE m.id = pm.mooring_id AND m.removed_at IS NULL))
+      OR (pm.inventory_unit_id IS NOT NULL AND EXISTS (SELECT 1 FROM inventory_nodes n WHERE n.id = pm.inventory_unit_id AND n.removed_at IS NULL))
+    )
+),
+base AS (
+  SELECT
+    v.id,
+    v.identity_id,
+    u.id AS owner_member_id,
+    COALESCE(NULLIF(i.display_name, ''), NULLIF(ie.email, ''), NULLIF(i.phone, ''))::text AS owner_name,
+    COALESCE(ie.email, '')::text AS owner_email,
+    COALESCE(i.phone, '')::text AS owner_phone,
+    v.vessel_type_id,
+    COALESCE(NULLIF(vt.name, ''), v.vessel_type_name)::text AS type_name,
+    v.name,
+    v.length_ft,
+    v.commercial,
+    NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    CASE
+      WHEN (v.field_values->>'draft_ft') ~ '^-?[0-9]+(\.[0-9]+)?$'
+      THEN (v.field_values->>'draft_ft')::double precision
+      ELSE NULL
+    END AS draft_ft,
+    NULLIF(TRIM(CONCAT_WS(' ', NULLIF(TRIM(COALESCE(v.field_values->>'make', '')), ''), NULLIF(TRIM(COALESCE(v.field_values->>'model', '')), ''))), '')::text AS make_model,
+    COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) AS insurance_needed,
+    CASE
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date < CURRENT_DATE THEN 'expired'
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date <= (CURRENT_DATE + INTERVAL '30 days')::date THEN 'expiring'
+      WHEN ip.id IS NOT NULL THEN 'valid'
+      WHEN COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) THEN 'missing'
+      ELSE 'not_needed'
+    END::text AS insurance_status,
+    ip.expiry_date AS insurance_expiry_date,
+    ip.id AS insurance_policy_id,
+    v.hero_photo_id,
+    v.removed_at,
+    v.field_values,
+    (al.vessel_id IS NOT NULL) AS has_active_location
+  FROM vessels v
+  JOIN usage_vessels uv ON uv.vessel_id = v.id
+  LEFT JOIN vessel_types vt ON vt.id = v.vessel_type_id
+  LEFT JOIN identities i ON i.id = v.identity_id
+  LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+  LEFT JOIN users u ON u.identity_id = v.identity_id
+  LEFT JOIN insurance_policies ip ON ip.id = v.insurance_policy_id AND ip.removed_at IS NULL
+  LEFT JOIN active_locations al ON al.vessel_id = v.id
+),
+filtered_scope AS (
+  SELECT *
+  FROM base b
+  WHERE (
+    sqlc.arg(q_pattern)::text = ''
+    OR b.name ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.registration_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.town_permit_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.hull_id, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR COALESCE(b.owner_name, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.owner_email ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.owner_phone ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+    OR b.type_name ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+  )
+    AND (sqlc.narg(vessel_type_id)::uuid IS NULL OR b.vessel_type_id = sqlc.narg(vessel_type_id)::uuid)
+    AND (sqlc.arg(insurance_filter)::text = '' OR b.insurance_status = sqlc.arg(insurance_filter)::text)
+    AND (
+      sqlc.arg(location_filter)::text = ''
+      OR (sqlc.arg(location_filter)::text = 'on_location' AND b.has_active_location)
+      OR (sqlc.arg(location_filter)::text = 'not_on_location' AND NOT b.has_active_location)
+    )
+    AND (
+      sqlc.arg(commercial_filter)::text = ''
+      OR (sqlc.arg(commercial_filter)::text = 'true' AND b.commercial)
+      OR (sqlc.arg(commercial_filter)::text = 'false' AND NOT b.commercial)
+    )
+)
+SELECT
+  id,
+  identity_id,
+  owner_member_id,
+  COALESCE(owner_name, '')::text AS owner_name,
+  owner_email,
+  vessel_type_id,
+  type_name,
+  name,
+  length_ft,
+  commercial,
+  COALESCE(registration_number, '')::text AS registration_number,
+  COALESCE(town_permit_number, '')::text AS town_permit_number,
+  COALESCE(hull_id, '')::text AS hull_id,
+  draft_ft,
+  COALESCE(make_model, '')::text AS make_model,
+  insurance_status,
+  insurance_expiry_date,
+  insurance_policy_id,
+  hero_photo_id,
+  removed_at,
+  field_values
+FROM filtered_scope
+WHERE sqlc.arg(view_name)::text = 'all'
+   OR (sqlc.arg(view_name)::text = 'on_location' AND has_active_location)
+   OR (sqlc.arg(view_name)::text = 'insurance_needed' AND removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))
+   OR (sqlc.arg(view_name)::text = 'removed' AND removed_at IS NOT NULL)
+ORDER BY
+  CASE WHEN sqlc.arg(sort_key)::text = 'name' AND sqlc.arg(sort_dir)::text = 'asc' THEN LOWER(name) END ASC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'name' AND sqlc.arg(sort_dir)::text = 'asc' THEN name END ASC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'name' AND sqlc.arg(sort_dir)::text = 'desc' THEN LOWER(name) END DESC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'name' AND sqlc.arg(sort_dir)::text = 'desc' THEN name END DESC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'owner' AND sqlc.arg(sort_dir)::text = 'asc' THEN LOWER(NULLIF(owner_name, '')) END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'owner' AND sqlc.arg(sort_dir)::text = 'asc' THEN NULLIF(owner_name, '') END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'owner' AND sqlc.arg(sort_dir)::text = 'desc' THEN LOWER(NULLIF(owner_name, '')) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'owner' AND sqlc.arg(sort_dir)::text = 'desc' THEN NULLIF(owner_name, '') END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'loa' AND sqlc.arg(sort_dir)::text = 'asc' THEN length_ft END ASC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'loa' AND sqlc.arg(sort_dir)::text = 'desc' THEN length_ft END DESC,
+  CASE WHEN sqlc.arg(sort_key)::text = 'registration' AND sqlc.arg(sort_dir)::text = 'asc' THEN LOWER(NULLIF(registration_number, '')) END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'registration' AND sqlc.arg(sort_dir)::text = 'asc' THEN NULLIF(registration_number, '') END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'registration' AND sqlc.arg(sort_dir)::text = 'desc' THEN LOWER(NULLIF(registration_number, '')) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'registration' AND sqlc.arg(sort_dir)::text = 'desc' THEN NULLIF(registration_number, '') END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'draft' AND sqlc.arg(sort_dir)::text = 'asc' THEN draft_ft END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort_key)::text = 'draft' AND sqlc.arg(sort_dir)::text = 'desc' THEN draft_ft END DESC NULLS LAST,
+  id ASC
+LIMIT sqlc.arg(limit_rows) OFFSET sqlc.arg(offset_rows);
+
+-- name: ListVesselsDirectoryLocations :many
+SELECT DISTINCT
+  av_map.vessel_id,
+  pm.id AS permit_id,
+  pm.permit_number,
+  pm.mooring_id,
+  COALESCE(m.label, '')::text AS mooring_label,
+  pm.inventory_unit_id,
+  COALESCE(ul.label, '')::text AS unit_label
+FROM permits pm
+JOIN (
+  SELECT pm2.id AS permit_id, pa.vessel_id
+  FROM permits pm2
+  JOIN permit_applications pa ON pa.id = pm2.application_id
+  WHERE pa.vessel_id = ANY(sqlc.arg(vessel_ids)::uuid[])
+  UNION
+  SELECT pv.permit_id, pv.vessel_id
+  FROM permit_vessels pv
+  WHERE pv.vessel_id = ANY(sqlc.arg(vessel_ids)::uuid[])
+    AND pv.status = 'approved'
+) av_map ON av_map.permit_id = pm.id
+LEFT JOIN moorings m ON m.id = pm.mooring_id AND m.removed_at IS NULL
+LEFT JOIN LATERAL (
+  SELECT string_agg(CASE WHEN a2.kind = 'unit' AND a2.code <> '' THEN a2.code ELSE a2.name END, ' › ' ORDER BY array_position(u2.path, a2.id)) AS label
+  FROM inventory_nodes u2 JOIN inventory_nodes a2 ON a2.id = ANY(u2.path)
+  WHERE u2.id = pm.inventory_unit_id AND u2.removed_at IS NULL
+) ul ON true
+WHERE pm.status = 'active'
+  AND (
+    (pm.mooring_id IS NOT NULL AND m.id IS NOT NULL)
+    OR (pm.inventory_unit_id IS NOT NULL AND COALESCE(ul.label, '') <> '')
+  )
+ORDER BY pm.permit_number ASC, pm.id ASC;
