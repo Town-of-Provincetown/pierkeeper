@@ -11,9 +11,15 @@ export const test = base.extend<{ errors: string[] }>({
 });
 export { expect };
 
+// titlePattern matches the page title after an optional non-production "[<site>] " prefix
+// added by usePageTitle from <meta name="site">.
+export function titlePattern(name: string | RegExp): RegExp {
+  return typeof name === "string" ? new RegExp(`^(?:\\[[^\\]]+\\] )?${escape(name)}`) : name;
+}
+
 // waitForTitle waits until usePageTitle has run: the title starts with the page's name.
 export async function waitForTitle(page: Page, name: string | RegExp) {
-  await expect(page).toHaveTitle(typeof name === "string" ? new RegExp(`^${escape(name)}`) : name);
+  await expect(page).toHaveTitle(titlePattern(name));
 }
 
 function escape(s: string) {
