@@ -10,12 +10,29 @@ on:
 permissions:
   contents: write
   deployments: read
-  checks: write
 concurrency:
   group: pierkeeper-promotion
   cancel-in-progress: false
 jobs:
+  verified:
+    name: PierKeeper verified development
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require the current Railway development deployment and live database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/promote-alpha.sh
+          wait_for_site development dev web-dev-f1fff8a3.up.railway.app "$GITHUB_SHA"
+          require_tip development "$GITHUB_SHA"
   release:
+    needs: verified
     if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     timeout-minutes: 60
