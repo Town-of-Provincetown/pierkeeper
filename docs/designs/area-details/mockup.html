@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Area Details · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+      --tl-restricted: #B91C1C;
+      --tl-field: #15803D;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.92);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .is-phone .tl-btn,
+    .is-phone .tl-touch {
+      min-height: 44px;
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      text-align: left;
+      padding: 4px 0;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* DetailsLayout */
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 22px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .is-phone .details-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .is-phone .details-col {
+      gap: 16px;
+    }
+
+    /* Banners */
+    .banner-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .state-banner {
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .state-banner-action {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-magenta);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .state-banner-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .state-banner {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .state-banner .tl-btn {
+      width: 100%;
+    }
+
+    /* FactsBox — prominent 380px HarborMap preview for areas */
+    .facts-box {
+      width: 100%;
+      min-width: 0;
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .is-phone .facts-box {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .facts-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .facts-dl {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      font-size: 13px;
+    }
+
+    .facts-dl > div {
+      display: inline-flex;
+      gap: 5px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+
+    .facts-dl dt {
+      color: var(--tl-muted);
+      font-weight: 400;
+    }
+
+    .facts-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    /* DetailsCard */
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .fields-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px 16px;
+    }
+
+    .is-phone .fields-dl {
+      gap: 12px 12px;
+    }
+
+    .fields-dl .span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-muted);
+      margin-bottom: 2px;
+    }
+
+    .field-value {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    .schema-pending {
+      color: var(--tl-muted);
+      font-weight: 400;
+    }
+
+    /* Pills & Glyphs */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+    }
+
+    .subject-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .subject-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--tl-abyss);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .subject-pill:hover {
+      border-color: var(--tl-slate);
+      background: var(--tl-fog);
+    }
+
+    .is-phone .subject-pill {
+      min-height: 44px;
+      padding: 6px 12px;
+    }
+
+    /* Filter & Mooring Rows */
+    .filter-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .filter-pill {
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--tl-slate);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .is-phone .filter-pill {
+      min-height: 44px;
+      padding: 6px 11px;
+    }
+
+    .filter-pill.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    .mooring-row {
+      border-radius: 12px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    /* Breakdown chip bar */
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .is-phone .breakdown-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .breakdown-cell {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 8px 10px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qScenario = params.get("scenario");
+      var qWaitlist = params.get("waitlist");
+      var qState = params.get("state");
+      var qChrome = params.get("chrome");
+
+      var validScenarios = ["field", "restricted", "missing-geom", "retired"];
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        scenario: validScenarios.indexOf(qScenario) >= 0 ? qScenario : "field",
+        waitlistOpen: qWaitlist !== "closed",
+        pageState: (qState === "normal" || qState === "loading" || qState === "error" || qState === "denied") ? qState : "normal",
+        hideChrome: qChrome === "0",
+
+        mooringFilter: "all",
+        logFilter: "all",
+        toast: ""
+      };
+
+      function esc(v) {
+        return String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function isPhone() { return state.viewport === "phone"; }
+
+      function currentArea() {
+        var sc = state.scenario;
+        if (sc === "restricted") {
+          return {
+            id: "ra-macmillan-approach",
+            name: "MacMillan Pier Approach",
+            kind: "Restricted area",
+            table: "restricted_areas",
+            harbor: "Main Harbor",
+            hasGeometry: true,
+            retired: false,
+            removedOn: "",
+            mooringsCountText: "—",
+            waitingText: "—",
+            depthRange: "8.5 ft – 18.2 ft MLLW",
+            holderCount: 0,
+            returnTo: "/console/areas?kind=restricted_areas&mode=map&selected=ra-macmillan-approach",
+            breakdown: null,
+            moorings: []
+          };
+        }
+        if (sc === "missing-geom") {
+          return {
+            id: "mf-outer-shoal",
+            name: "Outer Shoal Mooring Field",
+            kind: "Mooring field",
+            table: "mooring_fields",
+            harbor: "Main Harbor",
+            hasGeometry: false,
+            retired: false,
+            removedOn: "",
+            mooringsCountText: "0 moorings",
+            waitingText: "0 waiting",
+            depthRange: "Unknown (—)",
+            holderCount: 0,
+            returnTo: "/console/areas?kind=mooring_fields&missingGeom=true",
+            breakdown: { total: 0, assigned: 0, available: 0, applied: 0, expired: 0, derelict: 0, removed: 0 },
+            moorings: []
+          };
+        }
+        if (sc === "retired") {
+          return {
+            id: "mf-old-wharf",
+            name: "Old Wharf Mooring Field",
+            kind: "Mooring field",
+            table: "mooring_fields",
+            harbor: "Main Harbor",
+            hasGeometry: true,
+            retired: true,
+            removedOn: "Nov 2, 2026",
+            mooringsCountText: "4 moorings",
+            waitingText: "0 waiting",
+            depthRange: "3.4 ft – 7.9 ft MLLW",
+            holderCount: 2,
+            returnTo: "/console/areas?archived=true",
+            breakdown: { total: 4, assigned: 2, available: 0, applied: 0, expired: 1, derelict: 0, removed: 1 },
+            moorings: [
+              { id: "M-041", status: "Assigned", glyph: "held", holder: "Maria Costa", holderId: "u-maria", vessel: "Piping Plover · 12 ft", depth: "5.2 ft" },
+              { id: "M-042", status: "Assigned", glyph: "held", holder: "Robert Silva", holderId: "u-robert", vessel: "Sea Mist · 26 ft", depth: "6.1 ft" }
+            ]
+          };
+        }
+        // field (default)
+        return {
+          id: "mf-inner-harbor",
+          name: "Inner Harbor Mooring Field",
+          kind: "Mooring field",
+          table: "mooring_fields",
+          harbor: "Main Harbor",
+          hasGeometry: true,
+          retired: false,
+          removedOn: "",
+          mooringsCountText: "48 moorings",
+          waitingText: "18 waiting",
+          depthRange: "4.2 ft – 14.8 ft MLLW",
+          holderCount: 39,
+          returnTo: "/console/areas?kind=mooring_fields&q=Inner&mode=map&selected=mf-inner-harbor",
+          breakdown: { total: 48, assigned: 39, available: 5, applied: 2, expired: 1, derelict: 1, removed: 0 },
+          moorings: [
+            { id: "M-114", status: "Assigned", glyph: "held", holder: "Maria Costa", holderId: "u-maria", vessel: "Blue Heron · 23 ft", depth: "9.4 ft" },
+            { id: "M-115", status: "Available", glyph: "open", holder: "", holderId: "", vessel: "Rated to 28 ft", depth: "8.8 ft" },
+            { id: "M-118", status: "Applied for", glyph: "asked_for", holder: "Robert Silva", holderId: "u-robert", vessel: "Sea Mist · 26 ft", depth: "10.1 ft" },
+            { id: "M-121", status: "Expired", glyph: "in_grace", holder: "", holderId: "", vessel: "Rated to 24 ft", depth: "7.2 ft" },
+            { id: "M-124", status: "Derelict", glyph: "lapses_soon", holder: "", holderId: "", vessel: "Action needed", depth: "6.1 ft" }
+          ]
+        };
+      }
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderStateBadge(kind, label, needsAction, asPill) {
+        if (asPill) {
+          return '<span class="state-pill ' + (needsAction ? "state-pill-action" : "") + '">' +
+            renderGlyphSvg(kind, 14) + '<span>' + esc(label) + '</span></span>';
+        }
+        return '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;' +
+          (needsAction ? "color:" + C.magenta + ";font-weight:600;" : "color:" + C.slate + ";font-weight:500;") + '">' +
+          renderGlyphSvg(kind, 14) + '<span>' + esc(label) + '</span></span>';
+      }
+
+      function renderSubjectGlyph(kind) {
+        var inner = "";
+        if (kind === "person") inner = '<circle cx="6" cy="6" r="3.5" fill="currentColor" />';
+        else if (kind === "vessel") inner = '<polygon points="6,1.5 10.5,6 6,10.5 1.5,6" fill="none" stroke="currentColor" stroke-width="1.5" />';
+        else if (kind === "mooring") inner = '<circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="6" cy="6" r="1.4" fill="currentColor" />';
+        else inner = '<polygon points="6,1.5 10.5,6 6,10.5 1.5,6" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="6" cy="6" r="1.2" fill="currentColor" />';
+        return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex-shrink:0;color:' + C.slate + '">' + inner + '</svg>';
+      }
+
+      function renderSubjectPillsHtml(pills) {
+        if (!pills || !pills.length) return "";
+        return '<div class="subject-pills">' +
+          pills.map(function (p) {
+            var kindName = p.kind === "person" ? "Person" : p.kind === "vessel" ? "Vessel" : "Mooring";
+            var isMono = p.kind === "mooring";
+            return '<button type="button" data-action="toast" data-msg="Opens ' + esc(kindName + ": " + p.label) + '" class="subject-pill tl-focus">' +
+              renderSubjectGlyph(p.kind) +
+              '<span style="color:' + C.muted + '">' + kindName + '</span>' +
+              '<span aria-hidden="true" style="color:' + C.muted + '">·</span>' +
+              '<span class="' + (isMono ? "tideline-mono" : "") + '" style="font-weight:600;color:' + C.abyss + '">' + esc(p.label) + '</span>' +
+              '</button>';
+          }).join("") + '</div>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderAreaHarborMapSvg(area) {
+        if (!area.hasGeometry) {
+          return '<div style="height:204px;border-radius:12px;border:1px dashed ' + C.strong + ';background:' + C.deep + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;text-align:center">' +
+            '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="' + C.muted + '" stroke-width="1.5" aria-hidden="true">' +
+            '<polygon points="3,6 9,3 15,6 21,3 21,18 15,21 9,18 3,21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>' +
+            '<div style="font-size:13.5px;font-weight:600;color:' + C.abyss + '">No map geometry</div>' +
+            '<div style="font-size:12px;color:' + C.slate + ';max-width:260px">This area has no saved polygon. Draw its boundary in Harbor settings to calculate moorings and depth.</div>' +
+            '</div>';
+        }
+
+        var w = 380, h = 204;
+        var isRestricted = area.kind === "Restricted area";
+        var polyStroke = area.retired ? C.muted : (isRestricted ? "#B91C1C" : "#15803D");
+        var polyFill = area.retired ? "#E6EBEA" : (isRestricted ? "#FEE2E2" : "#D2E4EB");
+        var polyOpacity = area.retired ? "0.45" : (isRestricted ? "0.45" : "0.62");
+
+        var dots = "";
+        if (!isRestricted) {
+          var pts = area.retired
+            ? [
+                { x: 152, y: 92, c: C.slate, r: 4, lbl: "M-041" },
+                { x: 204, y: 84, c: C.slate, r: 4, lbl: "M-042" },
+                { x: 174, y: 124, c: "#FBFCFB", s: C.muted, r: 4, lbl: "" },
+                { x: 230, y: 118, c: "#FBFCFB", s: C.muted, r: 3.5, lbl: "" }
+              ]
+            : [
+                { x: 132, y: 86, c: C.abyss, r: 4, lbl: "" },
+                { x: 158, y: 74, c: C.abyss, r: 4, lbl: "" },
+                { x: 186, y: 92, c: C.abyss, r: 4, lbl: "M-114" },
+                { x: 214, y: 78, c: "#FBFCFB", s: "#15803D", r: 4.2, lbl: "M-115" },
+                { x: 242, y: 102, c: C.magenta, r: 4.5, lbl: "M-118" },
+                { x: 146, y: 122, c: C.abyss, r: 4, lbl: "" },
+                { x: 176, y: 132, c: C.abyss, r: 4, lbl: "" },
+                { x: 208, y: 126, c: "#FBFCFB", s: C.abyss, r: 4, lbl: "" },
+                { x: 236, y: 142, c: "#7F1D1D", s: "#DC2626", r: 4, lbl: "" },
+                { x: 266, y: 118, c: C.abyss, r: 4, lbl: "" }
+              ];
+          dots = pts.map(function (pt) {
+            var ring = pt.s ? ' stroke="' + pt.s + '" stroke-width="1.6"' : ' stroke="#FBFCFB" stroke-width="1.4"';
+            var txt = pt.lbl ? '<text x="' + (pt.x + 8) + '" y="' + (pt.y + 3) + '" font-size="10" font-weight="600" fill="' + C.abyss + '" class="tideline-mono">' + pt.lbl + '</text>' : '';
+            return '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="10" fill="none" stroke="' + C.slate + '" stroke-opacity="0.18" stroke-dasharray="2 2" />' +
+              '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + pt.r + '" fill="' + pt.c + '"' + ring + ' />' + txt;
+          }).join("");
+        } else {
+          dots = '<text x="206" y="98" text-anchor="middle" font-size="11" font-weight="600" fill="#991B1B">Restricted area</text>' +
+            '<text x="206" y="114" text-anchor="middle" font-size="10.5" font-weight="500" fill="#991B1B">No mooring placement</text>';
+        }
+
+        return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:' + h + 'px;display:block" aria-label="Area geometry and moorings map preview">' +
+          '<rect width="' + w + '" height="' + h + '" fill="#F6F9F9" />' +
+          '<path d="M0 0 H380 V168 C290 156 196 176 108 158 C56 146 24 134 0 128 Z" fill="#D2E4EB" opacity="0.65" />' +
+          '<path d="M0 0 H175 C148 26 112 38 74 44 C45 49 22 60 0 76 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.2" />' +
+          '<rect x="64" y="38" width="8" height="46" fill="#C6D0D1" />' +
+          '<g stroke="#D9E0E0" stroke-width="0.8"><line x1="126" y1="0" x2="126" y2="204" /><line x1="254" y1="0" x2="254" y2="204" /><line x1="0" y1="102" x2="380" y2="102" /></g>' +
+          '<path d="M96 54 L298 42 L316 156 L112 164 Z" fill="' + polyFill + '" fill-opacity="' + polyOpacity + '" stroke="' + polyStroke + '" stroke-width="2" ' + (isRestricted ? '' : 'stroke-dasharray="6 4"') + ' />' +
+          dots +
+          '<text x="12" y="190" font-size="10.5" font-style="italic" fill="#5F7075">Main Harbor · NOAA ENC (not for navigation)</text>' +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        var scenarios = [
+          { key: "field", label: "Mooring field" },
+          { key: "restricted", label: "Restricted area" },
+          { key: "missing-geom", label: "Missing geometry" },
+          { key: "retired", label: "Archived" }
+        ];
+        return '<div class="proto-toolbar">' +
+          '<div class="proto-toolbar-inner">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-viewport" data-val="desktop" class="' + (state.viewport === "desktop" ? "active" : "") + '">Desktop (1440 px)</button>' +
+          '<button type="button" data-action="set-viewport" data-val="phone" class="' + (state.viewport === "phone" ? "active" : "") + '">Phone (390 px)</button>' +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Scenario</span><div class="proto-seg">' +
+          scenarios.map(function (s) {
+            return '<button type="button" data-action="set-scenario" data-val="' + s.key + '" class="' + (state.scenario === s.key ? "active" : "") + '">' + s.label + '</button>';
+          }).join("") +
+          '</div></div>' +
+          (state.scenario === "field"
+            ? '<div class="proto-group"><span class="proto-label">Waitlist</span><div class="proto-seg">' +
+              '<button type="button" data-action="set-waitlist" data-val="open" class="' + (state.waitlistOpen ? "active" : "") + '">Open</button>' +
+              '<button type="button" data-action="set-waitlist" data-val="closed" class="' + (!state.waitlistOpen ? "active" : "") + '">Closed</button>' +
+              '</div></div>' : '') +
+          '<div class="proto-group"><span class="proto-label">State</span><div class="proto-seg">' +
+          '<button type="button" data-action="set-state" data-val="normal" class="' + (state.pageState === "normal" ? "active" : "") + '">Normal</button>' +
+          '<button type="button" data-action="set-state" data-val="loading" class="' + (state.pageState === "loading" ? "active" : "") + '">Loading</button>' +
+          '<button type="button" data-action="set-state" data-val="error" class="' + (state.pageState === "error" ? "active" : "") + '">Error</button>' +
+          '<button type="button" data-action="set-state" data-val="denied" class="' + (state.pageState === "denied" ? "active" : "") + '">Denied (403)</button>' +
+          '</div></div>' +
+          '</div>' +
+          '<span class="tideline-mono" style="font-size:11.5px;color:' + C.muted + '">#223 · Area Details · Tideline</span>' +
+          '</div></div>';
+      }
+
+      function renderBanners(area) {
+        var items = [];
+        if (area.retired) {
+          items.push(
+            '<div class="state-banner tideline-hatch-neutral" role="status">' +
+            '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            renderStateBadge("in_grace", "Archived on " + area.removedOn, false, false) +
+            '<span style="font-weight:600;font-size:13.5px">Hidden from the public map and placement validation</span>' +
+            '</div>' +
+            '<div style="font-size:12px;color:' + C.slate + '">Archived on ' + esc(area.removedOn) + '. Historical moorings and Logbook entries stay intact.</div>' +
+            '</div>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/harbor?archived=true" class="tl-btn tl-btn-secondary tl-focus">Restore area</button>' +
+            '</div>'
+          );
+        } else if (!area.hasGeometry) {
+          items.push(
+            '<div class="state-banner state-banner-action" role="status">' +
+            '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            renderStateBadge("asked_for", "No map geometry", true, false) +
+            '<span style="font-weight:600;font-size:13.5px">Polygon geometry is missing for this mooring field</span>' +
+            '</div>' +
+            '<div style="font-size:12px;color:' + C.slate + '">Draw the boundary in Harbor settings to calculate moorings and depth.</div>' +
+            '</div>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/harbor?tab=fields&id=' + esc(area.id) + '" class="tl-btn tl-btn-primary tl-focus">Edit in Harbor settings →</button>' +
+            '</div>'
+          );
+        } else if (area.kind === "Restricted area") {
+          items.push(
+            '<div class="state-banner state-banner-info" role="status">' +
+            '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            renderStateBadge("held", "No mooring placement allowed", false, false) +
+            '</div>' +
+            '<div style="font-size:12px;color:' + C.slate + '">Mooring placement and vessel swing circles cannot overlap this restricted area. Moorings and waiting counts read <span class="tideline-mono">—</span>.</div>' +
+            '</div></div>'
+          );
+        }
+        return items.length ? '<div class="banner-stack">' + items.join("") + '</div>' : '';
+      }
+
+      function renderFactsBox(area) {
+        var isField = area.kind === "Mooring field";
+        var facts = [
+          { label: "Kind", val: area.kind, mono: false, tab: false },
+          { label: "Parent harbor", val: area.harbor, mono: false, tab: false },
+          { label: "Moorings", val: area.mooringsCountText, mono: false, tab: true },
+          { label: "Waiting", val: isField ? area.waitingText : "—", mono: false, tab: true },
+          { label: "Depth range", val: area.depthRange, mono: false, tab: true }
+        ];
+
+        var pills = [];
+        pills.push(renderStateBadge(isField ? "open" : "held", area.kind, false, true));
+        if (isField && !area.retired) {
+          pills.push(renderStateBadge(state.waitlistOpen ? "open" : "in_grace", state.waitlistOpen ? "Waitlist open · " + area.waitingText : "Waitlist closed · " + area.waitingText, false, true));
+        }
+        if (area.retired) {
+          pills.push(renderStateBadge("in_grace", "Archived (" + area.removedOn + ")", false, true));
+        }
+        if (!area.hasGeometry) {
+          pills.push(renderStateBadge("asked_for", "No map geometry", true, true));
+        }
+
+        var mapFigcaption = area.hasGeometry
+          ? '<figcaption style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:' + C.muted + '">' +
+            '<span>' + (area.retired ? 'Archived field · ' + esc(area.mooringsCountText) : (isField ? 'Green dashed polygon · ' + esc(area.mooringsCountText) : 'Red polygon · Placement blocked')) + '</span>' +
+            '<button type="button" data-action="toast" data-msg="Opens Harbor chart zoomed to ' + esc(area.name) + '" class="tl-link tl-focus" style="font-size:12px">Open chart →</button>' +
+            '</figcaption>'
+          : '<figcaption style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:' + C.muted + '">' +
+            '<span>No polygon geometry</span>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/harbor?tab=fields&id=' + esc(area.id) + '" class="tl-link tl-focus" style="font-size:12px">Draw in Harbor settings →</button>' +
+            '</figcaption>';
+
+        return '<header class="facts-box" aria-label="Area overview">' +
+          '<div style="min-width:0;display:flex;flex-direction:column;gap:10px">' +
+          '<div class="facts-title-row">' +
+          '<h1 class="facts-h1">' + esc(area.name) + '</h1>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Provincetown Harbor · ' + esc(area.kind) + '</span>' +
+          '</div>' +
+          '<dl class="facts-dl">' +
+          facts.map(function (f) {
+            return '<div><dt>' + esc(f.label) + '</dt><dd class="tideline-tabular">' + esc(f.val) + '</dd></div>';
+          }).join("") +
+          '</dl>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:2px">' + pills.join("") + '</div>' +
+          (isField && area.holderCount > 0 && !area.retired
+            ? '<div style="padding-top:4px;display:flex;flex-wrap:wrap;gap:8px">' +
+              '<button type="button" data-action="toast" data-msg="Opens /console/messages/new?area=' + esc(area.id) + '" class="tl-btn tl-btn-primary tl-focus">Message holders in this area</button>' +
+              '<button type="button" data-action="toast" data-msg="Opens /console/waitlists?field=' + esc(area.id) + '" class="tl-btn tl-btn-secondary tl-focus">Open waitlist (' + esc(area.waitingText) + ')</button>' +
+              '</div>'
+            : '') +
+          '</div>' +
+          '<figure style="margin:0;display:flex;flex-direction:column;gap:6px">' +
+          '<div style="border-radius:12px;border:1px solid ' + C.line + ';overflow:hidden">' + renderAreaHarborMapSvg(area) + '</div>' +
+          mapFigcaption +
+          '</figure></header>';
+      }
+
+      function renderAreaDetailsCard(area) {
+        function row(label, valHtml, opts) {
+          opts = opts || {};
+          return '<div class="' + (opts.full ? "span-2" : "") + '">' +
+            '<div class="field-label">' + esc(label) + '</div>' +
+            '<dd class="field-value wrap-anywhere ' + (opts.mono ? "tideline-mono " : "") + (opts.tab ? "tideline-tabular" : "") + '">' + valHtml + '</dd>' +
+            '</div>';
+        }
+
+        return '<section class="card-section" aria-labelledby="sec-area-details">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-area-details" class="card-heading">Area details</h2>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/harbor?tab=fields&id=' + esc(area.id) + '" class="tl-link tl-focus" style="font-size:12px">Edit in Harbor settings →</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          '<dl class="fields-dl">' +
+          row("Kind", esc(area.kind)) +
+          row("Parent harbor", esc(area.harbor)) +
+          row("Geometry", area.hasGeometry ? "Polygon · Valid" : "No map geometry") +
+          row("Archived", area.retired ? "Yes (" + area.removedOn + ")" : "No", { tab: true }) +
+          row("Depth range (MLLW)", esc(area.depthRange), { tab: true }) +
+          row("Moorings", esc(area.mooringsCountText), { tab: true }) +
+          row("Rules", '<span class="schema-pending">— · Schema pending</span>', { full: true }) +
+          row("Notices", '<span class="schema-pending">— · Schema pending</span>', { full: true }) +
+          '</dl>' +
+          '<div style="border-top:1px solid ' + C.fog + ';padding-top:10px;font-size:12px;color:' + C.muted + '">' +
+          'Shows mooring fields and restricted areas. Edit boundaries and waitlist status in Harbor settings.' +
+          '</div></div></section>';
+      }
+
+      function renderWaitlistSummaryCard(area) {
+        if (area.kind === "Restricted area") {
+          return '<section class="card-section" aria-labelledby="sec-area-waitlist">' +
+            '<div class="card-header-row"><h2 id="sec-area-waitlist" class="card-heading">Waitlist</h2></div>' +
+            '<div class="card-box">' +
+            '<p style="margin:0;font-size:13px;color:' + C.slate + '">Waitlist count: <strong class="tideline-tabular">—</strong>. Restricted areas do not accept waitlist applications.</p>' +
+            '</div></section>';
+        }
+
+        return '<section class="card-section" aria-labelledby="sec-area-waitlist">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-area-waitlist" class="card-heading">Waitlist</h2>' +
+          renderStateBadge(state.waitlistOpen && !area.retired ? "open" : "in_grace", area.retired ? "Archived" : (state.waitlistOpen ? "Open" : "Closed"), false, true) +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">' +
+          '<span style="font-size:13px;color:' + C.slate + '">Applicants waiting for this field</span>' +
+          '<span class="tideline-tabular" style="font-size:18px;font-weight:700;color:' + C.abyss + '">' + esc(area.waitingText) + '</span>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:' + C.muted + '">' +
+          '<span>Open or close this field waitlist in Harbor settings.</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/waitlists?field=' + esc(area.id) + '" class="tl-link tl-focus" style="font-size:12px">Open waitlist →</button>' +
+          '</div></div></section>';
+      }
+
+      function renderMooringsInAreaCard(area) {
+        if (area.kind === "Restricted area") {
+          return '<section class="card-section" aria-labelledby="sec-area-moorings">' +
+            '<div class="card-header-row"><h2 id="sec-area-moorings" class="card-heading">Moorings</h2><span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">—</span></div>' +
+            '<div class="card-box">' +
+            '<p style="margin:0;font-size:13px;color:' + C.slate + '">Moorings count: <strong>—</strong>. Mooring placement and swing circles cannot overlap this restricted area.</p>' +
+            '</div></section>';
+        }
+
+        var bd = area.breakdown;
+        var bdHtml = '<div class="breakdown-grid">' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Assigned</span><strong class="tideline-tabular">' + bd.assigned + '</strong></div>' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Available</span><strong class="tideline-tabular">' + bd.available + '</strong></div>' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Applied for</span><strong class="tideline-tabular">' + bd.applied + '</strong></div>' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Expired</span><strong class="tideline-tabular">' + bd.expired + '</strong></div>' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Derelict</span><strong class="tideline-tabular">' + bd.derelict + '</strong></div>' +
+          '<div class="breakdown-cell"><span style="font-size:12px;color:' + C.slate + '">Removed</span><strong class="tideline-tabular">' + bd.removed + '</strong></div>' +
+          '</div>';
+
+        var filteredMoorings = area.moorings.filter(function (m) {
+          if (state.mooringFilter === "all") return true;
+          if (state.mooringFilter === "assigned") return m.status === "Assigned";
+          if (state.mooringFilter === "available") return m.status === "Available";
+          return m.status !== "Assigned" && m.status !== "Available";
+        });
+
+        var rowsHtml = !area.hasGeometry
+          ? '<p style="margin:0;font-size:13px;color:' + C.slate + '">Draw the boundary in Harbor settings to calculate moorings and depth.</p>'
+          : filteredMoorings.map(function (m) {
+              return '<div class="mooring-row">' +
+                '<div style="min-width:0;display:flex;flex-direction:column;gap:3px">' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+                '<button type="button" data-action="toast" data-msg="Opens /console/moorings/' + esc(m.id) + '" class="tl-link tl-focus tideline-mono" style="font-weight:600">' + esc(m.id) + '</button>' +
+                renderStateBadge(m.glyph, m.status, m.status === "Derelict" || m.status === "Applied for", true) +
+                '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;color:' + C.slate + '">' +
+                (m.holder
+                  ? '<span>Holder:</span><button type="button" data-action="toast" data-msg="Opens /console/users/' + esc(m.holderId) + '" class="tl-link tl-focus">' + esc(m.holder) + '</button><span>· ' + esc(m.vessel) + '</span>'
+                  : esc(m.vessel)) +
+                '</div></div>' +
+                '<div style="display:flex;align-items:center;gap:12px;font-size:12px;color:' + C.muted + '">' +
+                '<span class="tideline-tabular">Depth ' + esc(m.depth) + '</span>' +
+                '<button type="button" data-action="toast" data-msg="Opens /console/moorings/' + esc(m.id) + '" class="tl-link tl-focus" style="font-size:12px">Open →</button>' +
+                '</div></div>';
+            }).join("");
+
+        return '<section class="card-section" aria-labelledby="sec-area-moorings">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-area-moorings" class="card-heading">Moorings in this field</h2>' +
+          (area.hasGeometry && !area.retired
+            ? '<div class="filter-group" role="group" aria-label="Filter moorings">' +
+              '<button type="button" data-action="set-mfilter" data-val="all" class="filter-pill tl-focus ' + (state.mooringFilter === "all" ? "active" : "") + '">All (' + bd.total + ')</button>' +
+              '<button type="button" data-action="set-mfilter" data-val="assigned" class="filter-pill tl-focus ' + (state.mooringFilter === "assigned" ? "active" : "") + '">Assigned (' + bd.assigned + ')</button>' +
+              '<button type="button" data-action="set-mfilter" data-val="available" class="filter-pill tl-focus ' + (state.mooringFilter === "available" ? "active" : "") + '">Available (' + bd.available + ')</button>' +
+              '<button type="button" data-action="set-mfilter" data-val="other" class="filter-pill tl-focus ' + (state.mooringFilter === "other" ? "active" : "") + '">Other (' + (bd.applied + bd.expired + bd.derelict) + ')</button>' +
+              '</div>' : '') +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          bdHtml +
+          '<div style="border-radius:10px;border:1px solid ' + C.line + ';background:' + C.deep + ';padding:9px 12px;font-size:12px;color:' + C.slate + ';display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+          '<span>Holder names and person links are restricted to authorized Provincetown Harbor Admins.</span>' +
+          (area.holderCount > 0 && !area.retired
+            ? '<button type="button" data-action="toast" data-msg="Opens /console/messages/new?area=' + esc(area.id) + '" class="tl-link tl-focus" style="font-size:12px">Message holders in this area →</button>'
+            : '') +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' + rowsHtml + '</div>' +
+          (area.hasGeometry && area.moorings.length
+            ? '<div style="display:flex;justify-content:flex-end"><button type="button" data-action="toast" data-msg="Opens /console/moorings?field=' + esc(area.id) + '" class="tl-link tl-focus" style="font-size:12.5px">Open all ' + bd.total + ' moorings in Moorings →</button></div>'
+            : '') +
+          '</div></section>';
+      }
+
+      function renderLogbookCard(area) {
+        var entries = [];
+        if (area.retired) {
+          entries.push({ id: "a1", category: "setup", day: "Nov 2, 2026", time: "2:10 PM", summary: "Archived Old Wharf Mooring Field", actor: "Harbormaster · Dana Reyes", subjects: [] });
+          entries.push({ id: "a3r", category: "moorings", day: "Sep 22, 2026", time: "10:30 AM", summary: "Logged position check on M-041 (1.4 ft offset · On position)", actor: "Harbormaster · Dana Reyes", subjects: [{ kind: "mooring", label: "M-041" }, { kind: "person", label: "Maria Costa" }] });
+        } else if (area.kind === "Mooring field" && area.hasGeometry) {
+          entries.push({ id: "a2", category: "waitlist", day: "Oct 18, 2026", time: "3:45 PM", summary: "Offered M-084 from " + area.name + " waitlist", actor: "System", subjects: [{ kind: "mooring", label: "M-084" }] });
+          entries.push({ id: "a3", category: "moorings", day: "Sep 22, 2026", time: "10:30 AM", summary: "Logged position check on M-114 (1.2 ft offset · On position)", actor: "Harbormaster · Dana Reyes", subjects: [{ kind: "mooring", label: "M-114" }, { kind: "person", label: "Maria Costa" }] });
+        }
+        entries.push({ id: "a4", category: "setup", day: "Jun 4, 2026", time: "9:15 AM", summary: area.hasGeometry ? "Updated polygon boundary in Harbor settings" : "Created area record without polygon geometry", actor: "Harbormaster · Dana Reyes", subjects: [] });
+
+        var filtered = state.logFilter === "all" ? entries : entries.filter(function (e) { return e.category === state.logFilter; });
+        var filters = [
+          { key: "all", label: "All" },
+          { key: "moorings", label: "Moorings" },
+          { key: "waitlist", label: "Waitlist" },
+          { key: "setup", label: "Setup" }
+        ];
+
+        var dayGroups = [], dayMap = {};
+        filtered.forEach(function (item) {
+          if (!dayMap[item.day]) { dayMap[item.day] = []; dayGroups.push({ day: item.day, items: dayMap[item.day] }); }
+          dayMap[item.day].push(item);
+        });
+
+        return '<section class="card-section" aria-labelledby="sec-area-logbook">' +
+          '<div class="card-header-row">' +
+          '<h2 id="sec-area-logbook" class="card-heading">Logbook</h2>' +
+          '<div class="filter-group" role="group" aria-label="Filter the logbook">' +
+          filters.map(function (f) {
+            return '<button type="button" data-action="set-log-filter" data-val="' + f.key + '" class="filter-pill tl-focus ' + (state.logFilter === f.key ? "active" : "") + '">' + f.label + '</button>';
+          }).join("") + '</div></div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          '<div style="font-size:12px;color:' + C.muted + '">Areas have no inline message composer. Use <strong style="color:' + C.abyss + '">Message holders in this area</strong> to send a group message.</div>' +
+          (dayGroups.length
+            ? dayGroups.map(function (g) {
+                return '<div style="display:flex;flex-direction:column;gap:9px">' +
+                  '<div style="font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:' + C.muted + '">' + esc(g.day) + '</div>' +
+                  g.items.map(function (item) {
+                    return '<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;padding:2px 4px">' +
+                      '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0">' +
+                      '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + ';min-width:58px">' + esc(item.time) + '</span>' +
+                      '<span style="font-size:13px;color:' + C.abyss + ';font-weight:500">' + esc(item.summary) + '</span>' +
+                      '<span style="font-size:12px;color:' + C.muted + '">· ' + esc(item.actor) + '</span>' +
+                      '</div>' + renderSubjectPillsHtml(item.subjects) + '</div>';
+                  }).join("") + '</div>';
+              }).join("")
+            : '<p style="margin:0;font-size:13px;color:' + C.slate + '">No entries in this filter.</p>') +
+          '</div></section>';
+      }
+
+      function renderSpecialState(area) {
+        if (state.pageState === "loading") {
+          return '<div class="facts-box" style="grid-template-columns:minmax(0,1fr)" aria-busy="true">' +
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<h1 class="facts-h1">Loading area…</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Reading polygon geometry, mooring counts, and depth survey range…</p>' +
+            '<div style="height:14px;width:240px;border-radius:6px;background:' + C.fog + '"></div>' +
+            '<div style="height:14px;width:180px;border-radius:6px;background:' + C.fog + '"></div>' +
+            '</div></div>';
+        }
+        if (state.pageState === "error") {
+          return '<div class="facts-box" style="grid-template-columns:minmax(0,1fr)" role="alert">' +
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<h1 class="facts-h1">Area details could not be loaded</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">The server did not respond. Check your connection and try again.</p>' +
+            '<div><button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-primary tl-focus">Try again</button></div>' +
+            '</div></div>';
+        }
+        if (state.pageState === "denied") {
+          return '<div class="facts-box" style="grid-template-columns:minmax(0,1fr)" role="alert">' +
+            '<div style="display:flex;flex-direction:column;gap:12px">' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            '<span class="state-pill state-pill-action">403 · Access denied</span>' +
+            '</div>' +
+            '<h1 class="facts-h1">You do not have permission to view this area</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Area management details and mooring holder links require Provincetown Harbor Admin access. Public mooring field outlines are visible on the harbor chart (<span class="tideline-mono">/</span>).</p>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens public harbor chart /" class="tl-btn tl-btn-primary tl-focus">Open public harbor chart →</button>' +
+            '<button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-secondary tl-focus">Back to area preview</button>' +
+            '</div></div></div>';
+        }
+        return null;
+      }
+
+      function renderInnerContent() {
+        var area = currentArea();
+        var special = renderSpecialState(area);
+        if (state.pageState === "denied") {
+          var publicBack = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Opens /" class="tl-link tl-focus" style="font-size:13px">← Harbor chart</button>' +
+            '</div>';
+          return '<div class="main-pane-inner">' + publicBack + special + '</div>';
+        }
+
+        var breadcrumb = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Returns to ' + esc(area.returnTo) + ' (preserves filters &amp; selection)" class="tl-link tl-focus" style="font-size:13px">← Areas</button>' +
+          (special
+            ? ''
+            : '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+              '<button type="button" data-action="toast" data-msg="Opens /console/harbor?tab=fields&id=' + esc(area.id) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Edit in Harbor settings →</button>' +
+              '</div>') +
+          '</div>';
+
+        if (special) {
+          return '<div class="main-pane-inner">' + breadcrumb + special + '</div>';
+        }
+
+        var leftCol = renderAreaDetailsCard(area) + renderWaitlistSummaryCard(area);
+        var rightCol = renderMooringsInAreaCard(area) + renderLogbookCard(area);
+
+        return '<div class="main-pane-inner">' +
+          breadcrumb +
+          renderBanners(area) +
+          renderFactsBox(area) +
+          '<div class="details-grid" data-details-grid="two-column">' +
+          '<div class="details-col" data-details-column="left">' + leftCol + '</div>' +
+          '<div class="details-col" data-details-column="right">' + rightCol + '</div>' +
+          '</div></div>';
+      }
+
+      function renderViewerFooter() {
+        var denied = state.pageState === "denied";
+        var role = denied ? "Customer or Visitor (403)" : "Provincetown Admin";
+        var caps = denied
+          ? ["read public chart outlines", "no Admin holder links"]
+          : ["read mooring fields & restricted areas", "read authorized holder links", "group message holders", "edit shape in Harbor settings"];
+        return '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">' + role + '</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          caps.map(function (c) { return '<span class="cap-chip">' + esc(c) + '</span>'; }).join("") +
+          '</div></footer>';
+      }
+
+      function renderDesktop() {
+        if (state.pageState === "denied") {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Public harbor chart</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to live chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderInnerContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
+        var sidebarGroups = [
+          { h: "Helm Station", items: [{ l: "Logbook" }, { l: "Review Applications", b: 1 }, { l: "Messages", b: 1 }, { l: "Issue a permit" }, { l: "Sell" }] },
+          { h: "Manifest", items: [{ l: "People" }, { l: "Vessels" }, { l: "Moorings" }, { l: "Areas", active: true }, { l: "Waitlists" }, { l: "Permits & applications" }, { l: "Accounting" }] },
+          { h: "Engine Room", items: [{ l: "Harbor settings" }, { l: "Finances" }, { l: "Permits" }, { l: "Applicant fields" }] }
+        ];
+
+        return '<div style="position:relative;min-height:100vh">' +
+          '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil">' +
+          '<div class="desk-pill-wrap"><span class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">×</span> to return to chart</span></div>' +
+          '<div class="desk-sheet tideline-glass-desk">' +
+          '<header class="console-header">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          renderPierKeeperMark() +
+          '<span style="width:10px;height:10px;border-radius:999px;background:#0369a1;display:inline-block" title="Provincetown brand color"></span>' +
+          '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+          '<span style="border-radius:6px;background:' + C.abyss + ';color:' + C.paper + ';font-size:11px;font-weight:600;padding:2px 8px;letter-spacing:0.05em">CONSOLE</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Opens Issue a permit" class="tl-btn tl-btn-primary tl-btn-sm tl-focus">+ Issue a permit</button>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Dana Reyes</span>' +
+          '<button type="button" data-action="toast" data-msg="Returns to live chart" aria-label="Return to chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="padding:5px 9px">×</button>' +
+          '</div></header>' +
+          '<div class="console-body">' +
+          '<aside class="console-sidebar" aria-label="Console navigation">' +
+          sidebarGroups.map(function (g) {
+            return '<div><h3 class="sidebar-heading">' + esc(g.h) + '</h3><ul class="sidebar-list">' +
+              g.items.map(function (it) {
+                return '<li><button type="button" data-action="toast" data-msg="Opens ' + esc(it.l) + '" class="sidebar-item tl-focus ' + (it.active ? "active" : "") + '">' +
+                  '<span>' + esc(it.l) + '</span>' +
+                  (it.b ? '<span class="sidebar-badge tideline-tabular">' + it.b + '</span>' : '') +
+                  '</button></li>';
+              }).join("") + '</ul></div>';
+          }).join("") +
+          '</aside>' +
+          '<main class="main-pane">' + renderInnerContent() + '</main>' +
+          '</div>' +
+          renderViewerFooter() +
+          '</div></div></div>';
+      }
+
+      function renderPhone() {
+        var area = currentArea();
+        var denied = state.pageState === "denied";
+        var special = renderSpecialState(area);
+        var bodyHtml = special ? special : (
+          renderBanners(area) +
+          renderFactsBox(area) +
+          '<div style="display:flex">' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/harbor?tab=fields&id=' + esc(area.id) + '" class="tl-btn tl-btn-secondary tl-focus" style="width:100%">Edit in Harbor settings →</button>' +
+          '</div>' +
+          '<div class="details-grid">' +
+          '<div class="details-col">' + renderAreaDetailsCard(area) + renderWaitlistSummaryCard(area) + '</div>' +
+          '<div class="details-col">' + renderMooringsInAreaCard(area) + renderLogbookCard(area) + '</div>' +
+          '</div>'
+        );
+
+        var stickyLeft = denied
+          ? '<button type="button" data-action="toast" data-msg="Opens /" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← Harbor chart</button>'
+          : '<button type="button" data-action="toast" data-msg="Returns to ' + esc(area.returnTo) + '" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← Areas</button>';
+        var stickyTitle = denied ? 'Access denied' : esc(area.name);
+
+        return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
+          '<div class="phone-device">' +
+          '<header class="phone-sticky-bar">' +
+          stickyLeft +
+          '<span style="font-weight:600;font-size:13.5px;color:' + C.abyss + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + stickyTitle + '</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
+          '</header>' +
+          '<main class="phone-content">' + bodyHtml + '</main>' +
+          renderViewerFooter() +
+          '</div></div>';
+      }
+
+      function renderToast() {
+        if (!state.toast) return "";
+        return '<div role="status" class="' + (isPhone() ? "is-phone" : "") + '" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
+          '<span style="min-width:0;overflow-wrap:anywhere">' + esc(state.toast) + '</span>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="flex-shrink:0;border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '</div>';
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        state.toast = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { state.toast = ""; render(); }, 3000);
+        render();
+      }
+
+      function render() {
+        var html = (state.hideChrome ? "" : renderToolbar()) +
+          (isPhone() ? renderPhone() : renderDesktop()) +
+          renderToast();
+        document.getElementById("app").innerHTML = html;
+        bindEvents();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll("[data-action]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var act = el.getAttribute("data-action");
+            var val = el.getAttribute("data-val");
+            if (act === "set-viewport") { state.viewport = val; render(); }
+            else if (act === "set-scenario") { state.scenario = val; state.pageState = "normal"; render(); }
+            else if (act === "set-waitlist") { state.waitlistOpen = val === "open"; render(); }
+            else if (act === "set-state") { state.pageState = val; render(); }
+            else if (act === "set-mfilter") { state.mooringFilter = val; render(); }
+            else if (act === "set-log-filter") { state.logFilter = val; render(); }
+            else if (act === "toast") { showToast(el.getAttribute("data-msg") || ""); }
+            else if (act === "clear-toast") { state.toast = ""; render(); }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
