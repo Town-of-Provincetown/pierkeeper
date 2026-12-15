@@ -4424,6 +4424,51 @@ func (e VesselTypeInputInsuranceShow) Valid() bool {
 	}
 }
 
+// Defines values for VesselsDirectoryInsuranceStatus.
+const (
+	VesselsDirectoryInsuranceStatusExpired   VesselsDirectoryInsuranceStatus = "expired"
+	VesselsDirectoryInsuranceStatusExpiring  VesselsDirectoryInsuranceStatus = "expiring"
+	VesselsDirectoryInsuranceStatusMissing   VesselsDirectoryInsuranceStatus = "missing"
+	VesselsDirectoryInsuranceStatusNotNeeded VesselsDirectoryInsuranceStatus = "not_needed"
+	VesselsDirectoryInsuranceStatusValid     VesselsDirectoryInsuranceStatus = "valid"
+)
+
+// Valid indicates whether the value is a known member of the VesselsDirectoryInsuranceStatus enum.
+func (e VesselsDirectoryInsuranceStatus) Valid() bool {
+	switch e {
+	case VesselsDirectoryInsuranceStatusExpired:
+		return true
+	case VesselsDirectoryInsuranceStatusExpiring:
+		return true
+	case VesselsDirectoryInsuranceStatusMissing:
+		return true
+	case VesselsDirectoryInsuranceStatusNotNeeded:
+		return true
+	case VesselsDirectoryInsuranceStatusValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VesselsDirectoryLocationKind.
+const (
+	VesselsDirectoryLocationKindMooring VesselsDirectoryLocationKind = "mooring"
+	VesselsDirectoryLocationKindUnit    VesselsDirectoryLocationKind = "unit"
+)
+
+// Valid indicates whether the value is a known member of the VesselsDirectoryLocationKind enum.
+func (e VesselsDirectoryLocationKind) Valid() bool {
+	switch e {
+	case VesselsDirectoryLocationKindMooring:
+		return true
+	case VesselsDirectoryLocationKindUnit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaitlistEntryRedactedFields.
 const (
 	WaitlistEntryRedactedFieldsApplicantName  WaitlistEntryRedactedFields = "applicantName"
@@ -4904,6 +4949,69 @@ func (e ListAdminsParamsRole) Valid() bool {
 	case ListAdminsParamsRoleAll:
 		return true
 	case ListAdminsParamsRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVesselsDirectoryParamsInsurance.
+const (
+	ListVesselsDirectoryParamsInsuranceExpired   ListVesselsDirectoryParamsInsurance = "expired"
+	ListVesselsDirectoryParamsInsuranceExpiring  ListVesselsDirectoryParamsInsurance = "expiring"
+	ListVesselsDirectoryParamsInsuranceMissing   ListVesselsDirectoryParamsInsurance = "missing"
+	ListVesselsDirectoryParamsInsuranceNotNeeded ListVesselsDirectoryParamsInsurance = "not_needed"
+	ListVesselsDirectoryParamsInsuranceValid     ListVesselsDirectoryParamsInsurance = "valid"
+)
+
+// Valid indicates whether the value is a known member of the ListVesselsDirectoryParamsInsurance enum.
+func (e ListVesselsDirectoryParamsInsurance) Valid() bool {
+	switch e {
+	case ListVesselsDirectoryParamsInsuranceExpired:
+		return true
+	case ListVesselsDirectoryParamsInsuranceExpiring:
+		return true
+	case ListVesselsDirectoryParamsInsuranceMissing:
+		return true
+	case ListVesselsDirectoryParamsInsuranceNotNeeded:
+		return true
+	case ListVesselsDirectoryParamsInsuranceValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVesselsDirectoryParamsLocation.
+const (
+	NotOnLocation ListVesselsDirectoryParamsLocation = "not_on_location"
+	OnLocation    ListVesselsDirectoryParamsLocation = "on_location"
+)
+
+// Valid indicates whether the value is a known member of the ListVesselsDirectoryParamsLocation enum.
+func (e ListVesselsDirectoryParamsLocation) Valid() bool {
+	switch e {
+	case NotOnLocation:
+		return true
+	case OnLocation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVesselsDirectoryParamsCommercial.
+const (
+	False ListVesselsDirectoryParamsCommercial = "false"
+	True  ListVesselsDirectoryParamsCommercial = "true"
+)
+
+// Valid indicates whether the value is a known member of the ListVesselsDirectoryParamsCommercial enum.
+func (e ListVesselsDirectoryParamsCommercial) Valid() bool {
+	switch e {
+	case False:
+		return true
+	case True:
 		return true
 	default:
 		return false
@@ -11966,6 +12074,57 @@ type VesselTypeInputInsuranceRequired string
 // VesselTypeInputInsuranceShow defines model for VesselTypeInput.InsuranceShow.
 type VesselTypeInputInsuranceShow string
 
+// VesselsDirectoryInsuranceStatus defines model for VesselsDirectoryInsuranceStatus.
+type VesselsDirectoryInsuranceStatus string
+
+// VesselsDirectoryItem One row in the paged Vessels directory (#181).
+type VesselsDirectoryItem struct {
+	Commercial          bool                            `json:"commercial"`
+	DraftFt             *float64                        `json:"draftFt,omitempty"`
+	FieldValues         map[string]any                  `json:"fieldValues"`
+	HeroPhotoId         *openapi_types.UUID             `json:"heroPhotoId,omitempty"`
+	HullId              *string                         `json:"hullId,omitempty"`
+	Id                  openapi_types.UUID              `json:"id"`
+	IdentityId          *openapi_types.UUID             `json:"identityId,omitempty"`
+	InsuranceExpiryDate *openapi_types.Date             `json:"insuranceExpiryDate,omitempty"`
+	InsurancePolicyId   *openapi_types.UUID             `json:"insurancePolicyId,omitempty"`
+	InsuranceStatus     VesselsDirectoryInsuranceStatus `json:"insuranceStatus"`
+	LengthFt            float64                         `json:"lengthFt"`
+	Locations           []VesselsDirectoryLocation      `json:"locations"`
+	MakeModel           *string                         `json:"makeModel,omitempty"`
+	Name                string                          `json:"name"`
+	OwnerEmail          string                          `json:"ownerEmail"`
+	OwnerMemberId       *openapi_types.UUID             `json:"ownerMemberId,omitempty"`
+	OwnerName           *string                         `json:"ownerName,omitempty"`
+	RegistrationNumber  *string                         `json:"registrationNumber,omitempty"`
+	RemovedAt           *time.Time                      `json:"removedAt,omitempty"`
+	TownPermitNumber    *string                         `json:"townPermitNumber,omitempty"`
+	TypeName            string                          `json:"typeName"`
+	VesselTypeId        openapi_types.UUID              `json:"vesselTypeId"`
+}
+
+// VesselsDirectoryLocation Active permitted mooring or inventory unit currently assigned to a vessel (#181).
+type VesselsDirectoryLocation struct {
+	Href            string                       `json:"href"`
+	InventoryUnitId *openapi_types.UUID          `json:"inventoryUnitId,omitempty"`
+	Kind            VesselsDirectoryLocationKind `json:"kind"`
+	Label           string                       `json:"label"`
+	MooringId       *openapi_types.UUID          `json:"mooringId,omitempty"`
+	PermitId        openapi_types.UUID           `json:"permitId"`
+	PermitNumber    string                       `json:"permitNumber"`
+}
+
+// VesselsDirectoryLocationKind defines model for VesselsDirectoryLocation.Kind.
+type VesselsDirectoryLocationKind string
+
+// VesselsDirectoryPage defines model for VesselsDirectoryPage.
+type VesselsDirectoryPage struct {
+	Items []VesselsDirectoryItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta DirectoryPageMeta `json:"meta"`
+}
+
 // WaitlistEntry defines model for WaitlistEntry.
 type WaitlistEntry struct {
 	DisplayName *string            `json:"displayName,omitempty"`
@@ -12583,6 +12742,48 @@ type ListAdminVesselTypesParams struct {
 	// Archived when true, return archived (soft-deleted) vessel types instead of active ones
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
+
+// ListVesselsDirectoryParams defines parameters for ListVesselsDirectory.
+type ListVesselsDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+
+	// Type Filter by vessel type UUID.
+	Type *openapi_types.UUID `form:"type,omitempty" json:"type,omitempty"`
+
+	// Insurance Filter by vessel insurance status.
+	Insurance *ListVesselsDirectoryParamsInsurance `form:"insurance,omitempty" json:"insurance,omitempty"`
+
+	// Location Filter by whether the vessel holds an active permitted location.
+	Location *ListVesselsDirectoryParamsLocation `form:"location,omitempty" json:"location,omitempty"`
+
+	// Commercial Filter by commercial vessel flag.
+	Commercial *ListVesselsDirectoryParamsCommercial `form:"commercial,omitempty" json:"commercial,omitempty"`
+}
+
+// ListVesselsDirectoryParamsInsurance defines parameters for ListVesselsDirectory.
+type ListVesselsDirectoryParamsInsurance string
+
+// ListVesselsDirectoryParamsLocation defines parameters for ListVesselsDirectory.
+type ListVesselsDirectoryParamsLocation string
+
+// ListVesselsDirectoryParamsCommercial defines parameters for ListVesselsDirectory.
+type ListVesselsDirectoryParamsCommercial string
 
 // DiscardAdminVesselPhotoDraftParams defines parameters for DiscardAdminVesselPhotoDraft.
 type DiscardAdminVesselPhotoDraftParams struct {
@@ -14429,6 +14630,9 @@ type ServerInterface interface {
 	// CreateAdminVessel Add a vessel for an existing customer at this municipality
 	// (POST /admin/vessels)
 	CreateAdminVessel(w http.ResponseWriter, r *http.Request)
+	// ListVesselsDirectory Paged Vessels directory for a municipality (#181)
+	// (GET /admin/vessels/directory)
+	ListVesselsDirectory(w http.ResponseWriter, r *http.Request, params ListVesselsDirectoryParams)
 	// GetAdminVessel One vessel used at this municipality, with its owner and insurance (admin)
 	// (GET /admin/vessels/{id})
 	GetAdminVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -16668,6 +16872,12 @@ func (_ Unimplemented) ListAdminVessels(w http.ResponseWriter, r *http.Request) 
 // CreateAdminVessel Add a vessel for an existing customer at this municipality
 // (POST /admin/vessels)
 func (_ Unimplemented) CreateAdminVessel(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVesselsDirectory Paged Vessels directory for a municipality (#181)
+// (GET /admin/vessels/directory)
+func (_ Unimplemented) ListVesselsDirectory(w http.ResponseWriter, r *http.Request, params ListVesselsDirectoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25539,6 +25749,156 @@ func (siw *ServerInterfaceWrapper) CreateAdminVessel(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListVesselsDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListVesselsDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVesselsDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "insurance" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "insurance", r.URL.Query(), &params.Insurance, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "insurance"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "insurance", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "location" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "location", r.URL.Query(), &params.Location, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "location"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "location", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "commercial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "commercial", r.URL.Query(), &params.Commercial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "commercial"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commercial", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVesselsDirectory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminVessel operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminVessel(w http.ResponseWriter, r *http.Request) {
 
@@ -29748,6 +30108,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/vessels", wrapper.CreateAdminVessel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/vessels/directory", wrapper.ListVesselsDirectory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/vessels/{id}", wrapper.GetAdminVessel)
@@ -47041,6 +47404,58 @@ func (response CreateAdminVessel403Response) VisitCreateAdminVesselResponse(w ht
 	return nil
 }
 
+type ListVesselsDirectoryRequestObject struct {
+	Params ListVesselsDirectoryParams
+}
+
+type ListVesselsDirectoryResponseObject interface {
+	VisitListVesselsDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListVesselsDirectory200JSONResponse VesselsDirectoryPage
+
+func (response ListVesselsDirectory200JSONResponse) VisitListVesselsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVesselsDirectory400JSONResponse ErrorResponse
+
+func (response ListVesselsDirectory400JSONResponse) VisitListVesselsDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVesselsDirectory401Response struct {
+}
+
+func (response ListVesselsDirectory401Response) VisitListVesselsDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListVesselsDirectory403Response struct {
+}
+
+func (response ListVesselsDirectory403Response) VisitListVesselsDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
 type GetAdminVesselRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -56005,6 +56420,9 @@ type StrictServerInterface interface {
 	// CreateAdminVessel Add a vessel for an existing customer at this municipality
 	// (POST /admin/vessels)
 	CreateAdminVessel(ctx context.Context, request CreateAdminVesselRequestObject) (CreateAdminVesselResponseObject, error)
+	// ListVesselsDirectory Paged Vessels directory for a municipality (#181)
+	// (GET /admin/vessels/directory)
+	ListVesselsDirectory(ctx context.Context, request ListVesselsDirectoryRequestObject) (ListVesselsDirectoryResponseObject, error)
 	// GetAdminVessel One vessel used at this municipality, with its owner and insurance (admin)
 	// (GET /admin/vessels/{id})
 	GetAdminVessel(ctx context.Context, request GetAdminVesselRequestObject) (GetAdminVesselResponseObject, error)
@@ -65101,6 +65519,32 @@ func (sh *strictHandler) CreateAdminVessel(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateAdminVesselResponseObject); ok {
 		if err := validResponse.VisitCreateAdminVesselResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVesselsDirectory operation middleware
+func (sh *strictHandler) ListVesselsDirectory(w http.ResponseWriter, r *http.Request, params ListVesselsDirectoryParams) {
+	var request ListVesselsDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVesselsDirectory(ctx, request.(ListVesselsDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVesselsDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVesselsDirectoryResponseObject); ok {
+		if err := validResponse.VisitListVesselsDirectoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

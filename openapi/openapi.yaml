@@ -745,6 +745,51 @@ paths:
         "400": { description: invalid vessel or customer, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: not authenticated }
         "403": { description: forbidden }
+  /admin/vessels/directory:
+    get:
+      operationId: listVesselsDirectory
+      summary: Paged Vessels directory for a municipality (#181)
+      description: Lists vessels used in the path-resolved municipality using shared #165 pagination, search, saved views, filters, and deterministic sorting inside WithTenantTx.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - in: query
+          name: type
+          required: false
+          description: "Filter by vessel type UUID."
+          schema: { type: string, format: uuid }
+        - in: query
+          name: insurance
+          required: false
+          description: "Filter by vessel insurance status."
+          schema: { type: string, enum: [valid, expiring, expired, missing, not_needed] }
+        - in: query
+          name: location
+          required: false
+          description: "Filter by whether the vessel holds an active permitted location."
+          schema: { type: string, enum: [on_location, not_on_location] }
+        - in: query
+          name: commercial
+          required: false
+          description: "Filter by commercial vessel flag."
+          schema: { type: string, enum: ["true", "false"] }
+      responses:
+        "200":
+          description: paged vessels directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VesselsDirectoryPage" }
+        "400":
+          description: invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /admin/vessels/{id}:
     get:
       operationId: getAdminVessel
@@ -11534,4 +11579,68 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/PeopleDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+    VesselsDirectoryInsuranceStatus:
+      type: string
+      enum: [valid, expiring, expired, missing, not_needed]
+    VesselsDirectoryLocation:
+      type: object
+      description: "Active permitted mooring or inventory unit currently assigned to a vessel (#181)."
+      required: [kind, label, permitId, permitNumber, href]
+      properties:
+        kind: { type: string, enum: [mooring, unit] }
+        label: { type: string }
+        permitId: { type: string, format: uuid }
+        mooringId: { type: string, format: uuid, nullable: true }
+        inventoryUnitId: { type: string, format: uuid, nullable: true }
+        permitNumber: { type: string }
+        href: { type: string }
+    VesselsDirectoryItem:
+      type: object
+      description: "One row in the paged Vessels directory (#181)."
+      required:
+        - id
+        - vesselTypeId
+        - typeName
+        - name
+        - lengthFt
+        - commercial
+        - ownerEmail
+        - insuranceStatus
+        - locations
+        - fieldValues
+      properties:
+        id: { type: string, format: uuid }
+        identityId: { type: string, format: uuid, nullable: true }
+        ownerMemberId: { type: string, format: uuid, nullable: true }
+        ownerName: { type: string, nullable: true }
+        ownerEmail: { type: string }
+        vesselTypeId: { type: string, format: uuid }
+        typeName: { type: string }
+        name: { type: string }
+        lengthFt: { type: number, format: double }
+        commercial: { type: boolean }
+        registrationNumber: { type: string, nullable: true }
+        townPermitNumber: { type: string, nullable: true }
+        hullId: { type: string, nullable: true }
+        draftFt: { type: number, format: double, nullable: true }
+        makeModel: { type: string, nullable: true }
+        insuranceStatus: { $ref: "#/components/schemas/VesselsDirectoryInsuranceStatus" }
+        insuranceExpiryDate: { type: string, format: date, nullable: true }
+        insurancePolicyId: { type: string, format: uuid, nullable: true }
+        locations:
+          type: array
+          items: { $ref: "#/components/schemas/VesselsDirectoryLocation" }
+        heroPhotoId: { type: string, format: uuid, nullable: true }
+        removedAt: { type: string, format: date-time, nullable: true }
+        fieldValues:
+          type: object
+          additionalProperties: true
+    VesselsDirectoryPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/VesselsDirectoryItem" }
         meta: { $ref: "#/components/schemas/DirectoryPageMeta" }

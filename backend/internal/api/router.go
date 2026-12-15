@@ -561,6 +561,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/users/{id}/deactivate", si.DeactivateAdmin)
 			r.Post("/admin/users/{id}/reactivate", si.ReactivateAdmin)
 			r.Put("/admin/users/{id}/profile", si.SaveAdminUserProfile)
+			r.Get("/admin/vessels/directory", si.ListVesselsDirectory)
 			r.Get("/admin/vessels", si.ListAdminVessels)
 			r.Post("/admin/vessels", si.CreateAdminVessel)
 			r.Get("/admin/users/{id}/documents", si.GetAdminUserDocuments)

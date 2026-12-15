@@ -847,6 +847,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/vessels/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged Vessels directory for a municipality (#181)
+         * @description Lists vessels used in the path-resolved municipality using shared
+         */
+        get: operations["listVesselsDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/vessels/{id}": {
         parameters: {
             query?: never;
@@ -12771,6 +12791,63 @@ export interface components {
             items: components["schemas"]["PeopleDirectoryItem"][];
             meta: components["schemas"]["DirectoryPageMeta"];
         };
+        /** @enum {string} */
+        VesselsDirectoryInsuranceStatus: "valid" | "expiring" | "expired" | "missing" | "not_needed";
+        /** @description Active permitted mooring or inventory unit currently assigned to a vessel (#181). */
+        VesselsDirectoryLocation: {
+            /** @enum {string} */
+            kind: "mooring" | "unit";
+            label: string;
+            /** Format: uuid */
+            permitId: string;
+            /** Format: uuid */
+            mooringId?: string | null;
+            /** Format: uuid */
+            inventoryUnitId?: string | null;
+            permitNumber: string;
+            href: string;
+        };
+        /** @description One row in the paged Vessels directory (#181). */
+        VesselsDirectoryItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            identityId?: string | null;
+            /** Format: uuid */
+            ownerMemberId?: string | null;
+            ownerName?: string | null;
+            ownerEmail: string;
+            /** Format: uuid */
+            vesselTypeId: string;
+            typeName: string;
+            name: string;
+            /** Format: double */
+            lengthFt: number;
+            commercial: boolean;
+            registrationNumber?: string | null;
+            townPermitNumber?: string | null;
+            hullId?: string | null;
+            /** Format: double */
+            draftFt?: number | null;
+            makeModel?: string | null;
+            insuranceStatus: components["schemas"]["VesselsDirectoryInsuranceStatus"];
+            /** Format: date */
+            insuranceExpiryDate?: string | null;
+            /** Format: uuid */
+            insurancePolicyId?: string | null;
+            locations: components["schemas"]["VesselsDirectoryLocation"][];
+            /** Format: uuid */
+            heroPhotoId?: string | null;
+            /** Format: date-time */
+            removedAt?: string | null;
+            fieldValues: {
+                [key: string]: unknown;
+            };
+        };
+        VesselsDirectoryPage: {
+            items: components["schemas"]["VesselsDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
+        };
     };
     responses: never;
     parameters: {
@@ -14747,6 +14824,70 @@ export interface operations {
                 content?: never;
             };
             /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listVesselsDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Filter by vessel type UUID. */
+                type?: string;
+                /** @description Filter by vessel insurance status. */
+                insurance?: "valid" | "expiring" | "expired" | "missing" | "not_needed";
+                /** @description Filter by whether the vessel holds an active permitted location. */
+                location?: "on_location" | "not_on_location";
+                /** @description Filter by commercial vessel flag. */
+                commercial?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description paged vessels directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VesselsDirectoryPage"];
+                };
+            };
+            /** @description invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
             403: {
                 headers: {
                     [name: string]: unknown;
