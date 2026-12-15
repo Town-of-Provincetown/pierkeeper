@@ -5697,6 +5697,36 @@ paths:
         "400": { description: missing permitTypeId }
         "401": { description: unauth }
         "403": { description: forbidden or waitlists feature disabled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/waitlist/directory:
+    get:
+      operationId: listWaitlistDirectory
+      summary: Paged admin waitlists directory with full-queue FIFO rank computed before filtering and paging (#184)
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - { in: query, name: queue, required: false, schema: { type: string } }
+        - { in: query, name: publicVisibility, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Paged admin waitlist directory page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WaitlistDirectoryPage" }
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: unauth }
+        "403":
+          description: forbidden or waitlists feature disabled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/applications/{id}/waitlist:
     post:
       operationId: waitlistApplication
@@ -12260,4 +12290,86 @@ components:
         activity:
           type: array
           items: { $ref: "#/components/schemas/InventoryPlaceActivityItem" }
+    WaitlistQueueSummary:
+      type: object
+      required: [id, name, slug, waitlistMode, active, totalCount, waitlistedCount, offeredCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        waitlistMode: { type: string }
+        active: { type: boolean }
+        totalCount: { type: integer }
+        waitlistedCount: { type: integer }
+        offeredCount: { type: integer }
+    WaitlistDirectoryLocation:
+      type: object
+      required: [kind, label, isOffered]
+      properties:
+        id: { type: string, format: uuid, nullable: true }
+        kind:
+          type: string
+          enum: [mooring, mooring_field, inventory_unit, none]
+        label: { type: string }
+        isOffered: { type: boolean }
+    WaitlistDirectoryItem:
+      type: object
+      required:
+        - id
+        - reference
+        - applicationNumber
+        - status
+        - permitTypeId
+        - permitTypeName
+        - position
+        - queueSize
+        - createdAt
+        - rejectedOffers
+        - applicantUserId
+        - applicantName
+        - applicantEmail
+        - location
+        - suppressed
+        - redactedFields
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string }
+        applicationNumber: { type: integer }
+        status:
+          type: string
+          enum: [waitlisted, offered]
+        permitTypeId: { type: string, format: uuid }
+        permitTypeName: { type: string }
+        position: { type: integer, description: "1-based full-queue FIFO rank" }
+        queueSize: { type: integer, description: "Total entries in this queue before filtering" }
+        waitlistedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        rejectedOffers: { type: integer }
+        applicantUserId: { type: string, format: uuid }
+        applicantName: { type: string }
+        applicantEmail: { type: string }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselTypeName: { type: string, nullable: true }
+        vesselLengthFt: { type: number, format: double, nullable: true }
+        location: { $ref: "#/components/schemas/WaitlistDirectoryLocation" }
+        suppressed: { type: boolean }
+        redactedFields:
+          type: array
+          items:
+            type: string
+            enum: [applicantName, vesselName, vesselLengthFt, waitingSince, firstName, lastName, town, vesselDraftFt, vesselWeightLb, waitlistedAt, deferrals]
+    WaitlistDirectoryPage:
+      type: object
+      required: [queues, publicEnabled, items, meta]
+      properties:
+        queues:
+          type: array
+          items: { $ref: "#/components/schemas/WaitlistQueueSummary" }
+        publicEnabled: { type: boolean }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WaitlistDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+
 

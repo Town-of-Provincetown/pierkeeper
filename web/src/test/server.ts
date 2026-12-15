@@ -248,6 +248,24 @@ export const handlers = [
     }),
   ),
   http.get(`${API}/admin/inventory/nodes/:id/detail`, () => new HttpResponse(null, { status: 404 })),
+  http.get(`${API}/admin/waitlist/directory`, () =>
+    HttpResponse.json({
+      queues: [],
+      publicEnabled: false,
+      items: [],
+      meta: {
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        from: 0,
+        to: 0,
+        view: "all",
+        sort: "rank",
+        dir: "asc",
+        viewCounts: { all: 0, waitlisted: 0, offered: 0 },
+      },
+    }),
+  ),
   http.get(`${API}/admin/users/:id/profile`, () => HttpResponse.json({ fields: [], values: {} })),
   // An empty thread the viewer may write in by default; the vessel tests register their own.
   ...(["vessels", "admin/vessels"] as const).flatMap((base) => [

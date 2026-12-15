@@ -526,6 +526,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/waitlist/settings", si.GetPublicWaitlistSettings)
 			r.Put("/admin/waitlist/settings", si.UpdatePublicWaitlistSettings)
 			r.Get("/admin/waitlist", si.GetWaitlist)
+			r.Get("/admin/waitlist/directory", si.ListWaitlistDirectory)
 			r.Put("/admin/applications/{id}/public-waitlist", si.SetPublicWaitlistDetails)
 			r.Post("/admin/applications/{id}/waitlist", si.WaitlistApplication)
 			r.Post("/admin/applications/{id}/offer", si.OfferApplication)

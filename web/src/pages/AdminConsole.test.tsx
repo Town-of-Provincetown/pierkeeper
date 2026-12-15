@@ -186,8 +186,33 @@ describe("AdminConsole — Payments tab", () => {
 
 describe("AdminConsole — Waitlists tab", () => {
   it("toggles municipality /waitlists publication and updates per-row redaction and suppression", async () => {
+    let publicEnabled = false;
+    let entryState = {
+      id: "app-1",
+      reference: "2026-0001",
+      applicationNumber: 1,
+      status: "waitlisted" as const,
+      permitTypeId: "pt-m",
+      permitTypeName: "Mooring permit",
+      position: 1,
+      queueSize: 1,
+      waitlistedAt: "2026-01-02T03:04:05Z",
+      createdAt: "2026-01-02T00:00:00Z",
+      rejectedOffers: 0,
+      applicantUserId: "u-1",
+      applicantName: "Ada Mariner",
+      applicantEmail: "ada@example.test",
+      vesselId: "v-1",
+      vesselName: "Sea Breeze",
+      vesselTypeName: "Sailboat",
+      vesselLengthFt: 28,
+      location: { kind: "none" as const, label: "", isOffered: false },
+      suppressed: false,
+      redactedFields: [] as string[],
+    };
     const savedSettings: boolean[] = [];
     const savedDetails: { id: string; body: unknown }[] = [];
+
     server.use(
       http.get("*/api/v1/admin/applications", () => HttpResponse.json([])),
       http.get("*/api/v1/admin/permit-types", () =>
@@ -195,30 +220,45 @@ describe("AdminConsole — Waitlists tab", () => {
       ),
       http.get("*/api/v1/admin/permits", () => HttpResponse.json([])),
       http.get("*/api/v1/admin/permits/pending-count", () => HttpResponse.json({ count: 0 })),
-      http.get("*/api/v1/admin/waitlist/settings", () => HttpResponse.json({ enabled: false })),
+      http.get("*/api/v1/admin/waitlist/directory", () =>
+        HttpResponse.json({
+          queues: [
+            {
+              id: "pt-m",
+              name: "Mooring permit",
+              slug: "mooring-permit",
+              waitlistMode: "always",
+              active: true,
+              totalCount: 1,
+              waitlistedCount: 1,
+              offeredCount: 0,
+            },
+          ],
+          publicEnabled,
+          items: [entryState],
+          meta: {
+            page: 1,
+            pageSize: 25,
+            total: 1,
+            from: 1,
+            to: 1,
+            view: "all",
+            sort: "rank",
+            dir: "asc",
+            viewCounts: { all: 1, waitlisted: 1, offered: 0 },
+          },
+        }),
+      ),
       http.put("*/api/v1/admin/waitlist/settings", async ({ request }) => {
         const body = (await request.json()) as { enabled: boolean };
+        publicEnabled = body.enabled;
         savedSettings.push(body.enabled);
         return HttpResponse.json({ enabled: body.enabled });
       }),
-      http.get("*/api/v1/admin/waitlist", () =>
-        HttpResponse.json([
-          {
-            id: "app-1",
-            status: "waitlisted",
-            position: 1,
-            email: "ada@example.test",
-            displayName: "Ada Mariner",
-            vesselName: "Sea Breeze",
-            vesselLengthFt: 28,
-            waitlistedAt: "2026-01-02T03:04:05Z",
-            suppressed: false,
-            redactedFields: [],
-          },
-        ]),
-      ),
       http.put("*/api/v1/admin/applications/:id/public-waitlist", async ({ params, request }) => {
-        savedDetails.push({ id: params.id as string, body: await request.json() });
+        const body = (await request.json()) as { suppressed: boolean; redactedFields: string[] };
+        entryState = { ...entryState, ...body };
+        savedDetails.push({ id: params.id as string, body });
         return new HttpResponse(null, { status: 204 });
       }),
     );
@@ -235,7 +275,7 @@ describe("AdminConsole — Waitlists tab", () => {
     expect(await screen.findByRole("link", { name: /open \/waitlists/i })).toHaveAttribute("href", "/waitlists");
 
     expect(await screen.findByText("Ada Mariner")).toBeInTheDocument();
-    expect(screen.getByText(/Sea Breeze/)).toBeInTheDocument();
+    expect(screen.getByText("Sea Breeze")).toBeInTheDocument();
     expect(screen.getByText(/28 ft/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("checkbox", { name: "Redact vessel for Ada Mariner" }));
@@ -276,8 +316,6 @@ describe("AdminConsole — Waitlists tab", () => {
       http.get("*/api/v1/admin/permit-types", () => HttpResponse.json([])),
       http.get("*/api/v1/admin/permits", () => HttpResponse.json([])),
       http.get("*/api/v1/admin/permits/pending-count", () => HttpResponse.json({ count: 0 })),
-      http.get("*/api/v1/admin/waitlist", () => HttpResponse.json([])),
-      http.get("*/api/v1/admin/waitlist/settings", () => HttpResponse.json({ enabled: false })),
       http.put("*/api/v1/admin/waitlist/settings", () => {
         if (fail) {
           return HttpResponse.json({ message: "Could not update waitlist setting." }, { status: 500 });
@@ -301,6 +339,29 @@ describe("AdminConsole — Waitlists tab", () => {
   });
 
   it("keeps row suppression across tab switches and shows closed permit types with queued entries", async () => {
+    let entryState = {
+      id: "app-closed-1",
+      reference: "2026-0002",
+      applicationNumber: 2,
+      status: "waitlisted" as const,
+      permitTypeId: "pt-closed",
+      permitTypeName: "Closed Mooring",
+      position: 1,
+      queueSize: 1,
+      waitlistedAt: "2026-01-03T00:00:00Z",
+      createdAt: "2026-01-03T00:00:00Z",
+      rejectedOffers: 0,
+      applicantUserId: "u-2",
+      applicantName: "Sam Skipper",
+      applicantEmail: "sam@example.test",
+      vesselId: "v-2",
+      vesselName: "Harbor Gull",
+      vesselTypeName: "Sailboat",
+      vesselLengthFt: 24,
+      location: { kind: "none" as const, label: "", isOffered: false },
+      suppressed: false,
+      redactedFields: [] as string[],
+    };
     const savedDetails: { id: string; body: unknown }[] = [];
     server.use(
       http.get("*/api/v1/admin/applications", () => HttpResponse.json([])),
@@ -309,26 +370,39 @@ describe("AdminConsole — Waitlists tab", () => {
       ),
       http.get("*/api/v1/admin/permits", () => HttpResponse.json([])),
       http.get("*/api/v1/admin/permits/pending-count", () => HttpResponse.json({ count: 0 })),
-      http.get("*/api/v1/admin/waitlist/settings", () => HttpResponse.json({ enabled: true })),
-      http.get("*/api/v1/admin/waitlist", ({ request }) => {
-        expect(new URL(request.url).searchParams.get("permitTypeId")).toBe("pt-closed");
-        return HttpResponse.json([
-          {
-            id: "app-closed-1",
-            status: "waitlisted",
-            position: 1,
-            email: "sam@example.test",
-            displayName: "Sam Skipper",
-            vesselName: "Harbor Gull",
-            vesselLengthFt: 24,
-            waitlistedAt: "2026-01-03T00:00:00Z",
-            suppressed: false,
-            redactedFields: [],
+      http.get("*/api/v1/admin/waitlist/directory", () =>
+        HttpResponse.json({
+          queues: [
+            {
+              id: "pt-closed",
+              name: "Closed Mooring",
+              slug: "closed-mooring",
+              waitlistMode: "none",
+              active: true,
+              totalCount: 1,
+              waitlistedCount: 1,
+              offeredCount: 0,
+            },
+          ],
+          publicEnabled: true,
+          items: [entryState],
+          meta: {
+            page: 1,
+            pageSize: 25,
+            total: 1,
+            from: 1,
+            to: 1,
+            view: "all",
+            sort: "rank",
+            dir: "asc",
+            viewCounts: { all: 1, waitlisted: 1, offered: 0 },
           },
-        ]);
-      }),
+        }),
+      ),
       http.put("*/api/v1/admin/applications/:id/public-waitlist", async ({ params, request }) => {
-        savedDetails.push({ id: params.id as string, body: await request.json() });
+        const body = (await request.json()) as { suppressed: boolean; redactedFields: string[] };
+        entryState = { ...entryState, ...body };
+        savedDetails.push({ id: params.id as string, body });
         return new HttpResponse(null, { status: 204 });
       }),
     );
@@ -338,9 +412,10 @@ describe("AdminConsole — Waitlists tab", () => {
       path: "/console/permits",
     });
 
-    // Even when waitlistMode is "none", the closed type with queued entries appears in WaitlistView.
-    expect(await screen.findByText("Closed Mooring")).toBeInTheDocument();
-    expect(screen.getByText("Sam Skipper")).toBeInTheDocument();
+    // Even when waitlistMode is "none", the closed type with queued entries appears in Waitlists.
+    expect(await screen.findByText("Sam Skipper")).toBeInTheDocument();
+    const queuesNav = screen.getByRole("navigation", { name: "Waitlist queues" });
+    expect(within(queuesNav).getByRole("button", { name: /Closed Mooring/ })).toBeInTheDocument();
 
     const suppress = screen.getByRole("checkbox", { name: "Suppress row for Sam Skipper" });
     await user.click(suppress);
@@ -351,7 +426,7 @@ describe("AdminConsole — Waitlists tab", () => {
     });
 
     // Switch away to Queue and back to Waitlists: the saved suppressed state stays checked.
-    await user.click(screen.getByRole("button", { name: /^queue$/i }));
+    await user.click(screen.getAllByRole("button", { name: /^queue$/i })[0]);
     await screen.findByRole("list", { name: /needs your action/i });
     await user.click(screen.getByRole("button", { name: /^waitlists$/i }));
 

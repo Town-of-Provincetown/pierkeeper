@@ -6054,6 +6054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/waitlist/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paged admin waitlists directory with full-queue FIFO rank computed before filtering and paging (#184) */
+        get: operations["listWaitlistDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/applications/{id}/waitlist": {
         parameters: {
             query?: never;
@@ -13282,6 +13299,64 @@ export interface components {
             pendingApplications: components["schemas"]["InventoryPlaceApplication"][];
             vessels: components["schemas"]["InventoryPlaceVessel"][];
             activity: components["schemas"]["InventoryPlaceActivityItem"][];
+        };
+        WaitlistQueueSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            waitlistMode: string;
+            active: boolean;
+            totalCount: number;
+            waitlistedCount: number;
+            offeredCount: number;
+        };
+        WaitlistDirectoryLocation: {
+            /** Format: uuid */
+            id?: string | null;
+            /** @enum {string} */
+            kind: "mooring" | "mooring_field" | "inventory_unit" | "none";
+            label: string;
+            isOffered: boolean;
+        };
+        WaitlistDirectoryItem: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            applicationNumber: number;
+            /** @enum {string} */
+            status: "waitlisted" | "offered";
+            /** Format: uuid */
+            permitTypeId: string;
+            permitTypeName: string;
+            /** @description 1-based full-queue FIFO rank */
+            position: number;
+            /** @description Total entries in this queue before filtering */
+            queueSize: number;
+            /** Format: date-time */
+            waitlistedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            rejectedOffers: number;
+            /** Format: uuid */
+            applicantUserId: string;
+            applicantName: string;
+            applicantEmail: string;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            vesselTypeName?: string | null;
+            /** Format: double */
+            vesselLengthFt?: number | null;
+            location: components["schemas"]["WaitlistDirectoryLocation"];
+            suppressed: boolean;
+            redactedFields: ("applicantName" | "vesselName" | "vesselLengthFt" | "waitingSince" | "firstName" | "lastName" | "town" | "vesselDraftFt" | "vesselWeightLb" | "waitlistedAt" | "deferrals")[];
+        };
+        WaitlistDirectoryPage: {
+            queues: components["schemas"]["WaitlistQueueSummary"][];
+            publicEnabled: boolean;
+            items: components["schemas"]["WaitlistDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
         };
     };
     responses: never;
@@ -33185,6 +33260,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden or waitlists feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listWaitlistDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                queue?: string;
+                publicVisibility?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paged admin waitlist directory page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistDirectoryPage"];
+                };
+            };
+            /** @description Invalid query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauth */
             401: {

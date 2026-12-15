@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePageTitle } from "../usePageTitle";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../auth/csrf";
 import { useBrand } from "../auth/ui";
 import { useFlash } from "../flash/FlashProvider";
-import { apiCall, serverMessage } from "../lib/apiCall";
-import { formatDay, money, paymentMethodLabel } from "../lib/format";
-import { useAutosave } from "../lib/useAutosave";
+import { apiCall } from "../lib/apiCall";
+import { money, paymentMethodLabel } from "../lib/format";
 import { PageShell } from "../ui/PageShell";
-import { SaveStatus } from "../ui/SaveStatus";
 import { StatusBadge, ChargeStatusBadge } from "./MyApplications";
 import { RecordsRegistry } from "./AdminPermits";
 import { InvoicesView } from "./AdminInvoices";
+import AdminWaitlists from "./AdminWaitlists";
 import type { components } from "@harbor/core";
 import type { QueueLane } from "../lib/queueLane";
 import { buildRecords, type HMRecord } from "../lib/records";
@@ -41,11 +40,7 @@ type PermitType = {
   id: string;
   name: string;
   fields: PermitField[];
-  waitlistMode?: "none" | "always" | "when_full";
 };
-
-type WaitlistEntry = components["schemas"]["WaitlistEntry"];
-type WaitlistRedactedField = WaitlistEntry["redactedFields"][number];
 
 type Charge = components["schemas"]["Charge"];
 
@@ -106,23 +101,18 @@ export default function AdminConsole() {
   const [apps, setApps] = useState<QueueApp[]>([]);
   const [permits, setPermits] = useState<Permit[] | null>(null);
   const [fieldLabels, setFieldLabels] = useState<Map<string, PermitField>>(new Map());
-  const [openTypes, setOpenTypes] = useState<PermitType[]>([]);
-  const [waitlists, setWaitlists] = useState<Map<string, WaitlistEntry[]>>(new Map());
-  const [publicWaitlistEnabled, setPublicWaitlistEnabled] = useState(false);
   const [pendingCount, setPendingCount] = useState(0); // active permits awaiting a number → Permits badge
 
   const load = useCallback(async () => {
-    const [{ data: appsData }, { data: ptData }, { data: pendingData }, { data: permitData }, { data: wlSettingsData }] = await Promise.all([
+    const [{ data: appsData }, { data: ptData }, { data: pendingData }, { data: permitData }] = await Promise.all([
       api.GET("/admin/applications"),
       api.GET("/admin/permit-types"),
       api.GET("/admin/permits/pending-count"),
       api.GET("/admin/permits"),
-      api.GET("/admin/waitlist/settings"),
     ]);
     setApps((appsData as QueueApp[]) ?? []);
     setPermits((permitData as Permit[]) ?? []);
     setPendingCount((pendingData as { count: number })?.count ?? 0);
-    setPublicWaitlistEnabled(Boolean(wlSettingsData?.enabled));
     const types = (ptData as PermitType[]) ?? [];
     // Flatten every permit type's fields into a global fieldId -> field map
     // (field ids are globally unique UUIDs).
@@ -133,21 +123,6 @@ export default function AdminConsole() {
       }
     }
     setFieldLabels(m);
-
-    // Fetch the ordered waitlist across all types so closed types (waitlistMode === "none")
-    // that still hold queued entries stay visible for offer and publication controls.
-    const wl = new Map<string, WaitlistEntry[]>();
-    await Promise.all(
-      types.map(async (pt) => {
-        const { data } = await api.GET("/admin/waitlist", { params: { query: { permitTypeId: pt.id } } });
-        wl.set(pt.id, (data as WaitlistEntry[]) ?? []);
-      }),
-    );
-    const open = types.filter(
-      (pt) => (pt.waitlistMode && pt.waitlistMode !== "none") || (wl.get(pt.id)?.length ?? 0) > 0,
-    );
-    setOpenTypes(open);
-    setWaitlists(wl);
   }, []);
 
   useEffect(() => {
@@ -177,31 +152,6 @@ export default function AdminConsole() {
       errors: errorMap,
       onSuccess: () => void load(),
     });
-  }
-
-  const updateWaitlistEntry = useCallback(
-    (permitTypeId: string, applicationId: string, next: { suppressed: boolean; redactedFields: WaitlistRedactedField[] }) => {
-      setWaitlists((prev) => {
-        const current = prev.get(permitTypeId);
-        if (!current) return prev;
-        const updated = new Map(prev);
-        updated.set(
-          permitTypeId,
-          current.map((e) =>
-            e.id === applicationId ? { ...e, suppressed: next.suppressed, redactedFields: next.redactedFields } : e,
-          ),
-        );
-        return updated;
-      });
-    },
-    [],
-  );
-
-  async function offerNext(permitTypeId: string) {
-    await apiCall(
-      () => api.POST("/admin/permit-types/{id}/offer-next", { params: { path: { id: permitTypeId } } }),
-      { flash, success: "Offered to the next person on the waitlist.", onSuccess: () => void load() },
-    );
   }
 
   // One record per application or permit, shared by the queue and the Permits tab.
@@ -288,17 +238,7 @@ export default function AdminConsole() {
           ) : (
             <RecordsRegistry records={records} brand={brand} actionsFor={actionsFor} />
           ))}
-        {tab === "waitlists" && (
-          <WaitlistView
-            types={openTypes}
-            waitlists={waitlists}
-            brand={brand}
-            publicEnabled={publicWaitlistEnabled}
-            onPublicEnabledChange={setPublicWaitlistEnabled}
-            onEntryChange={updateWaitlistEntry}
-            onOfferNext={offerNext}
-          />
-        )}
+        {tab === "waitlists" && <AdminWaitlists embedded />}
         {tab === "payments" && (
           <div className="space-y-8">
             <InvoicesView brand={brand} />
@@ -307,263 +247,6 @@ export default function AdminConsole() {
         )}
       </div>
     </PageShell>
-  );
-}
-
-const REDACT_CONTROLS: { field: WaitlistRedactedField; label: string; aliases?: WaitlistRedactedField[] }[] = [
-  { field: "applicantName", label: "Name", aliases: ["firstName", "lastName"] },
-  { field: "vesselName", label: "Vessel" },
-  { field: "vesselLengthFt", label: "Length" },
-  { field: "waitingSince", label: "Waiting date", aliases: ["waitlistedAt"] },
-];
-
-function WaitlistView({
-  types,
-  waitlists,
-  brand,
-  publicEnabled,
-  onPublicEnabledChange,
-  onEntryChange,
-  onOfferNext,
-}: {
-  types: PermitType[];
-  waitlists: Map<string, WaitlistEntry[]>;
-  brand: string;
-  publicEnabled: boolean;
-  onPublicEnabledChange: (enabled: boolean) => void;
-  onEntryChange: (
-    permitTypeId: string,
-    applicationId: string,
-    next: { suppressed: boolean; redactedFields: WaitlistRedactedField[] },
-  ) => void;
-  onOfferNext: (permitTypeId: string) => Promise<void>;
-}) {
-  return (
-    <section className="space-y-4">
-      <PublicWaitlistSettingsCard
-        brand={brand}
-        enabled={publicEnabled}
-        onChange={onPublicEnabledChange}
-      />
-      {types.length === 0 ? (
-        <p className="text-sm text-slate-400">No permit types have a waitlist enabled.</p>
-      ) : (
-        <div className="space-y-4">
-          {types.map((pt) => {
-            const entries = waitlists.get(pt.id) ?? [];
-            return (
-              <div key={pt.id} className="rounded-xl border bg-white p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="font-medium text-slate-800">{pt.name}</div>
-                  <button
-                    type="button"
-                    onClick={() => void onOfferNext(pt.id)}
-                    disabled={entries.length === 0}
-                    className="rounded-sm px-3 py-1.5 text-sm text-white disabled:opacity-40"
-                    style={{ background: brand }}
-                  >
-                    Offer to next
-                  </button>
-                </div>
-                {entries.length === 0 ? (
-                  <p className="text-sm text-slate-400">No one waiting.</p>
-                ) : (
-                  <ul className="divide-y text-sm">
-                    {entries.map((e) => (
-                      <WaitlistEntryRow
-                        key={e.id}
-                        entry={e}
-                        brand={brand}
-                        onEntryChange={(applicationId, next) => onEntryChange(pt.id, applicationId, next)}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function PublicWaitlistSettingsCard({
-  brand,
-  enabled,
-  onChange,
-}: {
-  brand: string;
-  enabled: boolean;
-  onChange: (enabled: boolean) => void;
-}) {
-  const [draft, setDraft] = useState(enabled);
-  const draftRef = useRef(enabled);
-  useEffect(() => {
-    setDraft(enabled);
-    draftRef.current = enabled;
-  }, [enabled]);
-
-  const autosave = useAutosave({
-    save: async () => {
-      const { data, error, response } = await api.PUT("/admin/waitlist/settings", {
-        body: { enabled: draftRef.current },
-      });
-      if (!response.ok || error) {
-        return { ok: false, error: serverMessage(error) || "Could not save waitlist setting." };
-      }
-      onChange(Boolean(data?.enabled ?? draftRef.current));
-      return { ok: true };
-    },
-  });
-
-  return (
-    <div className="rounded-xl border bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-medium text-slate-800">Public waitlist page</h2>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Show queue position, applicant name, vessel name, vessel length, and waiting date at /waitlists.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800">
-            <input
-              type="checkbox"
-              checked={draft}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setDraft(next);
-                draftRef.current = next;
-                void autosave.saveNow();
-              }}
-              className="h-4 w-4 rounded border-slate-300"
-              style={{ accentColor: brand }}
-            />
-            Publish waitlists at /waitlists
-          </label>
-          <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => void autosave.retry()} />
-          {draft && (
-            <Link to="/waitlists" className="text-sm underline" style={{ color: brand }}>
-              Open /waitlists
-            </Link>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function WaitlistEntryRow({
-  entry,
-  brand,
-  onEntryChange,
-}: {
-  entry: WaitlistEntry;
-  brand: string;
-  onEntryChange: (applicationId: string, next: { suppressed: boolean; redactedFields: WaitlistRedactedField[] }) => void;
-}) {
-  const label = entry.displayName || entry.email;
-  const [suppressed, setSuppressed] = useState(Boolean(entry.suppressed));
-  const [redacted, setRedacted] = useState<WaitlistRedactedField[]>(entry.redactedFields ?? []);
-  const suppressedRef = useRef(suppressed);
-  const redactedRef = useRef(redacted);
-
-  useEffect(() => {
-    const nextSup = Boolean(entry.suppressed);
-    const nextRed = entry.redactedFields ?? [];
-    setSuppressed(nextSup);
-    setRedacted(nextRed);
-    suppressedRef.current = nextSup;
-    redactedRef.current = nextRed;
-  }, [entry.suppressed, entry.redactedFields]);
-
-  const autosave = useAutosave({
-    save: async () => {
-      const sent = {
-        suppressed: suppressedRef.current,
-        redactedFields: [...redactedRef.current],
-      };
-      const { error, response } = await api.PUT("/admin/applications/{id}/public-waitlist", {
-        params: { path: { id: entry.id } },
-        body: sent,
-      });
-      if (!response.ok || error) {
-        return { ok: false, error: serverMessage(error) || "Could not update waitlist entry." };
-      }
-      onEntryChange(entry.id, sent);
-      return { ok: true };
-    },
-  });
-
-  function toggleSuppressed(next: boolean) {
-    setSuppressed(next);
-    suppressedRef.current = next;
-    void autosave.saveNow();
-  }
-
-  function isFieldRedacted(field: WaitlistRedactedField, aliases?: WaitlistRedactedField[]): boolean {
-    if (redacted.includes(field)) return true;
-    return aliases ? aliases.every((a) => redacted.includes(a)) : false;
-  }
-
-  function toggleField(field: WaitlistRedactedField, aliases?: WaitlistRedactedField[]) {
-    const currentlyRedacted = isFieldRedacted(field, aliases);
-    const removeSet = new Set<WaitlistRedactedField>([field, ...(aliases ?? [])]);
-    const next = currentlyRedacted
-      ? redactedRef.current.filter((f) => !removeSet.has(f))
-      : Array.from(new Set([...redactedRef.current, field]));
-    setRedacted(next);
-    redactedRef.current = next;
-    void autosave.saveNow();
-  }
-
-  return (
-    <li className="py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-slate-700">
-          <span className="mr-2 text-slate-400">#{entry.position}</span>
-          <span className="font-medium">{label}</span>
-          {entry.displayName && entry.email && (
-            <span className="ml-1.5 text-xs text-slate-500">({entry.email})</span>
-          )}
-          {entry.vesselName && <span className="text-slate-500"> · {entry.vesselName}</span>}
-          {entry.vesselLengthFt ? <span className="text-slate-500"> · {entry.vesselLengthFt} ft</span> : null}
-          {entry.waitlistedAt ? (
-            <span className="text-slate-500"> · Waiting since {formatDay(entry.waitlistedAt.slice(0, 10))}</span>
-          ) : null}
-        </div>
-        <StatusBadge status={entry.status} />
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
-        <label className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-          <input
-            type="checkbox"
-            checked={suppressed}
-            aria-label={`Suppress row for ${label}`}
-            onChange={(ev) => toggleSuppressed(ev.target.checked)}
-            className="h-3.5 w-3.5 rounded border-slate-300"
-            style={{ accentColor: brand }}
-          />
-          Suppress row
-        </label>
-        <span className="text-slate-400">Redact:</span>
-        {REDACT_CONTROLS.map((ctrl) => (
-          <label key={ctrl.field} className="inline-flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={isFieldRedacted(ctrl.field, ctrl.aliases)}
-              aria-label={`Redact ${ctrl.label.toLowerCase()} for ${label}`}
-              onChange={() => toggleField(ctrl.field, ctrl.aliases)}
-              className="h-3.5 w-3.5 rounded border-slate-300"
-              style={{ accentColor: brand }}
-            />
-            {ctrl.label}
-          </label>
-        ))}
-        <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => void autosave.retry()} />
-      </div>
-    </li>
   );
 }
 

@@ -4667,6 +4667,93 @@ func (e VesselsDirectoryLocationKind) Valid() bool {
 	}
 }
 
+// Defines values for WaitlistDirectoryItemRedactedFields.
+const (
+	WaitlistDirectoryItemRedactedFieldsApplicantName  WaitlistDirectoryItemRedactedFields = "applicantName"
+	WaitlistDirectoryItemRedactedFieldsDeferrals      WaitlistDirectoryItemRedactedFields = "deferrals"
+	WaitlistDirectoryItemRedactedFieldsFirstName      WaitlistDirectoryItemRedactedFields = "firstName"
+	WaitlistDirectoryItemRedactedFieldsLastName       WaitlistDirectoryItemRedactedFields = "lastName"
+	WaitlistDirectoryItemRedactedFieldsTown           WaitlistDirectoryItemRedactedFields = "town"
+	WaitlistDirectoryItemRedactedFieldsVesselDraftFt  WaitlistDirectoryItemRedactedFields = "vesselDraftFt"
+	WaitlistDirectoryItemRedactedFieldsVesselLengthFt WaitlistDirectoryItemRedactedFields = "vesselLengthFt"
+	WaitlistDirectoryItemRedactedFieldsVesselName     WaitlistDirectoryItemRedactedFields = "vesselName"
+	WaitlistDirectoryItemRedactedFieldsVesselWeightLb WaitlistDirectoryItemRedactedFields = "vesselWeightLb"
+	WaitlistDirectoryItemRedactedFieldsWaitingSince   WaitlistDirectoryItemRedactedFields = "waitingSince"
+	WaitlistDirectoryItemRedactedFieldsWaitlistedAt   WaitlistDirectoryItemRedactedFields = "waitlistedAt"
+)
+
+// Valid indicates whether the value is a known member of the WaitlistDirectoryItemRedactedFields enum.
+func (e WaitlistDirectoryItemRedactedFields) Valid() bool {
+	switch e {
+	case WaitlistDirectoryItemRedactedFieldsApplicantName:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsDeferrals:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsFirstName:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsLastName:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsTown:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsVesselDraftFt:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsVesselLengthFt:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsVesselName:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsVesselWeightLb:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsWaitingSince:
+		return true
+	case WaitlistDirectoryItemRedactedFieldsWaitlistedAt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitlistDirectoryItemStatus.
+const (
+	WaitlistDirectoryItemStatusOffered    WaitlistDirectoryItemStatus = "offered"
+	WaitlistDirectoryItemStatusWaitlisted WaitlistDirectoryItemStatus = "waitlisted"
+)
+
+// Valid indicates whether the value is a known member of the WaitlistDirectoryItemStatus enum.
+func (e WaitlistDirectoryItemStatus) Valid() bool {
+	switch e {
+	case WaitlistDirectoryItemStatusOffered:
+		return true
+	case WaitlistDirectoryItemStatusWaitlisted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitlistDirectoryLocationKind.
+const (
+	WaitlistDirectoryLocationKindInventoryUnit WaitlistDirectoryLocationKind = "inventory_unit"
+	WaitlistDirectoryLocationKindMooring       WaitlistDirectoryLocationKind = "mooring"
+	WaitlistDirectoryLocationKindMooringField  WaitlistDirectoryLocationKind = "mooring_field"
+	WaitlistDirectoryLocationKindNone          WaitlistDirectoryLocationKind = "none"
+)
+
+// Valid indicates whether the value is a known member of the WaitlistDirectoryLocationKind enum.
+func (e WaitlistDirectoryLocationKind) Valid() bool {
+	switch e {
+	case WaitlistDirectoryLocationKindInventoryUnit:
+		return true
+	case WaitlistDirectoryLocationKindMooring:
+		return true
+	case WaitlistDirectoryLocationKindMooringField:
+		return true
+	case WaitlistDirectoryLocationKindNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaitlistEntryRedactedFields.
 const (
 	WaitlistEntryRedactedFieldsApplicantName  WaitlistEntryRedactedFields = "applicantName"
@@ -12643,6 +12730,62 @@ type VesselsDirectoryPage struct {
 	Meta DirectoryPageMeta `json:"meta"`
 }
 
+// WaitlistDirectoryItem defines model for WaitlistDirectoryItem.
+type WaitlistDirectoryItem struct {
+	ApplicantEmail    string                    `json:"applicantEmail"`
+	ApplicantName     string                    `json:"applicantName"`
+	ApplicantUserId   openapi_types.UUID        `json:"applicantUserId"`
+	ApplicationNumber int                       `json:"applicationNumber"`
+	CreatedAt         time.Time                 `json:"createdAt"`
+	Id                openapi_types.UUID        `json:"id"`
+	Location          WaitlistDirectoryLocation `json:"location"`
+	PermitTypeId      openapi_types.UUID        `json:"permitTypeId"`
+	PermitTypeName    string                    `json:"permitTypeName"`
+
+	// Position 1-based full-queue FIFO rank
+	Position int `json:"position"`
+
+	// QueueSize Total entries in this queue before filtering
+	QueueSize      int                                   `json:"queueSize"`
+	RedactedFields []WaitlistDirectoryItemRedactedFields `json:"redactedFields"`
+	Reference      string                                `json:"reference"`
+	RejectedOffers int                                   `json:"rejectedOffers"`
+	Status         WaitlistDirectoryItemStatus           `json:"status"`
+	Suppressed     bool                                  `json:"suppressed"`
+	VesselId       *openapi_types.UUID                   `json:"vesselId,omitempty"`
+	VesselLengthFt *float64                              `json:"vesselLengthFt,omitempty"`
+	VesselName     *string                               `json:"vesselName,omitempty"`
+	VesselTypeName *string                               `json:"vesselTypeName,omitempty"`
+	WaitlistedAt   *time.Time                            `json:"waitlistedAt,omitempty"`
+}
+
+// WaitlistDirectoryItemRedactedFields defines model for WaitlistDirectoryItem.RedactedFields.
+type WaitlistDirectoryItemRedactedFields string
+
+// WaitlistDirectoryItemStatus defines model for WaitlistDirectoryItem.Status.
+type WaitlistDirectoryItemStatus string
+
+// WaitlistDirectoryLocation defines model for WaitlistDirectoryLocation.
+type WaitlistDirectoryLocation struct {
+	Id        *openapi_types.UUID           `json:"id,omitempty"`
+	IsOffered bool                          `json:"isOffered"`
+	Kind      WaitlistDirectoryLocationKind `json:"kind"`
+	Label     string                        `json:"label"`
+}
+
+// WaitlistDirectoryLocationKind defines model for WaitlistDirectoryLocation.Kind.
+type WaitlistDirectoryLocationKind string
+
+// WaitlistDirectoryPage defines model for WaitlistDirectoryPage.
+type WaitlistDirectoryPage struct {
+	Items []WaitlistDirectoryItem `json:"items"`
+
+	// Meta Shared pagination, active view/sort, and server view-count metadata returned by every paged directory endpoint (#165).
+	Meta          DirectoryPageMeta      `json:"meta"`
+	PublicEnabled bool                   `json:"publicEnabled"`
+	Queues        []WaitlistQueueSummary `json:"queues"`
+}
+
 // WaitlistEntry defines model for WaitlistEntry.
 type WaitlistEntry struct {
 	DisplayName *string            `json:"displayName,omitempty"`
@@ -12663,6 +12806,18 @@ type WaitlistEntry struct {
 
 // WaitlistEntryRedactedFields defines model for WaitlistEntry.RedactedFields.
 type WaitlistEntryRedactedFields string
+
+// WaitlistQueueSummary defines model for WaitlistQueueSummary.
+type WaitlistQueueSummary struct {
+	Active          bool               `json:"active"`
+	Id              openapi_types.UUID `json:"id"`
+	Name            string             `json:"name"`
+	OfferedCount    int                `json:"offeredCount"`
+	Slug            string             `json:"slug"`
+	TotalCount      int                `json:"totalCount"`
+	WaitlistMode    string             `json:"waitlistMode"`
+	WaitlistedCount int                `json:"waitlistedCount"`
+}
 
 // WaterfrontStructure defines model for WaterfrontStructure.
 type WaterfrontStructure struct {
@@ -13441,6 +13596,29 @@ type ListAdminVesselTenderLinksParamsStatus string
 // GetWaitlistParams defines parameters for GetWaitlist.
 type GetWaitlistParams struct {
 	PermitTypeId openapi_types.UUID `form:"permitTypeId" json:"permitTypeId"`
+}
+
+// ListWaitlistDirectoryParams defines parameters for ListWaitlistDirectory.
+type ListWaitlistDirectoryParams struct {
+	// Page 1-based page number (default 1).
+	Page *DirectoryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Rows per page (1 to 100, default 25).
+	PageSize *DirectoryPageSizeParam `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// Q Case-insensitive search query (trimmed, max 200 characters).
+	Q *DirectoryQueryParam `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Allowlisted saved view tab key.
+	View *DirectoryViewParam `form:"view,omitempty" json:"view,omitempty"`
+
+	// Sort Allowlisted sort field key.
+	Sort *DirectorySortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Sort direction (asc or desc).
+	Dir              *DirectoryDirParam `form:"dir,omitempty" json:"dir,omitempty"`
+	Queue            *string            `form:"queue,omitempty" json:"queue,omitempty"`
+	PublicVisibility *string            `form:"publicVisibility,omitempty" json:"publicVisibility,omitempty"`
 }
 
 // QuoteApplyPermitTypeParams defines parameters for QuoteApplyPermitType.
@@ -15313,6 +15491,9 @@ type ServerInterface interface {
 	// GetWaitlist The ordered waitlist for a permit type (admin)
 	// (GET /admin/waitlist)
 	GetWaitlist(w http.ResponseWriter, r *http.Request, params GetWaitlistParams)
+	// ListWaitlistDirectory Paged admin waitlists directory with full-queue FIFO rank computed before filtering and paging (#184)
+	// (GET /admin/waitlist/directory)
+	ListWaitlistDirectory(w http.ResponseWriter, r *http.Request, params ListWaitlistDirectoryParams)
 	// GetPublicWaitlistSettings Get the municipality's public waitlist publication setting (admin)
 	// (GET /admin/waitlist/settings)
 	GetPublicWaitlistSettings(w http.ResponseWriter, r *http.Request)
@@ -17642,6 +17823,12 @@ func (_ Unimplemented) GetAdminVesselTimeline(w http.ResponseWriter, r *http.Req
 // GetWaitlist The ordered waitlist for a permit type (admin)
 // (GET /admin/waitlist)
 func (_ Unimplemented) GetWaitlist(w http.ResponseWriter, r *http.Request, params GetWaitlistParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWaitlistDirectory Paged admin waitlists directory with full-queue FIFO rank computed before filtering and paging (#184)
+// (GET /admin/waitlist/directory)
+func (_ Unimplemented) ListWaitlistDirectory(w http.ResponseWriter, r *http.Request, params ListWaitlistDirectoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27672,6 +27859,130 @@ func (siw *ServerInterfaceWrapper) GetWaitlist(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListWaitlistDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ListWaitlistDirectory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWaitlistDirectoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "publicVisibility" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "publicVisibility", r.URL.Query(), &params.PublicVisibility, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "publicVisibility"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "publicVisibility", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWaitlistDirectory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPublicWaitlistSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetPublicWaitlistSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -32338,6 +32649,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/waitlist", wrapper.GetWaitlist)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/waitlist/directory", wrapper.ListWaitlistDirectory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/applications/{id}/waitlist", wrapper.WaitlistApplication)
@@ -49996,6 +50310,64 @@ func (response GetWaitlist403JSONResponse) VisitGetWaitlistResponse(w http.Respo
 	return err
 }
 
+type ListWaitlistDirectoryRequestObject struct {
+	Params ListWaitlistDirectoryParams
+}
+
+type ListWaitlistDirectoryResponseObject interface {
+	VisitListWaitlistDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ListWaitlistDirectory200JSONResponse WaitlistDirectoryPage
+
+func (response ListWaitlistDirectory200JSONResponse) VisitListWaitlistDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWaitlistDirectory400JSONResponse ErrorResponse
+
+func (response ListWaitlistDirectory400JSONResponse) VisitListWaitlistDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWaitlistDirectory401Response struct {
+}
+
+func (response ListWaitlistDirectory401Response) VisitListWaitlistDirectoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListWaitlistDirectory403JSONResponse ErrorResponse
+
+func (response ListWaitlistDirectory403JSONResponse) VisitListWaitlistDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublicWaitlistSettingsRequestObject struct {
 }
 
@@ -57925,6 +58297,9 @@ type StrictServerInterface interface {
 	// GetWaitlist The ordered waitlist for a permit type (admin)
 	// (GET /admin/waitlist)
 	GetWaitlist(ctx context.Context, request GetWaitlistRequestObject) (GetWaitlistResponseObject, error)
+	// ListWaitlistDirectory Paged admin waitlists directory with full-queue FIFO rank computed before filtering and paging (#184)
+	// (GET /admin/waitlist/directory)
+	ListWaitlistDirectory(ctx context.Context, request ListWaitlistDirectoryRequestObject) (ListWaitlistDirectoryResponseObject, error)
 	// GetPublicWaitlistSettings Get the municipality's public waitlist publication setting (admin)
 	// (GET /admin/waitlist/settings)
 	GetPublicWaitlistSettings(ctx context.Context, request GetPublicWaitlistSettingsRequestObject) (GetPublicWaitlistSettingsResponseObject, error)
@@ -67640,6 +68015,32 @@ func (sh *strictHandler) GetWaitlist(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWaitlistResponseObject); ok {
 		if err := validResponse.VisitGetWaitlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWaitlistDirectory operation middleware
+func (sh *strictHandler) ListWaitlistDirectory(w http.ResponseWriter, r *http.Request, params ListWaitlistDirectoryParams) {
+	var request ListWaitlistDirectoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWaitlistDirectory(ctx, request.(ListWaitlistDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWaitlistDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWaitlistDirectoryResponseObject); ok {
+		if err := validResponse.VisitListWaitlistDirectoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
