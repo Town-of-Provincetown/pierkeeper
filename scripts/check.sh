@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# check.sh: the local test suite, run before every push to staging or main.
-#
-# GitHub Actions CI is turned off (2026-10-26, to save Actions minutes). This script runs the
-# checks locally on this machine. When every check passes, it records the commit in
-# .git/harbor-checked/<sha> (full) or .git/harbor-checked/<sha>.staging (staging).
-# .githooks/pre-push refuses a push to staging or main unless the commit being pushed has
-# the matching record (AGENTS.md, "Hard rule: all work is covered by tests").
-#
-# Run from anywhere in the repository:
-#   scripts/check.sh --staging  required check for every deploy to staging (never run full check.sh for staging)
-#   scripts/check.sh            full suite, for promotions to main only (about 10 minutes; backend tests about 5)
-#
+# Optional Alpha diagnostics. Use --staging for changed areas or no arguments for the full suite.
+# Suite records are separate from the production build record.
 # The working tree must be clean: the record names a commit, so it must test that commit and
 # nothing else. Commit first, then run the checks, then push.
 #
@@ -94,7 +84,7 @@ classify_staging() {
       web/* | e2e/*)
         need_web=true
         ;;
-      scripts/check.sh | scripts/check_test.sh | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
+      scripts/build-alpha.sh | scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
         need_script_tests=true
         ;;
     esac
@@ -160,8 +150,8 @@ record_pass() {
 }
 
 if [ "$mode" = "staging" ]; then
-  git fetch --quiet origin staging:refs/remotes/origin/staging
-  base=$(git merge-base origin/staging HEAD)
+  git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || true
+  base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/production HEAD 2>/dev/null || true)
   if [ -z "$base" ] || [ "$base" = "$sha" ]; then
     base=$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)
   fi
@@ -277,6 +267,7 @@ if [ "$mode" = "staging" ]; then
   if [ "$need_script_tests" = "true" ]; then
     step "Script tests"
     scripts/check_test.sh
+    scripts/pre-push_test.sh
     scripts/ci-changes_test.sh
   fi
 
@@ -328,8 +319,8 @@ step "Web production build"
 pnpm --filter web build
 
 step "Changed lines covered (floor ${diff_min}%)"
-git fetch --quiet origin main staging || true
-base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/main HEAD)
+git fetch --quiet origin production staging || true
+base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/production HEAD)
 if [ "$base" = "$sha" ]; then base=$(git rev-parse HEAD~1); fi
 (cd backend && go run ./cmd/diffcover -repo .. -base "$base" -head "$sha" \
   -go coverage.out -lcov ../web/coverage/lcov.info -min "$diff_min")

@@ -9,7 +9,7 @@ about ONE issue. Delete the help text in each section.
 
 ## Issue
 
-<!-- Required for every repository change, including documentation, design assets, configuration, and supporting files. Write "Fixes #123" (closes the issue on main) or "Refs #123". -->
+<!-- Required for every repository change, including documentation, design assets, configuration, and supporting files. Write "Fixes #123" (closes the issue on production) or "Refs #123". -->
 
 Fixes #
 
@@ -17,7 +17,7 @@ Fixes #
 
 <!-- Name the tests you added or changed. Every change ships with tests (AGENTS.md, convention #17). -->
 
-- [ ] `scripts/check.sh --staging` passed on the clean, rebased pull request head commit (never run full `scripts/check.sh` for a `staging` deploy; full `scripts/check.sh` is only for `main` promotions)
+- [ ] List the checks run and results. Production pushes require `scripts/build-alpha.sh <sha>`.
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
 - [ ] Deployed changes are checked on dev, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A session that did not build this verifies it against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:

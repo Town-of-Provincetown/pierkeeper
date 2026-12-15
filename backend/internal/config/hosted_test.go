@@ -14,11 +14,20 @@ func TestHosted(t *testing.T) {
 	sum := sha256.Sum256([]byte("test invite"))
 	t.Setenv("SITE_ACCESS_SHA256", "alex:"+hex.EncodeToString(sum[:]))
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "dev")
-	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
+	t.Setenv("RAILWAY_GIT_BRANCH", "development")
 	const dsn = "postgres://u@harbor-db.railway.internal/pierkeeper_dev"
 	t.Setenv("DATABASE_URL", dsn)
 	base := Config{RailwayDeployment: true, PlatformHost: "dev.pierkeeper.com", AppDatabaseURL: dsn,
 		S3Bucket: "dev", S3AccessKey: "a", S3SecretKey: "b", S3Endpoint: "https://storage.example.test", GitHubAppID: "123"}
+	t.Run("development rejects the old branch and other environments", func(t *testing.T) {
+		for _, branch := range []string{"dev", "staging", "production", ""} {
+			t.Setenv("RAILWAY_GIT_BRANCH", branch)
+			c := base
+			if c.Hosted() == nil {
+				t.Fatalf("accepted %q on dev", branch)
+			}
+		}
+	})
 	t.Run("shared admin is limited to the isolated dev deployment", func(t *testing.T) {
 		t.Setenv("DEV_SHARED_ADMIN", "true")
 		t.Setenv("RAILWAY_ENVIRONMENT_ID", devEnvironmentID)
@@ -143,7 +152,7 @@ func TestHosted(t *testing.T) {
 		t.Fatal("missing invitations")
 	}
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "production")
-	t.Setenv("RAILWAY_GIT_BRANCH", "main")
+	t.Setenv("RAILWAY_GIT_BRANCH", "production")
 	c = Config{RailwayDeployment: true, PlatformHost: "pierkeeper.com", EnvironmentBanner: "bad"}
 	if err := c.Hosted(); err != nil || c.EnvironmentBanner != "" || c.SiteAccess != nil {
 		t.Fatalf("production %v", err)
@@ -166,7 +175,7 @@ func TestHostedBoundary(t *testing.T) {
 		t.Fatal("local gate")
 	}
 	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "production")
-	t.Setenv("RAILWAY_GIT_BRANCH", "dev")
+	t.Setenv("RAILWAY_GIT_BRANCH", "development")
 	c := Config{RailwayDeployment: true, PlatformHost: "pierkeeper.com"}
 	if c.Hosted() == nil {
 		t.Fatal("production branch mismatch")

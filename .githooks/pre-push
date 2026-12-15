@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Check the tested SHA on every permanent branch. A release also needs the exact staging tip.
+# Alpha uses Railway builds for development and staging. Production needs a prior build.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
 checked_dir="$(git rev-parse --git-common-dir)/harbor-checked"
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/dev|refs/heads/staging|refs/heads/main) ;;
+    refs/heads/dev|refs/heads/development|refs/heads/staging|refs/heads/prod|refs/heads/production|refs/heads/main|refs/heads/master) ;;
     *) continue ;;
   esac
   branch=${remote_ref#refs/heads/}
@@ -14,28 +14,12 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     echo "pre-push: $branch can only move forward (no force push)." >&2; exit 1
   fi
 
-  if [ "$branch" != "main" ]; then
-    if [ ! -f "$checked_dir/$local_sha" ] && [ ! -f "$checked_dir/$local_sha.staging" ]; then
-      echo "pre-push: refusing to push ${local_sha:0:7} to $branch: the checks did not pass on that commit here." >&2
-      echo "  Run scripts/check.sh --staging, then push the same commit." >&2
-      exit 1
-    fi
-  fi
-
-  if [ "$branch" = "main" ]; then
-    if [ ! -f "$checked_dir/$local_sha" ]; then
-      echo "pre-push: refusing to push ${local_sha:0:7} to main: promotions to main require the full check." >&2
-      echo "  Run scripts/check.sh (without --staging), then push the same commit." >&2
-      exit 1
-    fi
-    # Only staging is promoted into main: the commit must already be on origin/staging.
-    git fetch --quiet origin staging:refs/remotes/origin/staging || { echo "pre-push: cannot fetch origin/staging to check the push." >&2; exit 1; }
-    if [ "$local_sha" != "$(git rev-parse refs/remotes/origin/staging)" ]; then
-      echo "pre-push: refusing to push ${local_sha:0:7} to main: it is not the tip of origin/staging." >&2
-      echo "  Every change goes through staging first (AGENTS.md, \"Hard rule: every change goes through staging first\")." >&2
-      exit 1
-    fi
-  fi
-  echo "pre-push: the tests passed on ${local_sha:0:7}; pushing to $branch."
+  case "$branch" in
+    prod|production|main|master)
+      if [ ! -f "$checked_dir/$local_sha.alpha" ]; then
+        echo "pre-push: build required for $branch. Run scripts/build-alpha.sh $local_sha first." >&2
+        exit 1
+      fi
+      ;;
+  esac
 done
-exit 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run from a private maintenance job with dev web stopped. Keep the old database for recovery.
 set -euo pipefail
-if [[ ${RAILWAY_ENVIRONMENT_NAME:-} != dev || ${RAILWAY_GIT_BRANCH:-} != dev ||
+if [[ ${RAILWAY_ENVIRONMENT_NAME:-} != dev || ${RAILWAY_GIT_BRANCH:-} != development ||
       -z ${RAILWAY_ENVIRONMENT_ID:-} || ${1:-} != "reset-dev-$RAILWAY_ENVIRONMENT_ID" ]]; then
   echo "Requires dev, its branch and reset-dev-<environment UUID>." >&2
   exit 1

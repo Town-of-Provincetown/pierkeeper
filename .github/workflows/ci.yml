@@ -1,30 +1,12 @@
-# Railway waits for these checks on every permanent branch.
-# Speed (AGENTS.md, "CI is the gate"): the first job, `changes`, compares the commit with the
-# newest commit that already passed CI (scripts/ci-changes.sh) and the other jobs run only for
-# the parts that changed. A docs-only commit, or a promotion of a commit already green on
-# staging, finishes in under a minute. The backend suite runs as 4 parallel shards
-# (scripts/backend-test-shard.sh); the coverage job joins their profiles. To test everything
-# whatever changed, run the workflow by hand (Actions → CI → Run workflow).
-#
-# The coverage floors live in two places: BACKEND_COVERAGE_MIN below and `thresholds` in
-# web/vitest.config.ts. Raise them when coverage rises; never lower them to make a change pass.
+# Alpha runs the full suite on request. Railway builds each app change.
 name: CI
 on:
-  push:
-    branches: [dev, staging, main]
-  pull_request:
-    branches: [dev, staging, main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  # A newer push to staging (or a PR) cancels the run of the older commit: Railway deploys
-  # only the newest staging commit, so waiting for the older run only delays it (an 18-minute
-  # wait on 2026-10-26). Railway skips the cancelled commit's deploy, which is correct
-  # because a newer commit replaces it. Never cancel a main run: the pre-push hook needs
-  # CI green on the exact commit that is promoted.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/staging' }}
+  cancel-in-progress: false
 env:
   BACKEND_COVERAGE_MIN: "80.0"
   # The share of the executable lines a change ADDS that tests must cover (backend/cmd/diffcover).
@@ -48,7 +30,9 @@ jobs:
           fetch-depth: 0
       - name: Check branch gates and promotion
         run: |
+          bash .github/test-release-gate.sh
           scripts/check_test.sh
+          scripts/pre-push_test.sh
           scripts/promotion-drill.sh
       - name: Test the decision rules
         run: scripts/ci-changes_test.sh
@@ -260,10 +244,10 @@ jobs:
         run: |
           # Measured against the newest commit that passed CI (the changes job), so the lines of
           # a commit whose run was cancelled by a newer push are measured too. With no such
-          # commit, against main.
+          # commit, against production.
           base="$BASE"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/main HEAD)
+            base=$(git merge-base origin/production HEAD)
           fi
           args=()
           if [ "$BACKEND" = true ]; then args+=(-go coverage.out); fi

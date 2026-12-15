@@ -31,7 +31,7 @@ func (c *Config) Hosted() error {
 	host := site + ".pierkeeper.com"
 	switch site {
 	case "production":
-		if branch != "main" || c.PlatformHost != "pierkeeper.com" || c.TestLogin.Enabled {
+		if branch != "production" || c.PlatformHost != "pierkeeper.com" || c.TestLogin.Enabled {
 			return errors.New("invalid production branch, host or test login")
 		}
 		c.EnvironmentBanner = ""
@@ -44,7 +44,11 @@ func (c *Config) Hosted() error {
 			c.PlatformHost == "web-dev-f1fff8a3.up.railway.app" {
 			host = c.PlatformHost
 		}
-		if branch != site || c.PlatformHost != host {
+		expectedBranch := site
+		if site == "dev" {
+			expectedBranch = "development"
+		}
+		if branch != expectedBranch || c.PlatformHost != host {
 			return errors.New("Railway branch and PLATFORM_HOST must match the site")
 		}
 		c.AllowedOrigins = []string{"https://" + host}

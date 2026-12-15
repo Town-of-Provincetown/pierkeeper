@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# pre-commit: nobody commits on main. Every change goes through staging first
-# (AGENTS.md, "Hard rule: every change goes through staging first"). Enable once per clone: git config core.hooksPath .githooks
+# Commit on a task branch. Push the built commit to production.
 branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
-if [ "$branch" = "main" ]; then
-  echo "pre-commit: refusing to commit on main. Commit on staging; main only receives promotions from staging." >&2
+if [[ "$branch" = prod || "$branch" = production || "$branch" = main || "$branch" = master ]]; then
+  echo "pre-commit: refusing to commit on $branch. Use a task branch and build the commit." >&2
   exit 1
 fi
 exit 0

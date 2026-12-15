@@ -59,7 +59,7 @@ jobs:
           head="${PR_HEAD:-$GITHUB_SHA}"
           base="${PR_BASE:-$PUSH_BEFORE}"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/main "$head")
+            base=$(git merge-base origin/production "$head")
           fi
           lines=$(git diff --numstat "$base...$head" | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
           { echo "base=$base"; echo "head=$head"; echo "lines=$lines"; } >> "$GITHUB_OUTPUT"

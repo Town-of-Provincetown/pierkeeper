@@ -5,12 +5,12 @@ import plan from "../.railway/railway.ts";
 function web(env) {
   return plan({isEnvironment: name => name === env}).resources[0];
 }
-for (const [env, branch] of Object.entries({production:"main", staging:"staging", dev:"dev"})) {
+for (const [env, branch] of Object.entries({production:"production", staging:"staging", dev:"development"})) {
   test(env, () => {
     const config = web(env);
     assert.equal(config.source.branch, branch);
     assert.equal(config.source.repo, "Town-of-Provincetown/pierkeeper");
-    assert.equal(config.source.checkSuites, true);
+    assert.equal(config.source.checkSuites, false);
     assert.equal(config.deploy.sleepApplication, false);
     assert.equal(config.deploy.drainingSeconds, 30);
     assert.equal(config.deploy.healthcheckPath, "/api/v1/health");

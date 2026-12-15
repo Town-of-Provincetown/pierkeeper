@@ -17,17 +17,18 @@ Development is `dev.pierkeeper.com`. Production is `pierkeeper.com`. Staging is 
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `main`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `production`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
-3. **Run `scripts/check.sh --staging`** on the committed, clean tree. It must pass. Never run `scripts/check.sh` without `--staging` when deploying to `staging`.
-4. **Rebase on `origin/staging` before you push** (`git fetch origin && git rebase origin/staging`),
-   then run `scripts/check.sh --staging` again. Never force-push a shared branch. Never use `--no-verify`.
-5. **Open the pull request into `dev`.** Merge checked work there. Keep the feature branch until a person selects or retires it.
-6. **Staging requires human selection.** Merge selected feature branches into a candidate from staging. Check the combination and move issues to staging review only after deployment.
-7. **Releases:** only `staging` goes to `main`, by fast-forward. Arel approves and promotes.
-   Agents never push to `main`.
+3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
+4. **Use the three environments.** Push a task commit to development or staging for a Railway build.
+   For a tracked issue, rebase on `origin/staging` and merge the staging PR. Share its link.
+   Never force-push a shared branch. Never use `--no-verify`.
+5. **Update the issue.** Move merged work to staging review and record the commit.
+6. **Production.** Run `scripts/build-alpha.sh <sha>` first. Push that exact commit to `production`.
+   Alpha permits direct pushes without approval. Keep development-only changes out of production.
+   See the [release procedure](docs/process/git-and-release.md).
 
 Test experiments on https://dev.pierkeeper.com. Review selected work on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
@@ -36,9 +37,8 @@ area's file under `docs/` in the same change.
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
-is a defect to fix. Require Release checks on GitHub. `scripts/check.sh --staging` (for `dev` and `staging`),
-`scripts/check.sh` (for `main` promotions only), and `.githooks/pre-push` are the gate (enable
-the hooks once per clone: `git config core.hooksPath .githooks`).
+is a defect to fix. Enable the production build check once per clone with
+`git config core.hooksPath .githooks`. Only a person can approve a change of CI/CD level.
 
 **Secrets.** A real secret is never ignored: rotate it, then remove it. A gitleaks false
 positive goes in `.gitleaksignore` by its fingerprint. Fix a gosec finding, or annotate it

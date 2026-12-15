@@ -4,9 +4,20 @@
   "enforcement": "active",
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/dev", "refs/heads/staging", "refs/heads/main"],
+      "include": [
+        "refs/heads/development",
+        "refs/heads/staging",
+        "refs/heads/production"
+      ],
       "exclude": []
     }
   },
-  "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
+  ]
 }

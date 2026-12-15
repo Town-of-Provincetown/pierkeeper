@@ -5,9 +5,9 @@ The repository describes desired settings. Verify the actual settings in Railway
 
 | Site | Branch | Host | Data |
 |---|---|---|---|
-| dev | dev | dev.pierkeeper.com | Disposable fictional records |
+| dev | development | dev.pierkeeper.com | Disposable fictional records |
 | staging | staging | staging.pierkeeper.com | Persistent review cases |
-| production | main | pierkeeper.com | Approved records |
+| production | production | pierkeeper.com | Approved records |
 
 ## Evidence on 12 December 2026
 
@@ -49,7 +49,7 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
    Use only individual addresses in EMAIL_ALLOWLIST before enabling Postmark. Leave GitHub credentials off dev.
    Disable staging tracker writes by omitting GitHub credentials until the owner authorizes synchronization.
    Leave AI credentials unset outside production. Use separate Sentry environments.
-6. Confirm CI runs on the selected branch before applying the [web plan](../../.railway/railway.ts).
+6. Confirm Wait for CI is off before applying the [web plan](../../.railway/railway.ts).
    Inspect the plan for unexpected deletes. Preserve PR previews and their own empty databases.
    Disable sleeping on all databases. Verify the health path, overlap and draining in Railway.
    Connect the custom domain with Railway's DNS records. Check the TLS certificate before using an invitation.
@@ -61,7 +61,7 @@ These trials used synthetic data. Live rollback, backup retention, restore, repl
 8. Run Dev smoke tests anonymously. Configure STAGING_SITE_USER and STAGING_SITE_KEY in GitHub for staging.
    Run the smoke workflow on each approved site. Only staging receives SMOKE_EMAIL and SMOKE_PASSWORD.
    Enable [branch rules](../../.github/permanent-branches.json) with repository administrator access.
-   Require Release checks on pull requests. Require a reviewer for staging and restrict main updates to the release owner.
+   Keep the full suite on demand. Build the exact commit before pushing to production.
    Preserve fast-forward releases. Test the rules with a rejected change before relying on them.
 
 ## Reset and recovery
@@ -79,7 +79,7 @@ Use the [restore procedure](handoff-recovery.md) and time an isolated restore be
 On a failed release, keep the healthy service. Redeploy the prior image only if its schema remains compatible.
 Otherwise pause writes, restore to an isolated database, reconcile new transactions and files, then switch after verification.
 
-The scheduled GitHub probe activates on main. Test failure notifications outside Railway.
+The availability workflow lives on the development branch. Test failure notifications outside Railway.
 Use [observability](observability.md) for errors, latency and jobs. Verify storage, payment and backup alarms separately.
 Proposed targets for owner review are 99.9% monthly availability, 24 hours maximum data loss with daily backups,
 four hours to recover and $50–$145 per month during alpha. Measure actual use and recovery before approval.

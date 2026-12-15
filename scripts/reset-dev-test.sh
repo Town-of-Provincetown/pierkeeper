@@ -17,12 +17,13 @@ DRILL
 cat reset-dev.sh
 cat <<'DRILL'
 RESET
-export RAILWAY_ENVIRONMENT_ID=isolated RAILWAY_GIT_BRANCH=dev PGPASSWORD=unused
+export RAILWAY_ENVIRONMENT_ID=isolated RAILWAY_GIT_BRANCH=development PGPASSWORD=unused
 for site in production staging dev; do
   if RAILWAY_ENVIRONMENT_NAME=$site bash reset.sh reset-dev-wrong; then exit 1; fi
 done
 if RAILWAY_ENVIRONMENT_NAME=staging bash reset.sh reset-dev-isolated; then exit 1; fi
 export RAILWAY_ENVIRONMENT_NAME=dev
+if RAILWAY_GIT_BRANCH=dev bash reset.sh reset-dev-isolated; then exit 1; fi
 bash reset.sh reset-dev-isolated
 test "$(psql -XAt -d pierkeeper_dev -c "SELECT to_regclass('sample') IS NULL")" = t
 retired=$(psql -XAt -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'retired_dev_%'")
