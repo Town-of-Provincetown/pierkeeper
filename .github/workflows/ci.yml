@@ -244,10 +244,10 @@ jobs:
         run: |
           # Measured against the newest commit that passed CI (the changes job), so the lines of
           # a commit whose run was cancelled by a newer push are measured too. With no such
-          # commit, against prod.
+          # commit, against production.
           base="$BASE"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/prod HEAD)
+            base=$(git merge-base origin/production HEAD)
           fi
           args=()
           if [ "$BACKEND" = true ]; then args+=(-go coverage.out); fi

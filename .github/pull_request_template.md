@@ -9,7 +9,7 @@ about ONE issue. Delete the help text in each section.
 
 ## Issue
 
-<!-- Required for every repository change, including documentation, design assets, configuration, and supporting files. Write "Fixes #123" (closes the issue on prod) or "Refs #123". -->
+<!-- Required for every repository change, including documentation, design assets, configuration, and supporting files. Write "Fixes #123" (closes the issue on production) or "Refs #123". -->
 
 Fixes #
 

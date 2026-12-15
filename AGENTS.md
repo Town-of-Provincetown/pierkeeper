@@ -17,7 +17,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `prod`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `production`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
@@ -26,7 +26,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
    For a tracked issue, rebase on `origin/staging` and merge the staging PR. Share its link.
    Never force-push a shared branch. Never use `--no-verify`.
 5. **Update the issue.** Move merged work to staging review and record the commit.
-6. **Production.** Run `scripts/build-alpha.sh <sha>` first. Push that exact commit to `prod`.
+6. **Production.** Run `scripts/build-alpha.sh <sha>` first. Push that exact commit to `production`.
    Alpha permits direct pushes without approval. Keep development-only changes out of production.
    See the [release procedure](docs/process/git-and-release.md).
 

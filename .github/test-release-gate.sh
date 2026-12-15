@@ -5,6 +5,7 @@ file=.github/workflows/ci.yml
 test "$(sed -n '/^on:$/,/^permissions:$/p' "$file")" = "on:
   workflow_dispatch:
 permissions:"
+jq -e '.conditions.ref_name.include == ["refs/heads/development","refs/heads/staging","refs/heads/production"]' .github/permanent-branches.json >/dev/null
 jq -e '[.rules[].type] | sort == ["deletion","non_fast_forward"]' .github/permanent-branches.json >/dev/null
 grep -qx '    name: Release checks' "$file"
 grep -qx '    if: always()' "$file"

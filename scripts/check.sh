@@ -151,7 +151,7 @@ record_pass() {
 
 if [ "$mode" = "staging" ]; then
   git fetch --quiet origin +refs/heads/staging:refs/remotes/origin/staging || true
-  base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/prod HEAD 2>/dev/null || true)
+  base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/production HEAD 2>/dev/null || true)
   if [ -z "$base" ] || [ "$base" = "$sha" ]; then
     base=$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)
   fi
@@ -317,8 +317,8 @@ step "Web production build"
 pnpm --filter web build
 
 step "Changed lines covered (floor ${diff_min}%)"
-git fetch --quiet origin +refs/heads/prod:refs/remotes/origin/prod +refs/heads/staging:refs/remotes/origin/staging || true
-base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/prod HEAD)
+git fetch --quiet origin +refs/heads/production:refs/remotes/origin/production +refs/heads/staging:refs/remotes/origin/staging || true
+base=$(git merge-base origin/staging HEAD 2>/dev/null || git merge-base origin/production HEAD)
 if [ "$base" = "$sha" ]; then base=$(git rev-parse HEAD~1); fi
 (cd backend && go run ./cmd/diffcover -repo .. -base "$base" -head "$sha" \
   -go coverage.out -lcov ../web/coverage/lcov.info -min "$diff_min")

@@ -82,7 +82,7 @@ git clone -q "$tmp/origin.git" "$tmp/work"
   git add README.md
   git commit -q -m "initial"
   git push -q -u origin staging
-  git push -q origin staging:prod
+  git push -q origin staging:production
 
   mkdir -p .githooks
   cp "$root/.githooks/pre-push" .githooks/pre-push
@@ -109,51 +109,51 @@ git clone -q "$tmp/origin.git" "$tmp/work"
     fail=1
   fi
 
-  # Push to prod with only .staging record -> must fail.
-  if git push origin "$sha1:prod" >/dev/null 2>&1; then
-    echo "FAIL pre-push: prod push with only .staging record should fail"
+  # Push to production with only .staging record -> must fail.
+  if git push origin "$sha1:production" >/dev/null 2>&1; then
+    echo "FAIL pre-push: production push with only .staging record should fail"
     fail=1
   else
-    echo "ok   pre-push rejects prod with only .staging record"
+    echo "ok   pre-push rejects production with only .staging record"
   fi
 
   # A single-branch clone may have no tracking ref for staging.
-  git config remote.origin.fetch "+refs/heads/prod:refs/remotes/origin/prod"
+  git config remote.origin.fetch "+refs/heads/production:refs/remotes/origin/production"
   git update-ref -d refs/remotes/origin/staging
 
-  if git push origin :prod >/dev/null 2> "$tmp/error" || ! grep -q "deleting prod" "$tmp/error"; then
-    echo "FAIL pre-push: hook should reject prod deletion"
+  if git push origin :production >/dev/null 2> "$tmp/error" || ! grep -q "deleting production" "$tmp/error"; then
+    echo "FAIL pre-push: hook should reject production deletion"
     fail=1
   fi
 
   # A suite record alone cannot replace the production build.
   date -u +%FT%TZ > ".git/harbor-checked/$sha1"
-  if git push -q origin "$sha1:prod" 2>"$tmp/error" || ! grep -q "build required" "$tmp/error"; then
+  if git push -q origin "$sha1:production" 2>"$tmp/error" || ! grep -q "build required" "$tmp/error"; then
     echo "FAIL pre-push: accepted a suite record without a build"
     fail=1
   fi
   date -u +%FT%TZ > ".git/harbor-checked/$sha1.alpha"
-  if git push -q origin "$sha1:prod" >/dev/null 2>&1; then
-    echo "ok   pre-push accepts prod with exact build record"
+  if git push -q origin "$sha1:production" >/dev/null 2>&1; then
+    echo "ok   pre-push accepts production with exact build record"
   else
-    echo "FAIL pre-push: prod push with exact build record should succeed"
+    echo "FAIL pre-push: production push with exact build record should succeed"
     fail=1
   fi
 
-  if git push --force origin HEAD~1:prod >/dev/null 2> "$tmp/error" || ! grep -q "prod can only move forward" "$tmp/error"; then
-    echo "FAIL pre-push: hook should reject prod rewinds"
+  if git push --force origin HEAD~1:production >/dev/null 2> "$tmp/error" || ! grep -q "production can only move forward" "$tmp/error"; then
+    echo "FAIL pre-push: hook should reject production rewinds"
     fail=1
   fi
 
-  # Commit 2: full record, NOT on origin/staging -> push to prod must fail.
+  # Commit 2: full record, NOT on origin/staging -> push to production must fail.
   echo "two" > file.txt
   git add file.txt
   git commit -q -m "commit two"
   sha2=$(git rev-parse HEAD)
   date -u +%FT%TZ > ".git/harbor-checked/$sha2"
 
-  if git push origin "$sha2:prod" >/dev/null 2>&1; then
-    echo "FAIL pre-push: prod push with stale build should fail"
+  if git push origin "$sha2:production" >/dev/null 2>&1; then
+    echo "FAIL pre-push: production push with stale build should fail"
     fail=1
   else
     echo "ok   pre-push rejects a build for a different commit"

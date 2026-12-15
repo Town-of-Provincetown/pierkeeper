@@ -5,11 +5,11 @@ Keep all three environments separate, including their databases, credentials and
 
 | Environment | Current branch | Release check |
 | --- | --- | --- |
-| Development | `dev` | Railway build, migration and health check |
+| Development | `development` | Railway build, migration and health check |
 | Staging | `staging` | Railway build, migration and health check |
-| Production | `prod` | Local production build before push, then the same Railway checks |
+| Production | `production` | Local production build before push, then the same Railway checks |
 
-Use the current branch names until GitHub and Railway switch together to `development` and `production`.
+The `development` branch deploys to the existing Railway environment named `dev`.
 Keep the isolated development sign-in settings in development.
 
 ## Daily work
@@ -28,9 +28,9 @@ Keep Wait for CI off for all three environments.
 
 Practice promotion through staging when practical. Alpha also allows direct pushes without a PR or human approval.
 
-1. Review the commits between `origin/prod` and the candidate. Confirm that all belong in the release.
+1. Review the commits between `origin/production` and the candidate. Confirm that all belong in the release.
 2. Run `scripts/build-alpha.sh <sha>`. It builds the web bundle and both Linux binaries from committed files.
-3. Push that exact commit with `git push origin <sha>:prod`. Rebuild if the commit changes.
+3. Push that exact commit with `git push origin <sha>:production`. Rebuild if the commit changes.
 4. Confirm the live revision and health. Record the result with the deployment.
 
 The local hook rejects missing build records, deletions and rewinds. It cannot check server-side merges.

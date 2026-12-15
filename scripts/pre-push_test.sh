@@ -24,9 +24,11 @@ reject() {
   fi
 }
 
-git checkout -qb prod
-reject "refusing to commit on prod" git commit --allow-empty -m direct
-git checkout -q topic
+for branch in prod production; do
+  git checkout -qb "$branch"
+  reject "refusing to commit on $branch" git commit --allow-empty -m direct
+  git checkout -q topic
+done
 git commit -qm candidate --allow-empty
 git push -q origin HEAD:topic
 for branch in prod production main master; do

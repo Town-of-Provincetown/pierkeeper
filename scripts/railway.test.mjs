@@ -5,7 +5,7 @@ import plan from "../.railway/railway.ts";
 function web(env) {
   return plan({isEnvironment: name => name === env}).resources[0];
 }
-for (const [env, branch] of Object.entries({production:"prod", staging:"staging", dev:"dev"})) {
+for (const [env, branch] of Object.entries({production:"production", staging:"staging", dev:"development"})) {
   test(env, () => {
     const config = web(env);
     assert.equal(config.source.branch, branch);

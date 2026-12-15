@@ -7,9 +7,9 @@ export const partial = "web";
 
 export default defineRailway((ctx) => {
   // Railway manages temporary previews separately. Only plan permanent sites here.
-  const branch = ctx.isEnvironment("production") ? "prod"
+  const branch = ctx.isEnvironment("production") ? "production"
     : ctx.isEnvironment("staging") ? "staging"
-    : ctx.isEnvironment("dev") ? "dev" : null;
+    : ctx.isEnvironment("dev") ? "development" : null;
   if (!branch) throw new Error("Select a permanent environment (dev, staging or production)");
 
   const web = service("web", {
@@ -67,7 +67,7 @@ export default defineRailway((ctx) => {
       GITHUB_APP_PRIVATE_KEY: preserve(),
       GITHUB_WEBHOOK_SECRET: preserve(),
       GITHUB_REPO: preserve(),
-      GITHUB_SYNC_DISABLED: branch === "dev" ? "true" : preserve(),
+      GITHUB_SYNC_DISABLED: branch === "development" ? "true" : preserve(),
       HARBOR_APP_DB_PASSWORD: preserve(),
       PLATFORM_HOST: preserve(),
       PREVIEW_ADMIN_EMAILS: preserve(),
