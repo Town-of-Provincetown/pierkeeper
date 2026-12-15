@@ -4804,6 +4804,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/permits/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified paged permits and applications registry (#182,
+         * @description Returns one joined row per linked application and granted permit pair plus backfilled permits before searching, filtering, view counting, and paging inside WithTenantTx.
+         */
+        get: operations["listPermitsDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/permits/issue": {
         parameters: {
             query?: never;
@@ -13647,6 +13667,71 @@ export interface components {
             summary: string;
             /** Format: date-time */
             at: string;
+        };
+        /** @enum {string} */
+        PermitDirectoryStageFilter: "in_review" | "waitlisted" | "active" | "pending_number" | "payment_required" | "payment_failed" | "conditional" | "expired" | "revoked" | "rejected" | "withdrawn";
+        PermitsDirectoryTypeOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PermitsDirectoryFilterOptions: {
+            permitTypes: components["schemas"]["PermitsDirectoryTypeOption"][];
+            years: number[];
+        };
+        /** @enum {string} */
+        PermitsDirectoryItemStatusKind: "application" | "permit";
+        /** @enum {string} */
+        PermitsDirectoryItemLane: "action" | "payment" | "waiting" | "done";
+        PermitsDirectoryItem: {
+            key: string;
+            href: string;
+            /** Format: uuid */
+            applicationId?: string | null;
+            /** Format: uuid */
+            permitId?: string | null;
+            reference?: string | null;
+            permitNumber?: string | null;
+            /** Format: uuid */
+            holderUserId?: string | null;
+            holderName: string;
+            holderEmail: string;
+            /** Format: uuid */
+            permitTypeId: string;
+            permitTypeName: string;
+            status: string;
+            statusKind: components["schemas"]["PermitsDirectoryItemStatusKind"];
+            applicationStatus?: string | null;
+            conditional: boolean;
+            paymentState?: string | null;
+            balanceCents: number;
+            feeCents?: number | null;
+            feeEstimated: boolean;
+            paidCents: number;
+            paymentFailed: boolean;
+            year?: number | null;
+            /** Format: date */
+            periodStart?: string | null;
+            /** Format: date */
+            periodEnd?: string | null;
+            spotLabel?: string | null;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            /** Format: double */
+            vesselLengthFt?: number | null;
+            isMooring: boolean;
+            lane: components["schemas"]["PermitsDirectoryItemLane"];
+            next: string;
+            waitlistPosition?: number | null;
+            waitlistSize?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PermitsDirectoryPage: {
+            items: components["schemas"]["PermitsDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
+            filterOptions: components["schemas"]["PermitsDirectoryFilterOptions"];
         };
     };
     responses: never;
@@ -29597,6 +29682,68 @@ export interface operations {
                 content?: never;
             };
             /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPermitsDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Optional permit type UUID filter */
+                type?: string;
+                /** @description Optional PermitDirectoryStageFilter stage filter */
+                stage?: string;
+                /** @description Optional four-digit year filter (1900-2100) */
+                year?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paged permits and applications directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermitsDirectoryPage"];
+                };
+            };
+            /** @description Invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
             403: {
                 headers: {
                     [name: string]: unknown;

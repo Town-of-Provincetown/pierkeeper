@@ -469,6 +469,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/applications/open-count", si.GetOpenApplicationCount)
 			r.Get("/admin/applications/{id}", si.GetApplicationDetail)
 			r.Get("/admin/permits", si.ListPermits)
+			r.Get("/admin/permits/directory", si.ListPermitsDirectory)
 			r.Get("/admin/permits/pending-count", si.GetPendingPermitNumberCount)
 			r.Post("/admin/permits/issue", si.IssuePermit)
 			r.Get("/admin/permits/issue/quote", si.QuoteIssuePermit)

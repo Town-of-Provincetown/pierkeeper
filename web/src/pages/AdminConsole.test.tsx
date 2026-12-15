@@ -24,12 +24,90 @@ const permitsForQueue = [
   { id: "p2", applicationId: "a2", permitTypeId: "t1", permitTypeName: "Kayak rack", permitNumber: "", status: "active", fieldValues: {} },
 ];
 
-function mount(apps: unknown[] = [submittedApp], onGrant?: (id: string) => void) {
+function mount(apps: Record<string, unknown>[] = [submittedApp], onGrant?: (id: string) => void) {
   server.use(
     http.get("*/api/v1/admin/applications", () => HttpResponse.json(apps)),
     http.get("*/api/v1/admin/permit-types", () => HttpResponse.json(permitTypes)),
     http.get("*/api/v1/admin/permits", () => HttpResponse.json(permitsForQueue)),
     http.get("*/api/v1/admin/permits/pending-count", () => HttpResponse.json({ count: 0 })),
+    http.get("*/api/v1/admin/permits/directory", ({ request }) => {
+      const url = new URL(request.url);
+      const stage = url.searchParams.get("stage") ?? "";
+      const view = url.searchParams.get("view") ?? "needs_action";
+      const items = apps
+        .map((a) => {
+          const permitStatus = typeof a.permitStatus === "string" ? a.permitStatus : "";
+          const permitNumber = typeof a.permitNumber === "string" ? a.permitNumber : "";
+          const granted = permitStatus !== "";
+          const paymentFailed = Boolean(a.paymentFailed);
+          const id = String(a.id);
+          return {
+            key: id,
+            href: `/console/permits/${permitNumber || id}`,
+            applicationId: id,
+            permitId: granted ? `p-${id}` : null,
+            reference: typeof a.reference === "string" ? a.reference : null,
+            permitNumber: permitNumber || null,
+            holderUserId: "u1",
+            holderName: String(a.applicantName ?? ""),
+            holderEmail: String(a.applicantEmail ?? ""),
+            permitTypeId: "t1",
+            permitTypeName: String(a.permitTypeName ?? "Kayak rack"),
+            status: granted ? permitStatus : String(a.status ?? "submitted"),
+            statusKind: granted ? "permit" : "application",
+            applicationStatus: String(a.status ?? "submitted"),
+            conditional: false,
+            paymentState: typeof a.paymentState === "string" ? a.paymentState : "unbilled",
+            balanceCents: typeof a.balanceCents === "number" ? a.balanceCents : 0,
+            feeCents: typeof a.feeCents === "number" ? a.feeCents : 5000,
+            feeEstimated: false,
+            paidCents: typeof a.paidCents === "number" ? a.paidCents : 0,
+            paymentFailed,
+            year: 2026,
+            periodStart: null,
+            periodEnd: null,
+            spotLabel: null,
+            vesselId: null,
+            vesselName: null,
+            vesselLengthFt: null,
+            isMooring: false,
+            lane: paymentFailed || !granted ? "action" : "done",
+            next: paymentFailed ? "Payment failed: follow up or cancel" : "Decide: approve, waitlist or reject",
+            waitlistPosition: null,
+            waitlistSize: null,
+            createdAt: "2026-09-01T00:00:00Z",
+          };
+        })
+        .filter((it) => {
+          if (stage === "payment_failed" && !it.paymentFailed) return false;
+          if (view === "needs_action" && it.lane !== "action") return false;
+          return true;
+        });
+      return HttpResponse.json({
+        items,
+        meta: {
+          page: 1,
+          pageSize: 25,
+          total: items.length,
+          from: items.length ? 1 : 0,
+          to: items.length,
+          view,
+          sort: "createdAt",
+          dir: "desc",
+          viewCounts: {
+            needs_action: items.length,
+            payment_due: 0,
+            active: 0,
+            ending_soon: 0,
+            all: apps.length,
+          },
+        },
+        filterOptions: {
+          permitTypes: [{ id: "t1", name: "Kayak rack" }],
+          years: [2026],
+        },
+      });
+    }),
     http.get("*/api/v1/admin/charges", () => HttpResponse.json([])),
     http.get("*/api/v1/admin/waitlist", () => HttpResponse.json([])),
     http.get("*/api/v1/admin/waitlist/settings", () => HttpResponse.json({ enabled: false })),
@@ -144,8 +222,9 @@ describe("AdminConsole — Queue tab", () => {
     expect(within(screen.getByRole("list", { name: /payment required/i })).getByText("Owing Otto")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^permits$/i }));
-    await user.click(await screen.findByRole("button", { name: "Payment failed" }));
-    const records = screen.getByRole("list", { name: "Permit records" });
+    const stageSelect = await screen.findByRole("combobox", { name: "Filter by stage" });
+    await user.selectOptions(stageSelect, "payment_failed");
+    const records = await screen.findByRole("table");
     expect(within(records).getByText("Bounced Bea")).toBeInTheDocument();
     expect(within(records).queryByText("Owing Otto")).not.toBeInTheDocument();
   });
@@ -156,7 +235,8 @@ describe("AdminConsole — Queue tab", () => {
     await user.click(screen.getByRole("button", { name: /^permits$/i }));
     // The registry lists every record, the submitted application included.
     expect(await screen.findByRole("searchbox", { name: "Search permits" })).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Permit records" })).getByText("Jane Boater")).toBeInTheDocument();
+    const records = await screen.findByRole("table");
+    expect(within(records).getByText("Jane Boater")).toBeInTheDocument();
   });
 });
 

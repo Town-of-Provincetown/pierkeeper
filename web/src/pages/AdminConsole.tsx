@@ -232,12 +232,7 @@ export default function AdminConsole() {
             ))}
           </div>
         )}
-        {tab === "permits" &&
-          (permits === null ? (
-            <p className="text-sm text-slate-400">Loading…</p>
-          ) : (
-            <RecordsRegistry records={records} brand={brand} actionsFor={actionsFor} />
-          ))}
+        {tab === "permits" && <RecordsRegistry brand={brand} onMutation={() => void load()} />}
         {tab === "waitlists" && <AdminWaitlists embedded />}
         {tab === "payments" && (
           <div className="space-y-8">
