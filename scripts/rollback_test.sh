@@ -18,6 +18,19 @@ git add ui && git commit -qm candidate
 sha=$(git rev-parse HEAD)
 git push -q origin "$base:refs/heads/production" HEAD:staging HEAD:development
 latest_production() { current production; }
+request_advance() {
+  test "$2" = "$sha"
+  test "$(current production)" = "$4"
+  case "$1" in
+    production) test "$3" = "$sha" ;;
+    recover)
+      test "$4" = "$sha"
+      test "$(current "recovery-pending/$GITHUB_RUN_ID")" = "$3" ;;
+    *) return 1 ;;
+  esac
+  git push -q origin "$3:refs/heads/production"
+  echo "$1" >> "$RUNNER_TEMP/requests"
+}
 wait_for_site() { [[ $4 != "$sha" ]]; }
 # Run under errexit, just as the action does.
 set +e
@@ -25,6 +38,8 @@ set +e
 rc=$?
 set -e
 test "$rc" != 0
+test "$(cat "$RUNNER_TEMP/requests")" = $'production\nrecover'
+test -z "$(git ls-remote origin "refs/heads/recovery-pending/$GITHUB_RUN_ID")"
 restored=$(current production)
 test "$(git rev-parse "$restored^")" = "$sha"
 test "$(git diff --name-only "$base" "$restored")" = backend/cmd/migrate/release-mode

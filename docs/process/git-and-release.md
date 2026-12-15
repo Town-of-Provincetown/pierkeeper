@@ -12,6 +12,8 @@ Keep all three environments separate, including their databases, credentials and
 The `development` branch deploys to the existing Railway environment named `dev`.
 Keep the isolated development sign-in settings in development.
 
+Only the PierKeeper release app can advance staging and production. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) checks the running promotion, the exact Railway deployment and the current branch tips. Eligible rollbacks use the same app to advance production to a recovery commit. A failed release keeps the production hold for review.
+
 ## Daily work
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.

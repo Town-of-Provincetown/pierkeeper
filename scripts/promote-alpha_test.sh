@@ -14,6 +14,11 @@ cd "$tmp/work"
 git config user.name Test
 git config user.email test@example.invalid
 git remote add origin "$tmp/remote"
+request_advance() {
+  test "$2" = "$3" && test "$(current "$1")" = "$4" || return 1
+  git push -q origin "$3:refs/heads/$1"
+  echo "$1" >> "$tmp/requests"
+}
 git commit --allow-empty -qm base
 base=$(git rev-parse HEAD)
 git push -q origin HEAD:production HEAD:staging
@@ -34,6 +39,7 @@ reject advance production "$sha"
 test "$(current production)" = "$base"
 advance staging "$sha"
 advance production "$sha"
+test "$(cat "$tmp/requests")" = $'staging\nproduction'
 test "$(current production)" = "$sha"
 git commit -qm newer --allow-empty
 git push -q origin HEAD:development

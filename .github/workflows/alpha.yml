@@ -33,6 +33,10 @@ jobs:
           require_tip development "$GITHUB_SHA"
   release:
     needs: verified
+    permissions:
+      actions: write
+      contents: write
+      deployments: read
     if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     timeout-minutes: 60

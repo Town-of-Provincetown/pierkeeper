@@ -34,7 +34,10 @@ recover_production() {
   restored=$(git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit-tree "$tree" -p "$failed" -m "Restore verified $previous after $failed with read-only predeploy")
   require_tip production "$failed"
   test "$(latest_production)" = "$failed"
-  git push origin "$restored:refs/heads/production"
+  local pending="refs/heads/recovery-pending/$GITHUB_RUN_ID"
+  git push origin "$restored:$pending"
+  request_advance recover "$failed" "$restored" "$failed"
+  git push --force-with-lease="$pending:$restored" origin ":$pending"
   wait_for_site production production pierkeeper.com "$restored"
   echo "Restored $previous as $restored. Production remains held."
 }

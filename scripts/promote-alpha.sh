@@ -46,6 +46,10 @@ wait_for_site() {
   return 1
 }
 
+request_advance() {
+  bash scripts/request.sh "$@"
+}
+
 advance() {
   local target=$1 sha=$2 old
   require_tip development "$sha" || return 1
@@ -56,7 +60,7 @@ advance() {
     return 1
   }
   if [[ $old != "$sha" ]]; then
-    git push origin "$sha:refs/heads/$target"
+    request_advance "$target" "$sha" "$sha" "$old"
   fi
 }
 
