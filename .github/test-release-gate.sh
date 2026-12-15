@@ -2,9 +2,10 @@
 # Exercise the actual predicate used by the final GitHub Actions job.
 set -euo pipefail
 file=.github/workflows/ci.yml
-test "$(grep -Fc 'branches: [dev, staging, prod]' "$file")" -eq 2
-grep -qx '  push:' "$file"
-grep -qx '  pull_request:' "$file"
+test "$(sed -n '/^on:$/,/^permissions:$/p' "$file")" = "on:
+  workflow_dispatch:
+permissions:"
+jq -e '[.rules[].type] | sort == ["deletion","non_fast_forward"]' .github/permanent-branches.json >/dev/null
 grep -qx '    name: Release checks' "$file"
 grep -qx '    if: always()' "$file"
 grep -Fqx '    needs: [changes, backend, web, contract, diff-coverage, security]' "$file"

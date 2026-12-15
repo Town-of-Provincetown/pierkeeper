@@ -37,9 +37,7 @@ ENV VITE_SENTRY_ENVIRONMENT=$RAILWAY_ENVIRONMENT_NAME
 # An ARG is already in the environment of each RUN. NEVER write $SENTRY_AUTH_TOKEN in a RUN
 # line: BuildKit then prints its value in the build log (errorreport/dockerfile_test.go).
 ARG SENTRY_AUTH_TOKEN=""
-# Only the bundle: CI already type-checked this commit (`tsc` in the web job, and `pnpm --filter
-# web build`), and Railway deploys a commit only after CI passes. @harbor/core's "build" is a type
-# check only (noEmit); the web app imports its source.
+# Alpha bundles the app here. The optional CI suite checks types.
 RUN pnpm --filter web exec vite build
 
 # 2. Build the Go binaries with the SPA embedded

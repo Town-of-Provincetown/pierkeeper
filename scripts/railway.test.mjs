@@ -9,6 +9,9 @@ for (const [env, branch] of Object.entries({production:"prod", staging:"staging"
   test(env, () => {
     const config = web(env);
     assert.equal(config.source.branch, branch);
+    assert.equal(config.source.checkSuites, false);
+    assert.equal(config.build.dockerfilePath, "backend/Dockerfile");
+    assert.deepEqual(config.deploy.preDeployCommand, ["/migrate"]);
     assert.equal(config.source.repo, "Town-of-Provincetown/pierkeeper");
     assert.equal(config.deploy.healthcheckPath, "/api/v1/health");
     assert.deepEqual(config.variables.GITHUB_SYNC_DISABLED,

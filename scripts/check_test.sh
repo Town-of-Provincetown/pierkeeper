@@ -59,6 +59,10 @@ assert_classify "check script" \
   "docs_only=false need_generate=false need_backend=false need_db_tests=false need_api_tests=false need_all_backend=false need_web=false need_pnpm_install=false need_script_tests=true" \
   scripts/check.sh
 
+assert_classify "Alpha build" \
+  "docs_only=false need_generate=false need_backend=false need_db_tests=false need_api_tests=false need_all_backend=false need_web=false need_pnpm_install=false need_script_tests=true" \
+  scripts/build-alpha.sh
+
 assert_classify "pre-push hook" \
   "docs_only=false need_generate=false need_backend=false need_db_tests=false need_api_tests=false need_all_backend=false need_web=false need_pnpm_install=false need_script_tests=true" \
   .githooks/pre-push
@@ -85,18 +89,15 @@ git clone -q "$tmp/origin.git" "$tmp/work"
   chmod +x .githooks/pre-push
   git config core.hooksPath .githooks
 
-  # Commit 1: no check record -> push to staging must fail.
+  # Commit 1: Railway builds staging after a push.
   echo "one" > file.txt
   git add file.txt
   git commit -q -m "commit one"
   sha1=$(git rev-parse HEAD)
 
-  if git push origin staging >/dev/null 2>&1; then
-    echo "FAIL pre-push: staging push without record should fail"
-    fail=1
-  else
-    echo "ok   pre-push rejects staging without record"
-  fi
+  git push -q origin staging || fail=1
+  git push -q origin HEAD:dev || fail=1
+  git push -q origin HEAD:development || fail=1
 
   # With .staging record -> push to staging must succeed.
   mkdir -p .git/harbor-checked
@@ -125,12 +126,17 @@ git clone -q "$tmp/origin.git" "$tmp/work"
     fail=1
   fi
 
-  # With full record and commit on origin/staging -> push to prod must succeed.
+  # A suite record alone cannot replace the production build.
   date -u +%FT%TZ > ".git/harbor-checked/$sha1"
+  if git push -q origin "$sha1:prod" 2>"$tmp/error" || ! grep -q "build required" "$tmp/error"; then
+    echo "FAIL pre-push: accepted a suite record without a build"
+    fail=1
+  fi
+  date -u +%FT%TZ > ".git/harbor-checked/$sha1.alpha"
   if git push -q origin "$sha1:prod" >/dev/null 2>&1; then
-    echo "ok   pre-push accepts prod with full record on origin/staging"
+    echo "ok   pre-push accepts prod with exact build record"
   else
-    echo "FAIL pre-push: prod push with full record on origin/staging should succeed"
+    echo "FAIL pre-push: prod push with exact build record should succeed"
     fail=1
   fi
 
@@ -147,10 +153,10 @@ git clone -q "$tmp/origin.git" "$tmp/work"
   date -u +%FT%TZ > ".git/harbor-checked/$sha2"
 
   if git push origin "$sha2:prod" >/dev/null 2>&1; then
-    echo "FAIL pre-push: prod push not on origin/staging should fail"
+    echo "FAIL pre-push: prod push with stale build should fail"
     fail=1
   else
-    echo "ok   pre-push rejects prod when commit is not on origin/staging"
+    echo "ok   pre-push rejects a build for a different commit"
   fi
 
   # Push commit 2 to staging with full record -> must succeed.

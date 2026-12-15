@@ -29,14 +29,17 @@ reject "refusing to commit on prod" git commit --allow-empty -m direct
 git checkout -q topic
 git commit -qm candidate --allow-empty
 git push -q origin HEAD:topic
-reject "require the full check" git push origin HEAD:prod
-reject "require the full check" git push origin HEAD:main
-reject "require the full check" git push origin HEAD:master
-reject "checks did not pass" git push origin HEAD:staging
+for branch in prod production main master; do
+  reject "build required" git push origin HEAD:"$branch"
+done
 mkdir -p .git/harbor-checked
-touch ".git/harbor-checked/$(git rev-parse HEAD)"
-reject "not on origin/staging" git push origin HEAD:prod
-git push -q origin HEAD:staging
-git push -q origin HEAD:prod
-reject "deleting prod" git push origin :prod
-reject "prod can only move forward" git push --force origin HEAD~1:prod
+touch ".git/harbor-checked/$(git rev-parse HEAD).alpha"
+# A built commit can go straight to production before staging.
+git push -q origin HEAD:prod HEAD:production
+git push -q origin HEAD:staging HEAD:dev HEAD:development
+for branch in dev development staging prod production; do
+  reject "deleting $branch" git push origin :"$branch"
+  reject "$branch can only move forward" git push --force origin HEAD~1:"$branch"
+done
+git commit -qm newer --allow-empty
+reject "build required" git push origin HEAD:prod

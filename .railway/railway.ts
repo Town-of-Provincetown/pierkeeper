@@ -13,7 +13,7 @@ export default defineRailway((ctx) => {
   if (!branch) throw new Error("Select a permanent environment (dev, staging or production)");
 
   const web = service("web", {
-    source: github("Town-of-Provincetown/pierkeeper", { branch, checkSuites: true }),
+    source: github("Town-of-Provincetown/pierkeeper", { branch, checkSuites: false }),
     // The multi-stage Dockerfile builds the SPA, embeds it, and produces the
     // static /server + /migrate binaries on a debian-slim + gdal runtime.
     build: {

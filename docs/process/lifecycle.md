@@ -12,9 +12,9 @@ Work moves from an idea to production in eight board columns. GitHub Issues (`To
 | 2. Context | A person, or a design agent | Adds missing context. For a UI page, creates the design and puts screens in `docs/designs/<feature>/` ([design-handoff.md](design-handoff.md)). | **refinement** |
 | 3. Refine | An agent | Checks the issue against `staging`. Rewrites the body in the short form, adds the **Plan**, and splits large work ([issues.md](issues.md)). | **refinement review** |
 | 4. Approve refinement | A person | Reviews the refined issue and its Plan. Approves it, or sends it back to **refinement** or **backlog**. | **ready to build** |
-| 5. Build | Building agent | Takes an issue from **ready to build** that a person names. Follows and updates the Plan, writes tests, runs `scripts/check.sh --staging` (never full `scripts/check.sh`), merges a PR into `staging`, and comments with the merged commit ([git-and-release.md](git-and-release.md)). | **in progress**, then **staging review** |
+| 5. Build | Building agent | Takes an issue from **ready to build** that a person names. Follows and updates the Plan, writes tests, runs focused checks, merges a PR into `staging`, and comments with the merged commit ([git-and-release.md](git-and-release.md)). | **in progress**, then **staging review** |
 | 6. Verify | Independent verifying agent | Checks on `staging` (or at the GitHub commit for docs-only changes) that the build matches the issue. Posts one verification comment. | **ready to promote**, or back to **in progress** |
-| 7. Release | Account with release access in GitHub | Confirms required CI checks and fast-forwards `prod` to the verified commit on `staging` ([git-and-release.md](git-and-release.md)). | **done** |
+| 7. Release | Account with release access in GitHub | Builds the exact Alpha release commit and fast-forwards `prod` ([git-and-release.md](git-and-release.md)). | **done** |
 
 ## Board rules
 
