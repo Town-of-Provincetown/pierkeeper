@@ -10995,6 +10995,20 @@ export interface components {
             waitlistPosition?: number | null;
             /** @description size of the type's waitlist (only when status is waitlisted/offered) */
             waitlistSize?: number | null;
+            /**
+             * Format: date-time
+             * @description when the application entered the waitlist (RFC3339); null when unknown or not on a waitlist
+             */
+            waitlistedAt?: string | null;
+            /** @description number of waitlist offers previously declined by staying on the list */
+            rejectedOffers?: number;
+            /**
+             * Format: uuid
+             * @description mooring offered to this application (populated for admin viewers only)
+             */
+            offeredMooringId?: string | null;
+            /** @description Waitlist offer and response transitions composed from server application events. */
+            offerHistory?: components["schemas"]["WaitlistOfferEvent"][];
             /** @description Everything that happened to this record — the messages between the harbormaster and the applicant, status changes, audit actions, payments, refunds and emails — oldest first, as one conversation. Composed at read time from tables that already record these; nothing is written. */
             activity?: components["schemas"]["ActivityEntry"][];
         };
@@ -11893,6 +11907,13 @@ export interface components {
             mooringId?: string | null;
             waitlistPosition?: number | null;
             waitlistSize?: number | null;
+            /** Format: date-time */
+            waitlistedAt?: string | null;
+            rejectedOffers?: number;
+            /** Format: uuid */
+            offeredMooringId?: string | null;
+            publicWaitlistSuppressed?: boolean;
+            publicWaitlistRedactedFields?: ("applicantName" | "vesselName" | "vesselLengthFt" | "waitingSince" | "firstName" | "lastName" | "town" | "vesselDraftFt" | "vesselWeightLb" | "waitlistedAt" | "deferrals")[];
             applicant: components["schemas"]["ApplicantSummary"];
             vessel?: components["schemas"]["VesselDetail"];
             vesselSnapshot: components["schemas"]["VesselSnapshot"];
@@ -13357,6 +13378,16 @@ export interface components {
             publicEnabled: boolean;
             items: components["schemas"]["WaitlistDirectoryItem"][];
             meta: components["schemas"]["DirectoryPageMeta"];
+        };
+        WaitlistOfferEvent: {
+            /** @enum {string} */
+            outcome: "offered" | "declined_stay" | "declined_leave" | "accepted";
+            /** @enum {string} */
+            actorKind: "harbormaster" | "applicant" | "system";
+            actorName?: string;
+            summary: string;
+            /** Format: date-time */
+            at: string;
         };
     };
     responses: never;

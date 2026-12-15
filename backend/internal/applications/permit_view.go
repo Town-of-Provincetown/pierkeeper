@@ -93,6 +93,10 @@ type PermitRecord struct {
 	// waitlisted or offered; nil otherwise.
 	WaitlistPosition *int
 	WaitlistSize     *int
+	WaitlistedAt     *time.Time
+	RejectedOffers   int
+	OfferedMooringID *uuid.UUID
+	OfferHistory     []WaitlistOfferEvent
 	// Renewal state (granted phase): whether the type is renewable, whether the holder may renew
 	// right now (window open), and the grace window length. Zero in the application phase.
 	Renewable        bool
@@ -133,7 +137,7 @@ func (s *Service) GetPermitRecord(ctx context.Context, tenantID, viewerUserID uu
 				if e := fillApplication(a, viewerUserID, isAdmin, &out); e != nil {
 					return e
 				}
-				return s.enrichApplicationView(ctx, q, a, &out)
+				return s.enrichApplicationView(ctx, q, a, isAdmin, &out)
 			} else if !errors.Is(e, pgx.ErrNoRows) {
 				return e
 			}
@@ -262,6 +266,11 @@ func (s *Service) fillGranted(ctx context.Context, q *gen.Queries, r grantedRow,
 		} else if !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
+		evs, e := loadEvents(ctx, q, *rec.ApplicationID)
+		if e != nil {
+			return e
+		}
+		rec.OfferHistory = ComposeWaitlistOfferHistory(evs, isAdmin)
 	}
 	vrows, e := q.ListPermitVessels(ctx, r.ID)
 	if e != nil {
@@ -349,7 +358,7 @@ func insuranceFrom(insured, provider, policyNo *string, effective, expiry pgtype
 // enrichApplicationView adds the application-phase cost (the permit type's price) + the insurance
 // policy linked to the application's vessel — the same enrichments the granted view JOINs in. Both
 // are best-effort (a missing type/policy just leaves them unset).
-func (s *Service) enrichApplicationView(ctx context.Context, q *gen.Queries, a gen.GetApplicationForAdminRow, out *PermitRecord) error {
+func (s *Service) enrichApplicationView(ctx context.Context, q *gen.Queries, a gen.GetApplicationForAdminRow, isAdmin bool, out *PermitRecord) error {
 	if gi, e := q.GetPermitTypeGrantInfo(ctx, a.PermitTypeID); e == nil {
 		out.PriceCents = int(gi.PriceCents)
 		out.BillingPeriod = gi.BillingPeriod
@@ -403,6 +412,11 @@ func (s *Service) enrichApplicationView(ctx context.Context, q *gen.Queries, a g
 		}
 	}
 	out.WaitlistPosition, out.WaitlistSize = waitlistInfo(ctx, q, a.ID, a.Status)
+	evs, e := loadEvents(ctx, q, a.ID)
+	if e != nil {
+		return e
+	}
+	out.OfferHistory = ComposeWaitlistOfferHistory(evs, isAdmin)
 	return nil
 }
 
@@ -431,7 +445,12 @@ func fillApplication(a gen.GetApplicationForAdminRow, viewerUserID uuid.UUID, is
 		point = a.PointJson
 	}
 	var loc *PermitLocation
-	if point != "" {
+	var offeredMooringID *uuid.UUID
+	if a.OfferedMooringID.Valid {
+		mid := uuid.UUID(a.OfferedMooringID.Bytes)
+		offeredMooringID = &mid
+		loc = &PermitLocation{Kind: "mooring", Label: a.OfferedMooringLabel, Point: a.OfferedMooringPointJson}
+	} else if point != "" {
 		loc = &PermitLocation{Kind: "mooring", Point: point}
 	} else if a.InventoryUnitID.Valid {
 		loc = &PermitLocation{Kind: "spot"}
@@ -439,19 +458,22 @@ func fillApplication(a gen.GetApplicationForAdminRow, viewerUserID uuid.UUID, is
 		loc = &PermitLocation{Kind: "none"}
 	}
 	*out = PermitRecord{
-		Phase:          "application",
-		ApplicationID:  &appID,
-		Reference:      applicationReference(a.CreatedAt.Time, a.ApplicationNumber),
-		PermitTypeName: a.PermitTypeName,
-		Status:         a.Status,
-		Location:       loc,
-		VesselName:     emptyToNil(&a.VesselName),
-		VesselType:     emptyToNil(&a.VesselType),
-		VesselLoaFt:    a.VesselLoaFt,
-		HolderName:     a.ApplicantName,
-		HolderEmail:    emptyToNil(&a.ApplicantEmail),
-		FieldValues:    decodeFieldValues(a.FieldValues),
-		AppliedAt:      tsStr(a.CreatedAt, pgtype.Timestamptz{}),
+		Phase:            "application",
+		ApplicationID:    &appID,
+		Reference:        applicationReference(a.CreatedAt.Time, a.ApplicationNumber),
+		PermitTypeName:   a.PermitTypeName,
+		Status:           a.Status,
+		Location:         loc,
+		VesselName:       emptyToNil(&a.VesselName),
+		VesselType:       emptyToNil(&a.VesselType),
+		VesselLoaFt:      a.VesselLoaFt,
+		HolderName:       a.ApplicantName,
+		HolderEmail:      emptyToNil(&a.ApplicantEmail),
+		FieldValues:      decodeFieldValues(a.FieldValues),
+		AppliedAt:        tsStr(a.CreatedAt, pgtype.Timestamptz{}),
+		WaitlistedAt:     waitlistedAtPtr(a.Status, a.WaitlistedAt),
+		RejectedOffers:   int(a.RejectedOffers),
+		OfferedMooringID: offeredMooringID,
 	}
 	return nil
 }

@@ -1005,3 +1005,13 @@ Staff view queued applicants at `/console/waitlists` (`web/src/pages/AdminWaitli
 - **Table preferences and UI placeholders:** Staff column visibility and density persist under `listKey = "waitlists"` (`backend/internal/api/table_preferences.go`). Inline `Suppress row` and `Redact` checkboxes save via `PUT /admin/applications/{id}/public-waitlist`, and `Offer to next` refreshes directory counts and queue ranks. Columns for `Rate class`, `This season`, and `Offer history` display `— · Schema pending` until `#160` lands.
 - **Tests:** `api/directory_waitlist_e2e_test.go` (`TestWaitlistDirectoryPreDBGuards`, `TestWaitlistDirectoryE2E`), `web/src/pages/AdminWaitlists.test.tsx`, and `web/src/pages/AdminConsole.test.tsx`.
 
+### Waitlist entry details (issue #222)
+
+Staff open single waitlist entries from `/console/waitlists` at `/console/waitlists/:id` (`PermitRecord` with `WaitlistEntryAdapter` and `returnTo` query preservation, registered in `webui/embed.go` `routeTable` and `App.tsx`). Customers view their own waitlist entries at `/permits/:key`.
+
+- **Server waitlist fields on record reads:** `GET /api/v1/permits/view/{key}` (`applications/permit_view.go`, `api/application_handlers.go`) returns `waitlistPosition`, `waitlistSize`, `waitlistedAt` (`null` when unknown), `rejectedOffers`, and plain-English `offerHistory` composed from application status transitions (`applications/activity.go`). `offeredMooringId` is populated only for authorized town administrators.
+- **Admin detail fields:** `GET /api/v1/admin/applications/{id}` (`applications/detail.go`) returns `waitlistedAt`, `rejectedOffers`, `offeredMooringId`, `publicWaitlistSuppressed` (fail-closed `true` by default), and `publicWaitlistRedactedFields`.
+- **View boundaries and non-linking public views:** Staff can click `Offer spot` (`POST /admin/applications/{id}/offer`) and edit inline `Public waitlist` controls (`PUT /admin/applications/{id}/public-waitlist`). Customers see `Accept offer`, `Decline (stay on list)`, and `Decline (remove me)` without internal notes, email telemetry, public waitlist controls, or `/console/moorings/:id` links. Public `/waitlists` never links to private entry identifiers.
+- **Unbuilt schema placeholders:** `Rate class` and `This season` display `— · Schema pending` until `#160` lands.
+- **Tests:** `applications/activity_test.go`, `api/permit_view_e2e_test.go` (`TestPermitViewWaitlistEntryDetailsE2E`), `web/src/waitlists/WaitlistEntryDetails.test.tsx`, and `web/src/pages/PublicWaitlist.test.tsx`.
+

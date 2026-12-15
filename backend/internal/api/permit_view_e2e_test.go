@@ -398,3 +398,189 @@ func TestPermitViewWaitlistPositionE2E(t *testing.T) {
 		t.Fatalf("ptown user cross-tenant view want 404, got %d", r.StatusCode)
 	}
 }
+
+func TestPermitViewWaitlistEntryDetailsE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	const ptown = "ptown"
+	ctx := context.Background()
+
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+
+	var mooringTypeID string
+	if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM permit_types WHERE tenant_id = $1 AND spatial_mode = 'mooring' LIMIT 1`, e.tenantID).Scan(&mooringTypeID); err != nil {
+		t.Fatalf("find mooring type: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `UPDATE permit_types SET waitlist_mode = 'always' WHERE id = $1`, mooringTypeID); err != nil {
+		t.Fatalf("set mooring waitlist_mode: %v", err)
+	}
+	poly := map[string]any{"type": "Polygon", "coordinates": [][][]float64{{{-70.19, 42.04}, {-70.17, 42.04}, {-70.17, 42.06}, {-70.19, 42.06}, {-70.19, 42.04}}}}
+	if r := admin.post("/api/v1/admin/harbors", obj("name", "Main Harbor", "geom", poly)); r.StatusCode != 200 {
+		t.Fatalf("create harbor: %d", r.StatusCode)
+	}
+	fieldPoly := map[string]any{"type": "Polygon", "coordinates": [][][]float64{{{-70.185, 42.045}, {-70.175, 42.045}, {-70.175, 42.055}, {-70.185, 42.055}, {-70.185, 42.045}}}}
+	if r := admin.post("/api/v1/admin/mooring-fields", obj("name", "Field A", "geom", fieldPoly)); r.StatusCode != 200 {
+		t.Fatalf("create mooring field: %d", r.StatusCode)
+	}
+
+	mkUser := func(email string) *client {
+		c := e.client(t, ptown)
+		c.ensureCSRF()
+		if r := c.post("/api/v1/auth/register", obj("email", email, "password", "supersecret12")); r.StatusCode != 200 && r.StatusCode != 201 {
+			t.Fatalf("register %s: %d", email, r.StatusCode)
+		}
+		completeProfile(t, c)
+		return c
+	}
+
+	userA := mkUser("entryA@x.test")
+	userB := mkUser("entryB@x.test")
+
+	var appA, appB struct{ Id string }
+	resA := userA.post("/api/v1/applications", obj(
+		"permitTypeId", mooringTypeID,
+		"kind", "point",
+		"point", obj("type", "Point", "coordinates", []any{-70.178, 42.046}),
+		"phone", "555-0100",
+		"vessel", obj("name", "Blue Heron", "type", "sailboat", "loaFt", 23.0),
+	))
+	if resA.StatusCode != 200 && resA.StatusCode != 201 {
+		t.Fatalf("create appA status=%d", resA.StatusCode)
+	}
+	decode(t, resA, &appA)
+	resB := userB.post("/api/v1/applications", obj(
+		"permitTypeId", mooringTypeID,
+		"kind", "point",
+		"point", obj("type", "Point", "coordinates", []any{-70.179, 42.047}),
+		"phone", "555-0101",
+		"vessel", obj("name", "Sea Spray", "type", "powerboat", "loaFt", 26.0),
+	))
+	if resB.StatusCode != 200 && resB.StatusCode != 201 {
+		t.Fatalf("create appB status=%d", resB.StatusCode)
+	}
+	decode(t, resB, &appB)
+	if appA.Id == "" || appB.Id == "" {
+		t.Fatalf("empty app ids: appA=%q appB=%q", appA.Id, appB.Id)
+	}
+
+	type offerEvt struct {
+		Outcome   string `json:"outcome"`
+		ActorKind string `json:"actorKind"`
+		Summary   string `json:"summary"`
+		At        string `json:"at"`
+	}
+	type entryView struct {
+		Status           string     `json:"status"`
+		WaitlistPosition *int       `json:"waitlistPosition"`
+		WaitlistSize     *int       `json:"waitlistSize"`
+		WaitlistedAt     *string    `json:"waitlistedAt"`
+		RejectedOffers   *int       `json:"rejectedOffers"`
+		OfferedMooringId *string    `json:"offeredMooringId"`
+		OfferHistory     []offerEvt `json:"offerHistory"`
+		Location         *struct {
+			Kind  string `json:"kind"`
+			Label string `json:"label"`
+			Point string `json:"point"`
+		} `json:"location"`
+	}
+	type adminDetail struct {
+		Status                       string   `json:"status"`
+		WaitlistPosition             *int     `json:"waitlistPosition"`
+		WaitlistSize                 *int     `json:"waitlistSize"`
+		WaitlistedAt                 *string  `json:"waitlistedAt"`
+		RejectedOffers               *int     `json:"rejectedOffers"`
+		OfferedMooringId             *string  `json:"offeredMooringId"`
+		PublicWaitlistSuppressed     *bool    `json:"publicWaitlistSuppressed"`
+		PublicWaitlistRedactedFields []string `json:"publicWaitlistRedactedFields"`
+	}
+
+	// Non-admin receives 403 on admin endpoints.
+	if r := userA.get("/api/v1/admin/applications/" + appA.Id); r.StatusCode != 403 {
+		t.Fatalf("non-admin GET admin detail want 403, got %d", r.StatusCode)
+	}
+	if r := userA.post("/api/v1/admin/applications/"+appA.Id+"/offer", nil); r.StatusCode != 403 {
+		t.Fatalf("non-admin POST offer want 403, got %d", r.StatusCode)
+	}
+
+	// Offer spot to appA -> offered; offeredMooringId set via freed mooring fixture.
+	if r := admin.post("/api/v1/admin/applications/"+appA.Id+"/offer", nil); r.StatusCode != 204 {
+		t.Fatalf("admin offer: %d", r.StatusCode)
+	}
+	var freedMooringID string
+	if err := e.superPool.QueryRow(ctx,
+		`INSERT INTO moorings (tenant_id, label, geom, status) VALUES ($1, 'M-084', ST_SetSRID(ST_MakePoint(-70.1842, 42.0484), 4326), 'applied_for') RETURNING id::text`,
+		e.tenantID,
+	).Scan(&freedMooringID); err != nil {
+		t.Fatalf("seed offered mooring: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `UPDATE permit_applications SET offered_mooring_id = $2 WHERE id = $1`, appA.Id, freedMooringID); err != nil {
+		t.Fatalf("attach offered mooring: %v", err)
+	}
+
+	var holderOffered, adminOffered entryView
+	decode(t, userA.get("/api/v1/permits/view/"+appA.Id), &holderOffered)
+	decode(t, admin.get("/api/v1/permits/view/"+appA.Id), &adminOffered)
+
+	if adminOffered.OfferedMooringId == nil || *adminOffered.OfferedMooringId != freedMooringID {
+		t.Fatalf("admin must receive offeredMooringId=%s, got %v", freedMooringID, adminOffered.OfferedMooringId)
+	}
+	if holderOffered.OfferedMooringId != nil {
+		t.Fatalf("holder must NOT receive admin offeredMooringId, got %v", holderOffered.OfferedMooringId)
+	}
+	if holderOffered.Location == nil || holderOffered.Location.Kind != "mooring" || holderOffered.Location.Label != "M-084" || holderOffered.Location.Point == "" {
+		t.Fatalf("holder location=%+v want mooring M-084 with point", holderOffered.Location)
+	}
+	if holderOffered.WaitlistedAt == nil || *holderOffered.RejectedOffers != 0 || len(holderOffered.OfferHistory) != 1 || holderOffered.OfferHistory[0].Outcome != "offered" {
+		t.Fatalf("holderOffered unexpected fields: %+v", holderOffered)
+	}
+	origWaitlistedAt := *holderOffered.WaitlistedAt
+
+	// Admin detail matches migration 0148 DB default (suppressed=false, redacted=[]), then reflects PUT /public-waitlist.
+	var det adminDetail
+	decode(t, admin.get("/api/v1/admin/applications/"+appA.Id), &det)
+	if det.PublicWaitlistSuppressed == nil || *det.PublicWaitlistSuppressed {
+		t.Fatalf("initial publicWaitlistSuppressed want false (migration 0148 default), got %v", det.PublicWaitlistSuppressed)
+	}
+	if r := admin.put("/api/v1/admin/applications/"+appA.Id+"/public-waitlist", obj(
+		"suppressed", true,
+		"redactedFields", []string{"vesselName"},
+	)); r.StatusCode != 204 {
+		t.Fatalf("PUT public-waitlist: %d", r.StatusCode)
+	}
+	decode(t, admin.get("/api/v1/admin/applications/"+appA.Id), &det)
+	if det.PublicWaitlistSuppressed == nil || !*det.PublicWaitlistSuppressed || len(det.PublicWaitlistRedactedFields) != 1 || det.PublicWaitlistRedactedFields[0] != "vesselName" {
+		t.Fatalf("updated admin detail mismatch: %+v", det)
+	}
+
+	// Decline-to-stay preserves waitlistedAt & rank (#1), increments rejectedOffers, and records declined_stay.
+	if r := userA.post("/api/v1/applications/"+appA.Id+"/decline-offer", obj("stay", true)); r.StatusCode != 204 {
+		t.Fatalf("decline-offer stay: %d", r.StatusCode)
+	}
+	var afterStay entryView
+	decode(t, userA.get("/api/v1/permits/view/"+appA.Id), &afterStay)
+	if afterStay.Status != "waitlisted" || afterStay.WaitlistPosition == nil || *afterStay.WaitlistPosition != 1 {
+		t.Fatalf("afterStay rank mismatch: %+v", afterStay)
+	}
+	if afterStay.WaitlistedAt == nil || *afterStay.WaitlistedAt != origWaitlistedAt {
+		t.Fatalf("waitlistedAt changed after stay decline: got %v want %s", afterStay.WaitlistedAt, origWaitlistedAt)
+	}
+	if afterStay.RejectedOffers == nil || *afterStay.RejectedOffers != 1 {
+		t.Fatalf("rejectedOffers want 1, got %v", afterStay.RejectedOffers)
+	}
+	if len(afterStay.OfferHistory) != 2 || afterStay.OfferHistory[1].Outcome != "declined_stay" {
+		t.Fatalf("offerHistory want [offered, declined_stay], got %+v", afterStay.OfferHistory)
+	}
+
+	// Historical NULL waitlisted_at returns null waitlistedAt and sorts last.
+	if _, err := e.superPool.Exec(ctx, `UPDATE permit_applications SET waitlisted_at = NULL WHERE id = $1`, appB.Id); err != nil {
+		t.Fatalf("clear waitlisted_at: %v", err)
+	}
+	var nullEntry entryView
+	decode(t, admin.get("/api/v1/permits/view/"+appB.Id), &nullEntry)
+	if nullEntry.WaitlistedAt != nil || nullEntry.WaitlistPosition == nil || *nullEntry.WaitlistPosition != 2 {
+		t.Fatalf("nullEntry waitlistedAt=%v pos=%v want nil and #2", nullEntry.WaitlistedAt, nullEntry.WaitlistPosition)
+	}
+}

@@ -433,6 +433,29 @@ func permitRecordToAPI(rec applications.PermitRecord, charges []billing.Charge, 
 		EffectiveMaxLoaFt: f32p(rec.EffectiveMaxLoaFt),
 		WaitlistPosition:  rec.WaitlistPosition,
 		WaitlistSize:      rec.WaitlistSize,
+		WaitlistedAt:      rec.WaitlistedAt,
+		RejectedOffers:    &rec.RejectedOffers,
+	}
+	if forAdmin && rec.OfferedMooringID != nil {
+		u := openapi_types.UUID(*rec.OfferedMooringID)
+		out.OfferedMooringId = &u
+	}
+	if len(rec.OfferHistory) > 0 {
+		oh := make([]WaitlistOfferEvent, 0, len(rec.OfferHistory))
+		for _, ev := range rec.OfferHistory {
+			item := WaitlistOfferEvent{
+				Outcome:   WaitlistOfferEventOutcome(ev.Outcome),
+				ActorKind: WaitlistOfferEventActorKind(ev.ActorKind),
+				Summary:   ev.Summary,
+				At:        ev.At,
+			}
+			if ev.ActorName != "" {
+				name := ev.ActorName
+				item.ActorName = &name
+			}
+			oh = append(oh, item)
+		}
+		out.OfferHistory = &oh
 	}
 	if len(rec.Vessels) > 0 {
 		vs := make([]PermitVessel, 0, len(rec.Vessels))
@@ -797,16 +820,29 @@ func (s *Server) GetApplicationDetail(ctx context.Context, req GetApplicationDet
 // toAPIApplicationDetail maps the service AdminApplicationDetail to the generated API model.
 func toAPIApplicationDetail(d applications.AdminApplicationDetail) AdminApplicationDetail {
 	created := d.CreatedAt.Format(time.RFC3339)
+	suppressed := d.PublicWaitlistSuppressed
+	redacted := make([]AdminApplicationDetailPublicWaitlistRedactedFields, 0, len(d.PublicWaitlistRedactedFields))
+	for _, f := range d.PublicWaitlistRedactedFields {
+		redacted = append(redacted, AdminApplicationDetailPublicWaitlistRedactedFields(f))
+	}
+	rejectedOffers := d.RejectedOffers
 	out := AdminApplicationDetail{
 		Id: d.ID, Kind: d.Kind, Status: d.Status, Reference: &d.Reference, Note: &d.Note,
 		CreatedAt: &created, Point: &d.PointJSON, ProposedPoint: &d.ProposedPoint,
-		MooringId:      parseUUIDPtr(d.MooringID),
-		PermitTypeName: &d.PermitTypeName, FieldValues: &d.FieldValues,
-		WaitlistPosition: d.WaitlistPosition, WaitlistSize: d.WaitlistSize,
-		Applicant:      toAPIApplicant(d.Applicant),
-		VesselSnapshot: toAPIVesselSnapshot(d.VesselSnapshot),
-		Events:         toAPIEvents(d.Events),
-		Messages:       toAPIMessages(d.Messages),
+		MooringId:                    parseUUIDPtr(d.MooringID),
+		OfferedMooringId:             d.OfferedMooringID,
+		PermitTypeName:               &d.PermitTypeName,
+		FieldValues:                  &d.FieldValues,
+		WaitlistPosition:             d.WaitlistPosition,
+		WaitlistSize:                 d.WaitlistSize,
+		WaitlistedAt:                 d.WaitlistedAt,
+		RejectedOffers:               &rejectedOffers,
+		PublicWaitlistSuppressed:     &suppressed,
+		PublicWaitlistRedactedFields: &redacted,
+		Applicant:                    toAPIApplicant(d.Applicant),
+		VesselSnapshot:               toAPIVesselSnapshot(d.VesselSnapshot),
+		Events:                       toAPIEvents(d.Events),
+		Messages:                     toAPIMessages(d.Messages),
 	}
 	if ea := toAPIEmailActivity(d.EmailActivity); len(ea) > 0 {
 		out.EmailActivity = &ea

@@ -125,6 +125,7 @@ func TestRouteMetaMatcher(t *testing.T) {
 		{"/available", "What's available", true},
 		{"/waitlists", "Public waitlists", true},
 		{"/console/waitlists", "Waitlists", true},
+		{"/console/waitlists/entry-1", "Waitlist entry", true},
 		{"/inventory/kayak-racks", "Places", true},
 		{"/console/vessel-types", "Vessel types", true},
 		{"/console/vessel-types/powerboat", "Vessel types", true},

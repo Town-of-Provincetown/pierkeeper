@@ -2,6 +2,7 @@ package applications
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -20,14 +21,19 @@ import (
 // the HM↔applicant message thread.
 type AdminApplicationDetail struct {
 	Application
-	PermitNumber   string
-	CreatedAt      time.Time
-	Applicant      ApplicantSummary
-	Vessel         *VesselDetail // nil when the application has no linked vessel_id
-	VesselSnapshot VesselSnapshot
-	Events         []ApplicationEventDTO
-	Messages       []ApplicationMessageDTO
-	EmailActivity  []EmailRecordDTO
+	PermitNumber                 string
+	CreatedAt                    time.Time
+	WaitlistedAt                 *time.Time
+	RejectedOffers               int
+	OfferedMooringID             *uuid.UUID
+	PublicWaitlistSuppressed     bool
+	PublicWaitlistRedactedFields []string
+	Applicant                    ApplicantSummary
+	Vessel                       *VesselDetail // nil when the application has no linked vessel_id
+	VesselSnapshot               VesselSnapshot
+	Events                       []ApplicationEventDTO
+	Messages                     []ApplicationMessageDTO
+	EmailActivity                []EmailRecordDTO
 }
 
 // EmailRecordDTO is one sent applicant email + its delivery/open/click rollup + raw events — the
@@ -136,11 +142,17 @@ func (s *Service) GetDetail(ctx context.Context, tenantID, appID uuid.UUID) (Adm
 			FieldValues: decodeFieldValues(r.FieldValues),
 		}
 		app.WaitlistPosition, app.WaitlistSize = waitlistInfo(ctx, q, r.ID, r.Status)
+		suppressed, redacted := decodePublicWaitlistVisibility(r.PublicWaitlistDetails)
 
 		out = AdminApplicationDetail{
-			Application:  app,
-			PermitNumber: r.ProposedPermitNumber,
-			CreatedAt:    r.CreatedAt.Time,
+			Application:                  app,
+			PermitNumber:                 r.ProposedPermitNumber,
+			CreatedAt:                    r.CreatedAt.Time,
+			WaitlistedAt:                 waitlistedAtPtr(r.Status, r.WaitlistedAt),
+			RejectedOffers:               int(r.RejectedOffers),
+			OfferedMooringID:             pgUUIDPtr(r.OfferedMooringID),
+			PublicWaitlistSuppressed:     suppressed,
+			PublicWaitlistRedactedFields: redacted,
 			Applicant: ApplicantSummary{
 				UserID: r.UserID, DisplayName: r.ApplicantName, Email: r.ApplicantEmail,
 				Phone: r.ApplicantPhone, AccountStatus: r.ApplicantAccountStatus,
@@ -251,6 +263,24 @@ func loadEvents(ctx context.Context, q *gen.Queries, appID uuid.UUID) ([]Applica
 		})
 	}
 	return out, nil
+}
+
+// decodePublicWaitlistVisibility decodes public_waitlist_details fail-closed: an omitted or invalid
+// payload stays suppressed with no redacted fields.
+func decodePublicWaitlistVisibility(raw []byte) (bool, []string) {
+	var pub struct {
+		Suppressed     *bool    `json:"suppressed"`
+		RedactedFields []string `json:"redactedFields"`
+	}
+	suppressed := true
+	redacted := []string{}
+	if len(raw) > 0 && json.Unmarshal(raw, &pub) == nil && pub.Suppressed != nil {
+		suppressed = *pub.Suppressed
+		if pub.RedactedFields != nil {
+			redacted = pub.RedactedFields
+		}
+	}
+	return suppressed, redacted
 }
 
 // loadEmailActivity assembles the per-application email records + their grouped events (rollup +

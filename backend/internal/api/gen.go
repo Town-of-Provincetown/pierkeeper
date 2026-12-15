@@ -239,6 +239,51 @@ func (e ActivitySubjectKind) Valid() bool {
 	}
 }
 
+// Defines values for AdminApplicationDetailPublicWaitlistRedactedFields.
+const (
+	AdminApplicationDetailPublicWaitlistRedactedFieldsApplicantName  AdminApplicationDetailPublicWaitlistRedactedFields = "applicantName"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsDeferrals      AdminApplicationDetailPublicWaitlistRedactedFields = "deferrals"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsFirstName      AdminApplicationDetailPublicWaitlistRedactedFields = "firstName"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsLastName       AdminApplicationDetailPublicWaitlistRedactedFields = "lastName"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsTown           AdminApplicationDetailPublicWaitlistRedactedFields = "town"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsVesselDraftFt  AdminApplicationDetailPublicWaitlistRedactedFields = "vesselDraftFt"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsVesselLengthFt AdminApplicationDetailPublicWaitlistRedactedFields = "vesselLengthFt"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsVesselName     AdminApplicationDetailPublicWaitlistRedactedFields = "vesselName"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsVesselWeightLb AdminApplicationDetailPublicWaitlistRedactedFields = "vesselWeightLb"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsWaitingSince   AdminApplicationDetailPublicWaitlistRedactedFields = "waitingSince"
+	AdminApplicationDetailPublicWaitlistRedactedFieldsWaitlistedAt   AdminApplicationDetailPublicWaitlistRedactedFields = "waitlistedAt"
+)
+
+// Valid indicates whether the value is a known member of the AdminApplicationDetailPublicWaitlistRedactedFields enum.
+func (e AdminApplicationDetailPublicWaitlistRedactedFields) Valid() bool {
+	switch e {
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsApplicantName:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsDeferrals:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsFirstName:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsLastName:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsTown:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsVesselDraftFt:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsVesselLengthFt:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsVesselName:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsVesselWeightLb:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsWaitingSince:
+		return true
+	case AdminApplicationDetailPublicWaitlistRedactedFieldsWaitlistedAt:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminVesselTypeInsuranceRequired.
 const (
 	AdminVesselTypeInsuranceRequiredOptional             AdminVesselTypeInsuranceRequired = "optional"
@@ -4799,6 +4844,51 @@ func (e WaitlistEntryRedactedFields) Valid() bool {
 	}
 }
 
+// Defines values for WaitlistOfferEventActorKind.
+const (
+	WaitlistOfferEventActorKindApplicant    WaitlistOfferEventActorKind = "applicant"
+	WaitlistOfferEventActorKindHarbormaster WaitlistOfferEventActorKind = "harbormaster"
+	WaitlistOfferEventActorKindSystem       WaitlistOfferEventActorKind = "system"
+)
+
+// Valid indicates whether the value is a known member of the WaitlistOfferEventActorKind enum.
+func (e WaitlistOfferEventActorKind) Valid() bool {
+	switch e {
+	case WaitlistOfferEventActorKindApplicant:
+		return true
+	case WaitlistOfferEventActorKindHarbormaster:
+		return true
+	case WaitlistOfferEventActorKindSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitlistOfferEventOutcome.
+const (
+	WaitlistOfferEventOutcomeAccepted      WaitlistOfferEventOutcome = "accepted"
+	WaitlistOfferEventOutcomeDeclinedLeave WaitlistOfferEventOutcome = "declined_leave"
+	WaitlistOfferEventOutcomeDeclinedStay  WaitlistOfferEventOutcome = "declined_stay"
+	WaitlistOfferEventOutcomeOffered       WaitlistOfferEventOutcome = "offered"
+)
+
+// Valid indicates whether the value is a known member of the WaitlistOfferEventOutcome enum.
+func (e WaitlistOfferEventOutcome) Valid() bool {
+	switch e {
+	case WaitlistOfferEventOutcomeAccepted:
+		return true
+	case WaitlistOfferEventOutcomeDeclinedLeave:
+		return true
+	case WaitlistOfferEventOutcomeDeclinedStay:
+		return true
+	case WaitlistOfferEventOutcomeOffered:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaterfrontStructureKind.
 const (
 	WaterfrontStructureKindBuilding       WaterfrontStructureKind = "building"
@@ -5729,14 +5819,15 @@ type AdminApplicationDetail struct {
 	CreatedAt *string `json:"createdAt,omitempty"`
 
 	// EmailActivity Delivery/open/click tracking for emails sent to the applicant about this application (audit trail).
-	EmailActivity *[]EmailRecord       `json:"emailActivity,omitempty"`
-	Events        []ApplicationEvent   `json:"events"`
-	FieldValues   *map[string]any      `json:"fieldValues,omitempty"`
-	Id            openapi_types.UUID   `json:"id"`
-	Kind          string               `json:"kind"`
-	Messages      []ApplicationMessage `json:"messages"`
-	MooringId     *openapi_types.UUID  `json:"mooringId,omitempty"`
-	Note          *string              `json:"note,omitempty"`
+	EmailActivity    *[]EmailRecord       `json:"emailActivity,omitempty"`
+	Events           []ApplicationEvent   `json:"events"`
+	FieldValues      *map[string]any      `json:"fieldValues,omitempty"`
+	Id               openapi_types.UUID   `json:"id"`
+	Kind             string               `json:"kind"`
+	Messages         []ApplicationMessage `json:"messages"`
+	MooringId        *openapi_types.UUID  `json:"mooringId,omitempty"`
+	Note             *string              `json:"note,omitempty"`
+	OfferedMooringId *openapi_types.UUID  `json:"offeredMooringId,omitempty"`
 
 	// PermitNumber the HM's proposed permit number, when set
 	PermitNumber   *string `json:"permitNumber,omitempty"`
@@ -5746,18 +5837,25 @@ type AdminApplicationDetail struct {
 	Point *string `json:"point,omitempty"`
 
 	// ProposedPoint GeoJSON text of the HM's proposed location
-	ProposedPoint *string `json:"proposedPoint,omitempty"`
+	ProposedPoint                *string                                               `json:"proposedPoint,omitempty"`
+	PublicWaitlistRedactedFields *[]AdminApplicationDetailPublicWaitlistRedactedFields `json:"publicWaitlistRedactedFields,omitempty"`
+	PublicWaitlistSuppressed     *bool                                                 `json:"publicWaitlistSuppressed,omitempty"`
 
 	// Reference Human-readable per-tenant application number
 	//
 	// Example: 2026-0001
 	Reference        *string        `json:"reference,omitempty"`
+	RejectedOffers   *int           `json:"rejectedOffers,omitempty"`
 	Status           string         `json:"status"`
 	Vessel           *VesselDetail  `json:"vessel,omitempty"`
 	VesselSnapshot   VesselSnapshot `json:"vesselSnapshot"`
 	WaitlistPosition *int           `json:"waitlistPosition,omitempty"`
 	WaitlistSize     *int           `json:"waitlistSize,omitempty"`
+	WaitlistedAt     *time.Time     `json:"waitlistedAt,omitempty"`
 }
+
+// AdminApplicationDetailPublicWaitlistRedactedFields defines model for AdminApplicationDetail.PublicWaitlistRedactedFields.
+type AdminApplicationDetailPublicWaitlistRedactedFields string
 
 // AdminNavigation defines model for AdminNavigation.
 type AdminNavigation struct {
@@ -10131,6 +10229,12 @@ type PermitView struct {
 	// MinimumChargeCents municipal floor for a per_foot type (0 = none); ignored for flat
 	MinimumChargeCents *int `json:"minimumChargeCents,omitempty"`
 
+	// OfferHistory Waitlist offer and response transitions composed from server application events.
+	OfferHistory *[]WaitlistOfferEvent `json:"offerHistory,omitempty"`
+
+	// OfferedMooringId mooring offered to this application (populated for admin viewers only)
+	OfferedMooringId *openapi_types.UUID `json:"offeredMooringId,omitempty"`
+
 	// Outstanding required-to-approve applicant-profile fields the boater still needs to satisfy (application phase)
 	Outstanding *[]OutstandingItem `json:"outstanding,omitempty"`
 
@@ -10162,6 +10266,9 @@ type PermitView struct {
 	// Reference human-readable application reference (e.g. 2026-0001), when in the application phase
 	Reference *string `json:"reference,omitempty"`
 
+	// RejectedOffers number of waitlist offers previously declined by staying on the list
+	RejectedOffers *int `json:"rejectedOffers,omitempty"`
+
 	// Renewable the permit type allows boater self-renewal (granted phase)
 	Renewable *bool `json:"renewable,omitempty"`
 
@@ -10189,6 +10296,9 @@ type PermitView struct {
 
 	// WaitlistSize size of the type's waitlist (only when status is waitlisted/offered)
 	WaitlistSize *int `json:"waitlistSize,omitempty"`
+
+	// WaitlistedAt when the application entered the waitlist (RFC3339); null when unknown or not on a waitlist
+	WaitlistedAt *time.Time `json:"waitlistedAt,omitempty"`
 }
 
 // PermitViewPaymentState what this record's charges AMOUNT TO, using the same precedence an invoice uses (billing.StatusForLines). "unbilled" = no charges yet, which is not the same as paid. Derive display from THIS, never from balanceCents alone: a refunded fee leaves a zero balance but has certainly not been paid.
@@ -12806,6 +12916,21 @@ type WaitlistEntry struct {
 
 // WaitlistEntryRedactedFields defines model for WaitlistEntry.RedactedFields.
 type WaitlistEntryRedactedFields string
+
+// WaitlistOfferEvent defines model for WaitlistOfferEvent.
+type WaitlistOfferEvent struct {
+	ActorKind WaitlistOfferEventActorKind `json:"actorKind"`
+	ActorName *string                     `json:"actorName,omitempty"`
+	At        time.Time                   `json:"at"`
+	Outcome   WaitlistOfferEventOutcome   `json:"outcome"`
+	Summary   string                      `json:"summary"`
+}
+
+// WaitlistOfferEventActorKind defines model for WaitlistOfferEvent.ActorKind.
+type WaitlistOfferEventActorKind string
+
+// WaitlistOfferEventOutcome defines model for WaitlistOfferEvent.Outcome.
+type WaitlistOfferEventOutcome string
 
 // WaitlistQueueSummary defines model for WaitlistQueueSummary.
 type WaitlistQueueSummary struct {

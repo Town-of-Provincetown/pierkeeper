@@ -698,7 +698,7 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
       columns={columns}
       getRowId={(item) => item.id}
       getRowLabel={(item) => entryLabel(item)}
-      getRowHref={(item) => urlState.getDetailHref(`/console/permits/${encodeURIComponent(item.id)}`)}
+      getRowHref={(item) => urlState.getDetailHref(`/console/waitlists/${encodeURIComponent(item.id)}`)}
       views={VIEWS}
       activeView={urlState.state.view}
       onViewChange={(view) => urlState.setView(view)}
@@ -738,7 +738,7 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link
-                  to={urlState.getDetailHref(`/console/permits/${encodeURIComponent(item.id)}`)}
+                  to={urlState.getDetailHref(`/console/waitlists/${encodeURIComponent(item.id)}`)}
                   className="inline-flex min-h-11 items-center gap-2 font-semibold text-tideline-abyss hover:text-tideline-magenta break-words"
                 >
                   <span className="tideline-tabular">{`#${item.position}`}</span>

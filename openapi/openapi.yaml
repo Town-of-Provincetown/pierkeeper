@@ -9936,6 +9936,13 @@ components:
         outstanding: { type: array, items: { $ref: "#/components/schemas/OutstandingItem" }, description: "required-to-approve applicant-profile fields the boater still needs to satisfy (application phase)" }
         waitlistPosition: { type: integer, nullable: true, description: "1-based FIFO position on the type's waitlist (only when status is waitlisted/offered)" }
         waitlistSize: { type: integer, nullable: true, description: "size of the type's waitlist (only when status is waitlisted/offered)" }
+        waitlistedAt: { type: string, format: date-time, nullable: true, description: "when the application entered the waitlist (RFC3339); null when unknown or not on a waitlist" }
+        rejectedOffers: { type: integer, description: "number of waitlist offers previously declined by staying on the list" }
+        offeredMooringId: { type: string, format: uuid, nullable: true, description: "mooring offered to this application (populated for admin viewers only)" }
+        offerHistory:
+          type: array
+          description: "Waitlist offer and response transitions composed from server application events."
+          items: { $ref: "#/components/schemas/WaitlistOfferEvent" }
         activity:
           type: array
           description: "Everything that happened to this record — the messages between the harbormaster and the applicant, status changes, audit actions, payments, refunds and emails — oldest first, as one conversation. Composed at read time from tables that already record these; nothing is written."
@@ -10637,6 +10644,15 @@ components:
         mooringId: { type: string, format: uuid, nullable: true }
         waitlistPosition: { type: integer, nullable: true }
         waitlistSize: { type: integer, nullable: true }
+        waitlistedAt: { type: string, format: date-time, nullable: true }
+        rejectedOffers: { type: integer }
+        offeredMooringId: { type: string, format: uuid, nullable: true }
+        publicWaitlistSuppressed: { type: boolean }
+        publicWaitlistRedactedFields:
+          type: array
+          items:
+            type: string
+            enum: [applicantName, vesselName, vesselLengthFt, waitingSince, firstName, lastName, town, vesselDraftFt, vesselWeightLb, waitlistedAt, deferrals]
         applicant: { $ref: "#/components/schemas/ApplicantSummary" }
         vessel: { $ref: "#/components/schemas/VesselDetail" }
         vesselSnapshot: { $ref: "#/components/schemas/VesselSnapshot" }
@@ -12371,5 +12387,18 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WaitlistDirectoryItem" }
         meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+    WaitlistOfferEvent:
+      type: object
+      required: [outcome, actorKind, summary, at]
+      properties:
+        outcome:
+          type: string
+          enum: [offered, declined_stay, declined_leave, accepted]
+        actorKind:
+          type: string
+          enum: [harbormaster, applicant, system]
+        actorName: { type: string }
+        summary: { type: string }
+        at: { type: string, format: date-time }
 
 
