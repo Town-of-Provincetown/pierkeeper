@@ -6281,6 +6281,111 @@ type Area struct {
 	WaitlistOpen *bool `json:"waitlistOpen,omitempty"`
 }
 
+// AreaDetail defines model for AreaDetail.
+type AreaDetail struct {
+	Activity []AreaDetailActivityItem  `json:"activity"`
+	Area     AreaDetailRecord          `json:"area"`
+	Moorings []AreaDetailMooring       `json:"moorings"`
+	Waitlist []AreaDetailWaitlistEntry `json:"waitlist"`
+}
+
+// AreaDetailActivityItem defines model for AreaDetailActivityItem.
+type AreaDetailActivityItem struct {
+	ActorKind     string              `json:"actorKind"`
+	ActorName     string              `json:"actorName"`
+	ActorUserId   *openapi_types.UUID `json:"actorUserId,omitempty"`
+	ApplicationId *openapi_types.UUID `json:"applicationId,omitempty"`
+	Category      string              `json:"category"`
+	Detail        map[string]any      `json:"detail"`
+	Id            int64               `json:"id"`
+	InvoiceId     *openapi_types.UUID `json:"invoiceId,omitempty"`
+	Kind          string              `json:"kind"`
+	Link          string              `json:"link"`
+	MooringId     *openapi_types.UUID `json:"mooringId,omitempty"`
+	OccurredAt    time.Time           `json:"occurredAt"`
+	PermitId      *openapi_types.UUID `json:"permitId,omitempty"`
+	Prominence    string              `json:"prominence"`
+	RecordedAt    time.Time           `json:"recordedAt"`
+	SubjectName   string              `json:"subjectName"`
+	SubjectUserId *openapi_types.UUID `json:"subjectUserId,omitempty"`
+	Summary       string              `json:"summary"`
+	VesselId      *openapi_types.UUID `json:"vesselId,omitempty"`
+	VesselName    string              `json:"vesselName"`
+}
+
+// AreaDetailMooring defines model for AreaDetailMooring.
+type AreaDetailMooring struct {
+	HolderEmail     *string             `json:"holderEmail,omitempty"`
+	HolderName      *string             `json:"holderName,omitempty"`
+	HolderUserId    *openapi_types.UUID `json:"holderUserId,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+	IsOffPosition   bool                `json:"isOffPosition"`
+	Label           string              `json:"label"`
+	MeasuredDepthM  *float64            `json:"measuredDepthM,omitempty"`
+	PermitId        *openapi_types.UUID `json:"permitId,omitempty"`
+	PermitNumber    *string             `json:"permitNumber,omitempty"`
+	PhysicalState   string              `json:"physicalState"`
+	RatedCapacityFt *float64            `json:"ratedCapacityFt,omitempty"`
+	Status          string              `json:"status"`
+	SurveyDepthM    *float64            `json:"surveyDepthM,omitempty"`
+	VesselId        *openapi_types.UUID `json:"vesselId,omitempty"`
+	VesselLengthFt  *float64            `json:"vesselLengthFt,omitempty"`
+	VesselName      *string             `json:"vesselName,omitempty"`
+}
+
+// AreaDetailMooringCounts defines model for AreaDetailMooringCounts.
+type AreaDetailMooringCounts struct {
+	AppliedFor int `json:"appliedFor"`
+	Assigned   int `json:"assigned"`
+	Available  int `json:"available"`
+	Expired    int `json:"expired"`
+	Inactive   int `json:"inactive"`
+	Other      int `json:"other"`
+	Total      int `json:"total"`
+}
+
+// AreaDetailRecord defines model for AreaDetailRecord.
+type AreaDetailRecord struct {
+	Archived      bool                     `json:"archived"`
+	AreaSqM       *float64                 `json:"areaSqM,omitempty"`
+	Bbox          *[]float64               `json:"bbox,omitempty"`
+	CentroidLat   *float64                 `json:"centroidLat,omitempty"`
+	CentroidLng   *float64                 `json:"centroidLng,omitempty"`
+	CreatedAt     time.Time                `json:"createdAt"`
+	Geometry      *map[string]any          `json:"geometry,omitempty"`
+	HarborName    string                   `json:"harborName"`
+	HasGeometry   bool                     `json:"hasGeometry"`
+	Id            openapi_types.UUID       `json:"id"`
+	Kind          AreaDirectoryKind        `json:"kind"`
+	MaxDepthM     *float64                 `json:"maxDepthM,omitempty"`
+	MinDepthM     *float64                 `json:"minDepthM,omitempty"`
+	MooringCounts *AreaDetailMooringCounts `json:"mooringCounts,omitempty"`
+	Name          string                   `json:"name"`
+	RemovedAt     *time.Time               `json:"removedAt,omitempty"`
+	WaitingCount  *int                     `json:"waitingCount,omitempty"`
+	WaitlistOpen  *bool                    `json:"waitlistOpen,omitempty"`
+}
+
+// AreaDetailWaitlistEntry defines model for AreaDetailWaitlistEntry.
+type AreaDetailWaitlistEntry struct {
+	ApplicantEmail    string              `json:"applicantEmail"`
+	ApplicantName     string              `json:"applicantName"`
+	ApplicantUserId   openapi_types.UUID  `json:"applicantUserId"`
+	ApplicationId     openapi_types.UUID  `json:"applicationId"`
+	ApplicationNumber int                 `json:"applicationNumber"`
+	CreatedAt         time.Time           `json:"createdAt"`
+	PermitTypeId      openapi_types.UUID  `json:"permitTypeId"`
+	PermitTypeName    string              `json:"permitTypeName"`
+	Position          int                 `json:"position"`
+	QueueSize         int                 `json:"queueSize"`
+	Reference         string              `json:"reference"`
+	Status            string              `json:"status"`
+	VesselId          *openapi_types.UUID `json:"vesselId,omitempty"`
+	VesselLengthFt    *float64            `json:"vesselLengthFt,omitempty"`
+	VesselName        *string             `json:"vesselName,omitempty"`
+	WaitlistedAt      *time.Time          `json:"waitlistedAt,omitempty"`
+}
+
 // AreaDirectoryGeometryFilter defines model for AreaDirectoryGeometryFilter.
 type AreaDirectoryGeometryFilter string
 
@@ -14922,6 +15027,9 @@ type ServerInterface interface {
 	// ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
 	// (GET /admin/areas/directory/map)
 	ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryMapParams)
+	// GetAreaDetail Full Area Details view for a mooring field or restricted area (#223)
+	// (GET /admin/areas/{kind}/{id}/detail)
+	GetAreaDetail(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID)
 	// ListAuthorityTowns List all New England towns with Authority activation and research state (super-admin only)
 	// (GET /admin/authorities)
 	ListAuthorityTowns(w http.ResponseWriter, r *http.Request, params ListAuthorityTownsParams)
@@ -16381,6 +16489,12 @@ func (_ Unimplemented) ListAreasDirectory(w http.ResponseWriter, r *http.Request
 // ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
 // (GET /admin/areas/directory/map)
 func (_ Unimplemented) ListAreasDirectoryMap(w http.ResponseWriter, r *http.Request, params ListAreasDirectoryMapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAreaDetail Full Area Details view for a mooring field or restricted area (#223)
+// (GET /admin/areas/{kind}/{id}/detail)
+func (_ Unimplemented) GetAreaDetail(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20037,6 +20151,41 @@ func (siw *ServerInterfaceWrapper) ListAreasDirectoryMap(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAreasDirectoryMap(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAreaDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetAreaDetail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAreaDetail(w, r, kind, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32743,6 +32892,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/areas/directory/map", wrapper.ListAreasDirectoryMap)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/areas/{kind}/{id}/detail", wrapper.GetAreaDetail)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/moorings/{id}", wrapper.DeleteMooring)
 	})
 	r.Group(func(r chi.Router) {
@@ -34446,6 +34598,67 @@ type ListAreasDirectoryMap403Response struct {
 
 func (response ListAreasDirectoryMap403Response) VisitListAreasDirectoryMapResponse(w http.ResponseWriter) error {
 	w.WriteHeader(403)
+	return nil
+}
+
+type GetAreaDetailRequestObject struct {
+	Kind string             `json:"kind"`
+	Id   openapi_types.UUID `json:"id"`
+}
+
+type GetAreaDetailResponseObject interface {
+	VisitGetAreaDetailResponse(w http.ResponseWriter) error
+}
+
+type GetAreaDetail200JSONResponse AreaDetail
+
+func (response GetAreaDetail200JSONResponse) VisitGetAreaDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAreaDetail400JSONResponse ErrorResponse
+
+func (response GetAreaDetail400JSONResponse) VisitGetAreaDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAreaDetail401Response struct {
+}
+
+func (response GetAreaDetail401Response) VisitGetAreaDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetAreaDetail403Response struct {
+}
+
+func (response GetAreaDetail403Response) VisitGetAreaDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetAreaDetail404Response struct {
+}
+
+func (response GetAreaDetail404Response) VisitGetAreaDetailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
 	return nil
 }
 
@@ -58134,6 +58347,9 @@ type StrictServerInterface interface {
 	// ListAreasDirectoryMap Filtered Areas GeoJSON features synced with directory filters (#185,
 	// (GET /admin/areas/directory/map)
 	ListAreasDirectoryMap(ctx context.Context, request ListAreasDirectoryMapRequestObject) (ListAreasDirectoryMapResponseObject, error)
+	// GetAreaDetail Full Area Details view for a mooring field or restricted area (#223)
+	// (GET /admin/areas/{kind}/{id}/detail)
+	GetAreaDetail(ctx context.Context, request GetAreaDetailRequestObject) (GetAreaDetailResponseObject, error)
 	// ListAuthorityTowns List all New England towns with Authority activation and research state (super-admin only)
 	// (GET /admin/authorities)
 	ListAuthorityTowns(ctx context.Context, request ListAuthorityTownsRequestObject) (ListAuthorityTownsResponseObject, error)
@@ -60124,6 +60340,33 @@ func (sh *strictHandler) ListAreasDirectoryMap(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAreasDirectoryMapResponseObject); ok {
 		if err := validResponse.VisitListAreasDirectoryMapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAreaDetail operation middleware
+func (sh *strictHandler) GetAreaDetail(w http.ResponseWriter, r *http.Request, kind string, id openapi_types.UUID) {
+	var request GetAreaDetailRequestObject
+
+	request.Kind = kind
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAreaDetail(ctx, request.(GetAreaDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAreaDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAreaDetailResponseObject); ok {
+		if err := validResponse.VisitGetAreaDetailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

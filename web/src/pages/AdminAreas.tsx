@@ -754,7 +754,9 @@ export default function AdminAreas() {
       columns={columns}
       getRowId={(a) => `${a.kind}:${a.id}`}
       getRowLabel={(a) => a.name.trim() || "Unnamed area"}
-      getRowHref={() => "/console/harbor"}
+      getRowHref={(a) =>
+        urlState.getDetailHref(`/console/areas/${encodeURIComponent(a.kind)}/${encodeURIComponent(a.id)}`)
+      }
       views={views}
       activeView={urlState.state.view}
       onViewChange={(view) => urlState.setView(view)}
@@ -790,7 +792,9 @@ export default function AdminAreas() {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <Link
-                to="/console/harbor"
+                to={urlState.getDetailHref(
+                  `/console/areas/${encodeURIComponent(a.kind)}/${encodeURIComponent(a.id)}`,
+                )}
                 className="inline-flex min-h-11 items-center font-semibold text-tideline-abyss hover:text-tideline-magenta truncate"
               >
                 {a.name.trim() || "Unnamed area"}

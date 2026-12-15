@@ -533,3 +533,337 @@ func TestAreasDirectoryE2E(t *testing.T) {
 		}
 	}
 }
+
+func TestAreaDetailGuardsAndE2E(t *testing.T) {
+	// 1. Pre-DB auth and kind validation guards.
+	s := &Server{}
+	missingID := uuid.New()
+
+	if res, err := s.GetAreaDetail(context.Background(), GetAreaDetailRequestObject{
+		Kind: "mooring_field",
+		Id:   missingID,
+	}); err != nil {
+		t.Fatalf("unauthed GetAreaDetail err: %v", err)
+	} else if _, ok := res.(GetAreaDetail401Response); !ok {
+		t.Fatalf("unauthed GetAreaDetail response = %T, want 401", res)
+	}
+
+	tid := uuid.New()
+	custCtx := tenancy.WithTenant(context.Background(), &tenancy.Tenant{ID: tid, Slug: "ptown"})
+	custCtx = auth.WithIdentity(custCtx, &auth.Identity{
+		IdentityID:   uuid.New(),
+		MembershipID: uuid.New(),
+		TenantID:     tid,
+		Role:         "user",
+	})
+	if res, err := s.GetAreaDetail(custCtx, GetAreaDetailRequestObject{
+		Kind: "mooring_field",
+		Id:   missingID,
+	}); err != nil {
+		t.Fatalf("customer GetAreaDetail err: %v", err)
+	} else if _, ok := res.(GetAreaDetail403Response); !ok {
+		t.Fatalf("customer GetAreaDetail response = %T, want 403", res)
+	}
+
+	adminCtx := tenancy.WithTenant(context.Background(), &tenancy.Tenant{ID: tid, Slug: "ptown"})
+	adminCtx = auth.WithIdentity(adminCtx, &auth.Identity{
+		IdentityID:   uuid.New(),
+		MembershipID: uuid.New(),
+		TenantID:     tid,
+		Role:         "admin",
+	})
+	for _, badKind := range []string{"harbor", "permit_area", "bogus"} {
+		res, err := s.GetAreaDetail(adminCtx, GetAreaDetailRequestObject{
+			Kind: badKind,
+			Id:   missingID,
+		})
+		if err != nil {
+			t.Fatalf("kind=%s err: %v", badKind, err)
+		}
+		badResp, ok := res.(GetAreaDetail400JSONResponse)
+		if !ok {
+			t.Fatalf("kind=%s response = %T, want 400", badKind, res)
+		}
+		if badResp.Field == nil || *badResp.Field != "kind" {
+			t.Fatalf("kind=%s error field = %v, want \"kind\"", badKind, badResp.Field)
+		}
+	}
+
+	// 2. Full E2E with PostGIS fixtures and cross-tenant RLS isolation.
+	addr, superDSN, server, store, ptownID, glouID := setupTablePrefsEnv(t)
+	server.spatial = spatial.NewService(store)
+	ctx := context.Background()
+
+	superPool, err := pgxpool.New(ctx, superDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer superPool.Close()
+
+	ptownAdminIdent := seedIdentityWithPassword(t, superPool, "adetail-admin@ptown.test", "Harbor Admin", false)
+	ptownUserIdent := seedIdentityWithPassword(t, superPool, "adetail-boater@ptown.test", "Maria Costa", false)
+	glouAdminIdent := seedIdentityWithPassword(t, superPool, "adetail-admin@glou.test", "Glou Admin", false)
+
+	var ptownUserID uuid.UUID
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'admin', 'active'), ($3, $4, 'admin', 'active')`,
+		ptownID, ptownAdminIdent, glouID, glouAdminIdent,
+	); err != nil {
+		t.Fatalf("seed admins: %v", err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`,
+		ptownID, ptownUserIdent,
+	).Scan(&ptownUserID); err != nil {
+		t.Fatal(err)
+	}
+
+	var ptownGL uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO gl_codes (tenant_id, code, description) VALUES ($1, '4100', 'Mooring fees') RETURNING id`,
+		ptownID,
+	).Scan(&ptownGL); err != nil {
+		t.Fatal(err)
+	}
+
+	var ptownMooringTypeID uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO permit_types (tenant_id, name, slug, price_cents, gl_code_id, active, billing_period, spatial_mode)
+		 VALUES ($1, 'Mooring permit', 'mooring-permit', 0, $2, true, 'seasonal', 'mooring') RETURNING id`,
+		ptownID, ptownGL,
+	).Scan(&ptownMooringTypeID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO harbors (tenant_id, name, geom)
+		 VALUES ($1, 'Main Harbor', ST_Multi(ST_GeomFromText('POLYGON((-70.20 42.03,-70.16 42.03,-70.16 42.07,-70.20 42.07,-70.20 42.03))', 4326)))`,
+		ptownID,
+	); err != nil {
+		t.Fatalf("seed harbor: %v", err)
+	}
+
+	boxWKT := func(lngMin, latMin, lngMax, latMax float64) string {
+		return fmt.Sprintf(
+			"POLYGON((%f %f,%f %f,%f %f,%f %f,%f %f))",
+			lngMin, latMin, lngMax, latMin, lngMax, latMax, lngMin, latMax, lngMin, latMin,
+		)
+	}
+
+	var fieldAlphaID, fieldMissingID, fieldArchivedID, restrictedID, glouFieldID uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open)
+		 VALUES ($1, 'Inner Harbor Mooring Field', ST_GeomFromText($2, 4326), true) RETURNING id`,
+		ptownID, boxWKT(-70.190, 42.055, -70.180, 42.065),
+	).Scan(&fieldAlphaID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open)
+		 VALUES ($1, 'Missing Geometry Field', ST_GeomFromText('POLYGON EMPTY', 4326), true) RETURNING id`,
+		ptownID,
+	).Scan(&fieldMissingID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open, removed_at)
+		 VALUES ($1, 'Archived North Field', ST_GeomFromText($2, 4326), false, '2026-11-02T12:00:00Z'::timestamptz) RETURNING id`,
+		ptownID, boxWKT(-70.175, 42.055, -70.165, 42.065),
+	).Scan(&fieldArchivedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO restricted_areas (tenant_id, name, geom)
+		 VALUES ($1, 'MacMillan Pier Approach', ST_GeomFromText($2, 4326)) RETURNING id`,
+		ptownID, boxWKT(-70.190, 42.040, -70.180, 42.050),
+	).Scan(&restrictedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open)
+		 VALUES ($1, 'Gloucester Outer Field', ST_GeomFromText($2, 4326), true) RETURNING id`,
+		glouID, boxWKT(-70.660, 42.600, -70.650, 42.610),
+	).Scan(&glouFieldID); err != nil {
+		t.Fatal(err)
+	}
+
+	insertMooring := func(label string, lng, lat float64, status string, removed bool) uuid.UUID {
+		var id uuid.UUID
+		var removedSQL any
+		if removed {
+			removedSQL = "2026-11-03T12:00:00Z"
+		}
+		if err := superPool.QueryRow(ctx,
+			`INSERT INTO moorings (tenant_id, label, geom, status, removed_at, holder_name, permit_number, vessel_name)
+			 VALUES ($1, $2, ST_SetSRID(ST_Point($3, $4), 4326), $5, $6::timestamptz, 'Legacy Mask Test', 'LEG-0', 'Phantom') RETURNING id`,
+			ptownID, label, lng, lat, status, removedSQL,
+		).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	mAssignedID := insertMooring("M-114", -70.185, 42.060, "available", false)
+	mAvailID := insertMooring("M-115", -70.186, 42.060, "available", false)
+	mAppliedID := insertMooring("M-116", -70.187, 42.060, "available", false)
+	_ = insertMooring("M-121", -70.188, 42.060, "expired", false)
+	_ = insertMooring("M-DEL", -70.189, 42.060, "assigned", true)
+
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO permits (tenant_id, holder_user_id, permit_type_id, mooring_id, permit_number, status)
+		 VALUES ($1, $2, $3, $4, 'P-2026-114', 'active')`,
+		ptownID, ptownUserID, ptownMooringTypeID, mAssignedID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, kind, status, mooring_id)
+		 VALUES ($1, $2, $3, 901, 'point', 'submitted', $4)`,
+		ptownID, ptownUserID, ptownMooringTypeID, mAppliedID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Waitlist applications: 2 on fieldAlpha, 1 on fieldMissing, 1 unscoped.
+	var appW1, appW2 uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, kind, status, waitlisted_at, mooring_field_id)
+		 VALUES ($1, $2, $3, 101, 'field_waitlist', 'waitlisted', now() - interval '2 days', $4) RETURNING id`,
+		ptownID, ptownUserID, ptownMooringTypeID, fieldAlphaID,
+	).Scan(&appW1); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, kind, status, waitlisted_at, mooring_field_id)
+		 VALUES ($1, $2, $3, 102, 'field_waitlist', 'offered', now() - interval '1 day', $4) RETURNING id`,
+		ptownID, ptownUserID, ptownMooringTypeID, fieldAlphaID,
+	).Scan(&appW2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, kind, status, waitlisted_at, mooring_field_id)
+		 VALUES ($1, $2, $3, 103, 'field_waitlist', 'waitlisted', now(), $4), ($1, $2, $3, 104, 'field_waitlist', 'waitlisted', now(), NULL)`,
+		ptownID, ptownUserID, ptownMooringTypeID, fieldMissingID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed activity_feed rows matching setup.harbor fieldId, covered mooring, field application, and restricted_area areaId.
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO activity_feed (tenant_id, kind, category, prominence, actor_kind, actor_name, summary, link, detail)
+		 VALUES
+		   ($1, 'setup.harbor', 'setup', 'major', 'staff', 'Dana Reyes', 'added the mooring field Inner Harbor Mooring Field', '/admin/harbor', jsonb_build_object('fieldId', $2::text)),
+		   ($1, 'setup.harbor', 'setup', 'major', 'staff', 'Dana Reyes', 'added the restricted area MacMillan Pier Approach', '/admin/harbor', jsonb_build_object('areaId', $3::text))`,
+		ptownID, fieldAlphaID.String(), restrictedID.String(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO activity_feed (tenant_id, kind, category, prominence, actor_kind, actor_name, mooring_id, summary, link, detail)
+		 VALUES ($1, 'mooring.inspected', 'setup', 'minor', 'staff', 'Dana Reyes', $2, 'inspected mooring M-114', '/admin/moorings', '{}'::jsonb)`,
+		ptownID, mAssignedID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx,
+		`INSERT INTO activity_feed (tenant_id, kind, category, prominence, actor_kind, actor_name, application_id, summary, link, detail)
+		 VALUES ($1, 'application.waitlisted', 'applications', 'minor', 'system', 'System', $2, 'joined field waitlist #101', '/admin/waitlists', '{}'::jsonb)`,
+		ptownID, appW1,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	ptownAdmin := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, ptownAdmin, "adetail-admin@ptown.test")
+	glouAdmin := newPrefTestClient(t, addr, "glou")
+	loginPrefClient(t, glouAdmin, "adetail-admin@glou.test")
+
+	getDetail := func(c *prefTestClient, kind string, id uuid.UUID) (int, AreaDetail) {
+		r := c.do(http.MethodGet, fmt.Sprintf("/api/v1/admin/areas/%s/%s/detail", kind, id), nil)
+		defer r.Body.Close()
+		var out AreaDetail
+		if r.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(r.Body).Decode(&out); err != nil {
+				t.Fatalf("decode %s/%s: %v", kind, id, err)
+			}
+		}
+		return r.StatusCode, out
+	}
+
+	// Active mooring field checks.
+	code, alphaDetail := getDetail(ptownAdmin, "mooring_field", fieldAlphaID)
+	if code != http.StatusOK {
+		t.Fatalf("alpha detail status = %d, want 200", code)
+	}
+	if alphaDetail.Area.HarborName != "Main Harbor" || !alphaDetail.Area.HasGeometry || alphaDetail.Area.Geometry == nil ||
+		alphaDetail.Area.Bbox == nil || len(*alphaDetail.Area.Bbox) != 4 || alphaDetail.Area.AreaSqM == nil || *alphaDetail.Area.AreaSqM <= 0 {
+		t.Fatalf("unexpected alpha geometry/harbor metadata: %+v", alphaDetail.Area)
+	}
+	if alphaDetail.Area.WaitlistOpen == nil || !*alphaDetail.Area.WaitlistOpen || alphaDetail.Area.WaitingCount == nil || *alphaDetail.Area.WaitingCount != 2 {
+		t.Fatalf("unexpected alpha waitlist header: open=%v count=%v", alphaDetail.Area.WaitlistOpen, alphaDetail.Area.WaitingCount)
+	}
+	mc := alphaDetail.Area.MooringCounts
+	if mc == nil || mc.Total != 4 || mc.Assigned != 1 || mc.Available != 1 || mc.AppliedFor != 1 || mc.Expired != 1 || mc.Inactive != 0 || mc.Other != 0 {
+		t.Fatalf("unexpected mooringCounts = %+v, want total=4 assigned=1 available=1 appliedFor=1 expired=1", mc)
+	}
+	if len(alphaDetail.Moorings) != 4 {
+		t.Fatalf("len(alphaDetail.Moorings) = %d, want 4", len(alphaDetail.Moorings))
+	}
+	for _, m := range alphaDetail.Moorings {
+		switch m.Id {
+		case mAssignedID:
+			if m.Status != "assigned" || m.HolderEmail == nil || *m.HolderEmail != "adetail-boater@ptown.test" ||
+				m.HolderName == nil || *m.HolderName != "Maria Costa" || m.PermitNumber == nil || *m.PermitNumber != "P-2026-114" {
+				t.Fatalf("assigned mooring M-114 mismatch: %+v", m)
+			}
+		case mAvailID, mAppliedID:
+			if m.HolderUserId != nil || m.HolderName != nil || m.HolderEmail != nil || m.PermitId != nil || m.VesselId != nil {
+				t.Fatalf("non-assigned mooring %s leaked holder/permit fields: %+v", m.Label, m)
+			}
+		}
+	}
+	if len(alphaDetail.Waitlist) != 2 || alphaDetail.Waitlist[0].ApplicationId != appW1 || alphaDetail.Waitlist[0].Position != 1 ||
+		alphaDetail.Waitlist[0].QueueSize != 2 || alphaDetail.Waitlist[0].ApplicantEmail != "adetail-boater@ptown.test" ||
+		alphaDetail.Waitlist[1].ApplicationId != appW2 || alphaDetail.Waitlist[1].Position != 2 {
+		t.Fatalf("unexpected waitlist entries: %+v", alphaDetail.Waitlist)
+	}
+	if len(alphaDetail.Activity) < 3 {
+		t.Fatalf("expected >= 3 area-scoped activity rows (field setup + mooring + app), got %d", len(alphaDetail.Activity))
+	}
+
+	// Missing geometry field still reports waitlistOpen and waiting list without spatial counts.
+	code, missDetail := getDetail(ptownAdmin, "mooring_field", fieldMissingID)
+	if code != http.StatusOK || missDetail.Area.HasGeometry || missDetail.Area.Geometry != nil || missDetail.Area.Bbox != nil ||
+		missDetail.Area.MooringCounts != nil || len(missDetail.Moorings) != 0 ||
+		missDetail.Area.WaitingCount == nil || *missDetail.Area.WaitingCount != 1 || len(missDetail.Waitlist) != 1 {
+		t.Fatalf("missing geometry detail unexpected: code=%d detail=%+v", code, missDetail)
+	}
+
+	// Restricted area omits mooring counts and waitlist while surfacing areaId activity.
+	code, restDetail := getDetail(ptownAdmin, "restricted_area", restrictedID)
+	if code != http.StatusOK || restDetail.Area.MooringCounts != nil || restDetail.Area.WaitlistOpen != nil ||
+		restDetail.Area.WaitingCount != nil || len(restDetail.Moorings) != 0 || len(restDetail.Waitlist) != 0 ||
+		len(restDetail.Activity) == 0 {
+		t.Fatalf("restricted area detail unexpected: code=%d detail=%+v", code, restDetail)
+	}
+
+	// Archived field returns archived=true and non-nil removedAt.
+	code, archDetail := getDetail(ptownAdmin, "mooring_field", fieldArchivedID)
+	if code != http.StatusOK || !archDetail.Area.Archived || archDetail.Area.RemovedAt == nil {
+		t.Fatalf("archived detail unexpected: code=%d area=%+v", code, archDetail.Area)
+	}
+
+	// 404 cases: missing UUID, wrong kind, and cross-municipality RLS isolation.
+	if c, _ := getDetail(ptownAdmin, "mooring_field", uuid.New()); c != http.StatusNotFound {
+		t.Fatalf("unknown uuid status = %d, want 404", c)
+	}
+	if c, _ := getDetail(ptownAdmin, "restricted_area", fieldAlphaID); c != http.StatusNotFound {
+		t.Fatalf("mismatched kind status = %d, want 404", c)
+	}
+	if c, _ := getDetail(ptownAdmin, "mooring_field", glouFieldID); c != http.StatusNotFound {
+		t.Fatalf("cross-tenant ptown->glou status = %d, want 404", c)
+	}
+	if c, _ := getDetail(glouAdmin, "mooring_field", fieldAlphaID); c != http.StatusNotFound {
+		t.Fatalf("cross-tenant glou->ptown status = %d, want 404", c)
+	}
+}

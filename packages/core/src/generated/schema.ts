@@ -3502,6 +3502,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/areas/{kind}/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Full Area Details view for a mooring field or restricted area (#223)
+         * @description Returns the area record (mooring_field or restricted_area only per
+         */
+        get: operations["getAreaDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/moorings/{id}": {
         parameters: {
             query?: never;
@@ -13220,6 +13240,136 @@ export interface components {
             missingGeometryCount: number;
             cap: number;
             truncated: boolean;
+        };
+        AreaDetailMooringCounts: {
+            total: number;
+            assigned: number;
+            available: number;
+            appliedFor: number;
+            expired: number;
+            inactive: number;
+            other: number;
+        };
+        AreaDetailRecord: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["AreaDirectoryKind"];
+            name: string;
+            harborName: string;
+            archived: boolean;
+            /** Format: date-time */
+            removedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            hasGeometry: boolean;
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            bbox?: number[] | null;
+            /** Format: double */
+            centroidLng?: number | null;
+            /** Format: double */
+            centroidLat?: number | null;
+            /** Format: double */
+            areaSqM?: number | null;
+            /** Format: double */
+            minDepthM?: number | null;
+            /** Format: double */
+            maxDepthM?: number | null;
+            waitlistOpen?: boolean | null;
+            waitingCount?: number | null;
+            mooringCounts?: components["schemas"]["AreaDetailMooringCounts"];
+        };
+        AreaDetailMooring: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            status: string;
+            physicalState: string;
+            /** Format: uuid */
+            holderUserId?: string | null;
+            holderName?: string | null;
+            holderEmail?: string | null;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            /** Format: double */
+            vesselLengthFt?: number | null;
+            /** Format: uuid */
+            permitId?: string | null;
+            permitNumber?: string | null;
+            /** Format: double */
+            surveyDepthM?: number | null;
+            /** Format: double */
+            measuredDepthM?: number | null;
+            /** Format: double */
+            ratedCapacityFt?: number | null;
+            isOffPosition: boolean;
+        };
+        AreaDetailWaitlistEntry: {
+            /** Format: uuid */
+            applicationId: string;
+            applicationNumber: number;
+            reference: string;
+            status: string;
+            position: number;
+            queueSize: number;
+            /** Format: uuid */
+            permitTypeId: string;
+            permitTypeName: string;
+            /** Format: uuid */
+            applicantUserId: string;
+            applicantName: string;
+            applicantEmail: string;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName?: string | null;
+            /** Format: double */
+            vesselLengthFt?: number | null;
+            /** Format: date-time */
+            waitlistedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AreaDetailActivityItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            kind: string;
+            category: string;
+            prominence: string;
+            actorKind: string;
+            /** Format: uuid */
+            actorUserId?: string | null;
+            actorName: string;
+            /** Format: uuid */
+            subjectUserId?: string | null;
+            subjectName: string;
+            /** Format: uuid */
+            vesselId?: string | null;
+            vesselName: string;
+            /** Format: uuid */
+            mooringId?: string | null;
+            /** Format: uuid */
+            applicationId?: string | null;
+            /** Format: uuid */
+            permitId?: string | null;
+            /** Format: uuid */
+            invoiceId?: string | null;
+            summary: string;
+            link: string;
+            detail: {
+                [key: string]: unknown;
+            };
+        };
+        AreaDetail: {
+            area: components["schemas"]["AreaDetailRecord"];
+            moorings: components["schemas"]["AreaDetailMooring"][];
+            waitlist: components["schemas"]["AreaDetailWaitlistEntry"][];
+            activity: components["schemas"]["AreaDetailActivityItem"][];
         };
         /** @enum {string} */
         InventoryRecordStatus: "open" | "taken" | "retired";
@@ -24591,6 +24741,60 @@ export interface operations {
             };
             /** @description administrator required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAreaDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description mooring_field or restricted_area */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description area detail view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaDetail"];
+                };
+            };
+            /** @description invalid area kind or identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not a mooring field or restricted area in this municipality */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

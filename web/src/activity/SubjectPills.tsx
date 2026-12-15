@@ -5,7 +5,7 @@ import type { ActivityItem } from "./feedState";
 
 type TimelineEntry = components["schemas"]["TimelineEntry"];
 
-export type SubjectKind = "person" | "vessel" | "mooring" | "permit" | "application" | "invoice";
+export type SubjectKind = "person" | "vessel" | "mooring" | "permit" | "application" | "invoice" | "area";
 export type SubjectScope = { kind: SubjectKind; id: string };
 export type ViewerMode = "admin" | "personal";
 
@@ -36,7 +36,8 @@ type SubjectGlyphShape =
   | "ring"
   | "square"
   | "hollow-diamond"
-  | "bars";
+  | "bars"
+  | "hexagon";
 
 const SUBJECT_META: Readonly<Record<SubjectKind, { label: string; shape: SubjectGlyphShape; mono: boolean }>> = {
   person: { label: "Person", shape: "circle", mono: false },
@@ -45,6 +46,7 @@ const SUBJECT_META: Readonly<Record<SubjectKind, { label: string; shape: Subject
   permit: { label: "Permit", shape: "square", mono: true },
   application: { label: "Application", shape: "hollow-diamond", mono: true },
   invoice: { label: "Invoice", shape: "bars", mono: true },
+  area: { label: "Area", shape: "hexagon", mono: false },
 };
 
 const ADMIN_ROUTE_PATTERNS: Readonly<Record<SubjectKind, RegExp>> = {
@@ -54,6 +56,7 @@ const ADMIN_ROUTE_PATTERNS: Readonly<Record<SubjectKind, RegExp>> = {
   permit: /^\/console\/permits\/[^/?#]+(?:[?#].*)?$/,
   application: /^\/console\/(?:applications|permits)\/[^/?#]+(?:[?#].*)?$/,
   invoice: /^\/console\/invoices\/[^/?#]+(?:[?#].*)?$/,
+  area: /^\/console\/areas\/(?:mooring_field|restricted_area)\/[^/?#]+(?:[?#].*)?$/,
 };
 
 const PERSONAL_ROUTE_PATTERNS: Readonly<Record<SubjectKind, RegExp | null>> = {
@@ -63,6 +66,7 @@ const PERSONAL_ROUTE_PATTERNS: Readonly<Record<SubjectKind, RegExp | null>> = {
   permit: /^\/(?:account\/)?permits\/[^/?#]+(?:[?#].*)?$/,
   application: /^\/(?:account\/)?permits\/[^/?#]+(?:[?#].*)?$/,
   invoice: /^\/invoices\/[^/?#]+(?:[?#].*)?$/,
+  area: null, // Customers have no console area detail route.
 };
 
 function defaultAdminRoute(kind: SubjectKind, id: string): string {
@@ -80,6 +84,8 @@ function defaultAdminRoute(kind: SubjectKind, id: string): string {
       return `/console/applications/${safe}`;
     case "invoice":
       return `/console/invoices/${safe}`;
+    case "area":
+      return `/console/areas/mooring_field/${safe}`;
   }
 }
 
@@ -218,6 +224,9 @@ export function activityItemSubjects(item: ActivityItem): SubjectPill[] {
   const appLabel = stringDetail(detail, "reference", "applicationReference", "permitNumber");
   const invoiceLabel = stringDetail(detail, "reference", "invoiceReference");
 
+  const fieldId = stringDetail(detail, "fieldId");
+  const areaDetailId = stringDetail(detail, "areaId");
+
   const labelFor = (kind: SubjectKind, id: string): string => {
     switch (kind) {
       case "person":
@@ -236,6 +245,8 @@ export function activityItemSubjects(item: ActivityItem): SubjectPill[] {
         return appLabel;
       case "invoice":
         return invoiceLabel;
+      case "area":
+        return stringDetail(detail, "areaName", "fieldName", "name");
     }
   };
 
@@ -296,6 +307,21 @@ export function activityItemSubjects(item: ActivityItem): SubjectPill[] {
       id: item.invoiceId,
       label: invoiceLabel,
       link: item.link && isKindLink(item.link, "invoice") ? item.link : undefined,
+    });
+  }
+  if (fieldId) {
+    pills.push({
+      kind: "area",
+      id: fieldId,
+      label: stringDetail(detail, "fieldName", "areaName", "name"),
+      link: `/console/areas/mooring_field/${encodeURIComponent(fieldId)}`,
+    });
+  } else if (areaDetailId) {
+    pills.push({
+      kind: "area",
+      id: areaDetailId,
+      label: stringDetail(detail, "areaName", "name"),
+      link: `/console/areas/restricted_area/${encodeURIComponent(areaDetailId)}`,
     });
   }
   return pills;
@@ -373,6 +399,14 @@ const GLYPH_SVG: Readonly<Record<SubjectGlyphShape, () => ReactElement>> = {
       <line x1={4} y1={4.5} x2={8} y2={4.5} stroke="currentColor" strokeWidth={1.2} />
       <line x1={4} y1={7.5} x2={8} y2={7.5} stroke="currentColor" strokeWidth={1.2} />
     </>
+  ),
+  hexagon: () => (
+    <polygon
+      points="6,1.5 9.9,3.75 9.9,8.25 6,10.5 2.1,8.25 2.1,3.75"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.35}
+    />
   ),
 };
 

@@ -3449,6 +3449,28 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { description: not authenticated }
         "403": { description: administrator required }
+  /admin/areas/{kind}/{id}/detail:
+    get:
+      operationId: getAreaDetail
+      summary: Full Area Details view for a mooring field or restricted area (#223)
+      description: Returns the area record (mooring_field or restricted_area only per #185 D1 C), geometry and MLLW depth stats, covered moorings with status counts, per-field waitlist entries (#4), and area-scoped activity feed inside WithTenantTx.
+      parameters:
+        - { in: path, name: kind, required: true, schema: { type: string }, description: "mooring_field or restricted_area" }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: area detail view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AreaDetail" }
+        "400":
+          description: invalid area kind or identifier
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+        "404": { description: not a mooring field or restricted area in this municipality }
   /admin/moorings/{id}:
     get:
       operationId: getMooring
@@ -12165,6 +12187,132 @@ components:
         missingGeometryCount: { type: integer, minimum: 0 }
         cap: { type: integer, minimum: 1 }
         truncated: { type: boolean }
+    AreaDetailMooringCounts:
+      type: object
+      required: [total, assigned, available, appliedFor, expired, inactive, other]
+      properties:
+        total: { type: integer, minimum: 0 }
+        assigned: { type: integer, minimum: 0 }
+        available: { type: integer, minimum: 0 }
+        appliedFor: { type: integer, minimum: 0 }
+        expired: { type: integer, minimum: 0 }
+        inactive: { type: integer, minimum: 0 }
+        other: { type: integer, minimum: 0 }
+    AreaDetailRecord:
+      type: object
+      required: [id, kind, name, harborName, archived, createdAt, hasGeometry]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/AreaDirectoryKind" }
+        name: { type: string }
+        harborName: { type: string }
+        archived: { type: boolean }
+        removedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        hasGeometry: { type: boolean }
+        geometry: { type: object, additionalProperties: true, nullable: true }
+        bbox:
+          type: array
+          nullable: true
+          items: { type: number, format: double }
+        centroidLng: { type: number, format: double, nullable: true }
+        centroidLat: { type: number, format: double, nullable: true }
+        areaSqM: { type: number, format: double, nullable: true }
+        minDepthM: { type: number, format: double, nullable: true }
+        maxDepthM: { type: number, format: double, nullable: true }
+        waitlistOpen: { type: boolean, nullable: true }
+        waitingCount: { type: integer, minimum: 0, nullable: true }
+        mooringCounts: { $ref: "#/components/schemas/AreaDetailMooringCounts", nullable: true }
+    AreaDetailMooring:
+      type: object
+      required: [id, label, status, physicalState, isOffPosition]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        status: { type: string }
+        physicalState: { type: string }
+        holderUserId: { type: string, format: uuid, nullable: true }
+        holderName: { type: string, nullable: true }
+        holderEmail: { type: string, nullable: true }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselLengthFt: { type: number, format: double, nullable: true }
+        permitId: { type: string, format: uuid, nullable: true }
+        permitNumber: { type: string, nullable: true }
+        surveyDepthM: { type: number, format: double, nullable: true }
+        measuredDepthM: { type: number, format: double, nullable: true }
+        ratedCapacityFt: { type: number, format: double, nullable: true }
+        isOffPosition: { type: boolean }
+    AreaDetailWaitlistEntry:
+      type: object
+      required:
+        - applicationId
+        - applicationNumber
+        - reference
+        - status
+        - position
+        - queueSize
+        - permitTypeId
+        - permitTypeName
+        - applicantUserId
+        - applicantName
+        - applicantEmail
+        - createdAt
+      properties:
+        applicationId: { type: string, format: uuid }
+        applicationNumber: { type: integer }
+        reference: { type: string }
+        status: { type: string }
+        position: { type: integer, minimum: 1 }
+        queueSize: { type: integer, minimum: 1 }
+        permitTypeId: { type: string, format: uuid }
+        permitTypeName: { type: string }
+        applicantUserId: { type: string, format: uuid }
+        applicantName: { type: string }
+        applicantEmail: { type: string }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselLengthFt: { type: number, format: double, nullable: true }
+        waitlistedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AreaDetailActivityItem:
+      type: object
+      required: [id, occurredAt, recordedAt, kind, category, prominence, actorKind, actorName, subjectName, vesselName, summary, link, detail]
+      properties:
+        id: { type: integer, format: int64 }
+        occurredAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        kind: { type: string }
+        category: { type: string }
+        prominence: { type: string }
+        actorKind: { type: string }
+        actorUserId: { type: string, format: uuid, nullable: true }
+        actorName: { type: string }
+        subjectUserId: { type: string, format: uuid, nullable: true }
+        subjectName: { type: string }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string }
+        mooringId: { type: string, format: uuid, nullable: true }
+        applicationId: { type: string, format: uuid, nullable: true }
+        permitId: { type: string, format: uuid, nullable: true }
+        invoiceId: { type: string, format: uuid, nullable: true }
+        summary: { type: string }
+        link: { type: string }
+        detail: { type: object, additionalProperties: true }
+    AreaDetail:
+      type: object
+      required: [area, moorings, waitlist, activity]
+      properties:
+        area: { $ref: "#/components/schemas/AreaDetailRecord" }
+        moorings:
+          type: array
+          items: { $ref: "#/components/schemas/AreaDetailMooring" }
+        waitlist:
+          type: array
+          items: { $ref: "#/components/schemas/AreaDetailWaitlistEntry" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/AreaDetailActivityItem" }
     InventoryRecordStatus:
       type: string
       enum: [open, taken, retired]

@@ -58,6 +58,7 @@ import AdminConsole from "./pages/AdminConsole";
 import AdminWaitlists from "./pages/AdminWaitlists";
 import AdminHarbor from "./pages/AdminHarbor";
 import AdminAreas from "./pages/AdminAreas";
+import AreaPage from "./areas/AreaPage";
 import AdminSecurity from "./pages/AdminSecurity";
 import AdminMoorings from "./pages/AdminMoorings";
 import MooringPage from "./moorings/MooringPage";
@@ -347,6 +348,14 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminAreas />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/areas/:kind/:id"
+            element={
+              <RequireAdmin>
+                <AreaPage />
               </RequireAdmin>
             }
           />
