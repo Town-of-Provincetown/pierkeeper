@@ -64,9 +64,11 @@ type PermitRecord struct {
 	PeriodStart        string
 	PeriodEnd      string
 	Location       *PermitLocation
-	VesselName     *string
-	VesselType     *string
-	VesselLoaFt    *float64
+	VesselName        *string
+	VesselType        *string
+	VesselLoaFt       *float64
+	EffectiveMaxLoaFt *float64
+	Vessels           []PermitVessel
 	HolderName     *string
 	HolderEmail    *string
 	ApprovedByName *string
@@ -153,7 +155,9 @@ func setEstimatedFee(out *PermitRecord) {
 		return // no permit type resolved; leave it nil rather than assert a cost
 	}
 	loa := 0.0
-	if out.VesselLoaFt != nil {
+	if out.EffectiveMaxLoaFt != nil {
+		loa = *out.EffectiveMaxLoaFt
+	} else if out.VesselLoaFt != nil {
 		loa = *out.VesselLoaFt
 	}
 	fee := billing.PermitFeeCents(out.PricingMode, out.PriceCents, loa, out.MinimumChargeCents)
@@ -258,6 +262,44 @@ func (s *Service) fillGranted(ctx context.Context, q *gen.Queries, r grantedRow,
 		} else if !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
+	}
+	vrows, e := q.ListPermitVessels(ctx, r.ID)
+	if e != nil {
+		return e
+	}
+	var maxApprovedLoa *float64
+	for _, vr := range vrows {
+		if vr.Status == "removed" {
+			continue
+		}
+		pv := PermitVessel{
+			ID:          vr.ID,
+			PermitID:    vr.PermitID,
+			VesselID:    vr.VesselID,
+			VesselName:  vr.VesselName,
+			VesselType:  strPtrIfNonEmpty(vr.VesselType),
+			VesselLoaFt: floatPtrIfPositive(vr.VesselLoaFt),
+			Status:      vr.Status,
+			IsPrimary:   vr.IsPrimary,
+			ReviewNote:  vr.ReviewNote,
+			CreatedAt:   vr.CreatedAt.Time.UTC(),
+		}
+		if vr.ReviewedAt.Valid {
+			t := vr.ReviewedAt.Time.UTC()
+			pv.ReviewedAt = &t
+		}
+		rec.Vessels = append(rec.Vessels, pv)
+		if vr.Status == "approved" && vr.VesselLoaFt > 0 {
+			if maxApprovedLoa == nil || vr.VesselLoaFt > *maxApprovedLoa {
+				l := vr.VesselLoaFt
+				maxApprovedLoa = &l
+			}
+		}
+	}
+	if maxApprovedLoa != nil {
+		rec.EffectiveMaxLoaFt = maxApprovedLoa
+	} else {
+		rec.EffectiveMaxLoaFt = r.VesselLoaFt
 	}
 	*out = rec
 	return nil

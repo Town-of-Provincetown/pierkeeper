@@ -4337,6 +4337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/permits/{id}/vessels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer or Admin requests adding a vessel to an active mooring permit (requires Admin approval) */
+        post: operations["requestAddPermitVessel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vessel-types": {
         parameters: {
             query?: never;
@@ -4696,6 +4713,57 @@ export interface paths {
          */
         post: operations["revokePermit"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/permits/{id}/vessels/{linkId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin approves a pending vessel link on a mooring permit and updates swing circle and per-foot fee basis */
+        post: operations["approvePermitVessel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/permits/{id}/vessels/{linkId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin rejects a pending vessel link on a mooring permit */
+        post: operations["rejectPermitVessel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/permits/{id}/vessels/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin removes an approved vessel from a mooring permit and recalculates swing circle from remaining vessels */
+        delete: operations["removePermitVessel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10651,6 +10719,13 @@ export interface components {
             vesselType?: string | null;
             /** Format: float */
             vesselLoaFt?: number | null;
+            /**
+             * Format: float
+             * @description Largest approved vessel LOA across linked vessels on this permit (sets swing circle and per-foot fees)
+             */
+            effectiveMaxLoaFt?: number | null;
+            /** @description Vessels linked to this mooring permit (approved and pending approval) */
+            vessels?: components["schemas"]["PermitVessel"][];
             /** @description the holder/applicant display name */
             holderName?: string | null;
             /** @description the holder/applicant email (only when the viewer is the holder or an admin) */
@@ -10703,6 +10778,36 @@ export interface components {
             waitlistSize?: number | null;
             /** @description Everything that happened to this record — the messages between the harbormaster and the applicant, status changes, audit actions, payments, refunds and emails — oldest first, as one conversation. Composed at read time from tables that already record these; nothing is written. */
             activity?: components["schemas"]["ActivityEntry"][];
+        };
+        /** @enum {string} */
+        PermitVesselStatus: "pending_approval" | "approved" | "rejected" | "removed";
+        PermitVessel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            permitId: string;
+            /** Format: uuid */
+            vesselId: string;
+            vesselName: string;
+            vesselType?: string | null;
+            /** Format: float */
+            vesselLoaFt?: number | null;
+            /** Format: float */
+            vesselDraftFt?: number | null;
+            status: components["schemas"]["PermitVesselStatus"];
+            isPrimary: boolean;
+            reviewNote: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+        };
+        AddPermitVesselRequest: {
+            /** Format: uuid */
+            vesselId: string;
+        };
+        RejectPermitVesselRequest: {
+            reviewNote?: string;
         };
         OutstandingItem: {
             fieldKey: string;
@@ -26995,6 +27100,73 @@ export interface operations {
             };
         };
     };
+    requestAddPermitVessel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPermitVesselRequest"];
+            };
+        };
+        responses: {
+            /** @description vessel link request created (pending approval) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermitVessel"];
+                };
+            };
+            /** @description validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description permit or vessel not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description vessel already linked or permit is not active mooring permit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listVesselTypes: {
         parameters: {
             query?: never;
@@ -28208,6 +28380,176 @@ export interface operations {
             };
             /** @description a card payment needs refunding but online payments are not configured */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approvePermitVessel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermitVessel"];
+                };
+            };
+            /** @description spatial or depth validation failure for larger vessel */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description permit or vessel link not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description link not pending approval */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rejectPermitVessel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RejectPermitVesselRequest"];
+            };
+        };
+        responses: {
+            /** @description rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermitVessel"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description permit or vessel link not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description link not pending approval */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removePermitVessel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description permit or vessel link not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description link not approved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

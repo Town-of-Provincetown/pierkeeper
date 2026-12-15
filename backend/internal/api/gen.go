@@ -2750,6 +2750,30 @@ func (e PermitTypeInputWaitlistMode) Valid() bool {
 	}
 }
 
+// Defines values for PermitVesselStatus.
+const (
+	PermitVesselStatusApproved        PermitVesselStatus = "approved"
+	PermitVesselStatusPendingApproval PermitVesselStatus = "pending_approval"
+	PermitVesselStatusRejected        PermitVesselStatus = "rejected"
+	PermitVesselStatusRemoved         PermitVesselStatus = "removed"
+)
+
+// Valid indicates whether the value is a known member of the PermitVesselStatus enum.
+func (e PermitVesselStatus) Valid() bool {
+	switch e {
+	case PermitVesselStatusApproved:
+		return true
+	case PermitVesselStatusPendingApproval:
+		return true
+	case PermitVesselStatusRejected:
+		return true
+	case PermitVesselStatusRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermitViewPaymentState.
 const (
 	PermitViewPaymentStateOpen     PermitViewPaymentState = "open"
@@ -5141,6 +5165,11 @@ type AddPasskeyRequest struct {
 	// Credential the PublicKeyCredential from navigator.credentials.create, in the JSON form (toJSON)
 	Credential map[string]any `json:"credential"`
 	Label      *string        `json:"label,omitempty"`
+}
+
+// AddPermitVesselRequest defines model for AddPermitVesselRequest.
+type AddPermitVesselRequest struct {
+	VesselId openapi_types.UUID `json:"vesselId"`
 }
 
 // AddTotpRequest defines model for AddTotpRequest.
@@ -9096,6 +9125,25 @@ type PermitTypeInputSpatialMode string
 // PermitTypeInputWaitlistMode waitlist policy (default none)
 type PermitTypeInputWaitlistMode string
 
+// PermitVessel defines model for PermitVessel.
+type PermitVessel struct {
+	CreatedAt     time.Time          `json:"createdAt"`
+	Id            openapi_types.UUID `json:"id"`
+	IsPrimary     bool               `json:"isPrimary"`
+	PermitId      openapi_types.UUID `json:"permitId"`
+	ReviewNote    string             `json:"reviewNote"`
+	ReviewedAt    *time.Time         `json:"reviewedAt,omitempty"`
+	Status        PermitVesselStatus `json:"status"`
+	VesselDraftFt *float32           `json:"vesselDraftFt,omitempty"`
+	VesselId      openapi_types.UUID `json:"vesselId"`
+	VesselLoaFt   *float32           `json:"vesselLoaFt,omitempty"`
+	VesselName    string             `json:"vesselName"`
+	VesselType    *string            `json:"vesselType,omitempty"`
+}
+
+// PermitVesselStatus defines model for PermitVesselStatus.
+type PermitVesselStatus string
+
 // PermitView The read-only permit-show-page record. `phase` is `application` (not yet granted) or `granted` (immutable). Holder-or-admin scoped; holderEmail/approvedByName populated for granted permits.
 type PermitView struct {
 	// Activity Everything that happened to this record — the messages between the harbormaster and the applicant, status changes, audit actions, payments, refunds and emails — oldest first, as one conversation. Composed at read time from tables that already record these; nothing is written.
@@ -9119,6 +9167,9 @@ type PermitView struct {
 
 	// Conditional granted while the holder's required profile was incomplete
 	Conditional *bool `json:"conditional,omitempty"`
+
+	// EffectiveMaxLoaFt Largest approved vessel LOA across linked vessels on this permit (sets swing circle and per-foot fees)
+	EffectiveMaxLoaFt *float32 `json:"effectiveMaxLoaFt,omitempty"`
 
 	// EstimatedFeeCents what this record's permit fee actually comes to — priceCents for a flat type, rate x vessel length (floored at minimumChargeCents) for per_foot. Computed server-side by the same pure function the grant uses, so the applicant is never shown a different number from the one they are billed. Null when the type is unknown.
 	EstimatedFeeCents *int `json:"estimatedFeeCents,omitempty"`
@@ -9188,6 +9239,9 @@ type PermitView struct {
 	VesselLoaFt        *float32 `json:"vesselLoaFt,omitempty"`
 	VesselName         *string  `json:"vesselName,omitempty"`
 	VesselType         *string  `json:"vesselType,omitempty"`
+
+	// Vessels Vessels linked to this mooring permit (approved and pending approval)
+	Vessels *[]PermitVessel `json:"vessels,omitempty"`
 
 	// WaitlistPosition 1-based FIFO position on the type's waitlist (only when status is waitlisted/offered)
 	WaitlistPosition *int `json:"waitlistPosition,omitempty"`
@@ -9671,6 +9725,11 @@ type RegisterRequest struct {
 	DisplayName *string             `json:"displayName,omitempty"`
 	Email       openapi_types.Email `json:"email"`
 	Password    string              `json:"password"`
+}
+
+// RejectPermitVesselRequest defines model for RejectPermitVesselRequest.
+type RejectPermitVesselRequest struct {
+	ReviewNote *string `json:"reviewNote,omitempty"`
 }
 
 // RemoveTwoFactorRequest defines model for RemoveTwoFactorRequest.
@@ -12780,6 +12839,9 @@ type RefundPermitJSONRequestBody = RefundRequest
 // RevokePermitJSONRequestBody defines body for RevokePermit for application/json ContentType.
 type RevokePermitJSONRequestBody = RevokeRequest
 
+// RejectPermitVesselJSONRequestBody defines body for RejectPermitVessel for application/json ContentType.
+type RejectPermitVesselJSONRequestBody = RejectPermitVesselRequest
+
 // SetPlatformPasswordJSONRequestBody defines body for SetPlatformPassword for application/json ContentType.
 type SetPlatformPasswordJSONRequestBody = SetPlatformPasswordRequest
 
@@ -13061,6 +13123,9 @@ type BulkRecordMooringInspectionsJSONRequestBody = BulkMooringInspectionsRequest
 
 // ValidateMooringJSONRequestBody defines body for ValidateMooring for application/json ContentType.
 type ValidateMooringJSONRequestBody = ValidateRequest
+
+// RequestAddPermitVesselJSONRequestBody defines body for RequestAddPermitVessel for application/json ContentType.
+type RequestAddPermitVesselJSONRequestBody = AddPermitVesselRequest
 
 // UploadResearchAuthorityLogoMultipartRequestBody defines body for UploadResearchAuthorityLogo for multipart/form-data ContentType.
 type UploadResearchAuthorityLogoMultipartRequestBody UploadResearchAuthorityLogoMultipartBody
@@ -13722,6 +13787,15 @@ type ServerInterface interface {
 	// RevokePermit HM revokes an active permit, freeing its slot (auto-offers the next waitlisted applicant when the type opts in)
 	// (POST /admin/permits/{id}/revoke)
 	RevokePermit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RemovePermitVessel Admin removes an approved vessel from a mooring permit and recalculates swing circle from remaining vessels
+	// (DELETE /admin/permits/{id}/vessels/{linkId})
+	RemovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID)
+	// ApprovePermitVessel Admin approves a pending vessel link on a mooring permit and updates swing circle and per-foot fee basis
+	// (POST /admin/permits/{id}/vessels/{linkId}/approve)
+	ApprovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID)
+	// RejectPermitVessel Admin rejects a pending vessel link on a mooring permit
+	// (POST /admin/permits/{id}/vessels/{linkId}/reject)
+	RejectPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID)
 	// SearchPlatformPeople List every account, in pages, with a search and a filter (super-admin only,
 	// (GET /admin/platform/people)
 	SearchPlatformPeople(w http.ResponseWriter, r *http.Request, params SearchPlatformPeopleParams)
@@ -14427,6 +14501,9 @@ type ServerInterface interface {
 	// RenewPermit Boater self-renews their permit (extends the term; the HM then assigns the new permit number)
 	// (POST /permits/{id}/renew)
 	RenewPermit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RequestAddPermitVessel Customer or Admin requests adding a vessel to an active mooring permit (requires Admin approval)
+	// (POST /permits/{id}/vessels)
+	RequestAddPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetPublicProfileFields The tenant's applicant profile-field defs (public; tenant required; auth optional)
 	// (GET /profile-fields)
 	GetPublicProfileFields(w http.ResponseWriter, r *http.Request)
@@ -15601,6 +15678,24 @@ func (_ Unimplemented) RefundPermit(w http.ResponseWriter, r *http.Request, id o
 // RevokePermit HM revokes an active permit, freeing its slot (auto-offers the next waitlisted applicant when the type opts in)
 // (POST /admin/permits/{id}/revoke)
 func (_ Unimplemented) RevokePermit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemovePermitVessel Admin removes an approved vessel from a mooring permit and recalculates swing circle from remaining vessels
+// (DELETE /admin/permits/{id}/vessels/{linkId})
+func (_ Unimplemented) RemovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApprovePermitVessel Admin approves a pending vessel link on a mooring permit and updates swing circle and per-foot fee basis
+// (POST /admin/permits/{id}/vessels/{linkId}/approve)
+func (_ Unimplemented) ApprovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectPermitVessel Admin rejects a pending vessel link on a mooring permit
+// (POST /admin/permits/{id}/vessels/{linkId}/reject)
+func (_ Unimplemented) RejectPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17001,6 +17096,12 @@ func (_ Unimplemented) GetMyPermit(w http.ResponseWriter, r *http.Request, id op
 // RenewPermit Boater self-renews their permit (extends the term; the HM then assigns the new permit number)
 // (POST /permits/{id}/renew)
 func (_ Unimplemented) RenewPermit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestAddPermitVessel Customer or Admin requests adding a vessel to an active mooring permit (requires Admin approval)
+// (POST /permits/{id}/vessels)
+func (_ Unimplemented) RequestAddPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21917,6 +22018,111 @@ func (siw *ServerInterfaceWrapper) RevokePermit(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokePermit(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePermitVessel operation middleware
+func (siw *ServerInterfaceWrapper) RemovePermitVessel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", chi.URLParam(r, "linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePermitVessel(w, r, id, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovePermitVessel operation middleware
+func (siw *ServerInterfaceWrapper) ApprovePermitVessel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", chi.URLParam(r, "linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovePermitVessel(w, r, id, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectPermitVessel operation middleware
+func (siw *ServerInterfaceWrapper) RejectPermitVessel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", chi.URLParam(r, "linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectPermitVessel(w, r, id, linkId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27664,6 +27870,32 @@ func (siw *ServerInterfaceWrapper) RenewPermit(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RequestAddPermitVessel operation middleware
+func (siw *ServerInterfaceWrapper) RequestAddPermitVessel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAddPermitVessel(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPublicProfileFields operation middleware
 func (siw *ServerInterfaceWrapper) GetPublicProfileFields(w http.ResponseWriter, r *http.Request) {
 
@@ -29827,6 +30059,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/permits/{id}/renew", wrapper.RenewPermit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/permits/{id}/vessels", wrapper.RequestAddPermitVessel)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/vessel-types", wrapper.ListVesselTypes)
 	})
 	r.Group(func(r chi.Router) {
@@ -29900,6 +30135,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/permits/{id}/revoke", wrapper.RevokePermit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/permits/{id}/vessels/{linkId}/approve", wrapper.ApprovePermitVessel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/permits/{id}/vessels/{linkId}/reject", wrapper.RejectPermitVessel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/permits/{id}/vessels/{linkId}", wrapper.RemovePermitVessel)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/permits/{id}/refund", wrapper.RefundPermit)
@@ -40060,6 +40304,198 @@ func (response RevokePermit503JSONResponse) VisitRevokePermitResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePermitVesselRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	LinkId openapi_types.UUID `json:"linkId"`
+}
+
+type RemovePermitVesselResponseObject interface {
+	VisitRemovePermitVesselResponse(w http.ResponseWriter) error
+}
+
+type RemovePermitVessel204Response struct {
+}
+
+func (response RemovePermitVessel204Response) VisitRemovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemovePermitVessel401Response struct {
+}
+
+func (response RemovePermitVessel401Response) VisitRemovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RemovePermitVessel403Response struct {
+}
+
+func (response RemovePermitVessel403Response) VisitRemovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RemovePermitVessel404Response struct {
+}
+
+func (response RemovePermitVessel404Response) VisitRemovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type RemovePermitVessel409JSONResponse ErrorResponse
+
+func (response RemovePermitVessel409JSONResponse) VisitRemovePermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePermitVesselRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	LinkId openapi_types.UUID `json:"linkId"`
+}
+
+type ApprovePermitVesselResponseObject interface {
+	VisitApprovePermitVesselResponse(w http.ResponseWriter) error
+}
+
+type ApprovePermitVessel200JSONResponse PermitVessel
+
+func (response ApprovePermitVessel200JSONResponse) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePermitVessel400JSONResponse ErrorResponse
+
+func (response ApprovePermitVessel400JSONResponse) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePermitVessel401Response struct {
+}
+
+func (response ApprovePermitVessel401Response) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ApprovePermitVessel403Response struct {
+}
+
+func (response ApprovePermitVessel403Response) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ApprovePermitVessel404Response struct {
+}
+
+func (response ApprovePermitVessel404Response) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ApprovePermitVessel409JSONResponse ErrorResponse
+
+func (response ApprovePermitVessel409JSONResponse) VisitApprovePermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPermitVesselRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	LinkId openapi_types.UUID `json:"linkId"`
+	Body   *RejectPermitVesselJSONRequestBody
+}
+
+type RejectPermitVesselResponseObject interface {
+	VisitRejectPermitVesselResponse(w http.ResponseWriter) error
+}
+
+type RejectPermitVessel200JSONResponse PermitVessel
+
+func (response RejectPermitVessel200JSONResponse) VisitRejectPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPermitVessel401Response struct {
+}
+
+func (response RejectPermitVessel401Response) VisitRejectPermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RejectPermitVessel403Response struct {
+}
+
+func (response RejectPermitVessel403Response) VisitRejectPermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RejectPermitVessel404Response struct {
+}
+
+func (response RejectPermitVessel404Response) VisitRejectPermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type RejectPermitVessel409JSONResponse ErrorResponse
+
+func (response RejectPermitVessel409JSONResponse) VisitRejectPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -52028,6 +52464,87 @@ func (response RenewPermit409Response) VisitRenewPermitResponse(w http.ResponseW
 	return nil
 }
 
+type RequestAddPermitVesselRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RequestAddPermitVesselJSONRequestBody
+}
+
+type RequestAddPermitVesselResponseObject interface {
+	VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error
+}
+
+type RequestAddPermitVessel200JSONResponse PermitVessel
+
+func (response RequestAddPermitVessel200JSONResponse) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAddPermitVessel400JSONResponse ErrorResponse
+
+func (response RequestAddPermitVessel400JSONResponse) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAddPermitVessel401Response struct {
+}
+
+func (response RequestAddPermitVessel401Response) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RequestAddPermitVessel403JSONResponse ErrorResponse
+
+func (response RequestAddPermitVessel403JSONResponse) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAddPermitVessel404Response struct {
+}
+
+func (response RequestAddPermitVessel404Response) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type RequestAddPermitVessel409JSONResponse ErrorResponse
+
+func (response RequestAddPermitVessel409JSONResponse) VisitRequestAddPermitVesselResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublicProfileFieldsRequestObject struct {
 }
 
@@ -54632,6 +55149,15 @@ type StrictServerInterface interface {
 	// RevokePermit HM revokes an active permit, freeing its slot (auto-offers the next waitlisted applicant when the type opts in)
 	// (POST /admin/permits/{id}/revoke)
 	RevokePermit(ctx context.Context, request RevokePermitRequestObject) (RevokePermitResponseObject, error)
+	// RemovePermitVessel Admin removes an approved vessel from a mooring permit and recalculates swing circle from remaining vessels
+	// (DELETE /admin/permits/{id}/vessels/{linkId})
+	RemovePermitVessel(ctx context.Context, request RemovePermitVesselRequestObject) (RemovePermitVesselResponseObject, error)
+	// ApprovePermitVessel Admin approves a pending vessel link on a mooring permit and updates swing circle and per-foot fee basis
+	// (POST /admin/permits/{id}/vessels/{linkId}/approve)
+	ApprovePermitVessel(ctx context.Context, request ApprovePermitVesselRequestObject) (ApprovePermitVesselResponseObject, error)
+	// RejectPermitVessel Admin rejects a pending vessel link on a mooring permit
+	// (POST /admin/permits/{id}/vessels/{linkId}/reject)
+	RejectPermitVessel(ctx context.Context, request RejectPermitVesselRequestObject) (RejectPermitVesselResponseObject, error)
 	// SearchPlatformPeople List every account, in pages, with a search and a filter (super-admin only,
 	// (GET /admin/platform/people)
 	SearchPlatformPeople(ctx context.Context, request SearchPlatformPeopleRequestObject) (SearchPlatformPeopleResponseObject, error)
@@ -55337,6 +55863,9 @@ type StrictServerInterface interface {
 	// RenewPermit Boater self-renews their permit (extends the term; the HM then assigns the new permit number)
 	// (POST /permits/{id}/renew)
 	RenewPermit(ctx context.Context, request RenewPermitRequestObject) (RenewPermitResponseObject, error)
+	// RequestAddPermitVessel Customer or Admin requests adding a vessel to an active mooring permit (requires Admin approval)
+	// (POST /permits/{id}/vessels)
+	RequestAddPermitVessel(ctx context.Context, request RequestAddPermitVesselRequestObject) (RequestAddPermitVesselResponseObject, error)
 	// GetPublicProfileFields The tenant's applicant profile-field defs (public; tenant required; auth optional)
 	// (GET /profile-fields)
 	GetPublicProfileFields(ctx context.Context, request GetPublicProfileFieldsRequestObject) (GetPublicProfileFieldsResponseObject, error)
@@ -60705,6 +61234,97 @@ func (sh *strictHandler) RevokePermit(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokePermitResponseObject); ok {
 		if err := validResponse.VisitRevokePermitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemovePermitVessel operation middleware
+func (sh *strictHandler) RemovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
+	var request RemovePermitVesselRequestObject
+
+	request.Id = id
+	request.LinkId = linkId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemovePermitVessel(ctx, request.(RemovePermitVesselRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemovePermitVessel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemovePermitVesselResponseObject); ok {
+		if err := validResponse.VisitRemovePermitVesselResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovePermitVessel operation middleware
+func (sh *strictHandler) ApprovePermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
+	var request ApprovePermitVesselRequestObject
+
+	request.Id = id
+	request.LinkId = linkId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApprovePermitVessel(ctx, request.(ApprovePermitVesselRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovePermitVessel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovePermitVesselResponseObject); ok {
+		if err := validResponse.VisitApprovePermitVesselResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectPermitVessel operation middleware
+func (sh *strictHandler) RejectPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, linkId openapi_types.UUID) {
+	var request RejectPermitVesselRequestObject
+
+	request.Id = id
+	request.LinkId = linkId
+
+	var body RejectPermitVesselJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectPermitVessel(ctx, request.(RejectPermitVesselRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectPermitVessel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectPermitVesselResponseObject); ok {
+		if err := validResponse.VisitRejectPermitVesselResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -67323,6 +67943,39 @@ func (sh *strictHandler) RenewPermit(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RenewPermitResponseObject); ok {
 		if err := validResponse.VisitRenewPermitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestAddPermitVessel operation middleware
+func (sh *strictHandler) RequestAddPermitVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RequestAddPermitVesselRequestObject
+
+	request.Id = id
+
+	var body RequestAddPermitVesselJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestAddPermitVessel(ctx, request.(RequestAddPermitVesselRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAddPermitVessel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAddPermitVesselResponseObject); ok {
+		if err := validResponse.VisitRequestAddPermitVesselResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

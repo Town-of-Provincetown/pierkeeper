@@ -280,7 +280,13 @@ SELECT pm.id, pm.application_id, pm.status, pm.period_end, pm.mooring_id,
        -- both sides are NULL. sqlc infers COALESCE as NOT NULL, and scanning NULL into
        -- float64 would fail and break renewal outright. 0 = "length unknown", which
        -- billing.PermitFeeCents treats as the minimum rather than a guess.
-       COALESCE(v.length_ft, a.vessel_loa_ft, 0) AS charge_loa_ft,
+       COALESCE(
+         (SELECT MAX(v2.length_ft)
+          FROM permit_vessels pv
+          JOIN vessels v2 ON v2.id = pv.vessel_id
+          WHERE pv.permit_id = pm.id AND pv.status = 'approved'),
+         v.length_ft, a.vessel_loa_ft, 0
+       )::float8 AS charge_loa_ft,
        COALESCE(NULLIF(i.display_name, ''), i.phone) AS holder_name
 FROM permits pm
 JOIN permit_types pt ON pt.id = pm.permit_type_id

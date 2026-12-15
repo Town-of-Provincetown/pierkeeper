@@ -258,6 +258,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/permits/view/{key}", si.GetPermitView)
 			r.Get("/permits/{id}", si.GetMyPermit)
 			r.Post("/permits/{id}/renew", si.RenewPermit)
+			r.Post("/permits/{id}/vessels", si.RequestAddPermitVessel)
 			r.Get("/charges/mine", si.GetMyCharges)
 			r.Get("/invoices/mine", si.ListMyInvoices)
 			// The invoice read and the online payment routes are in the group above (a
@@ -465,6 +466,9 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/permits/{id}/refund", si.RefundPermit)
 			r.Post("/admin/permits/run-expiration-sweep", si.RunExpirationSweep)
 			r.Post("/admin/permits/{id}/assign-number", si.AssignPermitNumber)
+			r.Post("/admin/permits/{id}/vessels/{linkId}/approve", si.ApprovePermitVessel)
+			r.Post("/admin/permits/{id}/vessels/{linkId}/reject", si.RejectPermitVessel)
+			r.Delete("/admin/permits/{id}/vessels/{linkId}", si.RemovePermitVessel)
 			// Charges ledger (HM): list, record an offline payment, void.
 			r.Get("/admin/accounting/earned", si.GetEarnedReport)
 			r.Get("/admin/accounting/owed", si.GetOwedReport)

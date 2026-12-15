@@ -4053,6 +4053,23 @@ paths:
         "403": { description: permits feature disabled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "404": { description: permit not found or not the holder's, or the person has no record in this town }
         "409": { description: not renewable, or the renewal window is closed }
+  /permits/{id}/vessels:
+    post:
+      operationId: requestAddPermitVessel
+      summary: Customer or Admin requests adding a vessel to an active mooring permit (requires Admin approval)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddPermitVesselRequest" }
+      responses:
+        "200": { description: vessel link request created (pending approval), content: { application/json: { schema: { $ref: "#/components/schemas/PermitVessel" } } } }
+        "400": { description: validation error, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: permit or vessel not found }
+        "409": { description: vessel already linked or permit is not active mooring permit, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /vessel-types:
     get:
       operationId: listVesselTypes
@@ -4383,6 +4400,51 @@ paths:
         "404": { description: permit not found }
         "409": { description: "permit not active, a payment cannot be refunded, or the permit was revoked but a refund failed (the message says which)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "503": { description: "a card payment needs refunding but online payments are not configured", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/permits/{id}/vessels/{linkId}/approve:
+    post:
+      operationId: approvePermitVessel
+      summary: Admin approves a pending vessel link on a mooring permit and updates swing circle and per-foot fee basis
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: linkId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: approved, content: { application/json: { schema: { $ref: "#/components/schemas/PermitVessel" } } } }
+        "400": { description: spatial or depth validation failure for larger vessel, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: permit or vessel link not found }
+        "409": { description: link not pending approval, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/permits/{id}/vessels/{linkId}/reject:
+    post:
+      operationId: rejectPermitVessel
+      summary: Admin rejects a pending vessel link on a mooring permit
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: linkId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectPermitVesselRequest" }
+      responses:
+        "200": { description: rejected, content: { application/json: { schema: { $ref: "#/components/schemas/PermitVessel" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: permit or vessel link not found }
+        "409": { description: link not pending approval, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/permits/{id}/vessels/{linkId}:
+    delete:
+      operationId: removePermitVessel
+      summary: Admin removes an approved vessel from a mooring permit and recalculates swing circle from remaining vessels
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: linkId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: removed }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: permit or vessel link not found }
+        "409": { description: link not approved, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/permits/{id}/refund:
     post:
       operationId: refundPermit
@@ -9472,6 +9534,8 @@ components:
         vesselName: { type: string, nullable: true }
         vesselType: { type: string, nullable: true }
         vesselLoaFt: { type: number, format: float, nullable: true }
+        effectiveMaxLoaFt: { type: number, format: float, nullable: true, description: "Largest approved vessel LOA across linked vessels on this permit (sets swing circle and per-foot fees)" }
+        vessels: { type: array, items: { $ref: "#/components/schemas/PermitVessel" }, description: "Vessels linked to this mooring permit (approved and pending approval)" }
         holderName: { type: string, nullable: true, description: "the holder/applicant display name" }
         holderEmail: { type: string, nullable: true, description: "the holder/applicant email (only when the viewer is the holder or an admin)" }
         approvedByName: { type: string, nullable: true, description: "the admin who granted the permit (best-effort; granted phase only)" }
@@ -9503,6 +9567,34 @@ components:
           type: array
           description: "Everything that happened to this record — the messages between the harbormaster and the applicant, status changes, audit actions, payments, refunds and emails — oldest first, as one conversation. Composed at read time from tables that already record these; nothing is written."
           items: { $ref: "#/components/schemas/ActivityEntry" }
+    PermitVesselStatus:
+      type: string
+      enum: [pending_approval, approved, rejected, removed]
+    PermitVessel:
+      type: object
+      required: [id, permitId, vesselId, vesselName, status, isPrimary, reviewNote, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        permitId: { type: string, format: uuid }
+        vesselId: { type: string, format: uuid }
+        vesselName: { type: string }
+        vesselType: { type: string, nullable: true }
+        vesselLoaFt: { type: number, format: float, nullable: true }
+        vesselDraftFt: { type: number, format: float, nullable: true }
+        status: { $ref: "#/components/schemas/PermitVesselStatus" }
+        isPrimary: { type: boolean }
+        reviewNote: { type: string }
+        createdAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+    AddPermitVesselRequest:
+      type: object
+      required: [vesselId]
+      properties:
+        vesselId: { type: string, format: uuid }
+    RejectPermitVesselRequest:
+      type: object
+      properties:
+        reviewNote: { type: string }
     OutstandingItem:
       type: object
       required: [fieldKey, label, type]
