@@ -212,3 +212,13 @@ The Architecture Decision Record for contacts, organizations, credentials, and r
 - **Individual credentials only:** Only `identities` rows with an email address can authenticate or hold `users.role = 'admin'`. Organizations and contacts without email never sign in and never gain staff roles.
 - **Two relationship roles:** Dated relationships (`#188`) use `start_at`, `end_at`, provenance fields, and only `Manager` (full edit and billing authority, replacing `Owner`) or `Associate` (no edit or billing rights).
 - **Safe migration:** Legacy ambiguous matches (corporate names on `identities`, shared phones, plain-text holder or agent names, joint names) go to a human review queue instead of silent auto-linking.
+
+## Paged People directory (issues #180 and #199)
+
+The town `People` page at `/console/users` (`web/src/pages/AdminUsers.tsx`, `TenantPeopleDirectory`) uses the shared `IndexPage` shell, `useIndexUrlState`, `#190` server table preferences (`listKey: "people"`), and `GET /api/v1/admin/people/directory`.
+
+- **Endpoint (`backend/internal/api/directory_people.go`, `backend/queries/auth.sql`):** Resolves the municipality via `tenancy.FromContext` and runs inside `WithTenantDirectoryTx` (`WithTenantTx` + forced RLS). Non-admin callers receive `403`.
+- **Views, filters, search, and sorting:** Supports views `all`, `holders`, `waiting`, `balance_due`, `no_account`, and `organizations`; filters `holds`, `account`, `kind`, and `residency`; search across display name, profile `full_name`, primary or secondary `identity_emails`, and phone digits; and deterministic sorting by `name`, `vessels`, `balance`, or `customerSince` with `id` tie-breaks.
+- **Email and schema-pending invariants:** Directory queries read emails from coalesced `identity_emails` (never `users.email` or `identities.email`). Unpaged `GET /api/v1/admin/users` stays unchanged for customer and audience pickers. `residency`, `preferredContact`, and `organizations` remain empty-safe schema-pending placeholders until `#168` lands.
+- **Tests:** `backend/internal/api/directory_people_e2e_test.go` and `web/src/pages/AdminUsers.test.tsx`.
+

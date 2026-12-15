@@ -732,6 +732,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/people/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged People directory for a municipality (#180)
+         * @description Lists people with memberships in the path-resolved municipality using shared
+         */
+        get: operations["listPeopleDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}": {
         parameters: {
             query?: never;
@@ -12703,6 +12723,54 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** @description Active permit or active waitlisted/offered application held by a person in this municipality (#180). */
+        PeopleDirectoryHold: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "permit" | "waitlisted" | "offered";
+            label: string;
+            permitTypeName: string;
+            locationLabel?: string | null;
+            href: string;
+        };
+        /** @description One row in the paged People directory (#180). */
+        PeopleDirectoryItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            identityId: string;
+            /** @enum {string} */
+            kind: "individual" | "organization";
+            displayName: string | null;
+            email: string;
+            emailVerified: boolean;
+            phone?: string | null;
+            role: string;
+            status: string;
+            hasAccount: boolean;
+            /** @description Global non-removed vessel count owned by this identity (#160, #180). */
+            vesselCount: number;
+            /** @description Total owed charge cents for this member in this municipality. */
+            balanceCents: number;
+            /** @description True when the member has any charges in this municipality so $0.00 stays distinct from —. */
+            hasBillingHistory: boolean;
+            holds: components["schemas"]["PeopleDirectoryHold"][];
+            /** Format: date-time */
+            customerSince: string;
+            mailingAddress?: string | null;
+            /** @description Schema pending (#160, #199); always null until residency schema ships. */
+            residency: string | null;
+            /** @description Schema pending (#160, #199); always null until schema ships. */
+            preferredContact: string | null;
+            /** Format: date-time */
+            photoUpdatedAt?: string | null;
+            twoFactorKinds: components["schemas"]["FactorKind"][];
+        };
+        PeopleDirectoryPage: {
+            items: components["schemas"]["PeopleDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
+        };
     };
     responses: never;
     parameters: {
@@ -14354,6 +14422,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreatePersonConflict"];
                 };
+            };
+        };
+    };
+    listPeopleDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Filter by permit/waitlist hold state. */
+                holds?: "any" | "active_permit" | "waitlisted" | "none";
+                /** @description Filter by membership account state. */
+                account?: "active" | "deactivated" | "no_account" | "staff";
+                /** @description Filter by record kind (organizations are Schema pending under #168). */
+                kind?: "individual" | "organization";
+                /** @description Filter by verified residency status (Schema pending under #160/#199). */
+                residency?: "resident" | "non_resident" | "taxpayer" | "non_taxpayer" | "unknown";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description paged people directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleDirectoryPage"];
+                };
+            };
+            /** @description invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

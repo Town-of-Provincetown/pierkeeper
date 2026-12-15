@@ -613,6 +613,51 @@ paths:
         "401": { description: not authenticated }
         "403": { description: forbidden }
         "409": { description: the email already belongs to a customer in this town (existingPersonId names the record and nothing changes), another person in this town has this phone, or the person is blocked in this town, content: { application/json: { schema: { $ref: "#/components/schemas/CreatePersonConflict" } } } }
+  /admin/people/directory:
+    get:
+      operationId: listPeopleDirectory
+      summary: Paged People directory for a municipality (#180)
+      description: Lists people with memberships in the path-resolved municipality using shared #165 pagination, search, saved views, filters, and deterministic sorting inside WithTenantTx.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - in: query
+          name: holds
+          required: false
+          description: "Filter by permit/waitlist hold state."
+          schema: { type: string, enum: [any, active_permit, waitlisted, none] }
+        - in: query
+          name: account
+          required: false
+          description: "Filter by membership account state."
+          schema: { type: string, enum: [active, deactivated, no_account, staff] }
+        - in: query
+          name: kind
+          required: false
+          description: "Filter by record kind (organizations are Schema pending under #168)."
+          schema: { type: string, enum: [individual, organization] }
+        - in: query
+          name: residency
+          required: false
+          description: "Filter by verified residency status (Schema pending under #160/#199)."
+          schema: { type: string, enum: [resident, non_resident, taxpayer, non_taxpayer, unknown] }
+      responses:
+        "200":
+          description: paged people directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleDirectoryPage" }
+        "400":
+          description: invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /admin/users/{id}:
     get:
       operationId: getAdminUser
@@ -11425,3 +11470,68 @@ components:
         viewCounts:
           type: object
           additionalProperties: { type: integer, minimum: 0 }
+    PeopleDirectoryHold:
+      type: object
+      description: "Active permit or active waitlisted/offered application held by a person in this municipality (#180)."
+      required: [id, kind, label, permitTypeName, href]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [permit, waitlisted, offered] }
+        label: { type: string }
+        permitTypeName: { type: string }
+        locationLabel: { type: string, nullable: true }
+        href: { type: string }
+    PeopleDirectoryItem:
+      type: object
+      description: "One row in the paged People directory (#180)."
+      required:
+        - id
+        - identityId
+        - kind
+        - displayName
+        - email
+        - emailVerified
+        - role
+        - status
+        - hasAccount
+        - vesselCount
+        - balanceCents
+        - hasBillingHistory
+        - holds
+        - customerSince
+        - residency
+        - preferredContact
+        - twoFactorKinds
+      properties:
+        id: { type: string, format: uuid }
+        identityId: { type: string, format: uuid }
+        kind: { type: string, enum: [individual, organization] }
+        displayName: { type: string, nullable: true }
+        email: { type: string }
+        emailVerified: { type: boolean }
+        phone: { type: string, nullable: true }
+        role: { type: string }
+        status: { type: string }
+        hasAccount: { type: boolean }
+        vesselCount: { type: integer, minimum: 0, description: "Global non-removed vessel count owned by this identity (#160, #180)." }
+        balanceCents: { type: integer, description: "Total owed charge cents for this member in this municipality." }
+        hasBillingHistory: { type: boolean, description: "True when the member has any charges in this municipality so $0.00 stays distinct from —." }
+        holds:
+          type: array
+          items: { $ref: "#/components/schemas/PeopleDirectoryHold" }
+        customerSince: { type: string, format: date-time }
+        mailingAddress: { type: string, nullable: true }
+        residency: { type: string, nullable: true, description: "Schema pending (#160, #199); always null until residency schema ships." }
+        preferredContact: { type: string, nullable: true, description: "Schema pending (#160, #199); always null until schema ships." }
+        photoUpdatedAt: { type: string, format: date-time, nullable: true }
+        twoFactorKinds:
+          type: array
+          items: { $ref: "#/components/schemas/FactorKind" }
+    PeopleDirectoryPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PeopleDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
