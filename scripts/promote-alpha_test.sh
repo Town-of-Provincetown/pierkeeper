@@ -2,6 +2,10 @@
 # Check release ordering, event selection and divergent history on a real local remote.
 set -euo pipefail
 source "$(dirname "$0")/promote-alpha.sh"
+# Check both agent entry points before testing the release path.
+root=$(git rev-parse --show-toplevel)
+grep -Fxq '@AGENTS.md' "$root/CLAUDE.md"
+grep -Fq 'https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md' "$root/AGENTS.md"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git init -q --bare "$tmp/remote"
