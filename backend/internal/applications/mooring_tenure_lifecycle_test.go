@@ -872,3 +872,137 @@ func TestMooringTenureRenewConflictSuperuserAndBackdateClamping(t *testing.T) {
 		t.Fatalf("expected ended_at clamped to started_at (%v), got %v", bdHist[0].StartedAt.Time, bdHist[0].EndedAt.Time)
 	}
 }
+
+// TestMooringTenureImpersonationAttribution proves that when a platform Superuser impersonates
+// a town member (admin or customer) via feed.WithImpersonator, mooring_tenure_history records
+// recorded_by_user_id / ended_by_user_id as NULL and records the impersonating Superuser's
+// identity ID in recorded_by_identity_id / ended_by_identity_id across grant, renewal, revoke,
+// and waitlist offer accept.
+func TestMooringTenureImpersonationAttribution(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+
+	var permitTypeID uuid.UUID
+	if err := f.superPool.QueryRow(ctx,
+		`UPDATE permit_types
+		 SET renewable = true, renewal_grace_days = 14,
+		     expiration_mode = 'interval', expiration_interval_months = 12
+		 WHERE tenant_id = $1 AND spatial_mode = 'mooring'
+		 RETURNING id`, f.tenant).Scan(&permitTypeID); err != nil {
+		t.Fatalf("configure mooring permit type: %v", err)
+	}
+
+	var impIdentID uuid.UUID
+	if err := f.superPool.QueryRow(ctx,
+		`WITH i AS (INSERT INTO identities (display_name, status, is_platform_admin) VALUES ('Impersonating Super', 'active', true) RETURNING id),
+		      e AS (INSERT INTO identity_emails (identity_id, email, is_primary) SELECT id, 'impsuper@edge.test', true FROM i)
+		 SELECT id FROM i`).Scan(&impIdentID); err != nil {
+		t.Fatalf("seed impersonating superuser: %v", err)
+	}
+
+	var adminIdentID uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT identity_id FROM users WHERE id = $1`, f.adminID).Scan(&adminIdentID); err != nil {
+		t.Fatalf("lookup admin identity_id: %v", err)
+	}
+	adminImpCtx := feed.WithImpersonator(ctx, feed.ActorStaff, &f.adminID, &adminIdentID, "Town Admin", impIdentID, "Impersonating Super")
+
+	// 1. Grant + Renewal + Revoke under impersonation on m1.
+	var m1 uuid.UUID
+	if err := f.superPool.QueryRow(ctx,
+		`INSERT INTO moorings (tenant_id, geom, status, physical_state, label)
+		 VALUES ($1, ST_SetSRID(ST_MakePoint(-70.1840, 42.0540), 4326), 'available', 'set_in_service', 'IMP-1') RETURNING id`,
+		f.tenant).Scan(&m1); err != nil {
+		t.Fatalf("seed m1: %v", err)
+	}
+	u1, id1, v1 := seedMemberWithVessel(t, f, "holder1@imp.test", "Holder One", "Vessel One", 25)
+	app1, _, err := f.svc.Submit(ctx, f.tenant, applications.SubmitInput{
+		Kind: applications.KindClaimExisting, MooringID: &m1,
+		AuthedUserID: &u1, AuthedIdentityID: &id1, VesselID: &v1, Phone: "555-3001",
+		Profile: map[string]any{"full_name": "Holder One"},
+	})
+	if err != nil {
+		t.Fatalf("submit app1: %v", err)
+	}
+	if err := f.svc.Assign(adminImpCtx, f.tenant, app1, f.adminID, "", "", applications.AssignOpts{
+		PermitNumber: "IMP-101", Conditional: true,
+	}); err != nil {
+		t.Fatalf("impersonated grant: %v", err)
+	}
+
+	var p1 uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT id FROM permits WHERE application_id = $1`, app1).Scan(&p1); err != nil {
+		t.Fatalf("lookup p1: %v", err)
+	}
+	// Backdate p1 into renewal window so holder (impersonated by Superuser) can renew.
+	nowDate := time.Now().UTC()
+	today := time.Date(nowDate.Year(), nowDate.Month(), nowDate.Day(), 0, 0, 0, 0, time.UTC)
+	end1 := today.AddDate(0, 0, 5)
+	start1 := end1.AddDate(-1, 0, 0)
+	if _, err := f.superPool.Exec(ctx, `UPDATE permits SET period_start = $2, period_end = $3 WHERE id = $1`, p1, start1, end1); err != nil {
+		t.Fatalf("update p1 dates: %v", err)
+	}
+	if _, err := f.superPool.Exec(ctx, `UPDATE mooring_tenure_history SET started_at = $2 WHERE permit_id = $1`, p1, start1); err != nil {
+		t.Fatalf("backdate p1 tenure: %v", err)
+	}
+
+	holderImpCtx := feed.WithImpersonator(ctx, feed.ActorResident, &u1, &id1, "Holder One", impIdentID, "Impersonating Super")
+	if err := f.svc.RenewPermit(holderImpCtx, f.tenant, u1, p1, ""); err != nil {
+		t.Fatalf("impersonated renew: %v", err)
+	}
+	if err := f.svc.RevokePermit(adminImpCtx, f.tenant, p1, f.adminID); err != nil {
+		t.Fatalf("impersonated revoke: %v", err)
+	}
+
+	hist1 := listTenureHistoryForTest(t, f, m1)
+	if len(hist1) != 2 {
+		t.Fatalf("expected 2 tenure rows on m1, got %d", len(hist1))
+	}
+	// [0] renewal -> revoked, [1] grant -> renewed
+	for idx, row := range hist1 {
+		if row.RecordedByUserID.Valid || !row.RecordedByIdentityID.Valid || uuid.UUID(row.RecordedByIdentityID.Bytes) != impIdentID {
+			t.Fatalf("row %d recorded_by mismatch: user=%v ident=%v (want nil, %s)", idx, row.RecordedByUserID, row.RecordedByIdentityID, impIdentID)
+		}
+		if row.EndedByUserID.Valid || !row.EndedByIdentityID.Valid || uuid.UUID(row.EndedByIdentityID.Bytes) != impIdentID {
+			t.Fatalf("row %d ended_by mismatch: user=%v ident=%v (want nil, %s)", idx, row.EndedByUserID, row.EndedByIdentityID, impIdentID)
+		}
+	}
+
+	// 2. Exact-spot waitlist offer accept under impersonation on m2.
+	var m2 uuid.UUID
+	if err := f.superPool.QueryRow(ctx,
+		`INSERT INTO moorings (tenant_id, geom, status, physical_state, label)
+		 VALUES ($1, ST_SetSRID(ST_MakePoint(-70.1845, 42.0545), 4326), 'available', 'set_in_service', 'IMP-2') RETURNING id`,
+		f.tenant).Scan(&m2); err != nil {
+		t.Fatalf("seed m2: %v", err)
+	}
+	if _, err := f.superPool.Exec(ctx, `UPDATE permit_types SET waitlist_mode = 'always' WHERE id = $1`, permitTypeID); err != nil {
+		t.Fatalf("enable waitlist: %v", err)
+	}
+	u2, id2, v2 := seedMemberWithVessel(t, f, "holder2@imp.test", "Holder Two", "Vessel Two", 26)
+	pt2 := pt(-70.1778, 42.0458)
+	app2, _, err := f.svc.Submit(ctx, f.tenant, applications.SubmitInput{
+		Kind: applications.KindPoint, Point: &pt2,
+		AuthedUserID: &u2, AuthedIdentityID: &id2, VesselID: &v2, Phone: "555-3002",
+		Profile: map[string]any{"full_name": "Holder Two"},
+	})
+	if err != nil {
+		t.Fatalf("submit app2: %v", err)
+	}
+	if _, err := f.superPool.Exec(ctx,
+		`UPDATE permit_applications SET status = 'offered', offered_mooring_id = $2 WHERE id = $1`,
+		app2, m2); err != nil {
+		t.Fatalf("stage offer on app2: %v", err)
+	}
+	holder2ImpCtx := feed.WithImpersonator(ctx, feed.ActorResident, &u2, &id2, "Holder Two", impIdentID, "Impersonating Super")
+	if err := f.svc.AcceptOffer(holder2ImpCtx, f.tenant, app2, u2, ""); err != nil {
+		t.Fatalf("impersonated AcceptOffer: %v", err)
+	}
+	hist2 := listTenureHistoryForTest(t, f, m2)
+	if len(hist2) != 1 || hist2[0].SourceKind != "offer_accept" {
+		t.Fatalf("expected 1 offer_accept tenure row on m2, got %+v", hist2)
+	}
+	if hist2[0].RecordedByUserID.Valid || !hist2[0].RecordedByIdentityID.Valid || uuid.UUID(hist2[0].RecordedByIdentityID.Bytes) != impIdentID {
+		t.Fatalf("offer_accept recorded_by mismatch: user=%v ident=%v (want nil, %s)", hist2[0].RecordedByUserID, hist2[0].RecordedByIdentityID, impIdentID)
+	}
+}
+

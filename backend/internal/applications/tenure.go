@@ -26,6 +26,10 @@ func utcDateTimestamp(t time.Time) pgtype.Timestamptz {
 }
 
 func resolveTenureActor(ctx context.Context, q *gen.Queries, actorUserID uuid.UUID) (pgtype.UUID, pgtype.UUID, error) {
+	if a, ok := feed.ActorFrom(ctx); ok && a.ImpersonatorIdentityID != nil && *a.ImpersonatorIdentityID != uuid.Nil {
+		impID := *a.ImpersonatorIdentityID
+		return pgtype.UUID{}, pgUUID(&impID), nil
+	}
 	var userPtr *uuid.UUID
 	if actorUserID != uuid.Nil {
 		m, err := feed.MemberHere(ctx, q, &actorUserID)

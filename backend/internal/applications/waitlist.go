@@ -295,11 +295,11 @@ func (s *Service) acceptFreedMooringOffer(ctx context.Context, tenantID, appID, 
 		} else if e != nil {
 			return e
 		}
-		if !app.OfferedMooringID.Valid {
-			return ErrBadRequest
-		}
 		if !CanTransition(app.Status, StatusGranted) {
 			return ErrIllegalTransition
+		}
+		if !app.OfferedMooringID.Valid {
+			return ErrBadRequest
 		}
 		toEmail = app.ApplicantEmail
 		typeName = app.PermitTypeName
