@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import type { components } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
 import { Logbook } from "../activity/Logbook";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
+import { resolveReturnTo } from "../lib/indexUrlState";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { depthUnitOf, formatDepth, formatOffsetDistance } from "../lib/depthUnits";
 import { formatDay, formatMoment } from "../lib/format";
@@ -327,7 +328,15 @@ export default function MooringPage() {
     };
   }, [capabilities.isTownAdmin, loadPositionChecks, state]);
 
-  const backLink = { to: "/console/harbor", label: "Harbor settings" };
+  const location = useLocation();
+  const returnTo = resolveReturnTo({
+    searchParams: location.search,
+    state: location.state,
+    fallback: "/console/harbor",
+  });
+  const backLink = returnTo.startsWith("/console/moorings")
+    ? { to: returnTo, label: "Moorings" }
+    : { to: returnTo, label: "Harbor settings" };
 
   if (state === "loading") {
     return (

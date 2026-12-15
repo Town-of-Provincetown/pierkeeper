@@ -3267,6 +3267,107 @@ paths:
       responses:
         "200": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Mooring" } } } }
         "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/moorings/directory:
+    get:
+      operationId: listMooringsDirectory
+      summary: Paged Moorings directory for a municipality (#247)
+      description: Lists non-removed moorings in the path-resolved municipality with shared #165 pagination, search, saved views, filters, derived tenure, inspections, and position state inside WithTenantTx.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryPageParam"
+        - $ref: "#/components/parameters/DirectoryPageSizeParam"
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - $ref: "#/components/parameters/DirectorySortParam"
+        - $ref: "#/components/parameters/DirectoryDirParam"
+        - in: query
+          name: field
+          required: false
+          description: "Filter by mooring field UUID or 'outside'."
+          schema: { type: string }
+        - in: query
+          name: useClass
+          required: false
+          description: "Filter by mooring use class string or 'unknown'."
+          schema: { type: string }
+        - in: query
+          name: status
+          required: false
+          description: "Filter by derived mooring tenure state."
+          schema: { $ref: "#/components/schemas/MooringTenureState" }
+        - in: query
+          name: physicalState
+          required: false
+          description: "Filter by physical mooring state."
+          schema: { $ref: "#/components/schemas/MooringPhysicalState" }
+        - in: query
+          name: inspection
+          required: false
+          description: "Filter by inspection compliance state."
+          schema: { $ref: "#/components/schemas/MooringsDirectoryInspectionState" }
+      responses:
+        "200":
+          description: paged moorings directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MooringsDirectoryPage" }
+        "400":
+          description: invalid directory query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
+  /admin/moorings/directory/map:
+    get:
+      operationId: listMooringsDirectoryMap
+      summary: Filtered Moorings GeoJSON features synced with directory filters (#247)
+      description: Returns bounded GeoJSON mooring features matching the same filter and view predicates as listMooringsDirectory, with explicit cap and truncated indicator.
+      parameters:
+        - $ref: "#/components/parameters/DirectoryQueryParam"
+        - $ref: "#/components/parameters/DirectoryViewParam"
+        - in: query
+          name: field
+          required: false
+          description: "Filter by mooring field UUID or 'outside'."
+          schema: { type: string }
+        - in: query
+          name: useClass
+          required: false
+          description: "Filter by mooring use class string or 'unknown'."
+          schema: { type: string }
+        - in: query
+          name: status
+          required: false
+          description: "Filter by derived mooring tenure state."
+          schema: { $ref: "#/components/schemas/MooringTenureState" }
+        - in: query
+          name: physicalState
+          required: false
+          description: "Filter by physical mooring state."
+          schema: { $ref: "#/components/schemas/MooringPhysicalState" }
+        - in: query
+          name: inspection
+          required: false
+          description: "Filter by inspection compliance state."
+          schema: { $ref: "#/components/schemas/MooringsDirectoryInspectionState" }
+        - in: query
+          name: cap
+          required: false
+          description: "Maximum map features to return (1..2000, default 1000)."
+          schema: { type: integer, minimum: 1, maximum: 2000 }
+      responses:
+        "200":
+          description: filtered mooring GeoJSON features with cap metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MooringsDirectoryMapResponse" }
+        "400":
+          description: invalid filter or cap query parameter
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { description: not authenticated }
+        "403": { description: administrator required }
   /admin/moorings/{id}:
     get:
       operationId: getMooring
@@ -11735,3 +11836,76 @@ components:
           type: array
           items: { $ref: "#/components/schemas/VesselsDirectoryItem" }
         meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+    MooringsDirectoryInspectionState:
+      type: string
+      enum: [uninspected, passed, due, overdue, needs_work, failed]
+    MooringsDirectoryItem:
+      type: object
+      description: "One row in the paged Moorings directory (#247)."
+      required:
+        - id
+        - label
+        - geom
+        - status
+        - tenure
+        - physicalState
+        - inspectionState
+        - inspectionOverdue
+        - offPosition
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        geom: { type: object, additionalProperties: true }
+        reservedRadiusM: { type: number, format: double, nullable: true }
+        fieldId: { type: string, format: uuid, nullable: true }
+        fieldName: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/MooringTenureState" }
+        tenure: { $ref: "#/components/schemas/MooringTenureState" }
+        physicalState: { $ref: "#/components/schemas/MooringPhysicalState" }
+        holderUserId: { type: string, format: uuid, nullable: true }
+        holderName: { type: string, nullable: true }
+        holderEmail: { type: string, nullable: true }
+        permitId: { type: string, format: uuid, nullable: true }
+        permitNumber: { type: string, nullable: true }
+        vesselId: { type: string, format: uuid, nullable: true }
+        vesselName: { type: string, nullable: true }
+        vesselLoaFt: { type: number, format: double, nullable: true }
+        useClass: { type: string, nullable: true }
+        season: { type: string, nullable: true }
+        inspectionState: { $ref: "#/components/schemas/MooringsDirectoryInspectionState" }
+        lastInspectedAt: { type: string, format: date-time, nullable: true }
+        nextInspectionDueAt: { type: string, format: date-time, nullable: true }
+        inspectionOverdue: { type: boolean }
+        offPosition: { type: boolean }
+        latestPositionDistanceM: { type: number, format: double, nullable: true }
+        latestPositionObservedAt: { type: string, format: date-time, nullable: true }
+        depthMllwM: { type: number, format: double, nullable: true }
+        ratedCapacityFt: { type: number, format: double, nullable: true }
+        anchor: { type: string, nullable: true }
+    MooringsDirectoryPage:
+      type: object
+      required: [items, meta, useClasses]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MooringsDirectoryItem" }
+        meta: { $ref: "#/components/schemas/DirectoryPageMeta" }
+        useClasses:
+          type: array
+          items: { type: string }
+    MooringsDirectoryMapResponse:
+      type: object
+      required: [type, features, total, cap, truncated]
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+        features:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer, minimum: 0 }
+        cap: { type: integer, minimum: 1 }
+        truncated: { type: boolean }
+

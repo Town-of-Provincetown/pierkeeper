@@ -26,6 +26,7 @@ func TestValidAdminNavigation(t *testing.T) {
 		{"compliance without cargo", []string{"section:work", "section:setup", "section:platform", "section:compliance"}, nil, nil, false},
 		{"legacy sections", []string{"section:setup", "/admin/activity", "section:work", "section:platform"}, nil, nil, true},
 		{"legacy links", []string{"/admin/users", "/admin/activity"}, nil, nil, true},
+		{"moorings directory link", append(append([]string{}, sections...), "/console/moorings"), nil, nil, true},
 		{"current root", append(append([]string{}, sections...), current), nil, []uuid.UUID{root}, true},
 		{"unknown root", []string{current}, nil, nil, false},
 		{"removed root", []string{current}, []string{current}, nil, false},

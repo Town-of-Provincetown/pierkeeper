@@ -23,6 +23,7 @@ import type { MapData } from "./useMapData";
 import { bboxOf, bboxIntersects, type Bbox } from "../lib/geoBounds";
 import type { FlyToTarget } from "./frameStore";
 import { currentBasePath } from "../tenant/context";
+import { withReturnTo } from "../lib/indexUrlState";
 
 export type { MapPin } from "./useMapPin";
 export type { Place } from "./usePlaces";
@@ -130,6 +131,8 @@ export type HarborMapProps = {
   editingPolygon?: boolean;
   // Separate observed-point marker overlay when an Admin inspects a mooring position check.
   observedPosition?: ObservedPositionOverlay | null;
+  // Optional return URL attached to admin mooring Details links from popup cards (#253).
+  mooringReturnTo?: string | null;
 };
 
 // HarborMap draws EVERY map in the app (docs/superpowers/specs/2026-10-23-one-harbor-map-design.md).
@@ -147,11 +150,16 @@ const NO_TOWN = townPrefix("-");
 const NO_HARBORS: FrameHarbor[] = [];
 const ownOf = (prefix: string) => (name: HarborLayerName) => layerId(prefix, name);
 
-function mooringDetailsHref(isAdmin: boolean | undefined, props: Record<string, unknown>): string | undefined {
+function mooringDetailsHref(
+  isAdmin: boolean | undefined,
+  props: Record<string, unknown>,
+  returnTo?: string | null,
+): string | undefined {
   if (!isAdmin) return undefined;
   const id = typeof props.id === "string" ? props.id.trim() : "";
   if (!id) return undefined;
-  return `${currentBasePath()}/console/moorings/${encodeURIComponent(id)}`;
+  const base = `${currentBasePath()}/console/moorings/${encodeURIComponent(id)}`;
+  return returnTo ? withReturnTo(base, returnTo) : base;
 }
 
 export function HarborMap(props: HarborMapProps) {
@@ -251,12 +259,12 @@ export function HarborMap(props: HarborMapProps) {
     const c = (f?.geometry as GeoJSON.Point | undefined)?.coordinates;
     if (!f || !c) return;
     openedRef.current = openMooring;
-    const props = (f.properties ?? {}) as Record<string, unknown>;
+    const mooringProps = (f.properties ?? {}) as Record<string, unknown>;
     new maplibregl.Popup({ closeButton: true, maxWidth: "260px" })
       .setLngLat([c[0], c[1]])
-      .setHTML(mooringPopupHTML(props, mooringDetailsHref(admin, props)))
+      .setHTML(mooringPopupHTML(mooringProps, mooringDetailsHref(admin, mooringProps, props.mooringReturnTo)))
       .addTo(map);
-  }, [mapRef, ready, harbor, data, openMooring, admin]);
+  }, [mapRef, ready, harbor, data, openMooring, admin, props.mooringReturnTo]);
 
   const { depthOn } = useLayerPanel({ mapRef, ready, enabled: harbor && !thumb && (!oneMap || !!oneMap.current), data, brand, admin, startOpen: size === "full", prefix: curPrefix });
   const hasDepth = harbor && !thumb && data?.settings.hasDepthSurvey === true;
@@ -501,7 +509,7 @@ export function HarborMap(props: HarborMapProps) {
           return;
         case "popup-mooring": {
           const props = (mooring!.properties ?? {}) as Record<string, unknown>;
-          popup(mooringPopupHTML(props, mooringDetailsHref(p.admin, props)));
+          popup(mooringPopupHTML(props, mooringDetailsHref(p.admin, props, p.mooringReturnTo)));
           return;
         }
         case "popup-paton":

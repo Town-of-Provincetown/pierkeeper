@@ -80,6 +80,22 @@ var (
 			Views:      []string{"all", "on_location", "insurance_needed", "removed"},
 			FilterKeys: []string{"q", "view", "type", "insurance", "location", "commercial"},
 		},
+		"moorings": {
+			LockedColumn: "mooring",
+			Columns: []string{
+				"mooring",
+				"holder",
+				"vessel",
+				"useClass",
+				"nextInspection",
+				"status",
+				"depth",
+				"ratedCapacity",
+				"anchor",
+			},
+			Views:      []string{"all", "assigned", "available", "inspection_due", "off_position"},
+			FilterKeys: []string{"q", "view", "field", "useClass", "status", "physicalState", "inspection"},
+		},
 	}
 
 	savedViewIDPattern = regexp.MustCompile(`^[a-z0-9_-]{1,40}$`)

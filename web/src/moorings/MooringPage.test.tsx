@@ -280,11 +280,15 @@ describe("MooringPage", () => {
     expect(await screen.findByText("No custom fields recorded.")).toBeInTheDocument();
   });
 
-  it("requires Admin access in App routing and marks Harbor settings active in nav", async () => {
+  it("requires Admin access in App routing and marks Moorings active in nav", async () => {
+    const mooringsItem = ADMIN_GROUPS.flatMap((g) => g.links).find(
+      (l) => l.to === "/console/moorings",
+    )!;
     const harborItem = ADMIN_GROUPS.flatMap((g) => g.links).find(
       (l) => l.to === "/console/harbor",
     )!;
-    expect(isActive(harborItem, `/console/moorings/${sampleMooring.id}`)).toBe(true);
+    expect(isActive(mooringsItem, `/console/moorings/${sampleMooring.id}`)).toBe(true);
+    expect(isActive(harborItem, `/console/moorings/${sampleMooring.id}`)).toBe(false);
 
     const fetchSpy = vi.fn();
     server.use(
@@ -326,6 +330,31 @@ describe("MooringPage", () => {
 
     expect(await screen.findByRole("banner", { name: "Mooring overview" })).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("honors safe returnTo links back to Moorings and falls back safely on unsafe returnTo", async () => {
+    const mooringsReturnView = renderWithProviders(<MooringPage />, {
+      route: `/console/moorings/${sampleMooring.id}?returnTo=${encodeURIComponent("/console/moorings?mode=map&status=assigned")}`,
+      path: "/console/moorings/:id",
+    });
+    const mooringsBack = await within(mooringsReturnView.container).findByRole("link", {
+      name: "← Moorings",
+    });
+    expect(mooringsBack).toHaveAttribute(
+      "href",
+      expect.stringContaining("/console/moorings?mode=map&status=assigned"),
+    );
+    mooringsReturnView.unmount();
+
+    const unsafeReturnView = renderWithProviders(<MooringPage />, {
+      route: `/console/moorings/${sampleMooring.id}?returnTo=${encodeURIComponent("//evil.example")}`,
+      path: "/console/moorings/:id",
+    });
+    const fallbackBack = await within(unsafeReturnView.container).findByRole("link", {
+      name: "← Harbor settings",
+    });
+    expect(fallbackBack).toHaveAttribute("href", expect.stringMatching(/\/console\/harbor$/));
+    unsafeReturnView.unmount();
   });
 
   it("shows independent physicalState and status StateGlyph pills plus an availability StateBanner when unpermitted", async () => {

@@ -21,7 +21,7 @@ var adminNavigationLinks = map[string]bool{
 	"section:tracker": true,
 	"/console/issue": true, "/console/sell": true, "/console/activity": true,
 	"/console/permits?tab=queue": true, "/console/messages": true, "/console/accounting": true,
-	"/console/users": true, "/console/vessels": true, "/console/patons": true, "/console/harbor": true,
+	"/console/users": true, "/console/vessels": true, "/console/moorings": true, "/console/patons": true, "/console/harbor": true,
 	"/console/finances": true, "/console/permit-types": true, "/console/products": true,
 	"/console/inventory": true, "/console/vessel-types": true, "/console/profile-fields": true,
 	"/console/authorities": true, "/console/platform/people": true,
