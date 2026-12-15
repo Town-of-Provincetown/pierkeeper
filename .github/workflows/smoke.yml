@@ -1,20 +1,5 @@
-# Smoke tests after every deploy (e2e/).
-#
-# Railway reports each finished deploy to GitHub as a deployment ("Harbor Master / staging",
-# "Harbor Master / production", or a PR environment). On success this workflow opens the
-# deployed site in a real browser:
-#   - every environment: the health check, the harbor map, the apply page, sign-in;
-#   - staging and PR review environments only: a resident's account pages, signed in with the
-#     staging-only test account (secrets SMOKE_EMAIL / SMOKE_PASSWORD). Production never gets
-#     the account: the production checks only read public pages.
-# A failure here means the deploy is live but broken: fix it on staging, or roll back
-# production (AGENTS.md, "Hard rule: every change goes through staging first").
+# Optional browser checks for staging or production.
 name: Smoke tests
-# TURNED OFF on 2026-10-26 to save GitHub Actions minutes (90% of the plan's 2,000 a month were
-# used). It now runs only when started by hand (Actions → Run workflow). Agents run the checks
-# locally instead: scripts/check.sh, enforced by .githooks/pre-push (AGENTS.md, "Hard rule:
-# all work is covered by tests"). To turn it back on, restore the triggers commented below.
-# Old trigger also had:  deployment_status:
 on:
   workflow_dispatch:
     inputs:

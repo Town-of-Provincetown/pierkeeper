@@ -1,9 +1,4 @@
-# AI review: Claude reads each change and reports missing tests and security problems.
-#
-# It ADVISES; it never blocks. CI (ci.yml) is the gate. The review runs on every pull request
-# into staging or prod and on every push to staging (contributors' agents often push there
-# directly). A pull request gets a comment; a push gets a comment on the commit.
-#
+# Optional review. Start it manually from GitHub Actions.
 # The agent has read-only tools and writes its findings to review.md; a plain step posts that
 # file, so the agent itself can change nothing in the repository or on GitHub.
 #
@@ -13,16 +8,6 @@
 # them, ANTHROPIC_SERVICE_ACCOUNT_ID / ANTHROPIC_WORKSPACE_ID). Fallback: the repository SECRET
 # ANTHROPIC_API_KEY. With neither, the job says so and passes.
 name: AI review
-# TURNED OFF on 2026-10-26 to save GitHub Actions minutes (90% of the plan's 2,000 a month were
-# used). It now runs only when started by hand (Actions → Run workflow). Agents run the checks
-# locally instead: scripts/check.sh, enforced by .githooks/pre-push (AGENTS.md, "Hard rule:
-# all work is covered by tests"). To turn it back on, restore the triggers commented below.
-# on:
-#   pull_request:
-#     types: [opened, synchronize, reopened, ready_for_review]
-#     branches: [staging, prod]
-#   push:
-#     branches: [staging]
 on:
   workflow_dispatch:
 permissions:
@@ -59,7 +44,7 @@ jobs:
           head="${PR_HEAD:-$GITHUB_SHA}"
           base="${PR_BASE:-$PUSH_BEFORE}"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/prod "$head")
+            base=$(git merge-base origin/production "$head")
           fi
           lines=$(git diff --numstat "$base...$head" | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
           { echo "base=$base"; echo "head=$head"; echo "lines=$lines"; } >> "$GITHUB_OUTPUT"
