@@ -1013,5 +1013,14 @@ Staff open single waitlist entries from `/console/waitlists` at `/console/waitli
 - **Admin detail fields:** `GET /api/v1/admin/applications/{id}` (`applications/detail.go`) returns `waitlistedAt`, `rejectedOffers`, `offeredMooringId`, `publicWaitlistSuppressed` (fail-closed `true` by default), and `publicWaitlistRedactedFields`.
 - **View boundaries and non-linking public views:** Staff can click `Offer spot` (`POST /admin/applications/{id}/offer`) and edit inline `Public waitlist` controls (`PUT /admin/applications/{id}/public-waitlist`). Customers see `Accept offer`, `Decline (stay on list)`, and `Decline (remove me)` without internal notes, email telemetry, public waitlist controls, or `/console/moorings/:id` links. Public `/waitlists` never links to private entry identifiers.
 - **Unbuilt schema placeholders:** `Rate class` and `This season` display `— · Schema pending` until `#160` lands.
+
+### Per-mooring-field waitlists (issue #4; migration 0172)
+
+Town Admins open or close the waitlist on each mooring field in `/console/harbor` (`PUT /api/v1/admin/mooring-fields/{id}` and `POST /api/v1/admin/mooring-fields` with `waitlistOpen`). Migration [`0172_mooring_field_waitlists.up.sql`](../../backend/migrations/0172_mooring_field_waitlists.up.sql) adds `waitlist_open` on `mooring_fields`, allows `kind = 'field_waitlist'` in `permit_applications`, and indexes active field waitlist queues in `idx_permit_applications_field_waitlist`.
+
+- **Applying to a field waitlist:** On `/apply` (`Apply.tsx` and `PermitChoice.tsx`), applicants choose `Field waitlist` and select an open field to send `POST /api/v1/applications` with `kind: "field_waitlist"` and `mooringFieldId`. The server validates an active field inside `WithTenantTx` and rejects closed fields with `409 ErrorResponse` naming `mooringFieldId`.
+- **Per-field queues and offers:** `WaitlistPosition`, `ListWaitlistForType`, and `ListWaitlistDirectoryPage` (`queries/waitlist.sql`) compute FIFO rank per `(permit_type_id, mooring_field_id)`. When a mooring expires or its permit is revoked with auto-offer enabled, `offerFreedMooring` and `RevokePermit` resolve the freed mooring's containing field first and fall back only to unscoped (`mooring_field_id IS NULL`) entries. Declining an offer advances within the same field and never crosses into another field's queue.
+- **Scoped admin reads and actions:** `GET /api/v1/admin/waitlist`, `GET /api/v1/admin/waitlist/directory`, and `POST /api/v1/admin/permit-types/{id}/offer-next` accept optional `mooringFieldId`.
+
 - **Tests:** `applications/activity_test.go`, `api/permit_view_e2e_test.go` (`TestPermitViewWaitlistEntryDetailsE2E`), `web/src/waitlists/WaitlistEntryDetails.test.tsx`, and `web/src/pages/PublicWaitlist.test.tsx`.
 

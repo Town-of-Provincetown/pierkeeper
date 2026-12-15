@@ -131,6 +131,38 @@ func (q *Queries) CountMoorings(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countWaitingByMooringField = `-- name: CountWaitingByMooringField :many
+SELECT mooring_field_id, COUNT(*)::int AS waiting_count
+FROM permit_applications
+WHERE status IN ('waitlisted', 'offered') AND mooring_field_id IS NOT NULL
+GROUP BY mooring_field_id
+`
+
+type CountWaitingByMooringFieldRow struct {
+	MooringFieldID pgtype.UUID `json:"mooring_field_id"`
+	WaitingCount   int32       `json:"waiting_count"`
+}
+
+func (q *Queries) CountWaitingByMooringField(ctx context.Context) ([]CountWaitingByMooringFieldRow, error) {
+	rows, err := q.db.Query(ctx, countWaitingByMooringField)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountWaitingByMooringFieldRow
+	for rows.Next() {
+		var i CountWaitingByMooringFieldRow
+		if err := rows.Scan(&i.MooringFieldID, &i.WaitingCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countWaitlistedApplications = `-- name: CountWaitlistedApplications :one
 SELECT count(*)::int FROM permit_applications WHERE status IN ('waitlisted', 'offered')
 `
@@ -261,27 +293,39 @@ func (q *Queries) CreateMooring(ctx context.Context, arg CreateMooringParams) (C
 }
 
 const createMooringField = `-- name: CreateMooringField :one
-INSERT INTO mooring_fields (tenant_id, name, geom)
-VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON($3), 4326))
-RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json
+INSERT INTO mooring_fields (tenant_id, name, geom, waitlist_open)
+VALUES ($1, $2, ST_SetSRID(ST_GeomFromGeoJSON($3), 4326), $4::boolean)
+RETURNING id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json
 `
 
 type CreateMooringFieldParams struct {
-	TenantID uuid.UUID   `json:"tenant_id"`
-	Name     string      `json:"name"`
-	Geom     interface{} `json:"geom"`
+	TenantID     uuid.UUID   `json:"tenant_id"`
+	Name         string      `json:"name"`
+	Geom         interface{} `json:"geom"`
+	WaitlistOpen bool        `json:"waitlist_open"`
 }
 
 type CreateMooringFieldRow struct {
-	ID       uuid.UUID `json:"id"`
-	Name     string    `json:"name"`
-	GeomJson string    `json:"geom_json"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	WaitlistOpen bool      `json:"waitlist_open"`
+	GeomJson     string    `json:"geom_json"`
 }
 
 func (q *Queries) CreateMooringField(ctx context.Context, arg CreateMooringFieldParams) (CreateMooringFieldRow, error) {
-	row := q.db.QueryRow(ctx, createMooringField, arg.TenantID, arg.Name, arg.Geom)
+	row := q.db.QueryRow(ctx, createMooringField,
+		arg.TenantID,
+		arg.Name,
+		arg.Geom,
+		arg.WaitlistOpen,
+	)
 	var i CreateMooringFieldRow
-	err := row.Scan(&i.ID, &i.Name, &i.GeomJson)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.WaitlistOpen,
+		&i.GeomJson,
+	)
 	return i, err
 }
 
@@ -534,6 +578,22 @@ func (q *Queries) DepthTileHasContent(ctx context.Context, arg DepthTileHasConte
 	return has_content, err
 }
 
+const fieldContainingMooring = `-- name: FieldContainingMooring :one
+SELECT f.id
+FROM mooring_fields f
+JOIN moorings m ON m.id = $1 AND m.tenant_id = f.tenant_id
+WHERE f.removed_at IS NULL AND ST_Covers(f.geom, m.geom)
+ORDER BY f.created_at
+LIMIT 1
+`
+
+func (q *Queries) FieldContainingMooring(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, fieldContainingMooring, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const fieldContainingPoint = `-- name: FieldContainingPoint :one
 SELECT id FROM mooring_fields
 WHERE removed_at IS NULL
@@ -607,6 +667,23 @@ func (q *Queries) GdalRasterSummary(ctx context.Context, data []byte) (GdalRaste
 	row := q.db.QueryRow(ctx, gdalRasterSummary, data)
 	var i GdalRasterSummaryRow
 	err := row.Scan(&i.MinElev, &i.MaxElev)
+	return i, err
+}
+
+const getActiveMooringField = `-- name: GetActiveMooringField :one
+SELECT id, name, waitlist_open FROM mooring_fields WHERE id = $1 AND removed_at IS NULL
+`
+
+type GetActiveMooringFieldRow struct {
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	WaitlistOpen bool      `json:"waitlist_open"`
+}
+
+func (q *Queries) GetActiveMooringField(ctx context.Context, id uuid.UUID) (GetActiveMooringFieldRow, error) {
+	row := q.db.QueryRow(ctx, getActiveMooringField, id)
+	var i GetActiveMooringFieldRow
+	err := row.Scan(&i.ID, &i.Name, &i.WaitlistOpen)
 	return i, err
 }
 
@@ -1250,16 +1327,17 @@ func (q *Queries) ListArchivedHarbors(ctx context.Context) ([]ListArchivedHarbor
 }
 
 const listArchivedMooringFields = `-- name: ListArchivedMooringFields :many
-SELECT id, name, ST_AsGeoJSON(geom)::text AS geom_json, removed_at FROM mooring_fields
+SELECT id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json, removed_at FROM mooring_fields
 WHERE removed_at IS NOT NULL
 ORDER BY removed_at DESC, created_at
 `
 
 type ListArchivedMooringFieldsRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Name      string             `json:"name"`
-	GeomJson  string             `json:"geom_json"`
-	RemovedAt pgtype.Timestamptz `json:"removed_at"`
+	ID           uuid.UUID          `json:"id"`
+	Name         string             `json:"name"`
+	WaitlistOpen bool               `json:"waitlist_open"`
+	GeomJson     string             `json:"geom_json"`
+	RemovedAt    pgtype.Timestamptz `json:"removed_at"`
 }
 
 func (q *Queries) ListArchivedMooringFields(ctx context.Context) ([]ListArchivedMooringFieldsRow, error) {
@@ -1274,6 +1352,7 @@ func (q *Queries) ListArchivedMooringFields(ctx context.Context) ([]ListArchived
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.WaitlistOpen,
 			&i.GeomJson,
 			&i.RemovedAt,
 		); err != nil {
@@ -1588,13 +1667,14 @@ func (q *Queries) ListHarbors(ctx context.Context) ([]ListHarborsRow, error) {
 }
 
 const listMooringFields = `-- name: ListMooringFields :many
-SELECT id, name, ST_AsGeoJSON(geom)::text AS geom_json FROM mooring_fields WHERE removed_at IS NULL ORDER BY created_at
+SELECT id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json FROM mooring_fields WHERE removed_at IS NULL ORDER BY created_at
 `
 
 type ListMooringFieldsRow struct {
-	ID       uuid.UUID `json:"id"`
-	Name     string    `json:"name"`
-	GeomJson string    `json:"geom_json"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	WaitlistOpen bool      `json:"waitlist_open"`
+	GeomJson     string    `json:"geom_json"`
 }
 
 func (q *Queries) ListMooringFields(ctx context.Context) ([]ListMooringFieldsRow, error) {
@@ -1606,7 +1686,12 @@ func (q *Queries) ListMooringFields(ctx context.Context) ([]ListMooringFieldsRow
 	var items []ListMooringFieldsRow
 	for rows.Next() {
 		var i ListMooringFieldsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.GeomJson); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.WaitlistOpen,
+			&i.GeomJson,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2215,7 +2300,7 @@ UPDATE mooring_fields SET
   removed_at = NULL,
   name       = COALESCE($1, name)
 WHERE id = $2 AND removed_at IS NOT NULL
-RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json
+RETURNING id, name, waitlist_open, ST_AsGeoJSON(geom)::text AS geom_json
 `
 
 type RestoreMooringFieldParams struct {
@@ -2224,15 +2309,21 @@ type RestoreMooringFieldParams struct {
 }
 
 type RestoreMooringFieldRow struct {
-	ID       uuid.UUID `json:"id"`
-	Name     string    `json:"name"`
-	GeomJson string    `json:"geom_json"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	WaitlistOpen bool      `json:"waitlist_open"`
+	GeomJson     string    `json:"geom_json"`
 }
 
 func (q *Queries) RestoreMooringField(ctx context.Context, arg RestoreMooringFieldParams) (RestoreMooringFieldRow, error) {
 	row := q.db.QueryRow(ctx, restoreMooringField, arg.Name, arg.ID)
 	var i RestoreMooringFieldRow
-	err := row.Scan(&i.ID, &i.Name, &i.GeomJson)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.WaitlistOpen,
+		&i.GeomJson,
+	)
 	return i, err
 }
 
@@ -2733,18 +2824,25 @@ func (q *Queries) UpdateMooring(ctx context.Context, arg UpdateMooringParams) (i
 const updateMooringField = `-- name: UpdateMooringField :execrows
 UPDATE mooring_fields SET
   name = COALESCE($2, name),
-  geom = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON($3::text), 4326), geom)
+  geom = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON($3::text), 4326), geom),
+  waitlist_open = COALESCE($4::boolean, waitlist_open)
 WHERE id = $1 AND removed_at IS NULL
 `
 
 type UpdateMooringFieldParams struct {
-	ID   uuid.UUID `json:"id"`
-	Name *string   `json:"name"`
-	Geom *string   `json:"geom"`
+	ID           uuid.UUID `json:"id"`
+	Name         *string   `json:"name"`
+	Geom         *string   `json:"geom"`
+	WaitlistOpen *bool     `json:"waitlist_open"`
 }
 
 func (q *Queries) UpdateMooringField(ctx context.Context, arg UpdateMooringFieldParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateMooringField, arg.ID, arg.Name, arg.Geom)
+	result, err := q.db.Exec(ctx, updateMooringField,
+		arg.ID,
+		arg.Name,
+		arg.Geom,
+		arg.WaitlistOpen,
+	)
 	if err != nil {
 		return 0, err
 	}

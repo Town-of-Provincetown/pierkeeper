@@ -5,6 +5,9 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/arelenglish/harbor_master/backend/internal/applications"
 	"github.com/arelenglish/harbor_master/backend/internal/auth"
 	"github.com/arelenglish/harbor_master/backend/internal/spatial"
@@ -60,7 +63,7 @@ func (s *Server) OfferNextWaitlisted(ctx context.Context, req OfferNextWaitliste
 	if !t.AllowsWaitlists() {
 		return OfferNextWaitlisted403JSONResponse{Message: "Waitlists are not enabled for this Authority.", Field: fieldPtr("waitlists")}, nil
 	}
-	if err := s.apps.OfferNext(ctx, t.ID, req.Id, id.RealUserID()); err != nil {
+	if err := s.apps.OfferNext(ctx, t.ID, req.Id, (*uuid.UUID)(req.Params.MooringFieldId), id.RealUserID()); err != nil {
 		return nil, err
 	}
 	return OfferNextWaitlisted204Response{}, nil
@@ -75,7 +78,7 @@ func (s *Server) GetWaitlist(ctx context.Context, req GetWaitlistRequestObject) 
 	if !t.AllowsWaitlists() {
 		return GetWaitlist403JSONResponse{Message: "Waitlists are not enabled for this Authority.", Field: fieldPtr("waitlists")}, nil
 	}
-	entries, err := s.apps.ListWaitlist(ctx, t.ID, req.Params.PermitTypeId)
+	entries, err := s.apps.ListWaitlist(ctx, t.ID, req.Params.PermitTypeId, (*uuid.UUID)(req.Params.MooringFieldId))
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +93,9 @@ func (s *Server) GetWaitlist(ctx context.Context, req GetWaitlistRequestObject) 
 			Id: w.ID, Status: w.Status, Position: w.Position,
 			Email: w.Email, DisplayName: w.DisplayName,
 			VesselName: w.VesselName, VesselLengthFt: w.VesselLengthFt,
-			WaitlistedAt: &at, Suppressed: w.Suppressed, RedactedFields: redacted,
+			WaitlistedAt: &at, MooringFieldId: (*openapi_types.UUID)(w.MooringFieldID),
+			MooringFieldName: w.MooringFieldName,
+			Suppressed: w.Suppressed, RedactedFields: redacted,
 		})
 	}
 	return GetWaitlist200JSONResponse(out), nil

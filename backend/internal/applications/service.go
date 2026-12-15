@@ -37,9 +37,10 @@ var (
 	ErrUnitNotSold       = errors.New("that spot is not sold by this permit")
 	ErrNotOwner          = errors.New("not the applicant")
 	ErrIllegalTransition = errors.New("illegal status transition")
-	ErrSoldOut           = errors.New("sold out — applications closed")
-	ErrWaitlistsDisabled = errors.New("waitlists are not enabled")
-	ErrNotFound          = errors.New("not found")
+	ErrSoldOut             = errors.New("sold out — applications closed")
+	ErrWaitlistsDisabled   = errors.New("waitlists are not enabled")
+	ErrFieldWaitlistClosed = errors.New("mooring field waitlist is closed")
+	ErrNotFound            = errors.New("not found")
 	// ErrPermitNumberRequired: a harbor master granting a permit must assign a permit number.
 	ErrPermitNumberRequired = errors.New("permit number is required to grant")
 	// ErrPermitNumberTaken: the requested permit number already belongs to another permit in
@@ -160,6 +161,7 @@ type SubmitInput struct {
 	InventoryUnitID  *uuid.UUID     // chosen unit for a spatial_mode='inventory' type
 	Point            *string        // GeoJSON Point text (point)
 	MooringID        *uuid.UUID
+	MooringFieldID   *uuid.UUID
 	Note             string
 	ApplicantEmail   string
 	ApplicantName    string
@@ -197,6 +199,12 @@ func tenantAllowanceM(ctx context.Context, q *gen.Queries, tenantID uuid.UUID) f
 // placement, flip a claim_existing target, and write the application + event — all in
 // ONE transaction. Returns the new application id and whether a new account was made.
 func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput) (uuid.UUID, bool, error) {
+	id, _, created, err := s.SubmitWithStatus(ctx, tenantID, in)
+	return id, created, err
+}
+
+// SubmitWithStatus creates an application atomically and also returns its initial status.
+func (s *Service) SubmitWithStatus(ctx context.Context, tenantID uuid.UUID, in SubmitInput) (uuid.UUID, string, bool, error) {
 	// Anonymous submitters must supply an email (authenticated ones already have an account).
 	// The applicant's name now comes from the required profile (full_name) — enforced below by
 	// the tenant-wide required-profile gate, which subsumes the old hardcoded name gate.
@@ -205,10 +213,11 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 	// Need an applicant: an existing membership, an authenticated identity (auto-joins this
 	// municipality), or an anonymous email (seamless).
 	if in.AuthedUserID == nil && in.AuthedIdentityID == nil && strings.TrimSpace(in.ApplicantEmail) == "" {
-		return uuid.Nil, false, badField("email", "Enter your email address.")
+		return uuid.Nil, "", false, badField("email", "Enter your email address.")
 	}
 
 	var appID uuid.UUID
+	var appStatus string
 	var created bool
 	var toEmail string
 	var applicantUserID uuid.UUID   // lifted out of the tx for the post-commit email tracking record
@@ -430,21 +439,45 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 			return ErrSoldOut
 		}
 		var waitlistApp bool
-		switch {
-		case in.IssuedBy != nil:
-			// The harbormaster is issuing it now: no waitlist, but never beyond capacity.
-			if full {
-				return soldOut()
+		var resolvedFieldID *uuid.UUID
+		if spatialMode == spatialMooring && in.Kind == KindFieldWaitlist {
+			if in.IssuedBy != nil {
+				return badField("kind", "Choose an existing mooring or map location when issuing in person.")
 			}
-		default:
-			switch waitlistMode {
-			case waitlistAlways:
-				waitlistApp = true
-			case waitlistWhenFull:
-				waitlistApp = full
-			default: // waitlistNone (and any unknown) → no waitlist; sold out if full
+			if in.DisallowWaitlists {
+				return ErrWaitlistsDisabled
+			}
+			if in.MooringFieldID == nil || *in.MooringFieldID == uuid.Nil {
+				return badField("mooringFieldId", "Choose a mooring field.")
+			}
+			mf, fe := q.GetActiveMooringField(ctx, *in.MooringFieldID)
+			if errors.Is(fe, pgx.ErrNoRows) {
+				return badField("mooringFieldId", "Choose an active mooring field.")
+			} else if fe != nil {
+				return fe
+			}
+			if !mf.WaitlistOpen {
+				return ErrFieldWaitlistClosed
+			}
+			waitlistApp = true
+			resolvedFieldID = &mf.ID
+		} else {
+			switch {
+			case in.IssuedBy != nil:
+				// The harbormaster is issuing it now: no waitlist, but never beyond capacity.
 				if full {
 					return soldOut()
+				}
+			default:
+				switch waitlistMode {
+				case waitlistAlways:
+					waitlistApp = true
+				case waitlistWhenFull:
+					waitlistApp = full
+				default: // waitlistNone (and any unknown) → no waitlist; sold out if full
+					if full {
+						return soldOut()
+					}
 				}
 			}
 		}
@@ -652,8 +685,15 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 					}
 					params.MooringID = pgUUID(in.MooringID)
 				}
+				if fid, fe := q.FieldContainingMooring(ctx, *in.MooringID); fe == nil {
+					params.MooringFieldID = pgUUID(&fid)
+				} else if !errors.Is(fe, pgx.ErrNoRows) {
+					return fe
+				}
+			case KindFieldWaitlist:
+				params.MooringFieldID = pgUUID(resolvedFieldID)
 			default:
-				return badField("kind", "Choose an existing mooring or a new location on the map.")
+				return badField("kind", "Choose an existing mooring, a new location, or an open field waitlist.")
 			}
 		case spatialInventory:
 			// A waitlisted inventory application has no open unit to choose (the type is full),
@@ -692,6 +732,7 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 			return e
 		}
 		appID = app.ID
+		appStatus = app.Status
 		applicantUserID = userID
 		waitlisted = waitlistApp
 		// A new application joining the waitlist raises the type's waitlist fee (if any),
@@ -711,11 +752,11 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 		}, nil)
 	})
 	if err != nil {
-		return uuid.Nil, false, err
+		return uuid.Nil, "", false, err
 	}
 	// Issued in person: the grant that follows sends what the customer needs; nothing here.
 	if in.IssuedBy != nil {
-		return appID, created, nil
+		return appID, appStatus, created, nil
 	}
 
 	// best-effort emails (after commit). A waitlisted application gets the waitlist
@@ -739,7 +780,7 @@ func (s *Service) Submit(ctx context.Context, tenantID uuid.UUID, in SubmitInput
 		}
 		s.notifyAdmins(ctx, tenantID, appID, in.Base, notifyName, in.VesselName, permitTypeName)
 	}
-	return appID, created, nil
+	return appID, appStatus, created, nil
 }
 
 // OpenCount returns the number of applications awaiting harbor-master action
@@ -1200,7 +1241,10 @@ func (s *Service) transition(ctx context.Context, tenantID, appID uuid.UUID, to 
 				// Mooring create/assign (unchanged behavior), capturing the mooring id so the
 				// permit can reference it.
 				switch derefStr(app.Kind) {
-				case KindPoint:
+				case KindPoint, KindFieldWaitlist:
+					if derefStr(app.Kind) == KindFieldWaitlist && strings.TrimSpace(finalPoint) == "" {
+						return badField("point", "Place the mooring on the map before granting.")
+					}
 					// The harbor master's placement obeys the same rules as an applicant's.
 					// Exclude the application's OWN applied_for mooring (created at submit) from the
 					// too_close check — otherwise the final point would self-conflict against the

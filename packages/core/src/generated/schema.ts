@@ -7541,6 +7541,8 @@ export interface components {
             geom: {
                 [key: string]: unknown;
             };
+            /** @description Whether this mooring field accepts new waitlist applications (mooring fields only). */
+            waitlistOpen?: boolean;
             /** Format: date-time */
             removedAt?: string | null;
         };
@@ -7549,6 +7551,8 @@ export interface components {
             geom: {
                 [key: string]: unknown;
             };
+            /** @description Whether this mooring field starts with an open waitlist (mooring fields only; defaults to false). */
+            waitlistOpen?: boolean;
         };
         /** @description Partial update; omitted fields are left unchanged. */
         AreaUpdate: {
@@ -7556,6 +7560,8 @@ export interface components {
             geom?: {
                 [key: string]: unknown;
             };
+            /** @description Open or close this mooring field's waitlist (mooring fields only; omitted leaves it unchanged). */
+            waitlistOpen?: boolean;
         };
         /** @enum {string} */
         MooringFieldType: "text" | "textarea" | "number" | "boolean" | "select" | "date";
@@ -10765,7 +10771,7 @@ export interface components {
             permitTypes: components["schemas"]["PermitType"][];
         };
         ApplyRequest: {
-            /** @description point | claim_existing (mooring permit type only) */
+            /** @description point | claim_existing | field_waitlist (mooring permit type only) */
             kind?: string;
             /**
              * Format: uuid
@@ -10787,6 +10793,11 @@ export interface components {
             } | null;
             /** Format: uuid */
             mooringId?: string | null;
+            /**
+             * Format: uuid
+             * @description Target mooring field when joining a field waitlist (kind=field_waitlist).
+             */
+            mooringFieldId?: string | null;
             /**
              * Format: uuid
              * @description The applicant's chosen vessel (mooring permit type); sizes the swing circle + links the vessel.
@@ -12031,6 +12042,13 @@ export interface components {
             vesselLengthFt?: number | null;
             /** @description RFC3339 timestamp the app joined the waitlist, or empty */
             waitlistedAt?: string;
+            /**
+             * Format: uuid
+             * @description Mooring field scoping this waitlist entry when set
+             */
+            mooringFieldId?: string | null;
+            /** @description Name of the mooring field scoping this waitlist entry */
+            mooringFieldName?: string | null;
             suppressed: boolean;
             redactedFields: ("applicantName" | "vesselName" | "vesselLengthFt" | "waitingSince" | "firstName" | "lastName" | "town" | "vesselDraftFt" | "vesselWeightLb" | "waitlistedAt" | "deferrals")[];
         };
@@ -33269,6 +33287,8 @@ export interface operations {
         parameters: {
             query: {
                 permitTypeId: string;
+                /** @description Filter to a specific mooring field waitlist */
+                mooringFieldId?: string;
             };
             header?: never;
             path?: never;
@@ -33327,6 +33347,8 @@ export interface operations {
                 dir?: components["parameters"]["DirectoryDirParam"];
                 queue?: string;
                 publicVisibility?: string;
+                /** @description Filter directory entries by mooring field ID */
+                mooringFieldId?: string;
             };
             header?: never;
             path?: never;
@@ -33448,7 +33470,10 @@ export interface operations {
     };
     offerNextWaitlisted: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Offer to the next applicant in this mooring field waitlist */
+                mooringFieldId?: string;
+            };
             header?: never;
             path: {
                 id: string;

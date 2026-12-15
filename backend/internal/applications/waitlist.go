@@ -110,15 +110,14 @@ func (s *Service) Offer(ctx context.Context, tenantID, appID, admin uuid.UUID) e
 	return nil
 }
 
-// OfferNext (HM) offers the open spot to the top WAITLISTED application for a permit type.
-// No-op (nil) when the waitlist is empty. Used both by the admin "offer next" action and by
-// auto-advance after a decline.
-func (s *Service) OfferNext(ctx context.Context, tenantID, permitTypeID, admin uuid.UUID) error {
+// OfferNext (HM) offers the open spot to the top WAITLISTED application for a permit type
+// (optionally scoped to a mooring field). No-op (nil) when the waitlist is empty.
+func (s *Service) OfferNext(ctx context.Context, tenantID, permitTypeID uuid.UUID, fieldID *uuid.UUID, admin uuid.UUID) error {
 	var toEmail, typeName string
 	var offered bool
 	var offeredAppID uuid.UUID
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
-		em, tn, aid, ok, e := s.offerTopWaitlisted(ctx, q, tenantID, permitTypeID, &admin, "admin")
+		em, tn, aid, ok, e := s.offerTopWaitlisted(ctx, q, tenantID, permitTypeID, fieldID, &admin, "admin")
 		if e != nil {
 			return e
 		}
@@ -161,13 +160,20 @@ func (s *Service) offerTx(ctx context.Context, q *gen.Queries, tenantID, appID u
 	return app.ApplicantEmail, app.PermitTypeName, nil
 }
 
-// offerTopWaitlisted offers the next WAITLISTED applicant for typeID within the caller's tx.
-// Returns offered=false (no error) when the waitlist is empty (the caller treats this as a
-// no-op). On a successful offer it returns the applicant email + permit-type name so the
-// caller can email after commit. actor is nil for a system-driven offer (auto-advance /
-// revoke) and the admin's id for an HM-driven "offer next"; actorKind is paired accordingly.
-func (s *Service) offerTopWaitlisted(ctx context.Context, q *gen.Queries, tenantID, typeID uuid.UUID, actor *uuid.UUID, actorKind string) (email, typeName string, appID uuid.UUID, offered bool, err error) {
-	nextID, e := q.NextWaitlisted(ctx, typeID)
+// offerTopWaitlisted offers the next WAITLISTED applicant for typeID (optionally scoped to
+// fieldID) within the caller's tx. Returns offered=false (no error) when the waitlist is
+// empty. actor is nil for a system-driven offer and the admin's id for an HM-driven offer.
+func (s *Service) offerTopWaitlisted(ctx context.Context, q *gen.Queries, tenantID, typeID uuid.UUID, fieldID, actor *uuid.UUID, actorKind string) (email, typeName string, appID uuid.UUID, offered bool, err error) {
+	var nextID uuid.UUID
+	var e error
+	if fieldID != nil {
+		nextID, e = q.NextWaitlistedForField(ctx, gen.NextWaitlistedForFieldParams{
+			PermitTypeID:   typeID,
+			MooringFieldID: pgUUID(fieldID),
+		})
+	} else {
+		nextID, e = q.NextWaitlisted(ctx, typeID)
+	}
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "", "", uuid.Nil, false, nil // empty waitlist → no-op
 	} else if e != nil {
@@ -180,20 +186,56 @@ func (s *Service) offerTopWaitlisted(ctx context.Context, q *gen.Queries, tenant
 	return em, tn, nextID, true, nil
 }
 
-// offerFreedMooring offers the EXACT freed mooring to the next WAITLISTED applicant for the
-// permit type, within the caller's tx. Used by the expiration sweep (a lapsed mooring permit's
-// mooring is handed straight down the line) and by DeclineOffer (re-offer the same freed
-// mooring to the next in line). On a successful offer it: stamps offered_mooring_id +
-// flips the app to 'offered' (OfferFreedMooring), sets the mooring to 'applied_for' (reserved
-// for this offer), writes a system offer event, and returns the applicant email + type name
-// (offered=true) so the caller can email after commit. Empty waitlist → offered=false (no-op).
+// nextWaitlistedForMooring selects the next waitlisted application eligible for a freed mooring.
+// Inside a mooring field, it prefers that field's waiters and falls back only to unscoped
+// (mooring_field_id IS NULL) waiters. Outside all fields, it never selects field_waitlist
+// applications, falling back from unscoped waiters to non-field-waitlist applicants.
+func nextWaitlistedForMooring(ctx context.Context, q *gen.Queries, mooringID, typeID uuid.UUID) (uuid.UUID, bool, error) {
+	fieldID, fe := q.FieldContainingMooring(ctx, mooringID)
+	if fe != nil && !errors.Is(fe, pgx.ErrNoRows) {
+		return uuid.Nil, false, fe
+	}
+	if fe == nil {
+		if id, e := q.NextWaitlistedForField(ctx, gen.NextWaitlistedForFieldParams{
+			PermitTypeID:   typeID,
+			MooringFieldID: pgUUID(&fieldID),
+		}); e == nil {
+			return id, true, nil
+		} else if !errors.Is(e, pgx.ErrNoRows) {
+			return uuid.Nil, false, e
+		}
+		if id, e := q.NextWaitlistedUnscoped(ctx, typeID); e == nil {
+			return id, true, nil
+		} else if !errors.Is(e, pgx.ErrNoRows) {
+			return uuid.Nil, false, e
+		}
+		return uuid.Nil, false, nil
+	}
+	if id, e := q.NextWaitlistedUnscoped(ctx, typeID); e == nil {
+		return id, true, nil
+	} else if !errors.Is(e, pgx.ErrNoRows) {
+		return uuid.Nil, false, e
+	}
+	if id, e := q.NextWaitlistedNonFieldWaitlist(ctx, typeID); e == nil {
+		return id, true, nil
+	} else if !errors.Is(e, pgx.ErrNoRows) {
+		return uuid.Nil, false, e
+	}
+	return uuid.Nil, false, nil
+}
+
+// offerFreedMooring offers the EXACT freed mooring to the next WAITLISTED applicant for that
+// mooring's field first, falling back only to unscoped (mooring_field_id IS NULL) waiters
+// when inside a field. Never crosses into a different mooring field's queue.
 func (s *Service) offerFreedMooring(ctx context.Context, q *gen.Queries, tenantID, mooringID, typeID uuid.UUID) (email, typeName string, appID uuid.UUID, offered bool, err error) {
-	nextID, e := q.NextWaitlisted(ctx, typeID)
-	if errors.Is(e, pgx.ErrNoRows) {
-		return "", "", uuid.Nil, false, nil // empty waitlist → no-op
-	} else if e != nil {
+	nextID, found, e := nextWaitlistedForMooring(ctx, q, mooringID, typeID)
+	if e != nil {
 		return "", "", uuid.Nil, false, e
 	}
+	if !found {
+		return "", "", uuid.Nil, false, nil
+	}
+
 	app, e := q.GetApplicationForAdmin(ctx, nextID)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "", "", uuid.Nil, false, ErrBadRequest
@@ -458,7 +500,7 @@ func (s *Service) DeclineOffer(ctx context.Context, tenantID, appID, userID uuid
 			var em, tn string
 			var aid uuid.UUID
 			var ok bool
-			em, tn, aid, ok, e = s.offerTopWaitlisted(ctx, q, tenantID, permitTypeID, nil, "system")
+			em, tn, aid, ok, e = s.offerTopWaitlisted(ctx, q, tenantID, permitTypeID, pgUUIDPtr(app.MooringFieldID), nil, "system")
 			if e != nil {
 				return e
 			}
@@ -500,23 +542,28 @@ func (s *Service) DeclineOffer(ctx context.Context, tenantID, appID, userID uuid
 
 // WaitlistEntry is one row of a permit type's ordered waitlist (admin view).
 type WaitlistEntry struct {
-	ID             uuid.UUID `json:"id"`
-	Status         string    `json:"status"`
-	Position       int       `json:"position"`
-	Email          string    `json:"email"`
-	DisplayName    *string   `json:"displayName"`
-	VesselName     *string   `json:"vesselName"`
-	VesselLengthFt *float64  `json:"vesselLengthFt"`
-	WaitlistedAt   string    `json:"waitlistedAt"` // RFC3339, or "" if unset
-	Suppressed     bool      `json:"suppressed"`
-	RedactedFields []string  `json:"redactedFields"`
+	ID               uuid.UUID  `json:"id"`
+	Status           string     `json:"status"`
+	Position         int        `json:"position"`
+	Email            string     `json:"email"`
+	DisplayName      *string    `json:"displayName"`
+	VesselName       *string    `json:"vesselName"`
+	VesselLengthFt   *float64   `json:"vesselLengthFt"`
+	WaitlistedAt     string     `json:"waitlistedAt"` // RFC3339, or "" if unset
+	MooringFieldID   *uuid.UUID `json:"mooringFieldId,omitempty"`
+	MooringFieldName *string    `json:"mooringFieldName,omitempty"`
+	Suppressed       bool       `json:"suppressed"`
+	RedactedFields   []string   `json:"redactedFields"`
 }
 
-// ListWaitlist returns the FIFO-ordered waitlist for a permit type (admin view).
-func (s *Service) ListWaitlist(ctx context.Context, tenantID, permitTypeID uuid.UUID) ([]WaitlistEntry, error) {
+// ListWaitlist returns the FIFO-ordered waitlist for a permit type (optionally scoped to one mooring field).
+func (s *Service) ListWaitlist(ctx context.Context, tenantID, permitTypeID uuid.UUID, fieldID *uuid.UUID) ([]WaitlistEntry, error) {
 	var out []WaitlistEntry
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
-		rows, e := q.ListWaitlistForType(ctx, permitTypeID)
+		rows, e := q.ListWaitlistForType(ctx, gen.ListWaitlistForTypeParams{
+			PermitTypeID:   permitTypeID,
+			MooringFieldID: pgUUID(fieldID),
+		})
 		if e != nil {
 			return e
 		}
@@ -540,6 +587,11 @@ func (s *Service) ListWaitlist(ctx context.Context, tenantID, permitTypeID uuid.
 				l := r.VesselLoaFt
 				vl = &l
 			}
+			var mfName *string
+			if r.MooringFieldName != "" {
+				s := r.MooringFieldName
+				mfName = &s
+			}
 			var pub struct {
 				Suppressed     *bool    `json:"suppressed"`
 				RedactedFields []string `json:"redactedFields"`
@@ -556,7 +608,9 @@ func (s *Service) ListWaitlist(ctx context.Context, tenantID, permitTypeID uuid.
 				ID: r.ID, Status: r.Status, Position: int(r.Position),
 				Email: r.Email, DisplayName: dn,
 				VesselName: vn, VesselLengthFt: vl,
-				WaitlistedAt: at, Suppressed: suppressed, RedactedFields: redacted,
+				WaitlistedAt: at, MooringFieldID: pgUUIDPtr(r.MooringFieldID),
+				MooringFieldName: mfName,
+				Suppressed: suppressed, RedactedFields: redacted,
 			})
 		}
 		return nil

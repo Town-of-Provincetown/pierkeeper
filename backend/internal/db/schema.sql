@@ -1226,6 +1226,7 @@ table mooring_fields column id uuid not null default gen_random_uuid()
 table mooring_fields column name text not null default ''::text
 table mooring_fields column removed_at timestamp with time zone
 table mooring_fields column tenant_id uuid not null
+table mooring_fields column waitlist_open boolean not null default false
 table mooring_fields constraint claim_boxes_pkey PRIMARY KEY (id)
 table mooring_fields constraint claim_boxes_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table mooring_fields index idx_mooring_fields_geom CREATE INDEX idx_mooring_fields_geom ON public.mooring_fields USING gist (geom)
@@ -1686,7 +1687,7 @@ table permit_applications constraint mooring_applications_pkey PRIMARY KEY (id)
 table permit_applications constraint mooring_applications_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table permit_applications constraint mooring_applications_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 table permit_applications constraint permit_applications_inventory_unit_id_fkey FOREIGN KEY (inventory_unit_id) REFERENCES inventory_nodes(id) ON DELETE SET NULL
-table permit_applications constraint permit_applications_kind_check CHECK (kind IS NULL OR (kind = ANY (ARRAY['point'::text, 'claim_existing'::text])))
+table permit_applications constraint permit_applications_kind_check CHECK (kind IS NULL OR (kind = ANY (ARRAY['point'::text, 'claim_existing'::text, 'field_waitlist'::text])))
 table permit_applications constraint permit_applications_offered_mooring_id_fkey FOREIGN KEY (offered_mooring_id) REFERENCES moorings(id) ON DELETE SET NULL
 table permit_applications constraint permit_applications_permit_type_id_fkey FOREIGN KEY (permit_type_id) REFERENCES permit_types(id)
 table permit_applications constraint permit_applications_rejected_mooring_offers_check CHECK (rejected_mooring_offers >= 0)
@@ -1697,6 +1698,7 @@ table permit_applications constraint permit_applications_vessel_id_fkey FOREIGN 
 table permit_applications index idx_mooring_applications_geom CREATE INDEX idx_mooring_applications_geom ON public.permit_applications USING gist (requested_point)
 table permit_applications index idx_mooring_applications_tstat CREATE INDEX idx_mooring_applications_tstat ON public.permit_applications USING btree (tenant_id, status)
 table permit_applications index idx_mooring_applications_user CREATE INDEX idx_mooring_applications_user ON public.permit_applications USING btree (user_id)
+table permit_applications index idx_permit_applications_field_waitlist CREATE INDEX idx_permit_applications_field_waitlist ON public.permit_applications USING btree (tenant_id, mooring_field_id, waitlisted_at, id) WHERE ((status = ANY (ARRAY['waitlisted'::text, 'offered'::text])) AND (mooring_field_id IS NOT NULL))
 table permit_applications index idx_permit_applications_waitlist CREATE INDEX idx_permit_applications_waitlist ON public.permit_applications USING btree (permit_type_id, waitlisted_at)
 table permit_applications policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table permit_applications rls=true forced=true

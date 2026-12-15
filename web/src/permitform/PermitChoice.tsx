@@ -114,6 +114,9 @@ export function PermitChoice({
                 options={[
                   { value: "existing", label: "Existing mooring" },
                   { value: "new", label: "New location" },
+                  ...(c.mode === "personal" && c.openWaitlistFields.length > 0
+                    ? [{ value: "field_waitlist" as const, label: "Field waitlist" }]
+                    : []),
                 ]}
               />
               {c.mooringMode === "existing" ? (
@@ -152,6 +155,27 @@ export function PermitChoice({
                     />
                   )}
                   {c.availableMoorings.length === 0 && <p className="text-xs text-slate-500">No mooring is available. Choose New location to place one.</p>}
+                </>
+              ) : c.mooringMode === "field_waitlist" ? (
+                <>
+                  <select
+                    className={`${input} ${border("mooringFieldId")}`}
+                    value={c.mooringFieldId}
+                    onChange={(e) => {
+                      onClearError?.("mooringFieldId");
+                      c.setMooringFieldId(e.target.value);
+                    }}
+                    aria-label="Mooring field"
+                  >
+                    <option value="">Choose a mooring field</option>
+                    {c.openWaitlistFields.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-slate-500">You will join this mooring field's waitlist.</p>
+                  {activeField === "mooringFieldId" && activeMessage && (
+                    <p role="alert" className="text-xs text-red-600">{activeMessage}</p>
+                  )}
                 </>
               ) : (
                 <>

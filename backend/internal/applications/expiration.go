@@ -372,7 +372,7 @@ func (s *Service) freeSpotForExpiredPermit(ctx context.Context, q *gen.Queries, 
 		return em, tn, aid, ok, nil
 	}
 	// inventory / none / area: offer the freed capacity to the top waitlisted applicant (system).
-	return s.offerTopWaitlisted(ctx, q, tenantID, p.PermitTypeID, nil, "system")
+	return s.offerTopWaitlisted(ctx, q, tenantID, p.PermitTypeID, nil, nil, "system")
 }
 
 // SweepAllTenants runs ProcessExpirations for every tenant. Tenant rows live in the non-RLS

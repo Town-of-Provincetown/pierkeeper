@@ -18,6 +18,7 @@ WITH ranked AS (
     a.id,
     a.status,
     a.permit_type_id,
+    a.mooring_field_id,
     pt.name AS permit_type_name,
     (EXTRACT(YEAR FROM a.created_at AT TIME ZONE 'UTC')::int::text || '-' || lpad(a.application_number::text, 4, '0'))::text AS reference_str,
     COALESCE(NULLIF(BTRIM(i.display_name), ''), NULLIF(BTRIM(i.profile_values->>'full_name'), ''), COALESCE(ie.email, ''), '')::text AS applicant_name,
@@ -44,36 +45,37 @@ WITH ranked AS (
   WHERE a.status IN ('waitlisted', 'offered')
 ),
 filtered_scope AS (
-  SELECT r.id, r.status, r.permit_type_id, r.permit_type_name, r.reference_str, r.applicant_name, r.applicant_email, r.vessel_name, r.location_label, r.public_waitlist_details
+  SELECT r.id, r.status, r.permit_type_id, r.mooring_field_id, r.permit_type_name, r.reference_str, r.applicant_name, r.applicant_email, r.vessel_name, r.location_label, r.public_waitlist_details
   FROM ranked r
   WHERE ($2::uuid IS NULL OR r.permit_type_id = $2::uuid)
+    AND ($3::uuid IS NULL OR r.mooring_field_id = $3::uuid)
     AND (
-      $3::text = ''
+      $4::text = ''
       OR (
-        $3::text = 'suppressed'
+        $4::text = 'suppressed'
         AND (NOT (r.public_waitlist_details ? 'suppressed') OR COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = true)
       )
       OR (
-        $3::text = 'visible'
+        $4::text = 'visible'
         AND (r.public_waitlist_details ? 'suppressed')
         AND COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = false
         AND jsonb_array_length(COALESCE(r.public_waitlist_details->'redactedFields', '[]'::jsonb)) = 0
       )
       OR (
-        $3::text = 'redacted'
+        $4::text = 'redacted'
         AND (r.public_waitlist_details ? 'suppressed')
         AND COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = false
         AND jsonb_array_length(COALESCE(r.public_waitlist_details->'redactedFields', '[]'::jsonb)) > 0
       )
     )
     AND (
-      $4::text = ''
-      OR r.applicant_name ILIKE $4::text ESCAPE '\'
-      OR r.applicant_email ILIKE $4::text ESCAPE '\'
-      OR r.reference_str ILIKE $4::text ESCAPE '\'
-      OR r.vessel_name ILIKE $4::text ESCAPE '\'
-      OR r.permit_type_name ILIKE $4::text ESCAPE '\'
-      OR r.location_label ILIKE $4::text ESCAPE '\'
+      $5::text = ''
+      OR r.applicant_name ILIKE $5::text ESCAPE '\'
+      OR r.applicant_email ILIKE $5::text ESCAPE '\'
+      OR r.reference_str ILIKE $5::text ESCAPE '\'
+      OR r.vessel_name ILIKE $5::text ESCAPE '\'
+      OR r.permit_type_name ILIKE $5::text ESCAPE '\'
+      OR r.location_label ILIKE $5::text ESCAPE '\'
     )
 )
 SELECT
@@ -90,6 +92,7 @@ FROM filtered_scope
 type GetWaitlistDirectoryCountsParams struct {
 	ViewName         string      `json:"view_name"`
 	QueueID          pgtype.UUID `json:"queue_id"`
+	MooringFieldID   pgtype.UUID `json:"mooring_field_id"`
 	PublicVisibility string      `json:"public_visibility"`
 	QPattern         string      `json:"q_pattern"`
 }
@@ -106,6 +109,7 @@ func (q *Queries) GetWaitlistDirectoryCounts(ctx context.Context, arg GetWaitlis
 	row := q.db.QueryRow(ctx, getWaitlistDirectoryCounts,
 		arg.ViewName,
 		arg.QueueID,
+		arg.MooringFieldID,
 		arg.PublicVisibility,
 		arg.QPattern,
 	)
@@ -128,12 +132,13 @@ WITH ranked AS (
     (EXTRACT(YEAR FROM a.created_at AT TIME ZONE 'UTC')::int::text || '-' || lpad(a.application_number::text, 4, '0'))::text AS reference_str,
     a.status,
     a.permit_type_id,
+    a.mooring_field_id,
     pt.name AS permit_type_name,
     a.user_id AS applicant_user_id,
     a.waitlisted_at,
     COALESCE(a.rejected_mooring_offers, 0)::int AS rejected_offers,
-    rank() OVER (PARTITION BY a.permit_type_id ORDER BY a.waitlisted_at ASC NULLS LAST)::int AS position,
-    COUNT(*) OVER (PARTITION BY a.permit_type_id)::int AS queue_size,
+    rank() OVER (PARTITION BY a.permit_type_id, a.mooring_field_id ORDER BY a.waitlisted_at ASC NULLS LAST)::int AS position,
+    COUNT(*) OVER (PARTITION BY a.permit_type_id, a.mooring_field_id)::int AS queue_size,
     COALESCE(NULLIF(BTRIM(i.display_name), ''), NULLIF(BTRIM(i.profile_values->>'full_name'), ''), COALESCE(ie.email, ''), '')::text AS applicant_name,
     COALESCE(ie.email, '')::text AS applicant_email,
     v.id AS real_vessel_id,
@@ -170,36 +175,37 @@ WITH ranked AS (
   WHERE a.status IN ('waitlisted', 'offered')
 ),
 filtered_scope AS (
-  SELECT r.id, r.application_number, r.created_at, r.reference_str, r.status, r.permit_type_id, r.permit_type_name, r.applicant_user_id, r.waitlisted_at, r.rejected_offers, r.position, r.queue_size, r.applicant_name, r.applicant_email, r.real_vessel_id, r.vessel_name, r.vessel_type_name, r.raw_vessel_length_ft, r.location_kind, r.location_id, r.location_label, r.is_offered_location, r.public_waitlist_details
+  SELECT r.id, r.application_number, r.created_at, r.reference_str, r.status, r.permit_type_id, r.mooring_field_id, r.permit_type_name, r.applicant_user_id, r.waitlisted_at, r.rejected_offers, r.position, r.queue_size, r.applicant_name, r.applicant_email, r.real_vessel_id, r.vessel_name, r.vessel_type_name, r.raw_vessel_length_ft, r.location_kind, r.location_id, r.location_label, r.is_offered_location, r.public_waitlist_details
   FROM ranked r
   WHERE ($6::uuid IS NULL OR r.permit_type_id = $6::uuid)
+    AND ($7::uuid IS NULL OR r.mooring_field_id = $7::uuid)
     AND (
-      $7::text = ''
+      $8::text = ''
       OR (
-        $7::text = 'suppressed'
+        $8::text = 'suppressed'
         AND (NOT (r.public_waitlist_details ? 'suppressed') OR COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = true)
       )
       OR (
-        $7::text = 'visible'
+        $8::text = 'visible'
         AND (r.public_waitlist_details ? 'suppressed')
         AND COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = false
         AND jsonb_array_length(COALESCE(r.public_waitlist_details->'redactedFields', '[]'::jsonb)) = 0
       )
       OR (
-        $7::text = 'redacted'
+        $8::text = 'redacted'
         AND (r.public_waitlist_details ? 'suppressed')
         AND COALESCE((r.public_waitlist_details->>'suppressed')::boolean, true) = false
         AND jsonb_array_length(COALESCE(r.public_waitlist_details->'redactedFields', '[]'::jsonb)) > 0
       )
     )
     AND (
-      $8::text = ''
-      OR r.applicant_name ILIKE $8::text ESCAPE '\'
-      OR r.applicant_email ILIKE $8::text ESCAPE '\'
-      OR r.reference_str ILIKE $8::text ESCAPE '\'
-      OR r.vessel_name ILIKE $8::text ESCAPE '\'
-      OR r.permit_type_name ILIKE $8::text ESCAPE '\'
-      OR r.location_label ILIKE $8::text ESCAPE '\'
+      $9::text = ''
+      OR r.applicant_name ILIKE $9::text ESCAPE '\'
+      OR r.applicant_email ILIKE $9::text ESCAPE '\'
+      OR r.reference_str ILIKE $9::text ESCAPE '\'
+      OR r.vessel_name ILIKE $9::text ESCAPE '\'
+      OR r.permit_type_name ILIKE $9::text ESCAPE '\'
+      OR r.location_label ILIKE $9::text ESCAPE '\'
     )
 )
 SELECT
@@ -265,6 +271,7 @@ type ListWaitlistDirectoryPageParams struct {
 	OffsetRows       int32       `json:"offset_rows"`
 	LimitRows        int32       `json:"limit_rows"`
 	QueueID          pgtype.UUID `json:"queue_id"`
+	MooringFieldID   pgtype.UUID `json:"mooring_field_id"`
 	PublicVisibility string      `json:"public_visibility"`
 	QPattern         string      `json:"q_pattern"`
 }
@@ -308,6 +315,7 @@ func (q *Queries) ListWaitlistDirectoryPage(ctx context.Context, arg ListWaitlis
 		arg.OffsetRows,
 		arg.LimitRows,
 		arg.QueueID,
+		arg.MooringFieldID,
 		arg.PublicVisibility,
 		arg.QPattern,
 	)
@@ -359,7 +367,9 @@ func (q *Queries) ListWaitlistDirectoryPage(ctx context.Context, arg ListWaitlis
 
 const listWaitlistForType = `-- name: ListWaitlistForType :many
 SELECT a.id, a.status, a.waitlisted_at,
-       rank() OVER (PARTITION BY a.permit_type_id ORDER BY a.waitlisted_at NULLS LAST) AS position,
+       a.mooring_field_id,
+       COALESCE(mf.name, '')::text AS mooring_field_name,
+       rank() OVER (PARTITION BY a.permit_type_id, a.mooring_field_id ORDER BY a.waitlisted_at NULLS LAST) AS position,
        COALESCE(ie.email, '')::text AS email,
        COALESCE(NULLIF(BTRIM(i.display_name), ''), NULLIF(BTRIM(i.profile_values->>'full_name'), ''), '')::text AS display_name,
        COALESCE(NULLIF(BTRIM(v.name), ''), NULLIF(BTRIM(a.vessel_name), ''), '')::text AS vessel_name,
@@ -370,14 +380,24 @@ FROM permit_applications a
   JOIN identities i ON i.id = u.identity_id
   LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
   LEFT JOIN vessels v ON v.id = a.vessel_id
-WHERE a.permit_type_id = $1 AND a.status IN ('waitlisted','offered')
+  LEFT JOIN mooring_fields mf ON mf.id = a.mooring_field_id AND mf.tenant_id = a.tenant_id
+WHERE a.permit_type_id = $1
+  AND a.status IN ('waitlisted','offered')
+  AND ($2::uuid IS NULL OR a.mooring_field_id = $2::uuid)
 ORDER BY a.waitlisted_at NULLS LAST, a.id
 `
+
+type ListWaitlistForTypeParams struct {
+	PermitTypeID   uuid.UUID   `json:"permit_type_id"`
+	MooringFieldID pgtype.UUID `json:"mooring_field_id"`
+}
 
 type ListWaitlistForTypeRow struct {
 	ID                    uuid.UUID          `json:"id"`
 	Status                string             `json:"status"`
 	WaitlistedAt          pgtype.Timestamptz `json:"waitlisted_at"`
+	MooringFieldID        pgtype.UUID        `json:"mooring_field_id"`
+	MooringFieldName      string             `json:"mooring_field_name"`
 	Position              int64              `json:"position"`
 	Email                 string             `json:"email"`
 	DisplayName           string             `json:"display_name"`
@@ -386,9 +406,9 @@ type ListWaitlistForTypeRow struct {
 	PublicWaitlistDetails []byte             `json:"public_waitlist_details"`
 }
 
-// The ordered waitlist for a permit type, for the admin view.
-func (q *Queries) ListWaitlistForType(ctx context.Context, permitTypeID uuid.UUID) ([]ListWaitlistForTypeRow, error) {
-	rows, err := q.db.Query(ctx, listWaitlistForType, permitTypeID)
+// The ordered waitlist for a permit type (optionally scoped to a mooring field), for the admin view.
+func (q *Queries) ListWaitlistForType(ctx context.Context, arg ListWaitlistForTypeParams) ([]ListWaitlistForTypeRow, error) {
+	rows, err := q.db.Query(ctx, listWaitlistForType, arg.PermitTypeID, arg.MooringFieldID)
 	if err != nil {
 		return nil, err
 	}
@@ -400,6 +420,8 @@ func (q *Queries) ListWaitlistForType(ctx context.Context, permitTypeID uuid.UUI
 			&i.ID,
 			&i.Status,
 			&i.WaitlistedAt,
+			&i.MooringFieldID,
+			&i.MooringFieldName,
 			&i.Position,
 			&i.Email,
 			&i.DisplayName,
@@ -481,7 +503,7 @@ func (q *Queries) ListWaitlistQueues(ctx context.Context) ([]ListWaitlistQueuesR
 const nextWaitlisted = `-- name: NextWaitlisted :one
 SELECT id FROM permit_applications
 WHERE permit_type_id = $1 AND status = 'waitlisted'
-ORDER BY waitlisted_at
+ORDER BY waitlisted_at ASC NULLS LAST, id ASC
 LIMIT 1
 FOR UPDATE SKIP LOCKED
 `
@@ -490,6 +512,60 @@ FOR UPDATE SKIP LOCKED
 // line for auto-advance. FOR UPDATE SKIP LOCKED serializes concurrent advances.
 func (q *Queries) NextWaitlisted(ctx context.Context, permitTypeID uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, nextWaitlisted, permitTypeID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const nextWaitlistedForField = `-- name: NextWaitlistedForField :one
+SELECT id FROM permit_applications
+WHERE permit_type_id = $1 AND mooring_field_id = $2 AND status = 'waitlisted'
+ORDER BY waitlisted_at ASC NULLS LAST, id ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+type NextWaitlistedForFieldParams struct {
+	PermitTypeID   uuid.UUID   `json:"permit_type_id"`
+	MooringFieldID pgtype.UUID `json:"mooring_field_id"`
+}
+
+// The top waitlisted application scoped to a specific mooring field.
+func (q *Queries) NextWaitlistedForField(ctx context.Context, arg NextWaitlistedForFieldParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, nextWaitlistedForField, arg.PermitTypeID, arg.MooringFieldID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const nextWaitlistedNonFieldWaitlist = `-- name: NextWaitlistedNonFieldWaitlist :one
+SELECT id FROM permit_applications
+WHERE permit_type_id = $1 AND kind IS DISTINCT FROM 'field_waitlist' AND status = 'waitlisted'
+ORDER BY waitlisted_at ASC NULLS LAST, id ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+// The top waitlisted application for a permit type that did not target a specific field
+// waitlist. Used as a fallback only when a freed mooring sits outside all mooring fields.
+func (q *Queries) NextWaitlistedNonFieldWaitlist(ctx context.Context, permitTypeID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, nextWaitlistedNonFieldWaitlist, permitTypeID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const nextWaitlistedUnscoped = `-- name: NextWaitlistedUnscoped :one
+SELECT id FROM permit_applications
+WHERE permit_type_id = $1 AND mooring_field_id IS NULL AND status = 'waitlisted'
+ORDER BY waitlisted_at ASC NULLS LAST, id ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+// The top waitlisted application for a permit type that is not scoped to a mooring field.
+func (q *Queries) NextWaitlistedUnscoped(ctx context.Context, permitTypeID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, nextWaitlistedUnscoped, permitTypeID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -526,11 +602,13 @@ const waitlistPosition = `-- name: WaitlistPosition :one
 SELECT
   (SELECT count(*)::int FROM permit_applications b
      WHERE b.permit_type_id = a.permit_type_id
+       AND b.mooring_field_id IS NOT DISTINCT FROM a.mooring_field_id
        AND b.status IN ('waitlisted','offered')
        AND ((a.waitlisted_at IS NOT NULL AND b.waitlisted_at < a.waitlisted_at)
             OR (a.waitlisted_at IS NULL AND b.waitlisted_at IS NOT NULL))) + 1 AS pos,
   (SELECT count(*)::int FROM permit_applications c
      WHERE c.permit_type_id = a.permit_type_id
+       AND c.mooring_field_id IS NOT DISTINCT FROM a.mooring_field_id
        AND c.status IN ('waitlisted','offered')) AS sz
 FROM permit_applications a
 WHERE a.id = $1
@@ -545,8 +623,8 @@ type WaitlistPositionRow struct {
 // FIFO ordering is by waitlisted_at; status IN ('waitlisted','offered') = "still in line"
 // (an offered application keeps its place so a decline-to-stay preserves position).
 // The FIFO position (1-based, by waitlisted_at, NULLS LAST) of an application within its
-// permit type's waitlist, plus the waitlist size. Only meaningful for waitlisted/offered apps.
-// Position matches rank() OVER (ORDER BY a.waitlisted_at) in ListWaitlistForType: dated rows
+// queue (permit type + optional mooring field), plus the queue size. Only meaningful for
+// waitlisted/offered apps. Position matches rank() OVER in ListWaitlistForType: dated rows
 // come first, and missing historical waitlisted_at timestamps sort last instead of #1.
 func (q *Queries) WaitlistPosition(ctx context.Context, id uuid.UUID) (WaitlistPositionRow, error) {
 	row := q.db.QueryRow(ctx, waitlistPosition, id)

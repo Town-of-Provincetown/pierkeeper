@@ -88,7 +88,7 @@ export function ApplyQuickForm({
   const [purchase, setPurchase] = useState<Purchase | null>(null);
 
   const t = c.type;
-  const waitlist = t?.state === "waitlist";
+  const waitlist = t?.state === "waitlist" || (t?.spatialMode === "mooring" && c.mooringMode === "field_waitlist");
   const loaFt = c.loaFt;
   const shopping = shop.active && !t;
 
@@ -184,6 +184,14 @@ export function ApplyQuickForm({
   }, [c.mooringId]);
 
   useEffect(() => {
+    if (errorField === "mooringFieldId") {
+      setErrorField(null);
+      setErrorMessage(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.mooringFieldId]);
+
+  useEffect(() => {
     if (errorField === "point") {
       setErrorField(null);
       setErrorMessage(null);
@@ -233,7 +241,10 @@ export function ApplyQuickForm({
     const body: components["schemas"]["ApplyRequest"] = { permitTypeId: sel.permitTypeId, fieldValues: sel.fieldValues };
     if (sel.inventoryUnitId) body.inventoryUnitId = sel.inventoryUnitId;
     if (t.spatialMode === "mooring") {
-      if (sel.mooringId) {
+      if (sel.mooringFieldId) {
+        body.kind = "field_waitlist";
+        body.mooringFieldId = sel.mooringFieldId;
+      } else if (sel.mooringId) {
         body.kind = "claim_existing";
         body.mooringId = sel.mooringId;
       } else if (sel.point) {

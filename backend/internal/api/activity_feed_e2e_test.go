@@ -873,7 +873,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		MembershipID: e.ownerID,
 		Role:         "admin",
 	}
-	if _, err := e.spatial.CreateMooringField(ctx, e.tenantID, "Outer Field", `{"type":"Polygon","coordinates":[[[-70.155,42.015],[-70.145,42.015],[-70.145,42.025],[-70.155,42.025],[-70.155,42.015]]]}`); err != nil {
+	if _, err := e.spatial.CreateMooringField(ctx, e.tenantID, "Outer Field", `{"type":"Polygon","coordinates":[[[-70.155,42.015],[-70.145,42.015],[-70.145,42.025],[-70.155,42.025],[-70.155,42.015]]]}`, false); err != nil {
 		t.Fatalf("CreateMooringField: %v", err)
 	}
 	mFeed, err := e.spatial.CreateMooring(ctx, e.tenantID, `{"type":"Point","coordinates":[-70.150,42.020]}`, nil, "available", nil, "F-1", spatial.MooringFieldsInput{})
