@@ -178,6 +178,9 @@ export const handlers = [
       inspections: [],
     }),
   ),
+  http.get(`${API}/admin/moorings/:id/tenures`, ({ params }) =>
+    HttpResponse.json({ mooringId: String(params.id), current: null, history: [] }),
+  ),
   http.get(`${API}/admin/moorings/:id/position-checks`, () => HttpResponse.json([])),
   http.get(`${API}/admin/table-preferences`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/admin/users`, () => HttpResponse.json([])),

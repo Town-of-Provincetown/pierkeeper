@@ -56,10 +56,15 @@ func mooringToAPI(m spatial.Mooring) Mooring {
 	if fv == nil {
 		fv = map[string]any{}
 	}
+	tenure := m.Tenure
+	if tenure == "" {
+		tenure = m.Status
+	}
 	out := Mooring{
 		Id:              m.ID,
 		Geom:            geomToMap(m.GeomJSON),
 		Status:          m.Status,
+		Tenure:          MooringTenureState(tenure),
 		PhysicalState:   MooringPhysicalState(m.PhysicalState),
 		Label:           &m.Label,
 		ReservedRadiusM: f32p(m.ReservedRadiusM),
@@ -652,6 +657,18 @@ func (s *Server) UpdateMooring(ctx context.Context, req UpdateMooringRequestObje
 	if !ok || req.Body == nil {
 		return nil, errNoTenant
 	}
+	if req.Body.Tenure != nil {
+		return UpdateMooring400JSONResponse{
+			Message: "Mooring tenure is derived from permits and cannot be edited directly. Update physicalState instead.",
+			Field:   fieldPtr("tenure"),
+		}, nil
+	}
+	if req.Body.Status != nil {
+		return UpdateMooring400JSONResponse{
+			Message: "Mooring status is derived from permits and cannot be edited directly. Update physicalState instead.",
+			Field:   fieldPtr("status"),
+		}, nil
+	}
 	extra := spatial.MooringFieldsInput{
 		PhysicalState:        physicalStatePtr(req.Body.PhysicalState),
 		UseClass:             req.Body.UseClass,
@@ -669,7 +686,7 @@ func (s *Server) UpdateMooring(ctx context.Context, req UpdateMooringRequestObje
 		ClearMeasuredDepthM:        req.Body.ClearMeasuredDepthM != nil && *req.Body.ClearMeasuredDepthM,
 		ClearShallowestSwingDepthM: req.Body.ClearShallowestSwingDepthM != nil && *req.Body.ClearShallowestSwingDepthM,
 	}
-	err := s.spatial.UpdateMooring(ctx, tid, req.Id, marshalGeomPtr(req.Body.Geom), f64p(req.Body.ReservedRadiusM), req.Body.Status, req.Body.OwnerUserId, req.Body.Label, extra)
+	err := s.spatial.UpdateMooring(ctx, tid, req.Id, marshalGeomPtr(req.Body.Geom), f64p(req.Body.ReservedRadiusM), nil, req.Body.OwnerUserId, req.Body.Label, extra)
 	if errors.Is(err, spatial.ErrMooringNotFound) {
 		return UpdateMooring404JSONResponse{Message: "We did not find that mooring."}, nil
 	}

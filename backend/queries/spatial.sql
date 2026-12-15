@@ -163,6 +163,31 @@ RETURNING id, name, ST_AsGeoJSON(geom)::text AS geom_json;
 -- Active moorings across all tenure statuses and physical states. Used by the admin harbor
 -- editor and admin /map reads.
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -177,6 +202,31 @@ ORDER BY m.created_at;
 
 -- name: ListArchivedMoorings :many
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -188,6 +238,31 @@ ORDER BY m.removed_at DESC, m.created_at;
 
 -- name: GetMooring :one
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -203,6 +278,31 @@ WHERE m.id = $1 AND m.removed_at IS NULL;
 -- The public-map mooring read: keeps expired, removed, and derelict moorings visible on the
 -- visitor map alongside active and available moorings (while hiding soft-deleted records).
 SELECT m.id, ST_AsGeoJSON(m.geom)::text AS geom_json, m.reserved_radius_m, m.status,
+       (CASE
+         WHEN EXISTS (
+           SELECT 1 FROM mooring_tenure_history mth
+           WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND mth.ended_recorded_at IS NULL
+         ) OR EXISTS (
+           SELECT 1 FROM permits p
+           WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'active'
+         ) THEN 'assigned'
+         WHEN EXISTS (
+           SELECT 1 FROM permit_applications pa
+           WHERE pa.tenant_id = m.tenant_id AND pa.mooring_id = m.id
+             AND pa.status IN ('submitted', 'under_review', 'approved', 'offered')
+         ) THEN 'applied_for'
+         WHEN m.status IN ('assigned', 'applied_for') AND (
+           EXISTS (SELECT 1 FROM mooring_tenure_history mth WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id)
+           OR EXISTS (SELECT 1 FROM permits p WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id)
+         ) THEN CASE
+           WHEN EXISTS (
+             SELECT 1 FROM permits p
+             WHERE p.tenant_id = m.tenant_id AND p.mooring_id = m.id AND p.status = 'expired'
+           ) THEN 'expired'
+           ELSE 'available'
+         END
+         ELSE m.status
+       END)::text AS derived_tenure,
        m.physical_state, m.owner_user_id, m.label, m.permit_number, m.holder_name,
        m.vessel_name, m.vessel_type, m.vessel_loa_ft,
        m.use_class, m.season, m.rated_capacity_ft,
@@ -240,7 +340,6 @@ RETURNING id, ST_AsGeoJSON(geom)::text AS geom_json, reserved_radius_m, status, 
 UPDATE moorings SET
   geom                     = COALESCE(ST_SetSRID(ST_GeomFromGeoJSON(sqlc.narg(geom)::text), 4326), geom),
   reserved_radius_m        = CASE WHEN sqlc.arg(clear_reserved_radius_m)::boolean THEN NULL ELSE COALESCE(sqlc.narg(reserved_radius_m), reserved_radius_m) END,
-  status                   = COALESCE(sqlc.narg(status), status),
   physical_state           = COALESCE(sqlc.narg(physical_state), physical_state),
   owner_user_id            = COALESCE(sqlc.narg(owner_user_id), owner_user_id),
   label                    = COALESCE(sqlc.narg(label), label),
