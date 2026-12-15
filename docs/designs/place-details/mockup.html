@@ -66,6 +66,21 @@
       word-break: break-word;
     }
 
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.92);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.14);
+    }
+
     .tideline-veil-desk {
       background-color: rgba(251, 252, 251, 0.65);
       -webkit-backdrop-filter: blur(24px) saturate(0.65);
@@ -184,6 +199,15 @@
       text-decoration-color: var(--tl-magenta-hover);
     }
 
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      text-align: left;
+      padding: 4px 0;
+    }
+
     .tl-input, .tl-select, .tl-textarea {
       width: 100%;
       border-radius: 8px;
@@ -196,7 +220,8 @@
     }
 
     .is-phone .tl-input,
-    .is-phone .tl-select {
+    .is-phone .tl-select,
+    .is-phone .tl-textarea {
       min-height: 44px;
     }
 
@@ -313,7 +338,23 @@
       flex-direction: column;
     }
 
-    .console-header {
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
       border-bottom: 1px solid var(--tl-line);
       background: var(--tl-paper);
       padding: 12px 20px;
@@ -684,7 +725,8 @@
     }
 
     .is-phone .subject-pill {
-      min-height: 36px;
+      min-height: 44px;
+      padding: 6px 12px;
     }
 
     /* Filter & Logbook */
@@ -910,7 +952,7 @@
             kindLabel: "Shared location",
             capacityLabel: "10 permits",
             roomText: "4 of 10 open",
-            statusGlyph: { kind: "open", label: "4 of 10 open", action: true },
+            statusGlyph: { kind: "open", label: "4 of 10 open", action: false },
             retired: false,
             retiredReason: "",
             gpsMode: "inherited",
@@ -932,7 +974,11 @@
             ],
             vessels: [
               { name: "Piping Plover", spec: "Dinghy · 12 ft", reg: "MS 1044 CD", owner: "Maria Costa" },
-              { name: "Sandpiper", spec: "Dinghy · 11 ft", reg: "MS 2298 EF", owner: "Robert Silva" }
+              { name: "Sandpiper", spec: "Dinghy · 11 ft", reg: "MS 2298 EF", owner: "Robert Silva" },
+              { name: "Tern", spec: "Dinghy · 13 ft", reg: "MS 3102 GH", owner: "Ana Souza" },
+              { name: "Gull", spec: "Dinghy · 10 ft", reg: "MS 4419 JK", owner: "Thomas Baker" },
+              { name: "Minnow", spec: "Dinghy · 12 ft", reg: "MS 5820 LM", owner: "Claire Mendes" },
+              { name: "Skiff 5", spec: "Dinghy · 11 ft", reg: "MS 6194 NP", owner: "Paul Cabral" }
             ],
             returnTo: "/console/inventory-records/town-beach?view=shared&page=1"
           };
@@ -948,13 +994,13 @@
             kindLabel: "Shared location",
             capacityLabel: "No limit",
             roomText: "No limit · 3 permits",
-            statusGlyph: { kind: "open", label: "No limit · 3 permits", action: true },
+            statusGlyph: { kind: "open", label: "No limit · 3 permits", action: false },
             retired: false,
             retiredReason: "",
             gpsMode: "inherited",
             gpsCoords: "42.0496, -70.1782",
             gpsNote: "inherited from Town Beach",
-            soldBy: { name: "Beach boat storage", slug: "beach-boat-storage" },
+            soldBy: { name: "Beach vessel storage", slug: "beach-vessel-storage" },
             hasPhoto: true,
             photoScope: "Location",
             permits: [
@@ -963,7 +1009,11 @@
               { number: "EB-109", holder: "Robert Silva", holderId: "u-robert", vessel: "Sandpiper · 11 ft", period: "Jun 3 – Oct 31, 2026", status: "Active", glyph: "held" }
             ],
             pastPermits: [],
-            vessels: [{ name: "Sea Wren", spec: "Kayak · 14 ft", reg: "Unregistered", owner: "Maria Costa" }],
+            vessels: [
+              { name: "Sea Wren", spec: "Kayak · 14 ft", reg: "Unregistered", owner: "Maria Costa" },
+              { name: "Tern", spec: "Dinghy · 13 ft", reg: "MS 3102 GH", owner: "Ana Souza" },
+              { name: "Sandpiper", spec: "Dinghy · 11 ft", reg: "MS 2298 EF", owner: "Robert Silva" }
+            ],
             returnTo: "/console/inventory-records/town-beach?view=all&page=1"
           };
         }
@@ -1009,7 +1059,7 @@
             kindLabel: "Spot",
             capacityLabel: "1 permit",
             roomText: "Open",
-            statusGlyph: { kind: "open", label: "Open", action: true },
+            statusGlyph: { kind: "open", label: "Open", action: false },
             secondaryGlyph: { kind: "asked_for", label: "GPS missing", action: true },
             retired: false,
             retiredReason: "",
@@ -1159,7 +1209,7 @@
           '</g>' +
           (state.scenario === "shared" || state.scenario === "unlimited"
             ? '<path d="M38 64 Q80 46 122 64 L112 72 Q80 60 48 72 Z" fill="' + C.magenta + '" fill-opacity="0.22" stroke="' + C.magenta + '" stroke-width="1.5" />'
-            : '<rect x="52" y="54" width="56" height="14" rx="3" fill="' + (state.retired ? C.slate : C.abyss) + '" />' +
+            : '<rect x="52" y="54" width="56" height="14" rx="3" fill="' + (d.retired ? C.slate : C.abyss) + '" />' +
               '<text x="80" y="64" text-anchor="middle" font-size="9" font-weight="700" fill="#FBFCFB" class="tideline-mono">' + esc(d.shortCode) + '</text>') +
           '<rect x="8" y="108" width="80" height="22" rx="6" fill="rgba(251,252,251,0.92)" stroke="#D9E0E0" />' +
           '<text x="16" y="122" font-size="10.5" font-weight="600" fill="#0D1B1E">' + esc(d.photoScope) + ' photo</text>' +
@@ -1170,7 +1220,7 @@
         if (d.gpsMode === "missing") {
           return '<div style="height:126px;border-radius:12px;border:1px dashed ' + C.strong + ';background:' + C.deep + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;text-align:center">' +
             '<span style="font-size:12.5px;font-weight:600;color:' + C.abyss + '">No map point yet</span>' +
-            '<span style="font-size:11.5px;color:' + C.slate + '">Place this spot on the harbor map in Inventory.</span>' +
+            '<span style="font-size:11.5px;color:' + C.slate + '">Place this spot on the harbor map in Locations.</span>' +
             '</div>';
         }
         var w = 248, h = 126;
@@ -1234,7 +1284,7 @@
             '</div>' +
             '<div style="font-size:12px;color:' + C.slate + '">Active permit <span class="tideline-mono">#KR-097</span> remains valid. New applications and permit issuance stay blocked until Ryder St. is restored.</div>' +
             '</div>' +
-            '<button type="button" data-action="toast" data-msg="Opens /console/inventory/kayak-racks?node=group-ryder" class="tl-btn tl-btn-secondary tl-focus">Manage in Inventory →</button>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/inventory/kayak-racks?node=group-ryder" class="tl-btn tl-btn-secondary tl-focus">Manage in Locations →</button>' +
             '</div>'
           );
         } else if (state.scenario === "shared" || state.scenario === "unlimited" || state.scenario === "empty") {
@@ -1244,13 +1294,13 @@
               ? "East Beach Storage has no permit limit · 3 active permits"
               : "4 of 10 spots open in Dinghy area B";
           var sub = state.scenario === "empty"
-            ? "Issue a permit directly or place this spot's map point in Inventory."
+            ? "Issue a permit directly or place this spot's map point in Locations."
             : "Staff can issue another permit here without moving other holders.";
           items.push(
             '<div class="state-banner state-banner-action" role="status">' +
             '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">' +
             '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
-            renderStateBadge("open", d.roomText, true, false) +
+            renderStateBadge("open", d.roomText, false, false) +
             '<span style="font-weight:600;font-size:13.5px">' + esc(headline) + '</span>' +
             '</div>' +
             '<div style="font-size:12px;color:' + C.slate + '">' + esc(sub) + '</div>' +
@@ -1258,7 +1308,7 @@
             '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
             '<button type="button" data-action="toast" data-msg="Opens /console/issue?unit=' + esc(d.unitId) + '" class="tl-btn tl-btn-primary tl-focus">Issue a permit</button>' +
             (d.gpsMode === "missing"
-              ? '<button type="button" data-action="toast" data-msg="Opens /console/inventory/kayak-racks?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-focus">Place map point in Inventory</button>'
+              ? '<button type="button" data-action="toast" data-msg="Opens /console/inventory/kayak-racks?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-focus">Place map point in Locations</button>'
               : '') +
             '</div></div>'
           );
@@ -1272,7 +1322,7 @@
           if (idx === d.pathSegments.length - 1) {
             return sep + '<span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">' + esc(seg) + '</span>';
           }
-          return sep + '<button type="button" data-action="toast" data-msg="Selects ' + esc(seg) + ' in Inventory" class="tl-link tl-focus" style="font-size:13px">' + esc(seg) + '</button>';
+          return sep + '<button type="button" data-action="toast" data-msg="Selects ' + esc(seg) + ' in Locations" class="tl-link tl-focus" style="font-size:13px">' + esc(seg) + '</button>';
         }).join("");
 
         var facts = [
@@ -1290,7 +1340,7 @@
         var chartFigcaption = d.gpsMode === "missing"
           ? '<figcaption style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:' + C.muted + '">' +
             '<span>Map point missing</span>' +
-            '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-link tl-focus" style="font-size:12px">Add in Inventory →</button>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-link tl-focus" style="font-size:12px">Add in Locations →</button>' +
             '</figcaption>'
           : '<figcaption style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:' + C.muted + '">' +
             '<span>' + esc(d.gpsNote) + '</span>' +
@@ -1301,14 +1351,14 @@
           '<div class="facts-main">' +
           '<div class="facts-photo-col">' +
           renderPlacePhotoSvg(d) +
-          '<button type="button" data-action="toast" data-msg="Opens Inventory photos for ' + esc(d.shortCode) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="width:100%">+ Add photos</button>' +
+          '<button type="button" data-action="toast" data-msg="Opens Locations photos for ' + esc(d.shortCode) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="width:100%">+ Add photos</button>' +
           '</div>' +
           '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:9px">' +
           '<div class="facts-title-row">' +
           '<h1 class="facts-h1">' + esc(d.title) + '</h1>' +
           '<span class="tideline-mono" style="font-size:12px;color:' + C.muted + '">Code: ' + esc(d.shortCode) + '</span>' +
           '</div>' +
-          '<div style="font-size:13px;color:' + C.slate + '" aria-label="Location path">' + breadcrumbHtml + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;font-size:13px;color:' + C.slate + '" aria-label="Location path">' + breadcrumbHtml + '</div>' +
           '<dl class="facts-dl">' +
           facts.map(function (f) {
             var cls = [f.mono ? "tideline-mono" : "", f.tab ? "tideline-tabular" : ""].filter(Boolean).join(" ");
@@ -1354,8 +1404,8 @@
             '</select></label>' +
             '<label style="display:block"><span class="field-label" style="display:block">Covered</span>' +
             '<select name="covered" class="tl-select">' +
-            '<option value="false" ' + (!t.covered ? "selected" : "") + '>No (false)</option>' +
-            '<option value="true" ' + (t.covered ? "selected" : "") + '>Yes (true)</option>' +
+            '<option value="false" ' + (!t.covered ? "selected" : "") + '>No</option>' +
+            '<option value="true" ' + (t.covered ? "selected" : "") + '>Yes</option>' +
             '</select></label>' +
             '<label style="display:block"><span class="field-label" style="display:block">Locks provided</span>' +
             '<input name="locksProvided" type="number" min="0" value="' + esc(t.locksProvided) + '" class="tl-input tideline-tabular" /></label>' +
@@ -1364,7 +1414,7 @@
             '<label style="display:block;grid-column:1 / -1"><span class="field-label" style="display:block">Rack note</span>' +
             '<input name="rackNote" value="' + esc(t.rackNote) + '" placeholder="Add note" class="tl-input" /></label>' +
             '</div>' +
-            '<div style="font-size:11.5px;color:' + C.muted + '">Autosaves via <span class="tideline-mono">useAutosave</span>. Setup fields stay in Inventory.</div>' +
+            '<div style="font-size:11.5px;color:' + C.muted + '">Changes autosave automatically. Setup fields stay in Locations.</div>' +
             '</form></div></section>';
         }
 
@@ -1378,7 +1428,7 @@
 
         var noteHtml = t.rackNote
           ? esc(t.rackNote)
-          : '<span style="color:' + C.slate + ';font-weight:400">Unknown</span> <span aria-hidden="true" style="color:' + C.muted + '">·</span> <button type="button" data-action="edit-fields" class="tl-link tl-focus" style="font-size:13px">Add</button>';
+          : '<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px"><span style="color:' + C.slate + ';font-weight:400">Unknown</span> <span aria-hidden="true" style="color:' + C.muted + '">·</span> <button type="button" data-action="edit-fields" class="tl-link tl-focus" style="font-size:13px">Add</button></span>';
 
         return '<section class="card-section" aria-labelledby="sec-spot-details">' +
           '<div class="card-header-row">' +
@@ -1399,8 +1449,8 @@
           row("Rack note", noteHtml, { full: true }) +
           '</dl>' +
           '<div style="border-top:1px solid ' + C.fog + ';padding-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:' + C.muted + '">' +
-          '<span>Setup, map points, and retirement stay in Inventory.</span>' +
-          '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-link tl-focus" style="font-size:12px">Manage in Inventory →</button>' +
+          '<span>Setup, map points, and retirement stay in Locations.</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-link tl-focus" style="font-size:12px">Manage in Locations →</button>' +
           '</div></div></section>';
       }
 
@@ -1408,7 +1458,7 @@
         return '<section class="card-section" aria-labelledby="sec-photos">' +
           '<div class="card-header-row">' +
           '<h2 id="sec-photos" class="card-heading">Photos</h2>' +
-          '<button type="button" data-action="toast" data-msg="Opens Inventory photo manager" class="tl-link tl-focus" style="font-size:12px">Manage →</button>' +
+          '<button type="button" data-action="toast" data-msg="Opens Locations photo manager" class="tl-link tl-focus" style="font-size:12px">Manage →</button>' +
           '</div>' +
           '<div class="card-box">' +
           (d.hasPhoto
@@ -1419,13 +1469,14 @@
               '</div>' +
               '<button type="button" data-action="toast" data-msg="Opens photo lightbox" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">View</button>' +
               '</div>'
-            : '<p style="margin:0;font-size:13px;color:' + C.slate + '">No photos for this spot yet. Upload photos on the Inventory page.</p>') +
+            : '<p style="margin:0;font-size:13px;color:' + C.slate + '">No photos for this spot yet. Upload photos on the Locations page.</p>') +
           '</div></section>';
       }
 
       function renderVesselsCard(d) {
+        var countText = d.vessels.length ? '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + d.vessels.length + (d.vessels.length === 1 ? ' vessel' : ' vessels') + '</span>' : '';
         return '<section class="card-section" aria-labelledby="sec-vessels">' +
-          '<div class="card-header-row"><h2 id="sec-vessels" class="card-heading">Linked vessels</h2></div>' +
+          '<div class="card-header-row"><h2 id="sec-vessels" class="card-heading">Linked vessels</h2>' + countText + '</div>' +
           '<div class="card-box">' +
           (d.vessels.length
             ? '<div class="divide-rows">' +
@@ -1448,7 +1499,7 @@
         var headerAction = canIssue
           ? '<button type="button" data-action="toast" data-msg="Opens /console/issue?unit=' + esc(d.unitId) + '" class="tl-btn tl-btn-primary tl-btn-sm tl-focus">+ Issue a permit</button>'
           : (d.retired
-              ? '<button type="button" disabled class="tl-btn tl-btn-secondary tl-btn-sm" title="Restore parent location in Inventory first">Issuance blocked</button>'
+              ? '<button type="button" disabled class="tl-btn tl-btn-secondary tl-btn-sm" title="Restore parent location in Locations first">Issuance blocked</button>'
               : '<span class="state-pill">Full (1 of 1)</span>');
 
         var body = "";
@@ -1466,10 +1517,10 @@
               '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(p.period) + '</span>' +
               '</div>' +
               '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px">' +
-              '<div>' +
-              '<span style="color:' + C.muted + '">Holder: </span>' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px">' +
+              '<span style="color:' + C.muted + '">Holder:</span>' +
               '<button type="button" data-action="toast" data-msg="Opens /console/users/' + esc(p.holderId) + '" class="tl-link tl-focus">' + esc(p.holder) + '</button>' +
-              '<span style="color:' + C.slate + '"> · ' + esc(p.vessel) + '</span>' +
+              '<span style="color:' + C.slate + '">· ' + esc(p.vessel) + '</span>' +
               '</div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12px">' +
               '<button type="button" data-action="toast" data-msg="Opens /console/permits/' + esc(p.number) + '" class="tl-link tl-focus">Open permit →</button>' +
@@ -1482,7 +1533,7 @@
               '<div style="font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:' + C.muted + '">Past permits</div>' +
               d.pastPermits.map(function (pp) {
                 return '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px">' +
-                  '<div><button type="button" data-action="toast" data-msg="Opens /console/permits/' + esc(pp.number) + '" class="tl-link tl-focus tideline-mono">#' + esc(pp.number) + '</button> · ' +
+                  '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><button type="button" data-action="toast" data-msg="Opens /console/permits/' + esc(pp.number) + '" class="tl-link tl-focus tideline-mono">#' + esc(pp.number) + '</button><span>·</span>' +
                   '<button type="button" data-action="toast" data-msg="Opens /console/users/' + esc(pp.holderId) + '" class="tl-link tl-focus">' + esc(pp.holder) + '</button></div>' +
                   '<span class="tideline-tabular" style="color:' + C.muted + '">' + esc(pp.period) + ' · ' + esc(pp.status) + '</span>' +
                   '</div>';
@@ -1639,13 +1690,13 @@
           return '<div class="facts-box" role="alert" style="grid-template-columns:minmax(0,1fr)">' +
             '<div style="display:flex;flex-direction:column;gap:12px">' +
             '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
-            renderStateBadge("lapses_soon", "403 · Admin access required", true, true) +
+            '<span class="state-pill state-pill-action">403 · Access denied</span>' +
             '</div>' +
             '<h1 class="facts-h1">You do not have permission to view this location</h1>' +
-            '<p style="margin:0;color:' + C.slate + '">Location records, holder names, and permit links are restricted to Provincetown Harbor Admins. Public availability at <span class="tideline-mono">/available</span> and <span class="tideline-mono">/inventory/' + esc(d.rootSlug) + '</span> shows open spots without holder details.</p>' +
+            '<p style="margin:0;color:' + C.slate + '">Location records, holder names, and permit links require Provincetown Harbor Admin access. Public availability at <span class="tideline-mono">/available</span> shows open spots without holder details.</p>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
             '<button type="button" data-action="toast" data-msg="Opens /available" class="tl-btn tl-btn-primary tl-focus">Open public availability →</button>' +
-            '<button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-secondary tl-focus">Back to Admin preview</button>' +
+            '<button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-secondary tl-focus">Back to location preview</button>' +
             '</div></div></div>';
         }
         return null;
@@ -1654,12 +1705,19 @@
       function renderInnerContent() {
         var d = currentData();
         var special = renderSpecialState(d);
+        if (state.pageState === "denied") {
+          var publicBack = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Opens /available" class="tl-link tl-focus" style="font-size:13px">← Public availability</button>' +
+            '</div>';
+          return '<div class="main-pane-inner">' + publicBack + special + '</div>';
+        }
+
         var breadcrumb = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
           '<button type="button" data-action="toast" data-msg="Returns to ' + esc(d.returnTo) + ' (preserves filters)" class="tl-link tl-focus" style="font-size:13px">← ' + esc(d.rootName) + '</button>' +
           (special
             ? ''
             : '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
-              '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Manage in Inventory →</button>' +
+              '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Manage in Locations →</button>' +
               '</div>') +
           '</div>';
 
@@ -1694,6 +1752,26 @@
       }
 
       function renderDesktop() {
+        if (state.pageState === "denied") {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Public harbor availability</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to live chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderInnerContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
         var d = currentData();
         var sidebarGroups = [
           { h: "Helm Station", items: [{ l: "Logbook" }, { l: "Review Applications", b: 1 }, { l: "Messages", b: 1 }, { l: "Issue a permit" }, { l: "Sell" }] },
@@ -1747,12 +1825,13 @@
 
       function renderPhone() {
         var d = currentData();
+        var denied = state.pageState === "denied";
         var special = renderSpecialState(d);
         var bodyHtml = special ? special : (
           renderBanners(d) +
           renderFactsBox(d) +
           '<div style="display:flex">' +
-          '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-focus" style="width:100%">Manage in Inventory →</button>' +
+          '<button type="button" data-action="toast" data-msg="Opens /console/inventory/' + esc(d.rootSlug) + '?node=' + esc(d.unitId) + '" class="tl-btn tl-btn-secondary tl-focus" style="width:100%">Manage in Locations →</button>' +
           '</div>' +
           '<div class="details-grid">' +
           '<div class="details-col">' + renderDetailsCard(d) + renderPhotosCard(d) + renderVesselsCard(d) + '</div>' +
@@ -1760,11 +1839,16 @@
           '</div>'
         );
 
+        var stickyLeft = denied
+          ? '<button type="button" data-action="toast" data-msg="Opens /available" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← Public list</button>'
+          : '<button type="button" data-action="toast" data-msg="Returns to ' + esc(d.returnTo) + '" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← ' + esc(d.rootName) + '</button>';
+        var stickyTitle = denied ? 'Access denied' : esc(d.shortCode);
+
         return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
           '<div class="phone-device">' +
           '<header class="phone-sticky-bar">' +
-          '<button type="button" data-action="toast" data-msg="Returns to ' + esc(d.returnTo) + '" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← ' + esc(d.rootName) + '</button>' +
-          '<span class="tideline-mono" style="font-weight:600;font-size:14px;color:' + C.abyss + '">' + esc(d.shortCode) + '</span>' +
+          stickyLeft +
+          '<span class="' + (denied ? '' : 'tideline-mono') + '" style="font-weight:600;font-size:14px;color:' + C.abyss + '">' + stickyTitle + '</span>' +
           '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
           '</header>' +
           '<main class="phone-content">' + bodyHtml + '</main>' +
@@ -1774,9 +1858,9 @@
 
       function renderToast() {
         if (!state.toast) return "";
-        return '<div role="status" style="position:fixed;bottom:16px;right:16px;z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
+        return '<div role="status" class="' + (isPhone() ? "is-phone" : "") + '" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
           '<span>' + esc(state.toast) + '</span>' +
-          '<button type="button" data-action="clear-toast" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
           '</div>';
       }
 
