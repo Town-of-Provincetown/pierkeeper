@@ -3462,6 +3462,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/areas/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged Areas directory for a municipality (#185)
+         * @description Lists mooring fields and restricted areas only (excluding harbors and permit areas, per
+         */
+        get: operations["listAreasDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/areas/directory/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filtered Areas GeoJSON features synced with directory filters (#185,
+         * @description Returns bounded GeoJSON mooring field and restricted area features matching the same filter and view predicates as listAreasDirectory, excluding missing geometry from features while reporting mappedTotal and missingGeometryCount.
+         */
+        get: operations["listAreasDirectoryMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/moorings/{id}": {
         parameters: {
             query?: never;
@@ -13127,6 +13167,57 @@ export interface components {
                 [key: string]: unknown;
             }[];
             total: number;
+            cap: number;
+            truncated: boolean;
+        };
+        /** @enum {string} */
+        AreaDirectoryKind: "mooring_field" | "restricted_area";
+        /** @enum {string} */
+        AreaDirectoryWaitlistFilter: "open" | "closed";
+        /** @enum {string} */
+        AreaDirectoryGeometryFilter: "has_geometry" | "missing";
+        /** @description One mooring field or restricted area row in the paged Areas directory (#185). */
+        AreasDirectoryItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["AreaDirectoryKind"];
+            name: string;
+            harborName?: string | null;
+            hasGeometry: boolean;
+            /** Format: double */
+            areaSqM?: number | null;
+            /** Format: double */
+            centroidLng?: number | null;
+            /** Format: double */
+            centroidLat?: number | null;
+            archived: boolean;
+            /** Format: date-time */
+            removedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            mooringCount?: number | null;
+            assignedMooringCount?: number | null;
+            availableMooringCount?: number | null;
+            waitlistOpen?: boolean | null;
+            waitingCount?: number | null;
+            /** Format: double */
+            minDepthM?: number | null;
+            /** Format: double */
+            maxDepthM?: number | null;
+        };
+        AreasDirectoryPage: {
+            items: components["schemas"]["AreasDirectoryItem"][];
+            meta: components["schemas"]["DirectoryPageMeta"];
+        };
+        AreasDirectoryMapResponse: {
+            /** @enum {string} */
+            type: "FeatureCollection";
+            features: {
+                [key: string]: unknown;
+            }[];
+            total: number;
+            mappedTotal: number;
+            missingGeometryCount: number;
             cap: number;
             truncated: boolean;
         };
@@ -24362,6 +24453,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MooringsDirectoryMapResponse"];
+                };
+            };
+            /** @description invalid filter or cap query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAreasDirectory: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number (default 1). */
+                page?: components["parameters"]["DirectoryPageParam"];
+                /** @description Rows per page (1 to 100, default 25). */
+                pageSize?: components["parameters"]["DirectoryPageSizeParam"];
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Allowlisted sort field key. */
+                sort?: components["parameters"]["DirectorySortParam"];
+                /** @description Sort direction (asc or desc). */
+                dir?: components["parameters"]["DirectoryDirParam"];
+                /** @description Filter by area kind (mooring_field or restricted_area). */
+                kind?: components["schemas"]["AreaDirectoryKind"];
+                /** @description Filter mooring fields by waitlist open or closed status. */
+                waitlist?: components["schemas"]["AreaDirectoryWaitlistFilter"];
+                /** @description Filter by geometry presence (has_geometry or missing). */
+                geometry?: components["schemas"]["AreaDirectoryGeometryFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description paged areas directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreasDirectoryPage"];
+                };
+            };
+            /** @description invalid directory query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAreasDirectoryMap: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search query (trimmed, max 200 characters). */
+                q?: components["parameters"]["DirectoryQueryParam"];
+                /** @description Allowlisted saved view tab key. */
+                view?: components["parameters"]["DirectoryViewParam"];
+                /** @description Filter by area kind (mooring_field or restricted_area). */
+                kind?: components["schemas"]["AreaDirectoryKind"];
+                /** @description Filter mooring fields by waitlist open or closed status. */
+                waitlist?: components["schemas"]["AreaDirectoryWaitlistFilter"];
+                /** @description Filter by geometry presence (has_geometry or missing). */
+                geometry?: components["schemas"]["AreaDirectoryGeometryFilter"];
+                /** @description Maximum map features to return (1..2000, default 1000). */
+                cap?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description filtered area GeoJSON features with cap and missing geometry metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreasDirectoryMapResponse"];
                 };
             };
             /** @description invalid filter or cap query parameter */
