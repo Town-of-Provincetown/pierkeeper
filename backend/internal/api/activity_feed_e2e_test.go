@@ -934,6 +934,93 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("UpdateMooringPhotoCaption: %v", err)
 	}
 	has("mooring.photo_updated", "minor", "staff", "Boss Admin updated a photo caption on mooring F-1")
+
+	// Multi-vessel mooring permit links: request, approve, remove, and reject.
+	var mvTypes []struct {
+		ID          string `json:"id"`
+		SpatialMode string `json:"spatialMode"`
+	}
+	decode(t, admin.get("/api/v1/admin/permit-types"), &mvTypes)
+	var mvTypeID string
+	for _, p := range mvTypes {
+		if p.SpatialMode == "mooring" {
+			mvTypeID = p.ID
+			break
+		}
+	}
+	if mvTypeID == "" {
+		t.Fatal("mooring permit type not found")
+	}
+	makeFeedVessel := func(name string, loa float64) string {
+		t.Helper()
+		var v struct {
+			ID string `json:"id"`
+		}
+		r := res.post("/api/v1/vessels", obj(
+			"vesselTypeId", types[0].Id,
+			"name", name,
+			"lengthFt", loa,
+			"commercial", false,
+		))
+		if r.StatusCode != 200 {
+			t.Fatalf("create feed vessel %s: %d", name, r.StatusCode)
+		}
+		decode(t, r, &v)
+		return v.ID
+	}
+	mvPrimary := makeFeedVessel("Harbor Skiff", 20)
+	mvApprove := makeFeedVessel("Harbor Sloop", 28)
+	mvReject := makeFeedVessel("Harbor Cutter", 32)
+	var mvApp struct {
+		ID string `json:"id"`
+	}
+	if r := res.post("/api/v1/applications", obj(
+		"permitTypeId", mvTypeID,
+		"vesselId", mvPrimary,
+		"kind", "point",
+		"point", obj("type", "Point", "coordinates", []float64{-70.147, 42.022}),
+	)); r.StatusCode != 200 {
+		t.Fatalf("mooring apply: %d", r.StatusCode)
+	} else {
+		decode(t, r, &mvApp)
+	}
+	if r := admin.post("/api/v1/admin/applications/"+mvApp.ID+"/grant", obj("permitNumber", "M-FEED-1")); r.StatusCode != 204 {
+		t.Fatalf("grant mooring: %d", r.StatusCode)
+	}
+	var mvPermit struct {
+		PermitID string `json:"permitId"`
+	}
+	decode(t, res.get("/api/v1/permits/view/M-FEED-1"), &mvPermit)
+	var approveLink struct {
+		ID string `json:"id"`
+	}
+	if r := res.post("/api/v1/permits/"+mvPermit.PermitID+"/vessels", obj("vesselId", mvApprove)); r.StatusCode != 200 {
+		t.Fatalf("request add permit vessel: %d", r.StatusCode)
+	} else {
+		decode(t, r, &approveLink)
+	}
+	has("permit.vessel_requested", "major", "resident", "Jane Doe requested to add vessel Harbor Sloop to the")
+	if r := admin.post("/api/v1/admin/permits/"+mvPermit.PermitID+"/vessels/"+approveLink.ID+"/approve", obj()); r.StatusCode != 200 {
+		t.Fatalf("approve permit vessel: %d", r.StatusCode)
+	}
+	has("permit.vessel_approved", "major", "staff", "Boss Admin approved vessel Harbor Sloop on the")
+	if r := admin.del("/api/v1/admin/permits/" + mvPermit.PermitID + "/vessels/" + approveLink.ID); r.StatusCode != 204 {
+		t.Fatalf("remove permit vessel: %d", r.StatusCode)
+	}
+	has("permit.vessel_removed", "major", "staff", "Boss Admin removed vessel Harbor Sloop from the")
+	var rejectLink struct {
+		ID string `json:"id"`
+	}
+	if r := res.post("/api/v1/permits/"+mvPermit.PermitID+"/vessels", obj("vesselId", mvReject)); r.StatusCode != 200 {
+		t.Fatalf("request second permit vessel: %d", r.StatusCode)
+	} else {
+		decode(t, r, &rejectLink)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+mvPermit.PermitID+"/vessels/"+rejectLink.ID+"/reject", obj("reviewNote", "Too large for spot")); r.StatusCode != 200 {
+		t.Fatalf("reject permit vessel: %d", r.StatusCode)
+	}
+	has("permit.vessel_rejected", "major", "staff", "Boss Admin rejected vessel Harbor Cutter on the")
+
 	var patonCreated struct {
 		ID string `json:"id"`
 	}

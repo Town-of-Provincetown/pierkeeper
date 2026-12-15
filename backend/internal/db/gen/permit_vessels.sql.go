@@ -166,7 +166,7 @@ func (q *Queries) GetPermitApprovedMaxVessel(ctx context.Context, permitID uuid.
 const getPermitForVesselChange = `-- name: GetPermitForVesselChange :one
 SELECT pm.id, pm.tenant_id, pm.holder_user_id, pm.status, pm.mooring_id, pm.application_id,
        pt.name AS permit_type_name, pt.spatial_mode, pt.pricing_mode, pt.price_cents, pt.minimum_charge_cents,
-       ST_AsGeoJSON(m.geom)::text AS mooring_geom_json
+       COALESCE(ST_AsGeoJSON(m.geom), '')::text AS mooring_geom_json
 FROM permits pm
 JOIN permit_types pt ON pt.id = pm.permit_type_id
 LEFT JOIN moorings m ON m.id = pm.mooring_id AND m.removed_at IS NULL

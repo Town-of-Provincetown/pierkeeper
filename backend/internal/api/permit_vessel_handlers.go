@@ -38,7 +38,7 @@ func actorFromCtx(ctx context.Context) (uuid.UUID, *uuid.UUID, bool, bool) {
 	if rid := id.RealIdentityID(); rid != uuid.Nil {
 		iid = &rid
 	}
-	return id.RealUserID(), iid, id.Role == auth.RoleAdmin, true
+	return id.RealUserID(), iid, id.IsAdminHere(), true
 }
 
 func (s *Server) RequestAddPermitVessel(ctx context.Context, req RequestAddPermitVesselRequestObject) (RequestAddPermitVesselResponseObject, error) {

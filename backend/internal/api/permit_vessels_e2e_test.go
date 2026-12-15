@@ -1,10 +1,12 @@
 package api_test
 
 import (
+	"context"
 	"io"
 	"math"
 	"testing"
 
+	"github.com/arelenglish/harbor_master/backend/internal/auth"
 	"github.com/arelenglish/harbor_master/backend/internal/spatial"
 )
 
@@ -274,4 +276,124 @@ func TestPermitVesselsE2E(t *testing.T) {
 		t.Fatalf("after remove v40: LOA=%v fee=%v, want 25 / 25000", *pv.EffectiveMaxLoaFt, *pv.EstimatedFeeCents)
 	}
 	checkMooringRadius(25)
+
+	// Error and validation branches.
+	unknownID := "00000000-0000-0000-0000-000000000099"
+	if r := holder.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj()); r.StatusCode != 400 {
+		t.Fatalf("missing vesselId status = %d, want 400", r.StatusCode)
+	}
+	if r := holder.post("/api/v1/permits/"+unknownID+"/vessels", obj("vesselId", v40)); r.StatusCode != 404 {
+		t.Fatalf("unknown permit add status = %d, want 404", r.StatusCode)
+	}
+	if r := holder.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", unknownID)); r.StatusCode != 404 {
+		t.Fatalf("holder unknown vessel status = %d, want 404", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", unknownID)); r.StatusCode != 404 {
+		t.Fatalf("admin unknown vessel status = %d, want 404", r.StatusCode)
+	}
+	if r := holder.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v25)); r.StatusCode != 409 {
+		t.Fatalf("duplicate approved vessel status = %d, want 409", r.StatusCode)
+	}
+
+	// Non-mooring permit refuses additional vessel links (409).
+	var kayakPT struct {
+		ID string `json:"id"`
+	}
+	decode(t, admin.post("/api/v1/admin/permit-types", obj(
+		"name", "Kayak 23",
+		"priceCents", 3000,
+		"glCodeId", glCodeID(t, admin, "7400-KAYAK23"),
+		"active", true,
+		"billingPeriod", "annual",
+		"spatialMode", "none",
+		"fields", []any{},
+	)), &kayakPT)
+	var kayakApp struct {
+		ID string `json:"id"`
+	}
+	decode(t, holder.post("/api/v1/applications", obj("permitTypeId", kayakPT.ID, "fieldValues", obj())), &kayakApp)
+	if r := admin.post("/api/v1/admin/applications/"+kayakApp.ID+"/grant", obj("permitNumber", "K-23-1")); r.StatusCode != 204 {
+		t.Fatalf("grant kayak: %d", r.StatusCode)
+	}
+	var kayakPV permitView
+	decode(t, holder.get("/api/v1/permits/view/K-23-1"), &kayakPV)
+	if r := holder.post("/api/v1/permits/"+kayakPV.PermitID+"/vessels", obj("vesselId", v25)); r.StatusCode != 409 {
+		t.Fatalf("non-mooring permit add vessel status = %d, want 409", r.StatusCode)
+	}
+
+	// Approve, reject, and remove 404/409 paths.
+	if r := admin.post("/api/v1/admin/permits/"+unknownID+"/vessels/"+link90.ID+"/approve", obj()); r.StatusCode != 404 {
+		t.Fatalf("approve unknown permit = %d, want 404", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+unknownID+"/approve", obj()); r.StatusCode != 404 {
+		t.Fatalf("approve unknown link = %d, want 404", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link90.ID+"/approve", obj()); r.StatusCode != 409 {
+		t.Fatalf("approve rejected link = %d, want 409", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+unknownID+"/vessels/"+link90.ID+"/reject", obj()); r.StatusCode != 404 {
+		t.Fatalf("reject unknown permit = %d, want 404", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+unknownID+"/reject", obj()); r.StatusCode != 404 {
+		t.Fatalf("reject unknown link = %d, want 404", r.StatusCode)
+	}
+	if r := admin.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+link90.ID+"/reject", obj()); r.StatusCode != 409 {
+		t.Fatalf("reject rejected link = %d, want 409", r.StatusCode)
+	}
+	if r := admin.del("/api/v1/admin/permits/" + unknownID + "/vessels/" + link90.ID); r.StatusCode != 404 {
+		t.Fatalf("remove unknown permit = %d, want 404", r.StatusCode)
+	}
+	if r := admin.del("/api/v1/admin/permits/" + pv.PermitID + "/vessels/" + unknownID); r.StatusCode != 404 {
+		t.Fatalf("remove unknown link = %d, want 404", r.StatusCode)
+	}
+	if r := admin.del("/api/v1/admin/permits/" + pv.PermitID + "/vessels/" + link90.ID); r.StatusCode != 409 {
+		t.Fatalf("remove rejected link = %d, want 409", r.StatusCode)
+	}
+
+	// Platform superuser with no town membership acts as town admin when managing permit vessels.
+	suHash, err := auth.Hash("superpass2312")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.superPool.Exec(context.Background(), `WITH i AS (INSERT INTO identities (password_hash,display_name,is_platform_admin,status)
+		VALUES ($1,'Super Harbor',true,'active') RETURNING id)
+		INSERT INTO identity_emails (identity_id,email,is_primary,verified_at) SELECT id,'su23@harbor.app',true,now() FROM i`, suHash); err != nil {
+		t.Fatal(err)
+	}
+	su := e.anon(t, ptown)
+	if r := su.post("/api/v1/auth/login", obj("email", "su23@harbor.app", "password", "superpass2312")); r.StatusCode != 200 {
+		t.Fatalf("superuser login: %d", r.StatusCode)
+	}
+	var suLink struct {
+		ID string `json:"id"`
+	}
+	rSUAdd := su.post("/api/v1/permits/"+pv.PermitID+"/vessels", obj("vesselId", v40))
+	if rSUAdd.StatusCode != 200 {
+		body, _ := io.ReadAll(rSUAdd.Body)
+		t.Fatalf("superuser add vessel: %d (%s)", rSUAdd.StatusCode, body)
+	}
+	decode(t, rSUAdd, &suLink)
+	if r := su.post("/api/v1/admin/permits/"+pv.PermitID+"/vessels/"+suLink.ID+"/reject", obj("reviewNote", "Not needed")); r.StatusCode != 200 {
+		t.Fatalf("superuser reject vessel: %d", r.StatusCode)
+	}
+
+	// Removing all remaining approved vessels brings the mooring down to zero approved vessels.
+	for _, v := range pv.Vessels {
+		if v.Status != "approved" {
+			continue
+		}
+		if r := admin.del("/api/v1/admin/permits/" + pv.PermitID + "/vessels/" + v.ID); r.StatusCode != 204 {
+			t.Fatalf("remove approved vessel %s: %d", v.VesselName, r.StatusCode)
+		}
+	}
+	decode(t, holder.get("/api/v1/permits/view/M-23-1"), &pv)
+	approvedCount := 0
+	for _, v := range pv.Vessels {
+		if v.Status == "approved" {
+			approvedCount++
+		}
+	}
+	if approvedCount != 0 {
+		t.Fatalf("approved vessel count after removing all = %d, want 0", approvedCount)
+	}
 }
