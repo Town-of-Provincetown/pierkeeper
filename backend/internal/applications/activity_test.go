@@ -292,3 +292,72 @@ func TestComposeActivityMergesAMessageWithItsEmail(t *testing.T) {
 		t.Fatalf("a harbormaster known only by email reads Harbormaster to the holder: %q", holder[0].ActorName)
 	}
 }
+
+func TestComposeWaitlistOfferHistoryAndDeclineSentences(t *testing.T) {
+	offered := StatusOffered
+	events := []ApplicationEventDTO{
+		{FromStatus: nil, ToStatus: StatusWaitlisted, ActorKind: "applicant", ActorName: "Maria Costa", CreatedAt: ts(1)},
+		{FromStatus: new(StatusWaitlisted), ToStatus: StatusOffered, ActorKind: "admin", ActorName: "harbormaster@ptown.test", Note: "Internal note for staff only", CreatedAt: ts(2)},
+		{FromStatus: &offered, ToStatus: StatusWaitlisted, ActorKind: "applicant", ActorName: "Maria Costa", CreatedAt: ts(3)},
+		{FromStatus: new(StatusWaitlisted), ToStatus: StatusOffered, ActorKind: "system", ActorName: "system", CreatedAt: ts(4)},
+		{FromStatus: &offered, ToStatus: StatusWithdrawn, ActorKind: "applicant", ActorName: "Maria Costa", CreatedAt: ts(5)},
+		{FromStatus: &offered, ToStatus: StatusApproved, ActorKind: "applicant", ActorName: "Maria Costa", CreatedAt: ts(6)},
+	}
+
+	adminHist := ComposeWaitlistOfferHistory(events, true)
+	if len(adminHist) != 5 {
+		t.Fatalf("adminHist len=%d want 5: %+v", len(adminHist), adminHist)
+	}
+	wantOutcomes := []string{"offered", "declined_stay", "offered", "declined_leave", "accepted"}
+	for i, want := range wantOutcomes {
+		if adminHist[i].Outcome != want {
+			t.Fatalf("adminHist[%d].Outcome=%q want %q", i, adminHist[i].Outcome, want)
+		}
+	}
+	if adminHist[0].ActorKind != "harbormaster" || adminHist[0].ActorName != "harbormaster@ptown.test" {
+		t.Fatalf("admin sees staff actor: %+v", adminHist[0])
+	}
+	if adminHist[1].Summary != "Declined offer and kept place on the waitlist" {
+		t.Fatalf("declined_stay summary=%q", adminHist[1].Summary)
+	}
+	if adminHist[3].Summary != "Declined offer and left the waitlist" {
+		t.Fatalf("declined_leave summary=%q", adminHist[3].Summary)
+	}
+	if adminHist[4].Summary != "Accepted offer" {
+		t.Fatalf("accepted summary=%q", adminHist[4].Summary)
+	}
+
+	holderHist := ComposeWaitlistOfferHistory(events, false)
+	if holderHist[0].ActorName != "" {
+		t.Fatalf("holder must not see staff email fallback: %+v", holderHist[0])
+	}
+	if holderHist[2].ActorKind != "system" || holderHist[2].ActorName != "" {
+		t.Fatalf("system actor blanked: %+v", holderHist[2])
+	}
+
+	// Activity composition uses context-specific decline summaries while omitting internal admin notes for holder.
+	actHolder := composeActivity(nil, events[:4], nil, nil, nil, false)
+	if actHolder[1].Detail != "" {
+		t.Fatalf("holder must not see admin note on offer: %+v", actHolder[1])
+	}
+	if actHolder[2].Summary != "Declined offer and kept place on the waitlist" {
+		t.Fatalf("activity declined_stay summary=%q", actHolder[2].Summary)
+	}
+	actLeave := composeActivity(nil, events[4:5], nil, nil, nil, false)
+	if actLeave[0].Summary != "Declined offer and left the waitlist" {
+		t.Fatalf("activity declined_leave summary=%q", actLeave[0].Summary)
+	}
+}
+
+func TestDecodePublicWaitlistVisibilityFailClosed(t *testing.T) {
+	for _, raw := range [][]byte{nil, []byte(`{}`), []byte(`bad-json`), []byte(`{"redactedFields":["vesselName"]}`)} {
+		suppressed, redacted := decodePublicWaitlistVisibility(raw)
+		if !suppressed || len(redacted) != 0 {
+			t.Fatalf("raw=%q want (true, []), got (%v, %+v)", string(raw), suppressed, redacted)
+		}
+	}
+	suppressed, redacted := decodePublicWaitlistVisibility([]byte(`{"suppressed":false,"redactedFields":["vesselName"]}`))
+	if suppressed || len(redacted) != 1 || redacted[0] != "vesselName" {
+		t.Fatalf("explicit visible want (false, [vesselName]), got (%v, %+v)", suppressed, redacted)
+	}
+}

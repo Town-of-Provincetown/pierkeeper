@@ -286,6 +286,14 @@ export default function App() {
             }
           />
           <Route
+            path="/console/waitlists/:id"
+            element={
+              <RequireAdmin>
+                <PermitRecord mode="admin" defaultBack={{ to: "/console/waitlists", label: "Waitlists" }} />
+              </RequireAdmin>
+            }
+          />
+          <Route
             path="/console/issue"
             element={
               <RequireAdmin>

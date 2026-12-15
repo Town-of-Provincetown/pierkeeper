@@ -29,6 +29,15 @@ type ActivityEntry struct {
 	Email *EmailRecordDTO
 }
 
+// WaitlistOfferEvent is one offer or offer-response transition for a waitlisted application.
+type WaitlistOfferEvent struct {
+	Outcome   string    // offered | declined_stay | declined_leave | accepted
+	ActorKind string    // harbormaster | applicant | system
+	ActorName string    // display name or "" when omitted
+	Summary   string    // plain sentence without raw state tokens
+	At        time.Time // UTC
+}
+
 // activityPayment and activityRefund are the composer's inputs. They are separate from the
 // generated row types so the composition is a pure function a unit test can drive.
 type activityPayment struct {
@@ -198,7 +207,7 @@ func composeActivity(messages []ApplicationMessageDTO, events []ApplicationEvent
 		}
 		out = append(out, ActivityEntry{
 			Kind: kind, At: ev.CreatedAt.UTC(), ActorKind: readerActorKind(ev.ActorKind), ActorName: eventActorName(ev, forAdmin),
-			Summary: statusSentence(ev.ToStatus), Detail: eventDetail(ev, forAdmin),
+			Summary: eventStatusSentence(ev), Detail: eventDetail(ev, forAdmin),
 		})
 	}
 	refundedPayments := map[uuid.UUID]bool{}
@@ -358,6 +367,52 @@ func statusSentence(toStatus string) string {
 		return ""
 	}
 	return capitalize(words)
+}
+
+func eventStatusSentence(ev ApplicationEventDTO) string {
+	if ev.FromStatus != nil && *ev.FromStatus == StatusOffered {
+		switch ev.ToStatus {
+		case StatusWaitlisted:
+			return "Declined offer and kept place on the waitlist"
+		case StatusWithdrawn:
+			return "Declined offer and left the waitlist"
+		}
+	}
+	return statusSentence(ev.ToStatus)
+}
+
+// ComposeWaitlistOfferHistory extracts chronological waitlist offer and offer-response transitions
+// in plain English sentences. Staff email fallbacks are blanked when forAdmin is false.
+func ComposeWaitlistOfferHistory(events []ApplicationEventDTO, forAdmin bool) []WaitlistOfferEvent {
+	out := make([]WaitlistOfferEvent, 0)
+	for _, ev := range events {
+		fromOffered := ev.FromStatus != nil && *ev.FromStatus == StatusOffered
+		var outcome, summary string
+		switch {
+		case ev.ToStatus == StatusOffered:
+			outcome = "offered"
+			summary = "A spot was offered"
+		case fromOffered && ev.ToStatus == StatusWaitlisted:
+			outcome = "declined_stay"
+			summary = "Declined offer and kept place on the waitlist"
+		case fromOffered && ev.ToStatus == StatusWithdrawn:
+			outcome = "declined_leave"
+			summary = "Declined offer and left the waitlist"
+		case fromOffered && (ev.ToStatus == StatusApproved || ev.ToStatus == StatusGranted):
+			outcome = "accepted"
+			summary = "Accepted offer"
+		default:
+			continue
+		}
+		out = append(out, WaitlistOfferEvent{
+			Outcome:   outcome,
+			ActorKind: readerActorKind(ev.ActorKind),
+			ActorName: eventActorName(ev, forAdmin),
+			Summary:   summary,
+			At:        ev.CreatedAt.UTC(),
+		})
+	}
+	return out
 }
 
 // readerActorKind maps the events table's actor_kind to the record's vocabulary.

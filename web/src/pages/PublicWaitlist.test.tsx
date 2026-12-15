@@ -35,6 +35,8 @@ describe("Public waitlist", () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText("Jan 2, 2026")).toHaveAttribute("dateTime", "2026-01-02T03:04:05Z");
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(document.body.innerHTML).not.toMatch(/\/(permits|console)\//);
   });
 
   it("distinguishes disabled publication from an empty list or no active waitlists", async () => {

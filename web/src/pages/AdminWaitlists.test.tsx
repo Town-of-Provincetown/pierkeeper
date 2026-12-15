@@ -89,7 +89,7 @@ function mountWaitlists(route = "/console/waitlists") {
   return renderWithProviders(
     <Routes>
       <Route path="/console/waitlists" element={<AdminWaitlists />} />
-      <Route path="/console/permits/:key" element={<h1>Entry detail</h1>} />
+      <Route path="/console/waitlists/:id" element={<h1>Entry detail</h1>} />
       <Route path="/console/vessels/:id" element={<h1>Vessel detail</h1>} />
       <Route path="/waitlists" element={<h1>Public waitlists</h1>} />
     </Routes>,

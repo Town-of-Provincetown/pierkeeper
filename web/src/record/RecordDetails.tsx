@@ -7,6 +7,8 @@ import { useFlash } from "../flash/FlashProvider";
 import { apiCall } from "../lib/apiCall";
 import { formatPeriod } from "../lib/format";
 import { waitlistRank } from "../lib/queueLane";
+import { isWaitlistStatus } from "../waitlists/WaitlistEntryAdapter";
+import { fmtDate } from "./format";
 import { DynamicField, type DynField, type FieldKind } from "../ui/DynamicField";
 import type { DocumentConfig } from "../ui/DocumentField";
 import { FormShell } from "../ui/FormShell";
@@ -82,6 +84,7 @@ export function RecordDetails({
   asAdmin: boolean;
 }) {
   const granted = view.phase === "granted";
+  const isWaitlistPhase = !granted && isWaitlistStatus(view.status);
   const waitlist = view.phase === "application" ? waitlistRank(view.waitlistPosition, view.waitlistSize) : null;
   const vesselSub = [view.vesselType, view.vesselLoaFt != null ? `${view.vesselLoaFt} ft` : undefined]
     .filter(Boolean)
@@ -121,6 +124,40 @@ export function RecordDetails({
         tabular: true,
       });
       mappedValues.__waitlist__ = waitlist;
+    }
+
+    if (isWaitlistPhase) {
+      list.push({
+        key: "__waiting_since__",
+        label: "Waiting since",
+        type: "text",
+        tabular: true,
+      });
+      mappedValues.__waiting_since__ = view.waitlistedAt ? fmtDate(view.waitlistedAt) : "Unknown";
+
+      list.push({
+        key: "__declined_offers__",
+        label: "Declined offers",
+        type: "text",
+        tabular: true,
+      });
+      mappedValues.__declined_offers__ = String(view.rejectedOffers ?? 0);
+
+      list.push({
+        key: "__rate_class__",
+        label: "Rate class",
+        type: "text",
+        formatValue: () => <span className="text-tideline-muted">— · Schema pending</span>,
+      });
+      mappedValues.__rate_class__ = "— · Schema pending";
+
+      list.push({
+        key: "__this_season__",
+        label: "This season",
+        type: "text",
+        formatValue: () => <span className="text-tideline-muted">— · Schema pending</span>,
+      });
+      mappedValues.__this_season__ = "— · Schema pending";
     }
 
     if (view.holderName || view.holderEmail) {
@@ -243,11 +280,11 @@ export function RecordDetails({
     }
 
     return { fields: list, values: mappedValues };
-  }, [detail, fieldDefs, granted, permitTypeFields, vesselSub, view, waitlist]);
+  }, [detail, fieldDefs, granted, isWaitlistPhase, permitTypeFields, vesselSub, view, waitlist]);
 
   return (
     <FieldsBox
-      title="Permit details"
+      title={isWaitlistPhase ? "Entry details" : "Permit details"}
       headingId="permit-details-heading"
       fields={fields}
       values={values}

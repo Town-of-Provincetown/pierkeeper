@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import type { components } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
 import { api } from "../auth/csrf";
@@ -7,11 +7,23 @@ import { useAuth } from "../auth/AuthProvider";
 import { isTownAdmin } from "../auth/permissions";
 import { useBrand } from "../auth/ui";
 import { useFlash } from "../flash/FlashProvider";
+import { apiCall } from "../lib/apiCall";
 import { money, formatPeriod } from "../lib/format";
 import { parsePoint } from "../lib/geojson";
+import { resolveReturnTo } from "../lib/indexUrlState";
+import { waitlistRank } from "../lib/queueLane";
 import { useMapData } from "../map/useMapData";
 import { actionItemsChanged } from "../nav/useActionItems";
 import { VesselCard } from "../people/VesselCard";
+import type { WaitlistRedactedField } from "../waitlists/PublicWaitlistControls";
+import {
+  AdminPublicWaitlistCard,
+  CustomerOfferResponseCard,
+  WaitlistDeniedView,
+  WaitlistOfferHistoryCard,
+  buildWaitlistBanners,
+  isWaitlistStatus,
+} from "../waitlists/WaitlistEntryAdapter";
 import { PermitVesselsPanel } from "./PermitVesselsPanel";
 import type { SubjectKind, SubjectPill, SubjectScope } from "../activity/SubjectPills";
 import { DetailsCard, DetailsLayout } from "../tideline/DetailsLayout";
@@ -86,8 +98,16 @@ function statusGlyphState(status: string): TidelineState {
 //                                  — the same record with the harbormaster's data and actions:
 //                                    the decision, the permit and its invoices, the applicant,
 //                                    the vessel, and email delivery in the History.
-export default function PermitRecord({ mode }: { mode: RecordMode }) {
+export default function PermitRecord({
+  mode,
+  defaultBack,
+}: {
+  mode: RecordMode;
+  defaultBack?: { to: string; label: string };
+}) {
   const params = useParams();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const key = params.key ?? params.id ?? "";
   const asAdmin = mode === "admin";
   const brand = useBrand();
@@ -103,18 +123,28 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
   const [hmFields, setHmFields] = useState<HMField[]>([]);
   const [profileFields, setProfileFields] = useState<ProfileField[]>([]);
   const { data: mapData } = useMapData();
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "forbidden" | "missing" | "error">("loading");
   const [editingProfile, setEditingProfile] = useState(false);
+  const [offeringSpot, setOfferingSpot] = useState(false);
+  const [publicOverride, setPublicOverride] = useState<{
+    suppressed: boolean;
+    redactedFields: WaitlistRedactedField[];
+  } | null>(null);
   const loadVersion = useRef(0);
   const hasLoaded = useRef(false);
 
-  const title = view
-    ? view.phase === "granted"
-      ? view.permitNumber
-        ? `Permit ${view.permitNumber}`
-        : "Permit"
-      : `Application ${view.reference || detail?.reference || ""}`.trim()
-    : "Permit";
+  const title =
+    loadState === "forbidden"
+      ? "Access denied"
+      : view
+        ? view.phase === "granted"
+          ? view.permitNumber
+            ? `Permit ${view.permitNumber}`
+            : "Permit"
+          : isWaitlistStatus(view.status)
+            ? `Waitlist ${view.reference || detail?.reference || ""}`.trim()
+            : `Application ${view.reference || detail?.reference || ""}`.trim()
+        : "Permit";
   usePageTitle(title);
 
   const isAdminHere = isTownAdmin(me);
@@ -123,7 +153,9 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
     const failed = (status?: number) => {
-      if (status === 403 || status === 404) {
+      if (status === 403) {
+        setLoadState("forbidden");
+      } else if (status === 404) {
         setLoadState("missing");
       } else if (hasLoaded.current) {
         flash.error("Permit details could not be refreshed.");
@@ -141,6 +173,7 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
       }
       const v = res.data;
       setView(v);
+      setPublicOverride(null);
 
       const defs = new Map<string, FieldDef>();
       const addDefs = (types: TypeWithFields[]) => {
@@ -172,6 +205,10 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
         appId ? api.GET("/admin/applications/{id}", { params: { path: { id: appId } } }) : Promise.resolve(null),
       ]);
       if (version !== loadVersion.current) return;
+      if (detailRes && detailRes.response.status === 403) {
+        failed(403);
+        return;
+      }
       const types = (typesRes.data ?? []) as TypeWithFields[];
       addDefs(types);
       setPermitTypes(types);
@@ -192,12 +229,37 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
     }
   }, [asAdmin, flash, key]);
 
+  async function handleOfferSpot() {
+    if (!view?.applicationId || offeringSpot) return;
+    setOfferingSpot(true);
+    try {
+      await apiCall(
+        () =>
+          api.POST("/admin/applications/{id}/offer", {
+            params: { path: { id: view.applicationId! } },
+          }),
+        {
+          flash,
+          success: "Spot offered to the applicant.",
+          errors: {
+            403: "Waitlists are not enabled for this Authority.",
+            409: "Could not offer a spot from the current status.",
+          },
+          onSuccess: () => void load(),
+        },
+      );
+    } finally {
+      setOfferingSpot(false);
+    }
+  }
+
   useEffect(() => {
     hasLoaded.current = false;
     setLoadState("loading");
     setView(null);
     setDetail(null);
     setEditingProfile(false);
+    setPublicOverride(null);
     void load();
     return () => {
       ++loadVersion.current;
@@ -221,9 +283,19 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
     return match?.fields ?? [];
   }, [detail?.permitTypeName, permitTypes, view?.permitTypeName]);
 
-  const back = asAdmin
-    ? { to: "/console/permits?tab=queue", label: "Permits & applications" }
+  const fallbackBack = asAdmin
+    ? (defaultBack ?? { to: "/console/permits?tab=queue", label: "Permits & applications" })
     : { to: "/applications", label: "My permits & applications" };
+  const resolvedBackTo = asAdmin
+    ? resolveReturnTo({ searchParams, state: location.state, fallback: fallbackBack.to })
+    : fallbackBack.to;
+  const back = {
+    to: resolvedBackTo,
+    label:
+      asAdmin && resolvedBackTo.startsWith("/console/waitlists")
+        ? "Waitlists"
+        : fallbackBack.label,
+  };
 
   if (loadState === "loading") {
     return (
@@ -239,6 +311,10 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
         }
       />
     );
+  }
+
+  if (loadState === "forbidden") {
+    return <WaitlistDeniedView />;
   }
 
   if (loadState === "missing") {
@@ -311,9 +387,13 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
   }
 
   const granted = view.phase === "granted";
+  const isWaitlistPhase = !granted && isWaitlistStatus(view.status);
   const locPoint = parsePoint(view.location?.point);
   const appRef = view.reference || detail?.reference || "";
   const renewalTiming = permitRenewalTiming(view);
+  const waitlistRankText =
+    view.phase === "application" ? waitlistRank(view.waitlistPosition, view.waitlistSize) : null;
+  const waitingSinceText = view.waitlistedAt ? fmtDate(view.waitlistedAt) : "Unknown";
 
   const recordScope: SubjectScope | undefined = view.permitId
     ? { kind: "permit", id: view.permitId }
@@ -344,12 +424,13 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
         link: `/console/vessels/${detail.vessel.id}`,
       });
     }
-    if (detail.mooringId) {
+    const adminSubjectMooringId = detail.mooringId ?? view.offeredMooringId ?? null;
+    if (adminSubjectMooringId) {
       recordSubjects.push({
         kind: "mooring",
-        id: detail.mooringId,
+        id: adminSubjectMooringId,
         label: view.location?.kind === "mooring" ? view.location.label : undefined,
-        link: `/console/moorings/${detail.mooringId}`,
+        link: `/console/moorings/${adminSubjectMooringId}`,
       });
     }
   }
@@ -373,7 +454,17 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
   }
 
   // Banners
-  const banners: StateBannerItem[] = [];
+  const banners: StateBannerItem[] = isWaitlistPhase
+    ? buildWaitlistBanners({
+        asAdmin,
+        viewerIsHolder,
+        view,
+        positionText: waitlistRankText,
+        waitingSinceText,
+        offering: offeringSpot,
+        onOfferSpot: () => void handleOfferSpot(),
+      })
+    : [];
   const outstandingCount = view.outstanding?.length ?? 0;
   const openInvoiceId = (view.charges ?? []).find((c) => c.status === "owed" && c.invoiceId)?.invoiceId;
   const isPendingReview = detail && ["submitted", "under_review", "approved", "awaiting_applicant"].includes(detail.status);
@@ -549,21 +640,32 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
         ),
     });
   }
+  if (isWaitlistPhase) {
+    facts.push({
+      key: "waitingSince",
+      label: "Waiting since",
+      value: waitingSinceText,
+      tabular: true,
+    });
+  }
   if (view.location && view.location.kind !== "none" && view.location.label) {
+    const adminMooringId = asAdmin ? (view.offeredMooringId ?? detail?.mooringId ?? null) : null;
     const locLabel = granted
       ? view.location.kind === "mooring"
         ? "Mooring"
         : "Spot"
-      : view.location.kind === "mooring"
-        ? "Requested mooring"
-        : "Requested spot";
+      : isWaitlistPhase && view.status === "offered" && view.location.kind === "mooring"
+        ? "Offered mooring"
+        : view.location.kind === "mooring"
+          ? "Requested mooring"
+          : "Requested spot";
     facts.push({
       key: "location",
       label: locLabel,
       mono: true,
       value:
-        asAdmin && detail?.mooringId && view.location.kind === "mooring" ? (
-          <Link to={`/console/moorings/${detail.mooringId}`} className={INLINE_LINK_CLASS}>
+        adminMooringId && view.location.kind === "mooring" ? (
+          <Link to={`/console/moorings/${adminMooringId}`} className={INLINE_LINK_CLASS}>
             {view.location.label}
           </Link>
         ) : (
@@ -621,6 +723,9 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
       label: view.status.replace(/_/g, " "),
     },
   ];
+  if (isWaitlistPhase && (view.rejectedOffers ?? 0) > 0) {
+    statusGlyphs.push({ key: "keptPlace", state: "in_grace", label: "Kept place" });
+  }
   if (view.conditional) {
     statusGlyphs.push({ key: "conditional", state: "asked_for", label: "Conditional" });
   }
@@ -638,16 +743,25 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
     ? view.permitNumber
       ? `Permit #${view.permitNumber}`
       : "Permit # pending"
-    : `Application ${appRef}`.trim();
+    : isWaitlistPhase
+      ? appRef
+        ? `Waitlist entry ${appRef}`
+        : "Waitlist entry"
+      : `Application ${appRef}`.trim();
 
   const factsSubtitle = `${municipalityLabel} · ${
     granted
       ? "Granted permit"
-      : detail?.createdAt
-        ? `Submitted ${fmtDate(detail.createdAt)}`
-        : "Application in review"
+      : isWaitlistPhase
+        ? waitlistRankText
+          ? `Queue ${waitlistRankText}`
+          : "Waitlist entry"
+        : detail?.createdAt
+          ? `Submitted ${fmtDate(detail.createdAt)}`
+          : "Application in review"
   }`;
 
+  const adminHeaderMooringId = asAdmin ? (detail?.mooringId ?? view.offeredMooringId ?? null) : null;
   const pageActions = asAdmin ? (
     <>
       {detail?.applicant?.userId && (
@@ -655,8 +769,8 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
           Open holder
         </Link>
       )}
-      {detail?.mooringId && (
-        <Link to={`/console/moorings/${detail.mooringId}`} className={HEADER_LINK_BTN_CLASS}>
+      {adminHeaderMooringId && (
+        <Link to={`/console/moorings/${adminHeaderMooringId}`} className={HEADER_LINK_BTN_CLASS}>
           Open mooring
         </Link>
       )}
@@ -739,6 +853,20 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
             permitTypeFields={activeTypeFields}
             asAdmin={asAdmin}
           />
+          {isWaitlistPhase && asAdmin && detail && view.applicationId && (
+            <AdminPublicWaitlistCard
+              applicationId={view.applicationId}
+              label={detail.applicant.displayName || detail.applicant.email || view.reference || "Applicant"}
+              suppressed={publicOverride?.suppressed ?? detail.publicWaitlistSuppressed ?? true}
+              redactedFields={
+                (publicOverride?.redactedFields ??
+                  detail.publicWaitlistRedactedFields ??
+                  []) as WaitlistRedactedField[]
+              }
+              brand={brand}
+              onEntryChange={(_id, next) => setPublicOverride(next)}
+            />
+          )}
           <RecordConditions view={view} />
           <PermitVesselsPanel view={view} asAdmin={asAdmin} viewerIsHolder={viewerIsHolder} brand={brand} onChanged={load} />
           {asAdmin && detail ? (
@@ -799,6 +927,17 @@ export default function PermitRecord({ mode }: { mode: RecordMode }) {
       }
       right={
         <>
+          {isWaitlistPhase && !asAdmin && viewerIsHolder && view.status === "offered" && view.applicationId && (
+            <CustomerOfferResponseCard
+              applicationId={view.applicationId}
+              locationLabel={view.location?.label}
+              isMooring={view.location?.kind === "mooring"}
+              onChanged={load}
+            />
+          )}
+          {(isWaitlistPhase || (view.offerHistory?.length ?? 0) > 0) && (
+            <WaitlistOfferHistoryCard offerHistory={view.offerHistory ?? []} />
+          )}
           {view.phase === "application" && (view.outstanding?.length ?? 0) > 0 && (
             <OutstandingRequirements
               items={view.outstanding ?? []}

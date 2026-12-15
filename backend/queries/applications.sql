@@ -149,6 +149,10 @@ WHERE moorings.id = $1
 -- name: GetApplicationForAdmin :one
 SELECT a.id, a.user_id, a.kind, a.status, a.mooring_id, a.mooring_field_id, a.note,
        a.created_at, a.application_number, a.vessel_id, a.offered_mooring_id,
+       a.waitlisted_at, COALESCE(a.rejected_mooring_offers, 0)::int AS rejected_offers,
+       a.public_waitlist_details,
+       COALESCE(NULLIF(BTRIM(om.label), ''), '')::text AS offered_mooring_label,
+       COALESCE(ST_AsGeoJSON(om.geom)::text, '')::text AS offered_mooring_point_json,
        a.permit_type_id, a.field_values, a.inventory_unit_id, pt.name AS permit_type_name,
        COALESCE(ST_AsGeoJSON(a.requested_point)::text, '')::text AS point_json,
        COALESCE(ST_AsGeoJSON(a.proposed_point)::text, '')::text AS proposed_point_json,
@@ -162,6 +166,7 @@ FROM permit_applications a
   JOIN identities i ON i.id = u.identity_id
   LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
   JOIN permit_types pt ON pt.id = a.permit_type_id
+  LEFT JOIN moorings om ON om.id = a.offered_mooring_id AND om.tenant_id = a.tenant_id
 WHERE a.id = $1;
 
 -- name: ListApplicationEvents :many
