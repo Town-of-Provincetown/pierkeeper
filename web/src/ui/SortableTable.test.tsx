@@ -1099,4 +1099,199 @@ describe("SortableTable", () => {
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
     expect(onRetryPreferences).toHaveBeenCalledTimes(1);
   });
+
+  it("hides table/phone body, table-only controls, bulk selection bar, and footer when hideBody is true while keeping views, search, filters, toolbarEnd, and preferencesError mounted and preserving indeterminate selection", async () => {
+    const user = userEvent.setup();
+    const onRetryPreferences = vi.fn();
+
+    const baseProps = {
+      label: "Moorings",
+      storageKey: "moorings-hide-body",
+      columns: createColumns(),
+      rows: SAMPLE_ROWS,
+      getRowId: (r: PersonRow) => r.id,
+      selectable: true,
+      defaultSelectedIds: ["p-1"],
+      views: [
+        { key: "all", label: "All", count: 3 },
+        { key: "waiting", label: "Waiting", count: 1 },
+      ],
+      defaultView: "all",
+      searchValue: "",
+      onSearchChange: vi.fn(),
+      filters: (
+        <select aria-label="Field filter">
+          <option value="">All fields</option>
+        </select>
+      ),
+      preferencesError: "Could not save preferences.",
+      onRetryPreferences,
+      footer: <nav aria-label="Pagination">Page 1</nav>,
+    };
+
+    const { rerender } = render(
+      <SortableTable {...baseProps} toolbarEnd={<button type="button">Map</button>} hideBody={false} />,
+    );
+
+    const selectAllBefore = screen.getByRole("checkbox", {
+      name: "Select every row on this page",
+    }) as HTMLInputElement;
+    expect(selectAllBefore.checked).toBe(false);
+    expect(selectAllBefore.indeterminate).toBe(true);
+    expect(screen.getByRole("button", { name: "Comfortable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compact" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("region", { name: "Choose columns" })).toBeInTheDocument();
+
+    // Switch to Map (hideBody=true): table-only controls and Choose columns hide, while toolbar/alerts stay mounted.
+    rerender(
+      <SortableTable {...baseProps} toolbarEnd={<button type="button">Map</button>} hideBody={true} />,
+    );
+
+    expect(screen.getByRole("tablist", { name: "Saved views" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search Moorings" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Field filter" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Map" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save preferences.");
+    expect(screen.queryByRole("button", { name: "Comfortable" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Compact" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Moorings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetryPreferences).toHaveBeenCalledTimes(1);
+
+    // Return to List (hideBody=false): Choose columns stays closed and select-all stays indeterminate.
+    rerender(
+      <SortableTable
+        {...baseProps}
+        preferencesError={null}
+        toolbarEnd={<button type="button">List</button>}
+        hideBody={false}
+      />,
+    );
+
+    expect(screen.getByRole("table", { name: "Moorings" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comfortable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compact" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+
+    const selectAllAfter = screen.getByRole("checkbox", {
+      name: "Select every row on this page",
+    }) as HTMLInputElement;
+    expect(selectAllAfter.checked).toBe(false);
+    expect(selectAllAfter.indeterminate).toBe(true);
+
+    // Toggling showColumnsChooser false -> true while in List mode also resets Choose columns.
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByRole("region", { name: "Choose columns" })).toBeInTheDocument();
+    rerender(
+      <SortableTable
+        {...baseProps}
+        preferencesError={null}
+        toolbarEnd={<button type="button">List</button>}
+        showColumnsChooser={false}
+        hideBody={false}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    rerender(
+      <SortableTable
+        {...baseProps}
+        preferencesError={null}
+        toolbarEnd={<button type="button">List</button>}
+        showColumnsChooser={true}
+        hideBody={false}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Choose columns" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toHaveAttribute("aria-expanded", "false");
+
+    // Loading remount also preserves select-all indeterminate state.
+    rerender(
+      <SortableTable
+        {...baseProps}
+        preferencesError={null}
+        toolbarEnd={<button type="button">List</button>}
+        loading={true}
+        hideBody={false}
+      />,
+    );
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    rerender(
+      <SortableTable
+        {...baseProps}
+        preferencesError={null}
+        toolbarEnd={<button type="button">List</button>}
+        loading={false}
+        hideBody={false}
+      />,
+    );
+    const selectAllAfterLoading = screen.getByRole("checkbox", {
+      name: "Select every row on this page",
+    }) as HTMLInputElement;
+    expect(selectAllAfterLoading.checked).toBe(false);
+    expect(selectAllAfterLoading.indeterminate).toBe(true);
+
+    // At 390 px with hideBody and an error, phone cards stay hidden while error alert + toolbar controls render.
+    Object.defineProperty(window, "innerWidth", {
+      value: 390,
+      writable: true,
+      configurable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const onRetry = vi.fn();
+    rerender(
+      <SortableTable
+        label="Moorings"
+        storageKey="moorings-hide-body"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        views={[
+          { key: "all", label: "All", count: 3 },
+          { key: "waiting", label: "Waiting", count: 1 },
+        ]}
+        defaultView="all"
+        searchValue=""
+        onSearchChange={vi.fn()}
+        toolbarEnd={<button type="button">List</button>}
+        error="Could not load moorings."
+        onRetry={onRetry}
+        hideBody={true}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    expect(screen.queryByRole("list", { name: "Moorings" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "List" })).toBeInTheDocument();
+    const errorAlert = screen.getByRole("alert");
+    expect(errorAlert).toHaveTextContent("Could not load moorings.");
+    await user.click(within(errorAlert).getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // When hideBody is true with no search, filters, or toolbarEnd, no table-only toolbar renders.
+    rerender(
+      <SortableTable
+        label="Moorings"
+        storageKey="moorings-hide-body"
+        columns={createColumns()}
+        rows={SAMPLE_ROWS}
+        getRowId={(r) => r.id}
+        hideBody={true}
+      />,
+    );
+    expect(screen.queryByRole("group", { name: "Row density" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
 });
