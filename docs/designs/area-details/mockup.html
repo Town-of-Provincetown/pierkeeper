@@ -1613,8 +1613,8 @@
       function renderToast() {
         if (!state.toast) return "";
         return '<div role="status" class="' + (isPhone() ? "is-phone" : "") + '" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
-          '<span>' + esc(state.toast) + '</span>' +
-          '<button type="button" data-action="clear-toast" class="tl-touch" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '<span style="min-width:0;overflow-wrap:anywhere">' + esc(state.toast) + '</span>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="flex-shrink:0;border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
           '</div>';
       }
 
