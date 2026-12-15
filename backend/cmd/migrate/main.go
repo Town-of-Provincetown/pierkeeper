@@ -7,12 +7,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/arelenglish/harbor_master/backend/internal/config"
 	"github.com/arelenglish/harbor_master/backend/internal/db"
 	"github.com/arelenglish/harbor_master/backend/internal/previewdb"
 	"github.com/arelenglish/harbor_master/backend/internal/towns"
 )
 
 func main() {
+	cfg := config.Load()
+	if err := cfg.ConfigureDemo(); err != nil {
+		log.Fatal(err)
+	}
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		log.Fatal("DATABASE_URL is required")

@@ -51,3 +51,14 @@ func TestInjectBanner(t *testing.T) {
 		}
 	})
 }
+
+func TestHostedLabels(t *testing.T) {
+	for label, color := range map[string]string{"Development — Test data": "#b45309", "Staging — Test data": "#1d4ed8"} {
+		page := string(injectBanner([]byte("<head><title>Town</title></head><body></body>"), label))
+		for _, want := range []string{color, "<title>[", "data:image/svg+xml", `name="site"`} {
+			if !strings.Contains(page, want) {
+				t.Errorf("missing %s", want)
+			}
+		}
+	}
+}

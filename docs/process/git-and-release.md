@@ -7,7 +7,7 @@ Keep all three environments separate, including their databases, credentials and
 | --- | --- | --- |
 | Development | `development` | Railway build, migration and health check |
 | Staging | `staging` | Railway build, migration and health check |
-| Production | `production` | Local production build before push, then the same Railway checks |
+| Production | `production` | Same verified commit, Railway build, migration and health check |
 
 The `development` branch deploys to the existing Railway environment named `dev`.
 Keep the isolated development sign-in settings in development.
@@ -16,25 +16,20 @@ Keep the isolated development sign-in settings in development.
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
-3. Push to development or staging. Agents can deploy without approval.
-4. For tracked work, link the issue in the staging PR. Follow [the board process](lifecycle.md).
-5. Check the deployed revision in Railway and verify `/api/v1/health`.
+3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
+4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
+5. Check all three deployment results before closing the issue.
 
-Railway ignores changes confined to documentation, Markdown and GitHub configuration.
-The app image uses `backend/Dockerfile`. Railway runs `/migrate` before starting the server.
-Keep Wait for CI off for all three environments.
+## Automatic promotion
 
-## Production
-
-Practice promotion through staging when practical. Alpha also allows direct pushes without a PR or human approval.
-
-1. Review the commits between `origin/production` and the candidate. Confirm that all belong in the release.
-2. Run `scripts/build-alpha.sh <sha>`. It builds the web bundle and both Linux binaries from committed files.
-3. Push that exact commit with `git push origin <sha>:production`. Rebuild if the commit changes.
-4. Confirm the live revision and health. Record the result with the deployment.
-
-The local hook rejects missing build records, deletions and rewinds. It cannot check server-side merges.
-Never rewrite a shared branch. Keep staging current after a direct production push.
+The workflow checks database and PostGIS health before each fast-forward. Railway builds each environment from the same commit because the frontend includes environment settings.
+The development site uses the assigned Railway host until the custom domain resolves.
+Only the isolated development environment accepts the shared demo account.
+A failed deployment, newer development tip or unmerged target change stops promotion.
+After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.
+Changes confined to Markdown, documentation or GitHub configuration do not trigger Railway.
+Coordinate workflow edits across all three branches. The release bot cannot change GitHub workflows.
+Use `scripts/promote-alpha_test.sh` to exercise the promotion rules with a local remote.
 
 ## Failed deployments
 

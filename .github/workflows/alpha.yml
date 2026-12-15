@@ -1,0 +1,28 @@
+name: Promote Alpha
+on:
+  push:
+    branches: [development]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/**"
+  workflow_dispatch:
+permissions:
+  contents: write
+  deployments: read
+concurrency:
+  group: pierkeeper-promotion
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote the same commit after each Railway deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/promote-alpha.sh "$GITHUB_SHA"

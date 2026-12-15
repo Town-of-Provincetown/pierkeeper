@@ -8,6 +8,7 @@ export function usePageTitle(title: string) {
   const tenant = useTenant();
   useEffect(() => {
     const brand = tenant?.name ?? "PierKeeper";
-    document.title = title ? `${title} · ${brand}` : brand;
+    const site = document.querySelector<HTMLMetaElement>('meta[name="site"]')?.content;
+    document.title = (site ? `[${site}] ` : "") + (title ? `${title} · ${brand}` : brand);
   }, [title, tenant]);
 }

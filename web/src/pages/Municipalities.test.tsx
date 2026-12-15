@@ -55,6 +55,23 @@ const hiddenTown = {
 };
 
 describe("Municipalities (Authority)", () => {
+  it("shows hosted build details to the reviewer and names the tab", async () => {
+    const site = document.createElement("meta");
+    site.name = "site";
+    site.content = "Dev";
+    document.head.append(site);
+    try {
+      const build = "dev | dev | abc123 | Database demo | Stripe sandbox";
+      server.use(http.get("*/api/v1/admin/authorities", () =>
+        HttpResponse.json([activeTown], { headers: { "X-PierKeeper-Deployment": build } })));
+      renderWithProviders(<Municipalities />, { route: "/console/authorities", path: "/console/authorities", apex: true });
+      expect(await screen.findByText(build)).toBeInTheDocument();
+      expect(document.title).toContain("[Dev] Authority");
+    } finally {
+      site.remove();
+    }
+  });
+
   it("uses full-width Authority layout without legacy create form or admin queue section", async () => {
     server.use(
       http.get("*/api/v1/admin/authorities", () => HttpResponse.json([activeTown, openTown, hiddenTown])),

@@ -43,5 +43,5 @@ Demo tenants at `http://localhost:5173`: `/provincetown`, `/gloucester`, `/truro
 
 ## Verification and architecture
 
-- **CI/CD level 1 (Alpha).** PierKeeper is in active development before release and has no customers. Keep all three environments for release practice. Railway builds the app on push. Before a production push, run `scripts/build-alpha.sh` for the exact commit. See [Alpha releases](docs/process/git-and-release.md).
+- **CI/CD level 1 (Alpha).** PierKeeper is in active development before release and has no customers. Keep all three environments for release practice. Push to `development`. The same commit advances automatically through staging and production. Railway builds each environment separately. See [Alpha releases](docs/process/git-and-release.md).
 - Area architecture, auth, billing, email, and deployment details live under `docs/architecture/` (indexed in [AGENTS.md](AGENTS.md)).

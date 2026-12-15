@@ -84,7 +84,7 @@ classify_staging() {
       web/* | e2e/*)
         need_web=true
         ;;
-      scripts/build-alpha.sh | scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
+      scripts/promote-alpha.sh | scripts/promote-alpha_test.sh | scripts/build-alpha.sh | scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
         need_script_tests=true
         ;;
     esac
@@ -263,6 +263,7 @@ if [ "$mode" = "staging" ]; then
     step "Script tests"
     scripts/check_test.sh
     scripts/pre-push_test.sh
+    scripts/promote-alpha_test.sh
     scripts/ci-changes_test.sh
   fi
 

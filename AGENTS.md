@@ -17,18 +17,16 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/staging`. Never work on `production`
+   `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work on `production`
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Write
    `Fixes #N` in the message. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
-4. **Use the three environments.** Push a task commit to development or staging for a Railway build.
-   For a tracked issue, rebase on `origin/staging` and merge the staging PR. Share its link.
+4. **Push to development.** Rebase task work on `origin/development` and push the finished commit to `development`.
    Never force-push a shared branch. Never use `--no-verify`.
-5. **Update the issue.** Move merged work to staging review and record the commit.
-6. **Production.** Run `scripts/build-alpha.sh <sha>` first. Push that exact commit to `production`.
-   Alpha permits direct pushes without approval. Keep development-only changes out of production.
-   See the [release procedure](docs/process/git-and-release.md).
+5. **Watch Promote Alpha.** Railway deploys development. Automation advances staging and production after each successful deployment and health check.
+   A failed deployment, stale source or divergent target stops the release. Never bypass a stopped promotion.
+6. **Verify the released commit.** Record the issue and release result. See the [release procedure](docs/process/git-and-release.md).
 
 Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and

@@ -45,6 +45,8 @@ import (
 
 // Server implements the generated StrictServerInterface.
 type Server struct {
+	DeploymentSummary string
+	SharedDevAdmin    bool
 	// testSignInStrength is set only by export_test.go, so it is nil in every real build. The
 	// API tests use it to give the seeded super user a strong password sign-in, so that tests
 	// about other features do not each pass a second factor.
