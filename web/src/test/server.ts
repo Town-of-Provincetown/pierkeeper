@@ -179,8 +179,25 @@ export const handlers = [
     }),
   ),
   http.get(`${API}/admin/moorings/:id/position-checks`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/table-preferences`, () => HttpResponse.json({ items: [] })),
   http.get(`${API}/admin/users`, () => HttpResponse.json([])),
   http.get(`${API}/admin/vessels`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/vessels/directory`, () =>
+    HttpResponse.json({
+      items: [],
+      meta: {
+        page: 1,
+        pageSize: 25,
+        total: 0,
+        from: 0,
+        to: 0,
+        view: "all",
+        sort: "name",
+        dir: "asc",
+        viewCounts: { all: 0, on_location: 0, insurance_needed: 0, removed: 0 },
+      },
+    }),
+  ),
   http.get(`${API}/admin/users/:id/profile`, () => HttpResponse.json({ fields: [], values: {} })),
   // An empty thread the viewer may write in by default; the vessel tests register their own.
   ...(["vessels", "admin/vessels"] as const).flatMap((base) => [

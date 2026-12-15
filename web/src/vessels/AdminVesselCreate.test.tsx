@@ -18,12 +18,44 @@ const power: VesselType = { id: "power", name: "Powerboat", slug: "powerboat", i
   { key: "captain", label: "Captain", type: "text", show: "commercial", requirement: "required_to_submit" },
 ] };
 const saved = { id: "v14", userId: "owner-identity", ownerMemberId: "jane", ownerName: "Jane Owner", ownerEmail: "jane@test.local", vesselTypeId: "kayak", typeName: "Kayak", name: "Counter Kayak", lengthFt: 12, commercial: false, fieldValues: {} };
+function toDirectoryPage(vessels: typeof saved[]) {
+  return {
+    items: vessels.map((v) => ({
+      id: v.id,
+      identityId: v.userId,
+      ownerMemberId: v.ownerMemberId,
+      ownerName: v.ownerName,
+      ownerEmail: v.ownerEmail,
+      vesselTypeId: v.vesselTypeId,
+      typeName: v.typeName,
+      name: v.name,
+      lengthFt: v.lengthFt,
+      commercial: v.commercial,
+      insuranceStatus: "not_needed",
+      locations: [],
+      fieldValues: v.fieldValues ?? {},
+    })),
+    meta: {
+      page: 1,
+      pageSize: 25,
+      total: vessels.length,
+      from: vessels.length ? 1 : 0,
+      to: vessels.length,
+      view: "all",
+      sort: "name",
+      dir: "asc",
+      viewCounts: { all: vessels.length, on_location: 0, insurance_needed: 0, removed: 0 },
+    },
+  };
+}
+
 function setup(types: VesselType[] = [kayak, power], people = customers) {
   server.use(
     http.get("*/api/v1/admin/users", () => HttpResponse.json(people)),
     http.get("*/api/v1/vessel-types", () => HttpResponse.json(types)),
     http.get("*/api/v1/admin/users/:id/insurance", ({ params }) => HttpResponse.json(params.id === "jane" ? [{ id: "jane-policy", insuredName: "Jane's policy" }] : [])),
     http.get("*/api/v1/admin/vessels", () => HttpResponse.json([saved])),
+    http.get("*/api/v1/admin/vessels/directory", () => HttpResponse.json(toDirectoryPage([saved]))),
   );
   return renderWithProviders(<AdminVesselCreate />, { route: "/console/vessels/new", routes: [
     { path: "/console/vessels/new", element: <AdminVesselCreate /> },
@@ -48,7 +80,8 @@ describe("Add vessel for an existing customer", () => {
     await user.type(screen.getByLabelText(/Length \(ft\)/), "12");
     await user.click(screen.getByRole("button", { name: "Add vessel" }));
     expect(await screen.findByRole("heading", { name: "All vessels" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Counter Kayak/ })).toHaveAttribute("href", "/console/vessels/v14");
+    const links = await screen.findAllByRole("link", { name: /Counter Kayak/ });
+    expect(links[0].getAttribute("href")).toContain("/console/vessels/v14");
     expect(posted).toMatchObject({ customerUserId: "jane", vesselTypeId: "kayak", name: "Counter Kayak", lengthFt: 12 });
     expect(document.querySelectorAll("form form")).toHaveLength(0);
   });

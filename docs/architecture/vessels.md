@@ -394,8 +394,11 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   the owner as a link to `/admin/users/{ownerMemberId}` when set, "Removed by the owner on
   {date}", read-only facts, contacts, permits, insurance and the combined Logbook). `MyVessels` rows are `RowLink`s with the
   `sm` avatar (Edit/Delete moved to the page); "Add a vessel" opens the new vessel's page on
-  save. `AdminVessels` has a search box (`filterVessels`, pure: boat, type, owner, email,
-  registration / town permit) and a **Removed** badge. `VesselCard` takes `mode`, shows the
+  save. `AdminVessels` (`web/src/pages/AdminVessels.tsx`) uses `IndexPage` (`listKey: "vessels"`,
+  #190 preferences, and `useIndexUrlState`), reading `GET /api/v1/admin/vessels/directory` (#181,
+  #200). `GET /api/v1/admin/vessels` stays unpaged for `Logbook`, `PermitVesselsPanel`, `VesselsBox`,
+  and `VesselForm`. Each `AdminVessels` row shows a **Removed** badge when `removedAt` is set and
+  shows `Owner unknown` when no identity is linked. `VesselCard` takes `mode`, shows the
   avatar, an **Open →** link and the Removed badge (`VesselLike` gains `id`, `heroPhotoId?`,
   `removedAt?`); `PersonPage` and `PermitRecord` pass their mode. `VesselForm` now passes each
   field's `config` to `DynamicField` (a document-type vessel field's accepted types and
@@ -405,8 +408,10 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   megapixel guard), `vessels/photos_test.go` (the visibility rule, the sentences, the upload
   checks), `api/vessel_photos_e2e_test.go` (the whole walk-through: limits, thumbnail,
   ETag/304, hero, the usage-link, private vs shared, a second municipality, the 50 limit, the
-  removed vessel on every route and on apply), the five kinds in `activity_feed_e2e_test.go`,
-  `api/vessels_e2e_test.go` (the removed contract); web `vessels/{photoUrl,filterVessels}.test.ts`,
+  removed vessel on every route and on apply), `api/directory_vessels_e2e_test.go` (paged
+  directory counts, insurance statuses, locations, sorting, isolation, and unknown owners), the
+  five kinds in `activity_feed_e2e_test.go`, `api/vessels_e2e_test.go` (the removed contract);
+  web `vessels/photoUrl.test.ts`, `vessels/AdminVesselCreate.test.tsx`,
   `vessels/VesselPage.{personal,admin}.test.tsx`, `pages/{MyVessels,AdminVessels}.test.tsx`.
 
 ## Insurance certificate reading (built; migration 0087, `internal/insurance`, `web/src/account/`)

@@ -23,6 +23,144 @@ func (q *Queries) CountVesselTypes(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countVesselsDirectoryViews = `-- name: CountVesselsDirectoryViews :one
+WITH usage_vessels AS (
+  SELECT vessel_id FROM tenant_vessel_usage
+  UNION
+  SELECT pv.vessel_id FROM permit_vessels pv
+),
+active_locations AS (
+  SELECT DISTINCT av_map.vessel_id
+  FROM permits pm
+  JOIN (
+    SELECT pm2.id AS permit_id, pa.vessel_id
+    FROM permits pm2
+    JOIN permit_applications pa ON pa.id = pm2.application_id
+    WHERE pa.vessel_id IS NOT NULL
+    UNION
+    SELECT pv.permit_id, pv.vessel_id
+    FROM permit_vessels pv
+    WHERE pv.status = 'approved'
+  ) av_map ON av_map.permit_id = pm.id
+  WHERE pm.status = 'active'
+    AND (
+      (pm.mooring_id IS NOT NULL AND EXISTS (SELECT 1 FROM moorings m WHERE m.id = pm.mooring_id AND m.removed_at IS NULL))
+      OR (pm.inventory_unit_id IS NOT NULL AND EXISTS (SELECT 1 FROM inventory_nodes n WHERE n.id = pm.inventory_unit_id AND n.removed_at IS NULL))
+    )
+),
+base AS (
+  SELECT
+    v.id,
+    v.identity_id,
+    COALESCE(NULLIF(i.display_name, ''), NULLIF(ie.email, ''), NULLIF(i.phone, ''))::text AS owner_name,
+    COALESCE(ie.email, '')::text AS owner_email,
+    COALESCE(i.phone, '')::text AS owner_phone,
+    v.vessel_type_id,
+    COALESCE(NULLIF(vt.name, ''), v.vessel_type_name)::text AS type_name,
+    v.name,
+    v.commercial,
+    NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) AS insurance_needed,
+    CASE
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date < CURRENT_DATE THEN 'expired'
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date <= (CURRENT_DATE + INTERVAL '30 days')::date THEN 'expiring'
+      WHEN ip.id IS NOT NULL THEN 'valid'
+      WHEN COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) THEN 'missing'
+      ELSE 'not_needed'
+    END::text AS insurance_status,
+    v.removed_at,
+    (al.vessel_id IS NOT NULL) AS has_active_location
+  FROM vessels v
+  JOIN usage_vessels uv ON uv.vessel_id = v.id
+  LEFT JOIN vessel_types vt ON vt.id = v.vessel_type_id
+  LEFT JOIN identities i ON i.id = v.identity_id
+  LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+  LEFT JOIN insurance_policies ip ON ip.id = v.insurance_policy_id AND ip.removed_at IS NULL
+  LEFT JOIN active_locations al ON al.vessel_id = v.id
+),
+filtered_scope AS (
+  SELECT id, identity_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, commercial, registration_number, town_permit_number, hull_id, insurance_needed, insurance_status, removed_at, has_active_location
+  FROM base b
+  WHERE (
+    $2::text = ''
+    OR b.name ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.registration_number, '') ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.town_permit_number, '') ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.hull_id, '') ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.owner_name, '') ILIKE $2::text ESCAPE '\'
+    OR b.owner_email ILIKE $2::text ESCAPE '\'
+    OR b.owner_phone ILIKE $2::text ESCAPE '\'
+    OR b.type_name ILIKE $2::text ESCAPE '\'
+  )
+    AND ($3::uuid IS NULL OR b.vessel_type_id = $3::uuid)
+    AND ($4::text = '' OR b.insurance_status = $4::text)
+    AND (
+      $5::text = ''
+      OR ($5::text = 'on_location' AND b.has_active_location)
+      OR ($5::text = 'not_on_location' AND NOT b.has_active_location)
+    )
+    AND (
+      $6::text = ''
+      OR ($6::text = 'true' AND b.commercial)
+      OR ($6::text = 'false' AND NOT b.commercial)
+    )
+)
+SELECT
+  COUNT(*)::bigint AS all_count,
+  COUNT(*) FILTER (WHERE has_active_location)::bigint AS on_location_count,
+  COUNT(*) FILTER (WHERE removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))::bigint AS insurance_needed_count,
+  COUNT(*) FILTER (WHERE removed_at IS NOT NULL)::bigint AS removed_count,
+  COUNT(*) FILTER (
+    WHERE $1::text = 'all'
+       OR ($1::text = 'on_location' AND has_active_location)
+       OR ($1::text = 'insurance_needed' AND removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))
+       OR ($1::text = 'removed' AND removed_at IS NOT NULL)
+  )::bigint AS filtered_total
+FROM filtered_scope
+`
+
+type CountVesselsDirectoryViewsParams struct {
+	ViewName         string      `json:"view_name"`
+	QPattern         string      `json:"q_pattern"`
+	VesselTypeID     pgtype.UUID `json:"vessel_type_id"`
+	InsuranceFilter  string      `json:"insurance_filter"`
+	LocationFilter   string      `json:"location_filter"`
+	CommercialFilter string      `json:"commercial_filter"`
+}
+
+type CountVesselsDirectoryViewsRow struct {
+	AllCount             int64 `json:"all_count"`
+	OnLocationCount      int64 `json:"on_location_count"`
+	InsuranceNeededCount int64 `json:"insurance_needed_count"`
+	RemovedCount         int64 `json:"removed_count"`
+	FilteredTotal        int64 `json:"filtered_total"`
+}
+
+// Paged Vessels directory counts and filtered total (#181). Runs inside WithTenantTx so RLS
+// roots every row through tenant_vessel_usage UNION permit_vessels; never exposes unlinked
+// global vessels or uncoalesced emails.
+func (q *Queries) CountVesselsDirectoryViews(ctx context.Context, arg CountVesselsDirectoryViewsParams) (CountVesselsDirectoryViewsRow, error) {
+	row := q.db.QueryRow(ctx, countVesselsDirectoryViews,
+		arg.ViewName,
+		arg.QPattern,
+		arg.VesselTypeID,
+		arg.InsuranceFilter,
+		arg.LocationFilter,
+		arg.CommercialFilter,
+	)
+	var i CountVesselsDirectoryViewsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.OnLocationCount,
+		&i.InsuranceNeededCount,
+		&i.RemovedCount,
+		&i.FilteredTotal,
+	)
+	return i, err
+}
+
 const countVesselsForType = `-- name: CountVesselsForType :one
 SELECT count(*) FROM vessels WHERE vessel_type_id = $1
 `
@@ -1045,6 +1183,314 @@ func (q *Queries) ListVesselsByIdentity(ctx context.Context, identityID pgtype.U
 			&i.RemovedAt,
 			&i.OwnerEmail,
 			&i.OwnerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVesselsDirectory = `-- name: ListVesselsDirectory :many
+WITH usage_vessels AS (
+  SELECT vessel_id FROM tenant_vessel_usage
+  UNION
+  SELECT pv.vessel_id FROM permit_vessels pv
+),
+active_locations AS (
+  SELECT DISTINCT av_map.vessel_id
+  FROM permits pm
+  JOIN (
+    SELECT pm2.id AS permit_id, pa.vessel_id
+    FROM permits pm2
+    JOIN permit_applications pa ON pa.id = pm2.application_id
+    WHERE pa.vessel_id IS NOT NULL
+    UNION
+    SELECT pv.permit_id, pv.vessel_id
+    FROM permit_vessels pv
+    WHERE pv.status = 'approved'
+  ) av_map ON av_map.permit_id = pm.id
+  WHERE pm.status = 'active'
+    AND (
+      (pm.mooring_id IS NOT NULL AND EXISTS (SELECT 1 FROM moorings m WHERE m.id = pm.mooring_id AND m.removed_at IS NULL))
+      OR (pm.inventory_unit_id IS NOT NULL AND EXISTS (SELECT 1 FROM inventory_nodes n WHERE n.id = pm.inventory_unit_id AND n.removed_at IS NULL))
+    )
+),
+base AS (
+  SELECT
+    v.id,
+    v.identity_id,
+    u.id AS owner_member_id,
+    COALESCE(NULLIF(i.display_name, ''), NULLIF(ie.email, ''), NULLIF(i.phone, ''))::text AS owner_name,
+    COALESCE(ie.email, '')::text AS owner_email,
+    COALESCE(i.phone, '')::text AS owner_phone,
+    v.vessel_type_id,
+    COALESCE(NULLIF(vt.name, ''), v.vessel_type_name)::text AS type_name,
+    v.name,
+    v.length_ft,
+    v.commercial,
+    NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    CASE
+      WHEN (v.field_values->>'draft_ft') ~ '^-?[0-9]+(\.[0-9]+)?$'
+      THEN (v.field_values->>'draft_ft')::double precision
+      ELSE NULL
+    END AS draft_ft,
+    NULLIF(TRIM(CONCAT_WS(' ', NULLIF(TRIM(COALESCE(v.field_values->>'make', '')), ''), NULLIF(TRIM(COALESCE(v.field_values->>'model', '')), ''))), '')::text AS make_model,
+    COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) AS insurance_needed,
+    CASE
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date < CURRENT_DATE THEN 'expired'
+      WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date <= (CURRENT_DATE + INTERVAL '30 days')::date THEN 'expiring'
+      WHEN ip.id IS NOT NULL THEN 'valid'
+      WHEN COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) THEN 'missing'
+      ELSE 'not_needed'
+    END::text AS insurance_status,
+    ip.expiry_date AS insurance_expiry_date,
+    ip.id AS insurance_policy_id,
+    v.hero_photo_id,
+    v.removed_at,
+    v.field_values,
+    (al.vessel_id IS NOT NULL) AS has_active_location
+  FROM vessels v
+  JOIN usage_vessels uv ON uv.vessel_id = v.id
+  LEFT JOIN vessel_types vt ON vt.id = v.vessel_type_id
+  LEFT JOIN identities i ON i.id = v.identity_id
+  LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+  LEFT JOIN users u ON u.identity_id = v.identity_id
+  LEFT JOIN insurance_policies ip ON ip.id = v.insurance_policy_id AND ip.removed_at IS NULL
+  LEFT JOIN active_locations al ON al.vessel_id = v.id
+),
+filtered_scope AS (
+  SELECT id, identity_id, owner_member_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, length_ft, commercial, registration_number, town_permit_number, hull_id, draft_ft, make_model, insurance_needed, insurance_status, insurance_expiry_date, insurance_policy_id, hero_photo_id, removed_at, field_values, has_active_location
+  FROM base b
+  WHERE (
+    $6::text = ''
+    OR b.name ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.registration_number, '') ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.town_permit_number, '') ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.hull_id, '') ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.owner_name, '') ILIKE $6::text ESCAPE '\'
+    OR b.owner_email ILIKE $6::text ESCAPE '\'
+    OR b.owner_phone ILIKE $6::text ESCAPE '\'
+    OR b.type_name ILIKE $6::text ESCAPE '\'
+  )
+    AND ($7::uuid IS NULL OR b.vessel_type_id = $7::uuid)
+    AND ($8::text = '' OR b.insurance_status = $8::text)
+    AND (
+      $9::text = ''
+      OR ($9::text = 'on_location' AND b.has_active_location)
+      OR ($9::text = 'not_on_location' AND NOT b.has_active_location)
+    )
+    AND (
+      $10::text = ''
+      OR ($10::text = 'true' AND b.commercial)
+      OR ($10::text = 'false' AND NOT b.commercial)
+    )
+)
+SELECT
+  id,
+  identity_id,
+  owner_member_id,
+  COALESCE(owner_name, '')::text AS owner_name,
+  owner_email,
+  vessel_type_id,
+  type_name,
+  name,
+  length_ft,
+  commercial,
+  COALESCE(registration_number, '')::text AS registration_number,
+  COALESCE(town_permit_number, '')::text AS town_permit_number,
+  COALESCE(hull_id, '')::text AS hull_id,
+  draft_ft,
+  COALESCE(make_model, '')::text AS make_model,
+  insurance_status,
+  insurance_expiry_date,
+  insurance_policy_id,
+  hero_photo_id,
+  removed_at,
+  field_values
+FROM filtered_scope
+WHERE $1::text = 'all'
+   OR ($1::text = 'on_location' AND has_active_location)
+   OR ($1::text = 'insurance_needed' AND removed_at IS NULL AND insurance_needed AND insurance_status IN ('missing', 'expired'))
+   OR ($1::text = 'removed' AND removed_at IS NOT NULL)
+ORDER BY
+  CASE WHEN $2::text = 'name' AND $3::text = 'asc' THEN LOWER(name) END ASC,
+  CASE WHEN $2::text = 'name' AND $3::text = 'asc' THEN name END ASC,
+  CASE WHEN $2::text = 'name' AND $3::text = 'desc' THEN LOWER(name) END DESC,
+  CASE WHEN $2::text = 'name' AND $3::text = 'desc' THEN name END DESC,
+  CASE WHEN $2::text = 'owner' AND $3::text = 'asc' THEN LOWER(NULLIF(owner_name, '')) END ASC NULLS LAST,
+  CASE WHEN $2::text = 'owner' AND $3::text = 'asc' THEN NULLIF(owner_name, '') END ASC NULLS LAST,
+  CASE WHEN $2::text = 'owner' AND $3::text = 'desc' THEN LOWER(NULLIF(owner_name, '')) END DESC NULLS LAST,
+  CASE WHEN $2::text = 'owner' AND $3::text = 'desc' THEN NULLIF(owner_name, '') END DESC NULLS LAST,
+  CASE WHEN $2::text = 'loa' AND $3::text = 'asc' THEN length_ft END ASC,
+  CASE WHEN $2::text = 'loa' AND $3::text = 'desc' THEN length_ft END DESC,
+  CASE WHEN $2::text = 'registration' AND $3::text = 'asc' THEN LOWER(NULLIF(registration_number, '')) END ASC NULLS LAST,
+  CASE WHEN $2::text = 'registration' AND $3::text = 'asc' THEN NULLIF(registration_number, '') END ASC NULLS LAST,
+  CASE WHEN $2::text = 'registration' AND $3::text = 'desc' THEN LOWER(NULLIF(registration_number, '')) END DESC NULLS LAST,
+  CASE WHEN $2::text = 'registration' AND $3::text = 'desc' THEN NULLIF(registration_number, '') END DESC NULLS LAST,
+  CASE WHEN $2::text = 'draft' AND $3::text = 'asc' THEN draft_ft END ASC NULLS LAST,
+  CASE WHEN $2::text = 'draft' AND $3::text = 'desc' THEN draft_ft END DESC NULLS LAST,
+  id ASC
+LIMIT $5 OFFSET $4
+`
+
+type ListVesselsDirectoryParams struct {
+	ViewName         string      `json:"view_name"`
+	SortKey          string      `json:"sort_key"`
+	SortDir          string      `json:"sort_dir"`
+	OffsetRows       int32       `json:"offset_rows"`
+	LimitRows        int32       `json:"limit_rows"`
+	QPattern         string      `json:"q_pattern"`
+	VesselTypeID     pgtype.UUID `json:"vessel_type_id"`
+	InsuranceFilter  string      `json:"insurance_filter"`
+	LocationFilter   string      `json:"location_filter"`
+	CommercialFilter string      `json:"commercial_filter"`
+}
+
+type ListVesselsDirectoryRow struct {
+	ID                  uuid.UUID          `json:"id"`
+	IdentityID          pgtype.UUID        `json:"identity_id"`
+	OwnerMemberID       pgtype.UUID        `json:"owner_member_id"`
+	OwnerName           string             `json:"owner_name"`
+	OwnerEmail          string             `json:"owner_email"`
+	VesselTypeID        uuid.UUID          `json:"vessel_type_id"`
+	TypeName            string             `json:"type_name"`
+	Name                string             `json:"name"`
+	LengthFt            float64            `json:"length_ft"`
+	Commercial          bool               `json:"commercial"`
+	RegistrationNumber  string             `json:"registration_number"`
+	TownPermitNumber    string             `json:"town_permit_number"`
+	HullID              string             `json:"hull_id"`
+	DraftFt             interface{}        `json:"draft_ft"`
+	MakeModel           string             `json:"make_model"`
+	InsuranceStatus     string             `json:"insurance_status"`
+	InsuranceExpiryDate pgtype.Date        `json:"insurance_expiry_date"`
+	InsurancePolicyID   pgtype.UUID        `json:"insurance_policy_id"`
+	HeroPhotoID         pgtype.UUID        `json:"hero_photo_id"`
+	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
+	FieldValues         []byte             `json:"field_values"`
+}
+
+func (q *Queries) ListVesselsDirectory(ctx context.Context, arg ListVesselsDirectoryParams) ([]ListVesselsDirectoryRow, error) {
+	rows, err := q.db.Query(ctx, listVesselsDirectory,
+		arg.ViewName,
+		arg.SortKey,
+		arg.SortDir,
+		arg.OffsetRows,
+		arg.LimitRows,
+		arg.QPattern,
+		arg.VesselTypeID,
+		arg.InsuranceFilter,
+		arg.LocationFilter,
+		arg.CommercialFilter,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVesselsDirectoryRow
+	for rows.Next() {
+		var i ListVesselsDirectoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdentityID,
+			&i.OwnerMemberID,
+			&i.OwnerName,
+			&i.OwnerEmail,
+			&i.VesselTypeID,
+			&i.TypeName,
+			&i.Name,
+			&i.LengthFt,
+			&i.Commercial,
+			&i.RegistrationNumber,
+			&i.TownPermitNumber,
+			&i.HullID,
+			&i.DraftFt,
+			&i.MakeModel,
+			&i.InsuranceStatus,
+			&i.InsuranceExpiryDate,
+			&i.InsurancePolicyID,
+			&i.HeroPhotoID,
+			&i.RemovedAt,
+			&i.FieldValues,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVesselsDirectoryLocations = `-- name: ListVesselsDirectoryLocations :many
+SELECT DISTINCT
+  av_map.vessel_id,
+  pm.id AS permit_id,
+  pm.permit_number,
+  pm.mooring_id,
+  COALESCE(m.label, '')::text AS mooring_label,
+  pm.inventory_unit_id,
+  COALESCE(ul.label, '')::text AS unit_label
+FROM permits pm
+JOIN (
+  SELECT pm2.id AS permit_id, pa.vessel_id
+  FROM permits pm2
+  JOIN permit_applications pa ON pa.id = pm2.application_id
+  WHERE pa.vessel_id = ANY($1::uuid[])
+  UNION
+  SELECT pv.permit_id, pv.vessel_id
+  FROM permit_vessels pv
+  WHERE pv.vessel_id = ANY($1::uuid[])
+    AND pv.status = 'approved'
+) av_map ON av_map.permit_id = pm.id
+LEFT JOIN moorings m ON m.id = pm.mooring_id AND m.removed_at IS NULL
+LEFT JOIN LATERAL (
+  SELECT string_agg(CASE WHEN a2.kind = 'unit' AND a2.code <> '' THEN a2.code ELSE a2.name END, ' › ' ORDER BY array_position(u2.path, a2.id)) AS label
+  FROM inventory_nodes u2 JOIN inventory_nodes a2 ON a2.id = ANY(u2.path)
+  WHERE u2.id = pm.inventory_unit_id AND u2.removed_at IS NULL
+) ul ON true
+WHERE pm.status = 'active'
+  AND (
+    (pm.mooring_id IS NOT NULL AND m.id IS NOT NULL)
+    OR (pm.inventory_unit_id IS NOT NULL AND COALESCE(ul.label, '') <> '')
+  )
+ORDER BY pm.permit_number ASC, pm.id ASC
+`
+
+type ListVesselsDirectoryLocationsRow struct {
+	VesselID        pgtype.UUID `json:"vessel_id"`
+	PermitID        uuid.UUID   `json:"permit_id"`
+	PermitNumber    string      `json:"permit_number"`
+	MooringID       pgtype.UUID `json:"mooring_id"`
+	MooringLabel    string      `json:"mooring_label"`
+	InventoryUnitID pgtype.UUID `json:"inventory_unit_id"`
+	UnitLabel       string      `json:"unit_label"`
+}
+
+func (q *Queries) ListVesselsDirectoryLocations(ctx context.Context, vesselIds []uuid.UUID) ([]ListVesselsDirectoryLocationsRow, error) {
+	rows, err := q.db.Query(ctx, listVesselsDirectoryLocations, vesselIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVesselsDirectoryLocationsRow
+	for rows.Next() {
+		var i ListVesselsDirectoryLocationsRow
+		if err := rows.Scan(
+			&i.VesselID,
+			&i.PermitID,
+			&i.PermitNumber,
+			&i.MooringID,
+			&i.MooringLabel,
+			&i.InventoryUnitID,
+			&i.UnitLabel,
 		); err != nil {
 			return nil, err
 		}
