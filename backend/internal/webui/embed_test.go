@@ -10,14 +10,14 @@ import (
 )
 
 const sampleIndex = `<title>PierKeeper — municipal harbor and mooring management</title>` +
-	`<meta name="description" content="Find, apply for, and manage moorings and permits for your municipality." />` +
+	`<meta name="description" content="Moorings, permits, and payments for the Town of Provincetown." />` +
 	`<meta property="og:title" content="PierKeeper — municipal harbor and mooring management" />` +
-	`<meta property="og:description" content="Find, apply for, and manage moorings and permits for your municipality." />` +
+	`<meta property="og:description" content="Moorings, permits, and payments for the Town of Provincetown." />` +
 	`<meta property="og:url" content="https://www.pierkeeper.com/" />` +
 	`<meta property="og:image" content="https://www.pierkeeper.com/og-image.png" />` +
 	`<meta name="twitter:image" content="https://www.pierkeeper.com/og-image.png">` +
 	`<meta name="twitter:title" content="PierKeeper — municipal harbor and mooring management" />` +
-	`<meta name="twitter:description" content="Find, apply for, and manage moorings and permits for your municipality." />`
+	`<meta name="twitter:description" content="Moorings, permits, and payments for the Town of Provincetown." />`
 
 func TestRenderHeadApex(t *testing.T) {
 	out := string(renderHead([]byte(sampleIndex), "https://www.pierkeeper.com", "/", nil, ""))

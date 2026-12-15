@@ -610,7 +610,7 @@ const initialTrackerItems: TrackerItemSummary[] = [
 const githubStatus: TrackerGitHubStatus = {
   configured: true,
   webhookConfigured: true,
-  repo: "arelplane/harbormaster",
+  repo: "Town-of-Provincetown/pierkeeper",
   lastSyncedAt: "2026-12-07T22:15:00Z",
   issuesSynced: 48,
   prsSynced: 5,

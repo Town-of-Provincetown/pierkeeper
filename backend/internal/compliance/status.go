@@ -1,4 +1,4 @@
-// Package compliance holds the company's security program (201 CMR 17.00, #10, #266): the
+// Package compliance holds the town's security program (201 CMR 17.00, #10, #266): the
 // program and its reviews, the evidence register, providers, devices, training, offboarding,
 // incidents and drills, and the reminder emails to the super users. Platform tables (no RLS):
 // everything runs on the plain pool or db.WithTx, never WithTenantTx.

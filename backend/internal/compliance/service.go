@@ -327,7 +327,7 @@ func (s *Service) emailNewSuperUser(ctx context.Context, p gen.GetPlatformPerson
 		Heading:   "You are now a super user",
 		Body: []string{
 			"Hello " + name + ",",
-			"You are now a super user of PierKeeper. You can manage the municipalities, the super users and the company's security program.",
+			"You are now a super user of PierKeeper. You can manage the municipalities, the super users, and the town's security program.",
 			"Please read the security briefing and record the check of your computer. The Compliance section shows what to do.",
 		},
 		Button: &email.Button{Text: "Open Compliance", URL: s.baseURL + "/admin/compliance"},

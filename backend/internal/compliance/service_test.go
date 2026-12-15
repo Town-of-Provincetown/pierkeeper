@@ -178,7 +178,7 @@ func TestSuperUserRules(t *testing.T) {
 	}
 
 	// Pete is the backup: his role cannot be removed, his account cannot be deactivated.
-	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Menantic Aviation LLC", ResponsibleID: &f.arel, BackupID: &f.pete}); err != nil {
+	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Town of Provincetown", ResponsibleID: &f.arel, BackupID: &f.pete}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.svc.SetSuperUser(ctx, arel, f.pete, false, nil)
@@ -234,7 +234,7 @@ func TestReplaceProgramPersonInOneStep(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Menantic Aviation LLC", ResponsibleID: &f.arel, BackupID: &f.pete}); err != nil {
+	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Town of Provincetown", ResponsibleID: &f.arel, BackupID: &f.pete}); err != nil {
 		t.Fatal(err)
 	}
 	roles, err := f.svc.ProgramRoles(ctx)
@@ -403,7 +403,7 @@ func TestReminders(t *testing.T) {
 	f.mail.take()
 	day := func(s string) *time.Time { d, _ := time.Parse("2006-01-02", s); return &d }
 	// The program review is due in 30 days (2026-12-02).
-	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Menantic Aviation LLC", ResponsibleID: &f.arel, BackupID: &f.pete,
+	if _, err := f.svc.UpdateProgram(ctx, arel, compliance.ProgramInput{LegalEntity: "Town of Provincetown", ResponsibleID: &f.arel, BackupID: &f.pete,
 		AdoptedOn: day("2026-11-02"), NextReviewOn: day("2026-12-02")}); err != nil {
 		t.Fatal(err)
 	}

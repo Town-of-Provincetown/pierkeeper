@@ -26,8 +26,6 @@ function whenIdle(fn: () => void): () => void {
   return () => window.clearTimeout(id);
 }
 
-const DEMO_MAILTO =
-  "mailto:inquiry@pierkeeper.com?subject=PierKeeper%20demo&body=Municipality%3A%0AHarbor%3A%0AWhat%20would%20you%20like%20to%20improve%3F%0A";
 const VIEWS = ["Harbor map", "Applications", "Payments"] as const;
 type View = (typeof VIEWS)[number];
 
@@ -55,24 +53,14 @@ function Brand() {
     </span>
   );
 }
-function DemoLink({ light = false }: { light?: boolean }) {
-  return (
-    <a
-      className={`landing-button${light ? " landing-button-light" : ""}`}
-      href={DEMO_MAILTO}
-    >
-      Request a demo <Arrow />
-    </a>
-  );
-}
 
-// Landing is the page of a visitor who is not signed in. It shows at "/" over the one map of the
+// Landing is the public page for a visitor who is not signed in. It shows at "/" over the one map of the
 // towns (map/MapFrame.tsx), and at "/explore" (`explore`) the content slides away and the same
 // map is the page. One component serves both paths, so the navigation between them keeps the
 // page and the map, and the slide is a CSS transition.
 export default function Landing({ explore = false }: { explore?: boolean }) {
-  usePageTitle(explore ? "Map of the harbors" : "Municipal harbor & mooring management");
-  // The marketing page has its own header; /explore keeps the floating resident bar.
+  usePageTitle(explore ? "Map of the harbors" : "Provincetown Harbor");
+  // The public page has its own header; /explore keeps the floating resident bar.
   useNavArea(explore ? null : "none");
 
   // The map is made after the first paint (or at once for a link to /explore).
@@ -179,41 +167,40 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
         </a>
         <nav aria-label="Main navigation">
           <a className="landing-nav-section" href="#product">
-            The platform
+            The harbor
           </a>
-          <a className="landing-nav-section" href="#municipalities">
-            For municipalities
+          <a className="landing-nav-section" href="#office">
+            The office
           </a>
           <Link to="/explore">Map</Link>
           <Link to="/login">Sign in</Link>
-          <DemoLink />
         </nav>
       </header>
       <main id="main">
         <section className="landing-hero landing-container">
           <div className="hero-copy">
             <p className="landing-eyebrow">
-              <span className="status-dot" /> BUILT FOR MUNICIPAL WATERFRONTS
+              <span className="status-dot" /> TOWN OF PROVINCETOWN
             </p>
             <h1>
               A clearer view.
               <br />A better-run <span>harbor.</span>
             </h1>
             <p className="hero-description">
-              Moorings, permits, applications, and payments. Give your office
-              one place to manage the waterfront—and your residents an easier
-              way to use it.
+              PierKeeper is the harbor system for Provincetown. Residents
+              apply for permits and pay invoices here. The harbor office
+              manages the waterfront in the same place.
             </p>
             <div className="hero-actions">
               <Link className="landing-button landing-button-map" to="/explore">
                 Explore the harbors <span aria-hidden="true">→</span>
               </Link>
-              <a className="landing-text-link" href={DEMO_MAILTO}>
-                Request a demo <Arrow />
-              </a>
+              <Link className="landing-text-link" to="/login">
+                Sign in <Arrow />
+              </Link>
             </div>
             <p className="hero-note">
-              Your municipality. Your branding. One connected workspace.
+              Owned by the Town of Provincetown.
             </p>
           </div>
           <div className="hero-coordinate" aria-hidden="true">
@@ -235,9 +222,9 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
         >
           <div className="landing-container">
             <p>
-              ONE PLATFORM.
+              PROVINCETOWN HARBOR.
               <br />
-              <strong>YOUR WHOLE WATERFRONT.</strong>
+              <strong>ONE PLACE TO WORK.</strong>
             </p>
             <span>Mooring permits</span>
             <span>Kayak storage</span>
@@ -313,24 +300,24 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
             </article>
           </div>
         </section>
-        <section id="municipalities" className="landing-municipalities">
+        <section id="office" className="landing-municipalities">
           <div className="landing-container landing-section">
             <div className="municipal-heading">
               <div>
                 <p className="landing-eyebrow">
-                  FOR MUNICIPAL STAFF AND RESIDENTS
+                  FOR THE HARBOR OFFICE AND RESIDENTS
                 </p>
                 <h2>
-                  A better day for your team.
+                  A better day for the office.
                   <br />
-                  <span>A simpler experience for residents.</span>
+                  <span>A simpler path for residents.</span>
                 </h2>
               </div>
               <Mark />
             </div>
             <div className="audience-grid">
               <article>
-                <span className="audience-label">FOR YOUR HARBOR OFFICE</span>
+                <span className="audience-label">FOR THE HARBOR OFFICE</span>
                 <h3>One place to get the work done.</h3>
                 <p>
                   Review applications, find vessel records, manage permits, and
@@ -343,15 +330,14 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
                 </ul>
               </article>
               <article>
-                <span className="audience-label">FOR YOUR RESIDENTS</span>
-                <h3>Your town. Your resident portal.</h3>
+                <span className="audience-label">FOR RESIDENTS</span>
+                <h3>The town portal.</h3>
                 <p>
-                  Give residents a municipal portal with your branding. They can
-                  apply, share documents, check progress, and pay their invoices
-                  online.
+                  Residents use the Provincetown portal. They can apply, share
+                  documents, check progress, and pay invoices online.
                 </p>
                 <ul>
-                  <li>Your municipality’s name, colors, and domain</li>
+                  <li>The town name and colors</li>
                   <li>Vessel and insurance records in one account</li>
                   <li>Application messages and status updates</li>
                 </ul>
@@ -361,33 +347,33 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
         </section>
         <section className="landing-container landing-section landing-start">
           <div>
-            <p className="landing-eyebrow">
-              A PRACTICAL PATH TO GETTING STARTED
-            </p>
+            <p className="landing-eyebrow">HOW TO BEGIN</p>
             <h2>
               Your harbor.
               <br />
-              <span>Set up your way.</span>
+              <span>Open it here.</span>
             </h2>
             <p>
-              Start with a conversation about your waterfront, your current
-              process, and the services your municipality offers.
+              Residents sign in to apply and pay. Staff sign in to review
+              applications and manage the harbor.
             </p>
-            <DemoLink />
+            <Link className="landing-button" to="/login">
+              Sign in <Arrow />
+            </Link>
           </div>
           <ol>
             {[
               [
-                "Tell us about your waterfront",
-                "Walk through your permits, mooring areas, and day-to-day work with us.",
+                "Sign in",
+                "Use the email the harbor office has for you.",
               ],
               [
-                "Configure your municipality",
-                "Set up your branding, staff access, permit types, and harbor map.",
+                "Open the map",
+                "See moorings and the harbor from the public map.",
               ],
               [
-                "Bring your community online",
-                "Give residents a place to apply and your staff a place to manage the work.",
+                "Do the work",
+                "Residents apply and pay. Staff review and record the result.",
               ],
             ].map(([title, text], i) => (
               <li key={title}>
@@ -404,8 +390,8 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
           <p className="landing-eyebrow">A FEW USEFUL DETAILS</p>
           {[
             [
-              "Can we use it for more than moorings?",
-              "Yes. Configure permit types for services such as kayak storage and other waterfront permits. Each type can have its own fields, pricing, and location requirements.",
+              "What can a resident apply for?",
+              "Permit types can cover moorings, kayak storage, and other waterfront permits. Each type has its own fields, price, and location rules.",
             ],
             [
               "Where do online payments go?",
@@ -427,14 +413,16 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
         </section>
         <section className="landing-cta">
           <div className="landing-container">
-            <p className="landing-eyebrow">LET’S TAKE A LOOK AT YOUR HARBOR</p>
+            <p className="landing-eyebrow">PROVINCETOWN HARBOR</p>
             <h2>
               Less paperwork.
               <br />
               More waterfront.
             </h2>
-            <DemoLink light />
-            <p>See how PierKeeper fits your municipality.</p>
+            <Link className="landing-button landing-button-light" to="/login">
+              Sign in <Arrow />
+            </Link>
+            <p>Staff and residents use the same sign-in.</p>
             <div className="cta-rings" aria-hidden="true" />
           </div>
         </section>
@@ -443,11 +431,11 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
       <footer className="landing-solid landing-footer-wrap">
         <div className="landing-container landing-footer">
           <Brand />
-          <p>Built for the people who manage the waterfront.</p>
+          <p>Harbor software for the Town of Provincetown.</p>
           <Link to="/login">
             Sign in <Arrow />
           </Link>
-          <small>© {new Date().getFullYear()} Menantic Aviation LLC</small>
+          <small>© {new Date().getFullYear()} Town of Provincetown</small>
         </div>
       </footer>
       </div>

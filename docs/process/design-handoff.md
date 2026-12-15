@@ -76,8 +76,7 @@ Then these sections:
 - After that, the code is the source of truth for the page. A later change to the page
   starts a new design from the page on staging.
 
-## The shared drive
+## Where a design lives
 
-The `designs/` folder on the hmdb shared drive is for concepts that no issue builds yet,
-and for browsing. When a design gets an issue, its build copy is here, and the drive's
-README links here. When the two copies differ, this folder wins.
+The design for a page lives in this folder. When a design gets an issue, this copy is the
+one the build uses.

@@ -72,26 +72,21 @@ describe("Landing", () => {
     ).toHaveAttribute("src", "/product/harbor.jpg");
   });
 
-  it("names the product PierKeeper and its owner Menantic Aviation LLC", async () => {
+  it("names the product PierKeeper and its owner the Town of Provincetown", async () => {
     renderWithProviders(<Landing />, { apex: true });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getByRole("link", { name: "PierKeeper home" })).toBeInTheDocument();
     expect(
-      screen.getByText(`© ${new Date().getFullYear()} Menantic Aviation LLC`),
+      screen.getByText(`© ${new Date().getFullYear()} Town of Provincetown`),
     ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Menantic|inquiry@pierkeeper\.com/i);
     expect(document.body.textContent).not.toMatch(/harbor ?master/i);
   });
 
-  it("provides demo and sign-in links and expandable answers", async () => {
+  it("provides sign-in links and expandable answers", async () => {
     const { user } = renderWithProviders(<Landing />, { apex: true });
     await screen.findByRole("heading", { level: 1 });
-    for (const link of screen.getAllByRole("link", {
-      name: /Request a demo/,
-    })) {
-      expect(link.getAttribute("href")).toMatch(
-        /^mailto:inquiry@pierkeeper.com\?subject=/,
-      );
-    }
+    expect(screen.queryByRole("link", { name: /Request a demo/ })).not.toBeInTheDocument();
     for (const link of screen.getAllByRole("link", { name: /Sign in/ }))
       expect(link).toHaveAttribute("href", "/login");
     const question = screen.getByText("Where do online payments go?");

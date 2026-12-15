@@ -149,9 +149,10 @@ parallel mechanism.**
      the output, so no source map is public. It creates the release (the commit) and marks a
      deploy for the environment. Without the token the build is the same and uploads nothing.
    - **Alert rules** (in Sentry, not in the code): "New issue in production", on both
-     projects, emails the Menantic Aviation team when an issue in `production` is new or
+     projects, emails the Sentry project members when an issue in `production` is new or
      comes back after it was resolved (a regression). Sentry's default rule also emails the
-     active members for high-priority issues.
+     active members for high-priority issues. The organization slug in the web build is
+     still `menantic-aviation`. The town decides when to move that Sentry organization.
 
 **When adding a dependency the app can't serve without, add a probe to `CheckHealth`.** When
 adding an endpoint that validates, return `ErrorResponse`, not a bare status.

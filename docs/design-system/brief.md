@@ -134,7 +134,7 @@ open mooring (a green ring), taken mooring (a small filled dot).
 ## 5. The brand
 
 - **PierKeeper's own look** is the Tideline palette and type above. It shows on the chart, the
-  marketing page, sign-in and the platform console.
+  public page, sign-in and the platform console.
 - **A town's brand is data, never code** (convention #10). In Tideline, the town's name and
   brand color identify the town. Chart magenta fills primary buttons in every town so one
   accent means one thing. This replaces the old rule where the brand color filled the

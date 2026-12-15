@@ -9015,7 +9015,7 @@ components:
       type: object
       required: [key, number, kind, title, status, areas, verified, partlyBuilt, reporterName, createdAt, links, comments]
       properties:
-        key: { type: string, maxLength: 200, description: "The item in the instance that made it first, for example <instance id>#12 or github:arelplane/harbormaster#305." }
+        key: { type: string, maxLength: 200, description: "The item in the instance that made it first, for example <instance id>#12 or github:Town-of-Provincetown/pierkeeper#305." }
         label: { type: string, description: "Where the item comes from, for the history, for example staging.pierkeeper.com item 12." }
         number: { type: integer, format: int32, description: "The number of the item in the instance that made the file." }
         kind: { type: string }

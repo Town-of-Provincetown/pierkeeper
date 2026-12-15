@@ -9725,7 +9725,7 @@ export interface components {
             name: string;
         };
         TrackerExportItem: {
-            /** @description The item in the instance that made it first, for example <instance id>#12 or github:arelplane/harbormaster#305. */
+            /** @description The item in the instance that made it first, for example <instance id>#12 or github:Town-of-Provincetown/pierkeeper#305. */
             key: string;
             /** @description Where the item comes from, for the history, for example staging.pierkeeper.com item 12. */
             label?: string;

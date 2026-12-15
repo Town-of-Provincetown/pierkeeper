@@ -13,6 +13,9 @@ push `master` → verify prod.
 | staging (+ all local/CLI test work) | `acct_1UGhDCFQEk3MzCyU` — "HMDB Inc. sandbox" | `sk_test_…CFQEk3MzCyU…` |
 | production | `acct_1UGhD02ZgohEHDKG` — "HMDB Inc." | `rk_live_…02ZgohEHDKG…` |
 
+The display names on these accounts are the former company's names.
+Confirm that the town owns both accounts before you rely on this list.
+
 The Stripe CLI is logged into the **main/live** account, so CLI commands aimed at the
 sandbox must pass `--api-key <sandbox sk_test>` (or `stripe login` into the sandbox).
 Staging keeps two Stripe event destinations: v1 Connected-accounts payment/refund snapshots

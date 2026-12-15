@@ -107,7 +107,7 @@ export const PLATFORM_GROUP: AdminNavGroup = {
   ],
 };
 
-// The company's security program (201 CMR 17.00, #266). Super users only, like Platform.
+// The town's security program (201 CMR 17.00, #266). Super users only, like Platform.
 export const COMPLIANCE_GROUP: AdminNavGroup = {
   heading: "Compliance",
   links: [
