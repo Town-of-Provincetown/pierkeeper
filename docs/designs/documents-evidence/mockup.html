@@ -1,0 +1,2778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Document Evidence Verification · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.88);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.12);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: rgba(251, 252, 251, 0.96);
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: rgba(237, 240, 239, 0.96);
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: var(--tl-paper);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: var(--tl-fog);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-size: inherit;
+      text-align: left;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .tl-input, .tl-select, .tl-textarea {
+      width: 100%;
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background-color: var(--tl-paper);
+      color: var(--tl-abyss);
+      font-size: 13.5px;
+      padding: 7px 11px;
+      min-height: 38px;
+    }
+
+    .tl-textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .tl-input-error {
+      border-color: var(--tl-magenta);
+      background-color: #FBF0F6;
+    }
+
+    .tl-input:focus-visible, .tl-select:focus-visible, .tl-textarea:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 1px;
+    }
+
+    .tl-check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--tl-abyss);
+      cursor: pointer;
+      min-height: 34px;
+    }
+
+    .tl-check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--tl-magenta);
+      margin: 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* 390 px Dock-first 44 px minimum touch targets */
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm,
+    .is-phone .tl-touch,
+    .is-phone .tl-input,
+    .is-phone .tl-select,
+    .is-phone .tl-check-row,
+    .is-phone .filter-pill,
+    .is-phone .doc-download-link {
+      min-height: 44px;
+    }
+
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .is-phone .tl-btn-icon,
+    .is-phone .phone-sticky-bar .tl-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      padding: 4px 0;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    .proto-seg button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    /* DetailsLayout */
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 22px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .is-phone .details-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .is-phone .details-col {
+      gap: 16px;
+    }
+
+    /* Banners */
+    .banner-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .state-banner {
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .state-banner-action {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-magenta);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .state-banner-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .state-banner {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .state-banner .tl-btn {
+      width: 100%;
+    }
+
+    /* Person Avatar (round per Tideline PersonAvatar) */
+    .person-avatar-lg {
+      width: 58px;
+      height: 58px;
+      border-radius: 999px;
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    /* FactsBox */
+    .facts-box {
+      width: 100%;
+      min-width: 0;
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+    }
+
+    .is-phone .facts-box {
+      padding: 16px;
+    }
+
+    .facts-head-layout {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .is-phone .facts-head-layout {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .facts-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .facts-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .facts-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .facts-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 18px;
+      font-size: 13px;
+      padding-top: 8px;
+      border-top: 1px solid var(--tl-line);
+    }
+
+    .is-phone .facts-dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .facts-dl > div {
+      min-width: 0;
+    }
+
+    .facts-dl dt {
+      font-size: 11.5px;
+      color: var(--tl-muted);
+      font-weight: 500;
+      margin-bottom: 1px;
+    }
+
+    .facts-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    /* DetailsCard */
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .is-phone .card-box {
+      padding: 14px;
+    }
+
+    /* Pills & Badges */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-open {
+      background: var(--tl-paper);
+      border-color: var(--tl-border-strong);
+      color: var(--tl-slate);
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+      font-weight: 600;
+    }
+
+    .kind-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 6px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+      white-space: nowrap;
+    }
+
+    .superseded-pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tl-muted);
+      white-space: nowrap;
+    }
+
+    .source-pills {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .source-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+
+    /* DocumentsBox Rows */
+    .doc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-item {
+      min-width: 0;
+      padding: 16px 0;
+      border-top: 1px solid var(--tl-line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .doc-item:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .doc-item:last-child {
+      padding-bottom: 0;
+    }
+
+    .doc-row-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px 14px;
+      min-width: 0;
+    }
+
+    .is-phone .doc-row-top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .doc-title-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .doc-kind-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+    }
+
+    .doc-download-link {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+      max-width: 100%;
+      color: var(--tl-abyss);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.38;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .doc-download-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .doc-badge-col {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .doc-meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .doc-evidence-box {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .doc-evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px 14px;
+      margin: 0;
+    }
+
+    .is-phone .doc-evidence-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+
+    .doc-evidence-grid > div {
+      min-width: 0;
+    }
+
+    .doc-evidence-grid dt {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--tl-muted);
+      margin-bottom: 1px;
+    }
+
+    .doc-evidence-grid dd {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    .doc-missing-box {
+      border-radius: 10px;
+      border: 1px dashed var(--tl-border-strong);
+      background: var(--tl-deep);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .doc-row-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding-top: 2px;
+    }
+
+    .is-phone .doc-row-footer {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .doc-audit-text {
+      font-size: 12px;
+      color: var(--tl-slate);
+      min-width: 0;
+    }
+
+    .doc-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .is-phone .doc-row-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .is-phone .doc-row-actions .tl-btn {
+      width: 100%;
+    }
+
+    /* Inline Depth 2 Frosted FormShell Panel */
+    .inline-task-panel {
+      border-radius: 12px;
+      border-left: 3px solid var(--tl-magenta);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .is-phone .inline-task-panel {
+      padding: 14px;
+      gap: 12px;
+    }
+
+    .inline-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .inline-panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+      line-height: 1.3;
+    }
+
+    .inline-notice {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .inline-notice-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .inline-notice-saved {
+      border: 1px solid var(--tl-border-strong);
+      border-left: 3px solid var(--tl-abyss);
+      background: var(--tl-deep);
+      color: var(--tl-abyss);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+    }
+
+    .is-phone .form-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .form-field label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .form-error {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-magenta-hover);
+    }
+
+    .date-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .is-phone .date-input-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .date-input-row .tl-input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .date-input-row .tl-btn {
+      flex-shrink: 0;
+    }
+
+    .file-attach-box {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .file-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 10px;
+      min-width: 0;
+    }
+
+    .is-phone .file-chip-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .file-chip-row .tl-btn {
+      width: 100%;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .is-phone .form-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .form-actions .tl-btn {
+      width: 100%;
+    }
+
+    /* Read-Only Supersession History */
+    .history-panel {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .history-heading {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--tl-muted);
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      border-radius: 8px;
+      border: 1px dashed var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .history-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px 10px;
+      min-width: 0;
+    }
+
+    /* Summary Cards & Logbook */
+    .item-row {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .log-day-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+      margin: 0 0 6px;
+    }
+
+    .log-entry {
+      padding: 9px 0;
+      border-top: 1px solid var(--tl-line);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-entry:first-of-type {
+      border-top: 0;
+      padding-top: 2px;
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qViewer = params.get("viewer");
+      var qAction = params.get("action");
+      var qChrome = params.get("chrome");
+
+      var validActions = ["none", "add", "check", "correct", "saved", "error"];
+      var initViewer = (qViewer === "customer" || qViewer === "admin" || qViewer === "denied") ? qViewer : "admin";
+      var initAction = (initViewer === "admin" && validActions.indexOf(qAction) >= 0) ? qAction : "none";
+
+      function buildInitialEvidence(savedChecked) {
+        return [
+          {
+            id: "ev-ins",
+            kind: "insurance",
+            kindLabel: "Insurance",
+            subjectLabel: "Vessel · Blue Heron",
+            missing: false,
+            filename: "2026_Provincetown_Marine_Liability_Certificate_Policy_CM-88492014-REV4-FINAL.pdf",
+            docId: "doc-ins-2026",
+            size: "418 KB",
+            contentType: "application/pdf",
+            uploadedDay: "Mar 12, 2026",
+            sources: [
+              { kind: "permit", prefix: "Permit ", mono: "2026-0042" },
+              { kind: "vessel", label: "Vessel profile" },
+              { kind: "insurance", label: "Insurance policy" }
+            ],
+            policyNumber: "CM-88492014",
+            liabilityLimit: "$300,000 liability",
+            issuer: "Harborline Mutual",
+            effectiveOn: "2026-03-01",
+            expiresOn: "2027-06-30",
+            notes: "Hull ID verified against vessel registration.",
+            verificationState: "checked",
+            checkedBy: "Dana Reyes",
+            checkedAt: "Mar 14, 2026",
+            submittedBy: "Maria Costa",
+            submittedAt: "Mar 12, 2026",
+            history: [
+              {
+                id: "ev-ins-prev-1",
+                filename: "2026_Harborline_Marine_Binder_Draft_CM-88492014.pdf",
+                docId: "doc-ins-2026-draft",
+                issuer: "Harborline Mutual",
+                effectiveOn: "2026-03-01",
+                expiresOn: "",
+                recordedBy: "Maria Costa",
+                recordedAt: "Mar 10, 2026",
+                supersededBy: "Dana Reyes",
+                supersededAt: "Mar 14, 2026",
+                notes: "Initial binder superseded after final policy certificate arrived."
+              }
+            ]
+          },
+          {
+            id: "ev-reg",
+            kind: "registration",
+            kindLabel: "Registration",
+            subjectLabel: "Vessel · Blue Heron",
+            missing: false,
+            filename: "ma-env-police-vessel-registration-MA4821AB.pdf",
+            docId: "doc-reg-2026",
+            size: "294 KB",
+            contentType: "application/pdf",
+            uploadedDay: "Dec 14, 2026",
+            sources: [
+              { kind: "vessel", label: "Vessel profile" },
+              { kind: "application", prefix: "Application ", mono: "#2026-0042" }
+            ],
+            policyNumber: "",
+            liabilityLimit: "",
+            issuer: "Massachusetts Environmental Police",
+            effectiveOn: "",
+            expiresOn: "2027-12-31",
+            notes: "Uploaded during annual renewal.",
+            verificationState: savedChecked ? "checked" : "unverified",
+            checkedBy: savedChecked ? "Dana Reyes" : "",
+            checkedAt: savedChecked ? "Dec 16, 2026" : "",
+            submittedBy: "Maria Costa",
+            submittedAt: "Dec 14, 2026",
+            history: []
+          },
+          {
+            id: "ev-res",
+            kind: "residency",
+            kindLabel: "Residency",
+            subjectLabel: "Person · Maria Costa",
+            missing: true,
+            missingTitle: "No residency proof on file",
+            missingHint: "Needed for Provincetown resident rate eligibility. Accepted files: tax bill, utility bill, or voter record.",
+            filename: "",
+            docId: "",
+            size: "",
+            contentType: "",
+            uploadedDay: "",
+            sources: [],
+            policyNumber: "",
+            liabilityLimit: "",
+            issuer: "",
+            effectiveOn: "",
+            expiresOn: "",
+            notes: "",
+            verificationState: "missing",
+            checkedBy: "",
+            checkedAt: "",
+            submittedBy: "",
+            submittedAt: "",
+            history: []
+          },
+          {
+            id: "ev-insp",
+            kind: "inspection_report",
+            kindLabel: "Inspection report",
+            subjectLabel: "Mooring · M-114",
+            mooringCode: "M-114",
+            missing: false,
+            filename: "M114-mooring-tackle-inspection-2024.pdf",
+            docId: "doc-insp-2024",
+            size: "612 KB",
+            contentType: "application/pdf",
+            uploadedDay: "May 6, 2024",
+            sources: [
+              { kind: "mooring", prefix: "Mooring ", mono: "M-114" },
+              { kind: "permit", prefix: "Permit ", mono: "2026-0042" }
+            ],
+            policyNumber: "",
+            liabilityLimit: "",
+            issuer: "Outer Cape Marine Services",
+            effectiveOn: "",
+            expiresOn: "2026-10-31",
+            notes: "Chain and pennant checked on spring haul. Next 24-month dive due.",
+            verificationState: "checked",
+            checkedBy: "Dana Reyes",
+            checkedAt: "May 6, 2024",
+            submittedBy: "Outer Cape Marine Services",
+            submittedAt: "May 6, 2024",
+            history: []
+          }
+        ];
+      }
+
+      function buildInitialLog(savedChecked) {
+        var entries = [
+          {
+            day: "DEC 14, 2026",
+            time: "4:18 PM",
+            text: "Uploaded vessel registration certificate (Unverified)",
+            actor: "Maria Costa",
+            file: "ma-env-police-vessel-registration-MA4821AB.pdf"
+          },
+          {
+            day: "MAR 14, 2026",
+            time: "11:05 AM",
+            text: "Replaced insurance binder and marked certificate as checked",
+            actor: "Admin · Dana Reyes",
+            file: "Policy CM-88492014"
+          },
+          {
+            day: "MAY 6, 2024",
+            time: "2:40 PM",
+            text: "Checked mooring inspection report for M-114",
+            actor: "Admin · Dana Reyes",
+            file: "M114-mooring-tackle-inspection-2024.pdf"
+          }
+        ];
+        if (savedChecked) {
+          entries.unshift({
+            day: "DEC 16, 2026",
+            time: "9:42 AM",
+            text: "Marked vessel registration as checked",
+            actor: "Admin · Dana Reyes",
+            file: "ma-env-police-vessel-registration-MA4821AB.pdf"
+          });
+        }
+        return entries;
+      }
+
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        viewer: initViewer,
+        action: initAction,
+        hideChrome: qChrome === "0",
+
+        evidence: buildInitialEvidence(initAction === "saved"),
+        logEntries: buildInitialLog(initAction === "saved"),
+        savedNotice: initAction === "saved" ? "Registration marked as checked. Header summary and document list updated." : "",
+
+        /* Expanded read-only history per row id */
+        expandedHistory: { "ev-ins": initAction === "correct" },
+
+        /* Active inline panel drafts */
+        addDraft: {
+          kind: "residency",
+          filename: "provincetown-excise-tax-receipt-2026.pdf",
+          size: "184 KB",
+          issuer: "Town of Provincetown",
+          effectiveOn: "",
+          expiresOn: "",
+          notes: "",
+          markChecked: true,
+          error: ""
+        },
+        checkTargetId: "ev-reg",
+        checkNotes: "Verified registration number MA 4821 AB and hull ID against vessel record.",
+
+        correctTargetId: "ev-ins",
+        correctDraft: {
+          issuer: "Harborline Mutual",
+          effectiveOn: "2026-03-01",
+          expiresOn: "2027-06-30",
+          notes: "Hull ID verified against vessel registration.",
+          replaceFileOpen: false,
+          replacementFilename: "",
+          error: ""
+        },
+
+        toast: ""
+      };
+
+      function esc(v) {
+        return String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function isPhone() {
+        return state.viewport === "phone";
+      }
+
+      function isAdmin() {
+        return state.viewer === "admin";
+      }
+
+      function isDenied() {
+        return state.viewer === "denied";
+      }
+
+      function activePanel() {
+        if (!isAdmin()) return "none";
+        if (state.action === "add" || state.action === "check" || state.action === "correct") {
+          return state.action;
+        }
+        return "none";
+      }
+
+      var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      var TODAY_ISO = "2026-12-16";
+
+      function formatIsoDay(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "—";
+        var parts = iso.split("-");
+        var y = parts[0];
+        var m = parseInt(parts[1], 10) - 1;
+        var d = parseInt(parts[2], 10);
+        if (m < 0 || m > 11 || !d) return "—";
+        return MONTHS[m] + " " + d + ", " + y;
+      }
+
+      function isExpiredDate(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+        return iso < TODAY_ISO;
+      }
+
+      function deriveRowDisplayState(item) {
+        if (item.missing) {
+          return { key: "missing", glyph: "open", label: "Missing", needsAction: false, pillClass: "state-pill state-pill-open" };
+        }
+        if (isExpiredDate(item.expiresOn)) {
+          return { key: "expired", glyph: "lapses_soon", label: "Expired", needsAction: true, pillClass: "state-pill state-pill-action" };
+        }
+        if (item.verificationState === "checked") {
+          return { key: "checked", glyph: "held", label: "Checked", needsAction: false, pillClass: "state-pill" };
+        }
+        return { key: "unverified", glyph: "asked_for", label: "Unverified", needsAction: true, pillClass: "state-pill state-pill-action" };
+      }
+
+      function summarizeEvidence() {
+        var counts = { checked: 0, unverified: 0, missing: 0, expired: 0, files: 0 };
+        state.evidence.forEach(function (item) {
+          var st = deriveRowDisplayState(item);
+          counts[st.key] += 1;
+          if (!item.missing) counts.files += 1;
+        });
+        return counts;
+      }
+
+      function subjectForKind(kind) {
+        if (kind === "residency") return "Person · Maria Costa";
+        if (kind === "inspection_report") return "Mooring · M-114";
+        return "Vessel · Blue Heron (MA 4821 AB)";
+      }
+
+      function labelForKind(kind) {
+        if (kind === "insurance") return "Insurance";
+        if (kind === "registration") return "Registration";
+        if (kind === "residency") return "Residency";
+        return "Inspection report";
+      }
+
+      function downloadRouteFor(docId) {
+        return (isAdmin() ? "/admin/documents/" : "/documents/") + docId;
+      }
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="held" data-shape="dot" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="open" data-shape="open-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="asked_for" data-shape="halo-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="offered" data-shape="thick-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="in_grace" data-shape="half-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="lapses_soon" data-shape="ringed-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        function btn(act, val, label, active, disabled) {
+          return '<button type="button" data-action="' + act + '" data-val="' + val + '" class="tl-focus ' + (active ? "active" : "") + '"' + (disabled ? ' disabled' : '') + '>' + esc(label) + '</button>';
+        }
+        var curAction = isAdmin() ? state.action : "none";
+        return '<div class="proto-toolbar" role="region" aria-label="Mockup controls"><div class="proto-toolbar-inner">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          btn("set-viewport", "desktop", "Desktop (1440 px)", state.viewport === "desktop", false) +
+          btn("set-viewport", "phone", "Phone (390 px)", state.viewport === "phone", false) +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Viewer</span><div class="proto-seg">' +
+          btn("set-viewer", "admin", "Admin", state.viewer === "admin", false) +
+          btn("set-viewer", "customer", "Customer", state.viewer === "customer", false) +
+          btn("set-viewer", "denied", "Denied (403)", state.viewer === "denied", false) +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Action</span><div class="proto-seg">' +
+          btn("set-action", "none", "Overview", curAction === "none", !isAdmin()) +
+          btn("set-action", "add", "Add evidence", curAction === "add", !isAdmin()) +
+          btn("set-action", "check", "Check", curAction === "check", !isAdmin()) +
+          btn("set-action", "correct", "Correct", curAction === "correct", !isAdmin()) +
+          btn("set-action", "saved", "Saved ✓", curAction === "saved", !isAdmin()) +
+          btn("set-action", "error", "Error", curAction === "error", !isAdmin()) +
+          '</div></div>' +
+          '</div></div>';
+      }
+
+      function renderBanners() {
+        var counts = summarizeEvidence();
+        if (!isAdmin()) {
+          var customerPills = [];
+          if (counts.unverified > 0) {
+            customerPills.push('<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("asked_for", 14) + '<span>' + counts.unverified + ' unverified</span></span>');
+          }
+          if (counts.expired > 0) {
+            customerPills.push('<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("lapses_soon", 14) + '<span>' + counts.expired + ' expired</span></span>');
+          }
+          if (counts.missing > 0) {
+            customerPills.push('<span class="state-pill state-pill-open tideline-tabular">' + renderGlyphSvg("open", 14) + '<span>' + counts.missing + ' missing</span></span>');
+          }
+          return '<div class="banner-stack">' +
+            '<div class="state-banner state-banner-info">' +
+            '<div style="min-width:0;flex:1">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:3px">' +
+            '<strong style="font-size:13.5px;color:' + C.abyss + '">Document verification status</strong>' +
+            customerPills.join("") +
+            '</div>' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Upload finalized files from your account documents. The harbormaster checks each document after upload.</p>' +
+            '</div></div></div>';
+        }
+
+        if (state.action === "error") {
+          return "";
+        }
+
+        var parts = [];
+        if (counts.unverified > 0) parts.push(counts.unverified + " unverified");
+        if (counts.expired > 0) parts.push(counts.expired + " expired");
+        if (counts.missing > 0) parts.push(counts.missing + " missing");
+
+        var title = (counts.unverified + counts.expired) > 0
+          ? "Documents need review"
+          : "Uploaded documents checked";
+        var toneClass = (counts.unverified + counts.expired) > 0 ? "state-banner-action" : "state-banner-info";
+        var copy = counts.unverified > 0
+          ? "Check new customer uploads or replace expired records below. Permit approval stays separate."
+          : "All active uploads have a verified check. Replace the expired inspection report when the new dive report arrives.";
+
+        var actionBtn = (counts.unverified > 0 && activePanel() === "none" && state.action !== "error")
+          ? '<button type="button" data-action="open-check" data-val="ev-reg" class="tl-btn tl-btn-secondary tl-focus">Check registration</button>'
+          : "";
+
+        return '<div class="banner-stack">' +
+          '<div class="state-banner ' + toneClass + '">' +
+          '<div style="min-width:0;flex:1">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:3px">' +
+          '<strong style="font-size:13.5px;color:' + C.abyss + '">' + esc(title) + '</strong>' +
+          (parts.length ? '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(parts.join(" · ")) + '</span>' : '') +
+          '</div>' +
+          '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">' + esc(copy) + '</p>' +
+          '</div>' + actionBtn + '</div></div>';
+      }
+
+      function renderFactsBox() {
+        var counts = summarizeEvidence();
+        var isDocErr = isAdmin() && state.action === "error";
+        var pills = [];
+        if (isDocErr) {
+          pills.push('<span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span>Documents unavailable</span></span>');
+        } else {
+          pills.push('<span class="state-pill tideline-tabular">' + renderGlyphSvg("held", 14) + '<span>' + counts.checked + ' checked</span></span>');
+          if (counts.unverified > 0) {
+            pills.push('<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("asked_for", 14) + '<span>' + counts.unverified + ' unverified</span></span>');
+          }
+          if (counts.missing > 0) {
+            pills.push('<span class="state-pill state-pill-open tideline-tabular">' + renderGlyphSvg("open", 14) + '<span>' + counts.missing + ' missing</span></span>');
+          }
+          if (counts.expired > 0) {
+            pills.push('<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("lapses_soon", 14) + '<span>' + counts.expired + ' expired</span></span>');
+          }
+        }
+
+        return '<header class="facts-box" aria-label="Person and vessel overview">' +
+          '<div class="facts-head-layout">' +
+          '<div class="person-avatar-lg" aria-hidden="true">MC</div>' +
+          '<div class="facts-body">' +
+          '<div class="facts-title-row">' +
+          '<div style="min-width:0">' +
+          '<h1 class="facts-h1">Maria Costa</h1>' +
+          '<p style="margin:2px 0 0;font-size:13px;color:' + C.slate + '">' + (isAdmin() ? "Customer · Provincetown Harbor" : "My account · Provincetown Harbor") + '</p>' +
+          '</div>' +
+          '<div class="facts-pills" aria-label="Document verification summary">' + pills.join("") + '</div>' +
+          '</div>' +
+          '<dl class="facts-dl">' +
+          '<div><dt>Vessel</dt><dd>Blue Heron · <span class="tideline-mono">MA 4821 AB</span></dd></div>' +
+          '<div><dt>Active permit</dt><dd><span class="tideline-mono">2026-0042</span> · Mooring <span class="tideline-mono">M-114</span></dd></div>' +
+          '<div><dt>Documents on file</dt><dd class="tideline-tabular">' + (isDocErr ? 'Unavailable' : (counts.files + ' of ' + state.evidence.length + ' kinds')) + '</dd></div>' +
+          '<div><dt>Email</dt><dd class="wrap-anywhere">maria.costa@example.com</dd></div>' +
+          '<div><dt>Phone</dt><dd class="tideline-tabular">(508) 555-0142</dd></div>' +
+          '<div><dt>Insurance policy</dt><dd>Harborline Mutual · <span class="tideline-mono">CM-88492014</span></dd></div>' +
+          '</dl>' +
+          '</div></div></header>';
+      }
+
+      function renderLeftColumn() {
+        var permitCard = '<section class="card-section" aria-labelledby="h-records">' +
+          '<div class="card-header-row"><h2 id="h-records" class="card-heading">' + (isAdmin() ? "Linked records" : "My permits and vessel") + '</h2></div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div class="item-row">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+          '<strong style="color:' + C.abyss + '">Permit <span class="tideline-mono">2026-0042</span></strong>' +
+          '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Active</span></span>' +
+          '</div>' +
+          '<span style="font-size:12.5px;color:' + C.slate + '">Annual mooring · Inner Harbor <span class="tideline-mono">M-114</span></span>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">Oct 1, 2025 – Oct 31, 2026</span>' +
+          '</div>' +
+          '<div class="item-row">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+          '<strong style="color:' + C.abyss + '">Blue Heron</strong>' +
+          '<span class="tideline-mono" style="font-size:12px;color:' + C.slate + '">MA 4821 AB</span>' +
+          '</div>' +
+          '<span style="font-size:12.5px;color:' + C.slate + '">2019 Sportsman 231 Heritage · <span class="tideline-tabular">23 ft</span></span>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">Policy <span class="tideline-mono">CM-88492014</span> · $300,000 liability</span>' +
+          '</div>' +
+          '</div></section>';
+
+        var guideTitle = isAdmin() ? "Verification rules" : "About verification";
+        var guideBody = isAdmin()
+          ? '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Admins and Superusers can add, check, and correct insurance, registration, residency, and inspection reports.</p>' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Assigned mooring servicers can add and check inspection reports on their assigned moorings only.</p>' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Checking records document status only. Permit approval and compliance decisions stay separate.</p>'
+          : '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">You can check document status and download your own files here.</p>' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Files you upload start as Unverified until the harbormaster checks them. Unknown dates stay blank.</p>';
+
+        var legendCard = '<section class="card-section" aria-labelledby="h-legend">' +
+          '<div class="card-header-row"><h2 id="h-legend" class="card-heading">Verification states</h2></div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' +
+          '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Checked</span></span>' +
+          '<span class="state-pill state-pill-action">' + renderGlyphSvg("asked_for", 14) + '<span>Unverified</span></span>' +
+          '<span class="state-pill state-pill-open">' + renderGlyphSvg("open", 14) + '<span>Missing</span></span>' +
+          '<span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span>Expired</span></span>' +
+          '</div>' +
+          '<div style="border-top:1px solid ' + C.line + ';padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
+          '<strong style="font-size:12px;color:' + C.abyss + '">' + esc(guideTitle) + '</strong>' +
+          guideBody +
+          '</div></div></section>';
+
+        return permitCard + legendCard;
+      }
+
+      function renderSourcePill(src) {
+        if (src.mono) {
+          return '<li class="source-pill"><span>' + esc(src.prefix) + '</span><span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">' + esc(src.mono) + '</span></li>';
+        }
+        return '<li class="source-pill">' + esc(src.label) + '</li>';
+      }
+
+      function renderAddPanel() {
+        var d = state.addDraft;
+        var hasErr = Boolean(d.error);
+        return '<div class="inline-task-panel tideline-glass-task" role="region" aria-labelledby="h-add-evidence" data-form-shell="embedded" style="margin-bottom:16px">' +
+          '<div class="inline-panel-head">' +
+          '<div>' +
+          '<h3 id="h-add-evidence" class="inline-panel-title">Add evidence</h3>' +
+          '<p style="margin:2px 0 0;font-size:12.5px;color:' + C.slate + '">Attach a finalized document to this record. Leave unknown dates blank.</p>' +
+          '</div>' +
+          '<span class="kind-badge">' + esc(subjectForKind(d.kind)) + '</span>' +
+          '</div>' +
+
+          '<div class="form-grid">' +
+          '<div class="form-field">' +
+          '<label for="add-kind">Evidence kind</label>' +
+          '<select id="add-kind" class="tl-select tl-focus">' +
+          '<option value="insurance"' + (d.kind === "insurance" ? " selected" : "") + '>Insurance</option>' +
+          '<option value="registration"' + (d.kind === "registration" ? " selected" : "") + '>Registration</option>' +
+          '<option value="residency"' + (d.kind === "residency" ? " selected" : "") + '>Residency</option>' +
+          '<option value="inspection_report"' + (d.kind === "inspection_report" ? " selected" : "") + '>Inspection report</option>' +
+          '</select>' +
+          '</div>' +
+          '<div class="form-field">' +
+          '<label for="add-issuer">Issuer (optional)</label>' +
+          '<input id="add-issuer" type="text" class="tl-input tl-focus" placeholder="Town office, insurer, or agency" value="' + esc(d.issuer) + '" />' +
+          '</div>' +
+          '</div>' +
+
+          '<div class="form-field">' +
+          '<label for="add-file-trigger">Finalized file</label>' +
+          '<div class="file-attach-box">' +
+          '<div class="file-chip-row">' +
+          '<div style="min-width:0;flex:1">' +
+          '<div class="wrap-anywhere" style="font-size:13px;font-weight:600;color:' + C.abyss + '">' + esc(d.filename) + '</div>' +
+          '<div class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(d.size) + ' · application/pdf · Finalized</div>' +
+          '</div>' +
+          '<button id="add-file-trigger" type="button" data-action="cycle-add-file" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Choose file</button>' +
+          '</div>' +
+          '<span class="form-hint">Attach only finalized files. The server rejects unfinalized or removed files.</span>' +
+          '</div>' +
+          '</div>' +
+
+          '<div class="form-grid">' +
+          '<div class="form-field">' +
+          '<label for="add-effective">Effective date (optional)</label>' +
+          '<input id="add-effective" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(d.effectiveOn) + '" />' +
+          '<span class="form-hint">Leave blank if unknown.</span>' +
+          '</div>' +
+          '<div class="form-field">' +
+          '<label for="add-expires">Expiration date (optional)</label>' +
+          '<input id="add-expires" type="date" class="tl-input tideline-tabular tl-focus ' + (hasErr ? "tl-input-error" : "") + '" value="' + esc(d.expiresOn) + '" />' +
+          (hasErr
+            ? '<span class="form-error" role="alert">' + esc(d.error) + '</span>'
+            : '<span class="form-hint">Must be on or after the effective date.</span>') +
+          '</div>' +
+          '</div>' +
+
+          '<div class="form-field">' +
+          '<label for="add-notes">Notes (optional)</label>' +
+          '<textarea id="add-notes" class="tl-textarea tl-focus" rows="2" placeholder="Optional note for harbor staff">' + esc(d.notes) + '</textarea>' +
+          '</div>' +
+
+          '<div style="display:flex;flex-direction:column;gap:4px">' +
+          '<label class="tl-check-row"><input id="add-mark-checked" type="checkbox"' + (d.markChecked ? " checked" : "") + ' /><span>Mark as checked now</span></label>' +
+          '<span class="form-hint">Checking verifies this document record. Permit approval stays separate.</span>' +
+          '</div>' +
+
+          '<div class="form-actions">' +
+          '<button type="button" data-action="submit-add" class="tl-btn tl-btn-primary tl-focus">Add evidence</button>' +
+          '<button type="button" data-action="close-panel" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+          '</div>' +
+          '</div>';
+      }
+
+      function renderCheckPanel(item) {
+        return '<div class="inline-task-panel tideline-glass-task" role="region" aria-labelledby="h-check-evidence" data-form-shell="embedded">' +
+          '<div class="inline-panel-head">' +
+          '<div>' +
+          '<h3 id="h-check-evidence" class="inline-panel-title">Check document evidence</h3>' +
+          '<p style="margin:2px 0 0;font-size:12.5px;color:' + C.slate + '">Confirm the details below before marking this document as checked.</p>' +
+          '</div>' +
+          '<span class="kind-badge">' + esc(item.kindLabel) + '</span>' +
+          '</div>' +
+
+          '<div class="doc-evidence-box" style="background:' + C.paper + '">' +
+          '<div class="wrap-anywhere" style="font-size:13px;font-weight:600;color:' + C.abyss + '">' + esc(item.filename) + '</div>' +
+          '<dl class="doc-evidence-grid">' +
+          '<div><dt>Issuer</dt><dd>' + esc(item.issuer || "—") + '</dd></div>' +
+          '<div><dt>Effective date</dt><dd class="tideline-tabular">' + esc(formatIsoDay(item.effectiveOn)) + '</dd></div>' +
+          '<div><dt>Expiration date</dt><dd class="tideline-tabular">' + esc(formatIsoDay(item.expiresOn)) + '</dd></div>' +
+          '</dl>' +
+          '</div>' +
+
+          '<div class="inline-notice inline-notice-info" role="note">' +
+          '<strong>Checking verifies this document record.</strong> Permit approval stays separate.' +
+          '</div>' +
+
+          '<div class="form-field">' +
+          '<label for="check-notes">Verification note (optional)</label>' +
+          '<textarea id="check-notes" class="tl-textarea tl-focus" rows="2" placeholder="Optional note for the verification log">' + esc(state.checkNotes) + '</textarea>' +
+          '</div>' +
+
+          '<div class="form-actions">' +
+          '<button type="button" data-action="submit-check" data-val="' + esc(item.id) + '" class="tl-btn tl-btn-primary tl-focus">Mark as checked</button>' +
+          '<button type="button" data-action="close-panel" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+          '</div>' +
+          '</div>';
+      }
+
+      function renderCorrectPanel(item) {
+        var d = state.correctDraft;
+        var hasErr = Boolean(d.error);
+        return '<div class="inline-task-panel tideline-glass-task" role="region" aria-labelledby="h-correct-evidence" data-form-shell="embedded">' +
+          '<div class="inline-panel-head">' +
+          '<div>' +
+          '<h3 id="h-correct-evidence" class="inline-panel-title">Correct ' + esc(item.kindLabel.toLowerCase()) + ' evidence</h3>' +
+          '<p style="margin:2px 0 0;font-size:12.5px;color:' + C.slate + '">Update dates, issuer, notes, or attach a replacement finalized file.</p>' +
+          '</div>' +
+          '<span class="kind-badge">' + esc(item.subjectLabel) + '</span>' +
+          '</div>' +
+
+          '<div class="inline-notice tideline-hatch-neutral" role="note">' +
+          'Recording a correction supersedes the earlier record and keeps it as read-only history.' +
+          '</div>' +
+
+          '<div class="form-field">' +
+          '<label for="correct-issuer">Issuer</label>' +
+          '<input id="correct-issuer" type="text" class="tl-input tl-focus" value="' + esc(d.issuer) + '" />' +
+          '</div>' +
+
+          '<div class="form-grid">' +
+          '<div class="form-field">' +
+          '<label for="correct-effective">Effective date</label>' +
+          '<div class="date-input-row">' +
+          '<input id="correct-effective" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(d.effectiveOn) + '" />' +
+          '<button type="button" data-action="clear-correct-date" data-val="effectiveOn" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Clear date</button>' +
+          '</div>' +
+          '<span class="form-hint">' + (d.effectiveOn ? 'Current: ' + esc(formatIsoDay(d.effectiveOn)) : 'Blank (unknown date)') + '</span>' +
+          '</div>' +
+          '<div class="form-field">' +
+          '<label for="correct-expires">Expiration date</label>' +
+          '<div class="date-input-row">' +
+          '<input id="correct-expires" type="date" class="tl-input tideline-tabular tl-focus ' + (hasErr ? "tl-input-error" : "") + '" value="' + esc(d.expiresOn) + '" />' +
+          '<button type="button" data-action="clear-correct-date" data-val="expiresOn" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Clear date</button>' +
+          '</div>' +
+          (hasErr
+            ? '<span class="form-error" role="alert">' + esc(d.error) + '</span>'
+            : '<span class="form-hint">' + (d.expiresOn ? 'Must be on or after the effective date.' : 'Blank (unknown date)') + '</span>') +
+          '</div>' +
+          '</div>' +
+
+          '<div class="form-field">' +
+          '<label for="correct-notes">Notes</label>' +
+          '<textarea id="correct-notes" class="tl-textarea tl-focus" rows="2">' + esc(d.notes) + '</textarea>' +
+          '</div>' +
+
+          '<div class="file-attach-box">' +
+          '<div class="file-chip-row">' +
+          '<div style="min-width:0;flex:1">' +
+          '<div style="font-size:11.5px;font-weight:600;color:' + C.muted + '">' + (d.replaceFileOpen ? "Replacement finalized file" : "Current finalized file") + '</div>' +
+          '<div class="wrap-anywhere" style="font-size:12.5px;font-weight:500;color:' + C.abyss + '">' + esc(d.replaceFileOpen ? (d.replacementFilename || "2026_Provincetown_Marine_Liability_Certificate_Policy_CM-88492014-REV5.pdf") : item.filename) + '</div>' +
+          '</div>' +
+          '<button type="button" data-action="toggle-replace-file" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">' + (d.replaceFileOpen ? "Keep current file" : "Replace file") + '</button>' +
+          '</div>' +
+          '<span class="form-hint">Select a finalized file to replace the current file.</span>' +
+          '</div>' +
+
+          '<div class="form-actions">' +
+          '<button type="button" data-action="submit-correct" data-val="' + esc(item.id) + '" class="tl-btn tl-btn-primary tl-focus">Record correction</button>' +
+          '<button type="button" data-action="close-panel" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+          '</div>' +
+          '</div>';
+      }
+
+      function renderSupersessionHistory(item) {
+        if (!item.history || item.history.length === 0) return "";
+        return '<div class="history-panel" role="region" aria-label="Supersession history">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+          '<h4 class="history-heading">Supersession history · ' + item.history.length + ' earlier ' + (item.history.length === 1 ? "record" : "records") + '</h4>' +
+          '<span style="font-size:11.5px;color:' + C.muted + '">Read-only history</span>' +
+          '</div>' +
+          '<ul class="history-list">' +
+          item.history.map(function (h) {
+            return '<li class="history-item">' +
+              '<div class="history-item-top">' +
+              '<a href="#download-' + esc(h.docId) + '" data-action="download" data-route="' + esc(downloadRouteFor(h.docId)) + '" data-file="' + esc(h.filename) + '" class="doc-download-link wrap-anywhere tl-focus" style="font-size:13px;font-weight:500">' + esc(h.filename) + '</a>' +
+              '<span class="superseded-pill">Superseded</span>' +
+              '</div>' +
+              '<div class="doc-meta-line">' +
+              '<span>Issuer: <strong style="font-weight:500;color:' + C.abyss + '">' + esc(h.issuer || "—") + '</strong></span>' +
+              '<span aria-hidden="true">·</span>' +
+              '<span class="tideline-tabular">Effective: ' + esc(formatIsoDay(h.effectiveOn)) + '</span>' +
+              '<span aria-hidden="true">·</span>' +
+              '<span class="tideline-tabular">Expires: ' + esc(formatIsoDay(h.expiresOn)) + '</span>' +
+              '</div>' +
+              '<div class="doc-meta-line tideline-tabular">' +
+              '<span>Recorded by ' + esc(isAdmin() ? h.recordedBy : (h.recordedBy === "Maria Costa" ? "You" : h.recordedBy)) + ' · ' + esc(h.recordedAt) + '</span>' +
+              '<span aria-hidden="true">·</span>' +
+              '<span>Replaced by ' + esc(isAdmin() ? h.supersededBy : "the harbormaster") + ' · ' + esc(h.supersededAt) + '</span>' +
+              '</div>' +
+              (h.notes ? '<div style="font-size:12px;color:' + C.slate + '">' + esc(h.notes) + '</div>' : '') +
+              '</li>';
+          }).join("") +
+          '</ul></div>';
+      }
+
+      function renderEvidenceRow(item) {
+        var st = deriveRowDisplayState(item);
+        var openPanel = activePanel();
+        var showCheck = openPanel === "check" && state.checkTargetId === item.id;
+        var showCorrect = openPanel === "correct" && state.correctTargetId === item.id;
+        var historyVisible = Boolean(state.expandedHistory[item.id]) || showCorrect;
+
+        if (item.missing) {
+          return '<li class="doc-item">' +
+            '<div class="doc-row-top">' +
+            '<div class="doc-title-col">' +
+            '<div class="doc-kind-row">' +
+            '<span class="kind-badge">' + esc(item.kindLabel) + '</span>' +
+            '<span style="font-size:12px;color:' + C.muted + '">' + esc(item.subjectLabel) + '</span>' +
+            '</div>' +
+            '<div style="font-size:14px;font-weight:600;color:' + C.abyss + '">' + esc(item.missingTitle) + '</div>' +
+            '</div>' +
+            '<div class="doc-badge-col">' +
+            '<span class="' + st.pillClass + '">' + renderGlyphSvg(st.glyph, 14) + '<span>' + esc(st.label) + '</span></span>' +
+            '</div></div>' +
+            '<div class="doc-missing-box">' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">' + esc(item.missingHint) + '</p>' +
+            '<div class="doc-meta-line tideline-tabular">' +
+            '<span>Effective date: —</span><span aria-hidden="true">·</span><span>Expiration date: —</span>' +
+            '</div></div>' +
+            (isAdmin()
+              ? '<div class="doc-row-footer">' +
+                '<span class="doc-audit-text">No active residency file on record.</span>' +
+                '<div class="doc-row-actions">' +
+                '<button type="button" data-action="open-add-kind" data-val="residency" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Add residency</button>' +
+                '</div></div>'
+              : '') +
+            '</li>';
+        }
+
+        var expired = isExpiredDate(item.expiresOn);
+        var expLabel = item.expiresOn
+          ? (expired ? "Expired " + formatIsoDay(item.expiresOn) : formatIsoDay(item.expiresOn))
+          : "—";
+
+        var auditLine = "";
+        if (st.key === "checked") {
+          auditLine = "Checked by " + (isAdmin() ? item.checkedBy : "the harbormaster") + " · " + item.checkedAt;
+        } else if (st.key === "expired") {
+          auditLine = "Previously checked by " + (isAdmin() ? item.checkedBy : "the harbormaster") + " · " + item.checkedAt;
+        } else {
+          var subActor = (!isAdmin() && item.submittedBy === "Maria Costa") ? "You" : item.submittedBy;
+          auditLine = "Submitted by " + subActor + " · " + item.submittedAt + " · Waiting for check";
+        }
+
+        var actionsHtml = "";
+        if (isAdmin()) {
+          var checkBtnClass = (openPanel === "none" && st.key === "unverified") ? "tl-btn tl-btn-primary tl-btn-sm tl-focus" : "tl-btn tl-btn-secondary tl-btn-sm tl-focus";
+          var btns = [];
+          if (st.key === "unverified") {
+            btns.push('<button type="button" data-action="open-check" data-val="' + esc(item.id) + '" class="' + checkBtnClass + '">Check</button>');
+          }
+          btns.push('<button type="button" data-action="open-correct" data-val="' + esc(item.id) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Correct</button>');
+          if (item.history.length > 0) {
+            btns.push('<button type="button" data-action="toggle-history" data-val="' + esc(item.id) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">' + (historyVisible ? "Hide history" : "History (" + item.history.length + ")") + '</button>');
+          }
+          actionsHtml = '<div class="doc-row-actions">' + btns.join("") + '</div>';
+        } else if (item.history.length > 0) {
+          actionsHtml = '<div class="doc-row-actions">' +
+            '<button type="button" data-action="toggle-history" data-val="' + esc(item.id) + '" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">' + (historyVisible ? "Hide history" : "History (" + item.history.length + ")") + '</button>' +
+            '</div>';
+        }
+
+        return '<li class="doc-item">' +
+          '<div class="doc-row-top">' +
+          '<div class="doc-title-col">' +
+          '<div class="doc-kind-row">' +
+          '<span class="kind-badge">' + esc(item.kindLabel) + '</span>' +
+          '<span style="font-size:12px;color:' + C.muted + '">' + esc(item.subjectLabel) + '</span>' +
+          '</div>' +
+          '<a href="#download-' + esc(item.docId) + '" data-action="download" data-route="' + esc(downloadRouteFor(item.docId)) + '" data-file="' + esc(item.filename) + '" class="doc-download-link wrap-anywhere tl-focus">' + esc(item.filename) + '</a>' +
+          '</div>' +
+          '<div class="doc-badge-col">' +
+          '<span class="' + st.pillClass + '">' + renderGlyphSvg(st.glyph, 14) + '<span>' + esc(st.label) + '</span></span>' +
+          '</div></div>' +
+
+          '<div class="doc-meta-line">' +
+          '<span class="tideline-tabular">' + esc(item.size) + '</span>' +
+          '<span aria-hidden="true">·</span>' +
+          '<span>' + esc(item.contentType) + '</span>' +
+          '<span aria-hidden="true">·</span>' +
+          '<span class="tideline-tabular">Uploaded ' + esc(item.uploadedDay) + '</span>' +
+          '</div>' +
+
+          (item.sources.length > 0
+            ? '<ul class="source-pills" aria-label="Document sources">' + item.sources.map(renderSourcePill).join("") + '</ul>'
+            : '') +
+
+          '<div class="doc-evidence-box">' +
+          (item.policyNumber
+            ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:6px;border-bottom:1px solid ' + C.line + ';font-size:12.5px">' +
+              '<strong style="color:' + C.abyss + '">' + esc(item.issuer) + '</strong>' +
+              '<span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">' + esc(item.policyNumber) + '</span>' +
+              '<span class="tideline-tabular" style="color:' + C.slate + '">' + esc(item.liabilityLimit) + '</span>' +
+              '</div>'
+            : '') +
+          '<dl class="doc-evidence-grid">' +
+          '<div><dt>Issuer</dt><dd>' + esc(item.issuer || "—") + '</dd></div>' +
+          '<div><dt>Effective date</dt><dd class="tideline-tabular">' + esc(formatIsoDay(item.effectiveOn)) + '</dd></div>' +
+          '<div><dt>Expiration date</dt><dd class="tideline-tabular" style="' + (expired ? "color:" + C.magenta + ";font-weight:600;" : "") + '">' + esc(expLabel) + '</dd></div>' +
+          '</dl>' +
+          (item.notes ? '<div style="font-size:12px;color:' + C.slate + '">' + esc(item.notes) + '</div>' : '') +
+          '</div>' +
+
+          '<div class="doc-row-footer">' +
+          '<span class="doc-audit-text tideline-tabular">' + esc(auditLine) + '</span>' +
+          actionsHtml +
+          '</div>' +
+
+          (showCheck ? renderCheckPanel(item) : '') +
+          (showCorrect ? renderCorrectPanel(item) : '') +
+          (historyVisible ? renderSupersessionHistory(item) : '') +
+          '</li>';
+      }
+
+      function renderDocumentsBox() {
+        var counts = summarizeEvidence();
+        var openPanel = activePanel();
+        var isErr = isAdmin() && state.action === "error";
+        var addBtnClass = (openPanel === "none" && !isErr && counts.unverified === 0)
+          ? "tl-btn tl-btn-primary tl-btn-sm tl-focus"
+          : "tl-btn tl-btn-secondary tl-btn-sm tl-focus";
+
+        var headerRight = isAdmin()
+          ? (isErr
+            ? ''
+            : '<button type="button" data-action="open-add" class="' + addBtnClass + '">' + (openPanel === "add" ? "Close form" : "+ Add evidence") + '</button>')
+          : '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + counts.files + ' files on record</span>';
+
+        if (isErr) {
+          return '<section class="card-section" aria-labelledby="h-documents">' +
+            '<div class="card-header-row">' +
+            '<h2 id="h-documents" class="card-heading">Documents</h2>' +
+            '</div>' +
+            '<div class="card-box">' +
+            '<div role="alert" class="tideline-hatch-magenta" style="border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span>Could not load documents</span></span>' +
+            '</div>' +
+            '<div style="font-size:14px;font-weight:600;color:' + C.abyss + '">Documents could not be loaded.</div>' +
+            '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">Check your connection and try again. Other record details stay available.</p>' +
+            '<div><button type="button" data-action="retry-documents" class="tl-btn tl-btn-secondary tl-focus">Retry</button></div>' +
+            '</div></div></section>';
+        }
+
+        var savedBanner = (isAdmin() && state.savedNotice)
+          ? '<div class="inline-notice inline-notice-saved" role="status" aria-live="polite">' +
+            '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
+            '<span style="font-weight:600;color:' + C.abyss + '">Saved ✓</span>' +
+            '<span style="color:' + C.slate + '">' + esc(state.savedNotice) + '</span>' +
+            '</div>' +
+            '<button type="button" data-action="clear-saved-notice" class="tl-btn tl-btn-secondary tl-btn-sm tl-btn-icon tl-focus" aria-label="Dismiss status">×</button>' +
+            '</div>'
+          : '';
+
+        return '<section class="card-section" aria-labelledby="h-documents">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-documents" class="card-heading">Documents</h2>' +
+          headerRight +
+          '</div>' +
+          '<div class="card-box">' +
+          savedBanner +
+          (openPanel === "add" ? renderAddPanel() : '') +
+          '<ul class="doc-list" aria-label="Document evidence">' +
+          state.evidence.map(renderEvidenceRow).join("") +
+          '</ul></div></section>';
+      }
+
+      function renderLogbookCard() {
+        if (!isAdmin()) return "";
+        var grouped = [];
+        var seen = {};
+        state.logEntries.forEach(function (e) {
+          if (!seen[e.day]) {
+            seen[e.day] = { day: e.day, items: [] };
+            grouped.push(seen[e.day]);
+          }
+          seen[e.day].items.push(e);
+        });
+
+        return '<section class="card-section" aria-labelledby="h-logbook">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-logbook" class="card-heading">Logbook · Document activity</h2>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + state.logEntries.length + ' entries</span>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:14px">' +
+          grouped.map(function (g) {
+            return '<div>' +
+              '<h3 class="log-day-heading tideline-tabular">' + esc(g.day) + '</h3>' +
+              g.items.map(function (e) {
+                return '<div class="log-entry">' +
+                  '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px">' +
+                  '<span class="tideline-tabular" style="font-size:11.5px;color:' + C.muted + '">' + esc(e.time) + '</span>' +
+                  '<span style="font-weight:500;color:' + C.abyss + '">' + esc(e.text) + '</span>' +
+                  '</div>' +
+                  '<div style="font-size:12px;color:' + C.slate + '">' + esc(e.actor) + ' · <span class="wrap-anywhere">' + esc(e.file) + '</span></div>' +
+                  '</div>';
+              }).join("") +
+              '</div>';
+          }).join("") +
+          '</div></section>';
+      }
+
+      function renderDeniedContent() {
+        return '<div class="main-pane-inner">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Returns to harbor chart" class="tl-link tl-focus" style="font-size:13px">← Back to harbor chart</button>' +
+          '</div>' +
+          '<div class="facts-box" role="alert" style="display:flex;flex-direction:column;gap:12px">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+          '<span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span><span class="tideline-mono">403</span> · Permission required</span></span>' +
+          '</div>' +
+          '<h1 class="facts-h1">Access denied</h1>' +
+          '<p style="margin:0;color:' + C.slate + ';max-width:640px">Admin document records and verification controls require Provincetown Harbor Admin permission. Return to the harbor chart to view public harbor information.</p>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:2px">' +
+          '<button type="button" data-action="toast" data-msg="Opens public harbor chart" class="tl-btn tl-btn-primary tl-focus">← Back to harbor chart</button>' +
+          '</div></div></div>';
+      }
+
+      function renderInnerContent() {
+        if (isDenied()) return renderDeniedContent();
+        var breadcrumb = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+          '<button type="button" data-action="toast" data-msg="' + (isAdmin() ? "Returns to People directory" : "Returns to My account") + '" class="tl-link tl-focus" style="font-size:13px">' +
+          (isAdmin() ? "← People" : "← My account") +
+          '</button>' +
+          '</div>';
+
+        return '<div class="main-pane-inner">' +
+          breadcrumb +
+          renderBanners() +
+          renderFactsBox() +
+          '<div class="details-grid" data-details-grid="two-column">' +
+          '<div class="details-col" data-details-column="left">' + renderLeftColumn() + '</div>' +
+          '<div class="details-col" data-details-column="right">' + renderDocumentsBox() + renderLogbookCard() + '</div>' +
+          '</div></div>';
+      }
+
+      function renderViewerFooter() {
+        var role = isDenied()
+          ? "Visitor or unauthorized Customer (403)"
+          : (isAdmin() ? "Provincetown Admin" : "Account holder (Customer)");
+        var caps = isDenied()
+          ? ["public harbor chart only", "no admin document access"]
+          : (isAdmin()
+            ? ["verify all 4 evidence kinds", "record superseding corrections", "admin file download", "audit history logged"]
+            : ["read own verification states", "download own files", "unverified uploads only"]);
+        return '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">' + role + '</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          caps.map(function (c) { return '<span class="cap-chip">' + esc(c) + '</span>'; }).join("") +
+          '</div></footer>';
+      }
+
+      function renderDesktop() {
+        if (isDenied()) {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Harbor chart</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to live harbor chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to harbor chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderDeniedContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
+        if (!isAdmin()) {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">My account · Documents</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to live chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderInnerContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
+        var sidebarGroups = [
+          { h: "Helm Station", items: [{ l: "Logbook" }, { l: "Review Applications", b: 2 }, { l: "Messages", b: 1 }, { l: "Issue a permit" }, { l: "Sell" }] },
+          { h: "Manifest", items: [{ l: "People", active: true }, { l: "Vessels" }, { l: "Moorings" }, { l: "Areas" }, { l: "Waitlists" }, { l: "Permits & applications" }, { l: "Accounting" }] },
+          { h: "Engine Room", items: [{ l: "Harbor settings" }, { l: "Finances" }, { l: "Permits" }, { l: "Applicant fields" }] }
+        ];
+
+        return '<div style="position:relative;min-height:100vh">' +
+          '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil">' +
+          '<div class="desk-pill-wrap"><span class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">×</span> to return to chart</span></div>' +
+          '<div class="desk-sheet tideline-glass-desk">' +
+          '<header class="console-header">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          renderPierKeeperMark() +
+          '<span style="width:10px;height:10px;border-radius:999px;background:#0369A1;display:inline-block" title="Provincetown brand color"></span>' +
+          '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+          '<span style="border-radius:6px;background:' + C.abyss + ';color:' + C.paper + ';font-size:11px;font-weight:600;padding:2px 8px;letter-spacing:0.05em">CONSOLE</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Opens Issue a permit" class="tl-btn tl-btn-primary tl-btn-sm tl-focus">+ Issue a permit</button>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Dana Reyes</span>' +
+          '<button type="button" data-action="toast" data-msg="Returns to live chart" aria-label="Return to chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="padding:5px 9px">×</button>' +
+          '</div></header>' +
+          '<div class="console-body">' +
+          '<aside class="console-sidebar" aria-label="Console navigation">' +
+          sidebarGroups.map(function (g) {
+            return '<div><h3 class="sidebar-heading">' + esc(g.h) + '</h3><ul class="sidebar-list">' +
+              g.items.map(function (it) {
+                return '<li><button type="button" data-action="toast" data-msg="Opens ' + esc(it.l) + '" class="sidebar-item tl-focus ' + (it.active ? "active" : "") + '">' +
+                  '<span>' + esc(it.l) + '</span>' +
+                  (it.b ? '<span class="sidebar-badge tideline-tabular">' + it.b + '</span>' : '') +
+                  '</button></li>';
+              }).join("") +
+              '</ul></div>';
+          }).join("") +
+          '</aside>' +
+          '<main class="main-pane">' + renderInnerContent() + '</main>' +
+          '</div>' +
+          renderViewerFooter() +
+          '</div></div></div>';
+      }
+
+      function renderPhone() {
+        if (isDenied()) {
+          return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
+            '<div class="phone-device">' +
+            '<header class="phone-sticky-bar">' +
+            '<button type="button" data-action="toast" data-msg="Returns to harbor chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← Chart</button>' +
+            '<span style="font-weight:600;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="width:44px"></span>' +
+            '</header>' +
+            '<main class="phone-content">' + renderDeniedContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div>';
+        }
+
+        var backText = isAdmin() ? "← People" : "← My account";
+        /* Reading order on 390 px phone: StateBanner -> FactsBox -> DocumentsBox first so dock staff act immediately -> Linked records & Logbook */
+        var bodyHtml = renderBanners() +
+          renderFactsBox() +
+          '<div class="details-grid">' +
+          '<div class="details-col">' + renderDocumentsBox() + '</div>' +
+          '<div class="details-col">' + renderLeftColumn() + renderLogbookCard() + '</div>' +
+          '</div>';
+
+        return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
+          '<div class="phone-device">' +
+          '<header class="phone-sticky-bar">' +
+          '<button type="button" data-action="toast" data-msg="Navigates back" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">' + backText + '</button>' +
+          '<span style="font-weight:600;font-size:14px;color:' + C.abyss + '">Maria Costa</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
+          '</header>' +
+          '<main class="phone-content">' + bodyHtml + '</main>' +
+          renderViewerFooter() +
+          '</div></div>';
+      }
+
+      function renderToast() {
+        if (!state.toast) return "";
+        return '<div role="status" style="position:fixed;bottom:16px;right:16px;z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px)">' +
+          '<span class="wrap-anywhere">' + esc(state.toast) + '</span>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px;padding:4px 8px">Dismiss</button>' +
+          '</div>';
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        state.toast = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          state.toast = "";
+          render();
+        }, 3200);
+        render();
+      }
+
+      function findEvidence(id) {
+        for (var i = 0; i < state.evidence.length; i++) {
+          if (state.evidence[i].id === id) return state.evidence[i];
+        }
+        return null;
+      }
+
+      function openCorrectFor(id) {
+        var item = findEvidence(id);
+        if (!item || item.missing) return;
+        state.action = "correct";
+        state.correctTargetId = id;
+        state.expandedHistory[id] = true;
+        state.correctDraft = {
+          issuer: item.issuer || "",
+          effectiveOn: item.effectiveOn || "",
+          expiresOn: item.expiresOn || "",
+          notes: item.notes || "",
+          replaceFileOpen: false,
+          replacementFilename: "",
+          error: ""
+        };
+        render();
+      }
+
+      function render() {
+        var html = (state.hideChrome ? "" : renderToolbar()) +
+          (isPhone() ? renderPhone() : renderDesktop()) +
+          renderToast();
+        document.getElementById("app").innerHTML = html;
+        bindEvents();
+      }
+
+      function bindEvents() {
+        function bindInput(id, cb) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("input", function (e) { cb(e.target.value, e.target); });
+          el.addEventListener("change", function (e) { cb(e.target.value, e.target); });
+        }
+
+        bindInput("add-kind", function (v) { state.addDraft.kind = v; render(); });
+        bindInput("add-issuer", function (v) { state.addDraft.issuer = v; });
+        bindInput("add-effective", function (v) { state.addDraft.effectiveOn = v; state.addDraft.error = ""; });
+        bindInput("add-expires", function (v) { state.addDraft.expiresOn = v; state.addDraft.error = ""; });
+        bindInput("add-notes", function (v) { state.addDraft.notes = v; });
+
+        var addChk = document.getElementById("add-mark-checked");
+        if (addChk) {
+          addChk.addEventListener("change", function (e) {
+            state.addDraft.markChecked = Boolean(e.target.checked);
+          });
+        }
+
+        bindInput("check-notes", function (v) { state.checkNotes = v; });
+        bindInput("correct-issuer", function (v) { state.correctDraft.issuer = v; });
+        bindInput("correct-effective", function (v) { state.correctDraft.effectiveOn = v; state.correctDraft.error = ""; });
+        bindInput("correct-expires", function (v) { state.correctDraft.expiresOn = v; state.correctDraft.error = ""; });
+        bindInput("correct-notes", function (v) { state.correctDraft.notes = v; });
+
+        document.querySelectorAll("[data-action]").forEach(function (el) {
+          el.addEventListener("click", function (ev) {
+            var act = el.getAttribute("data-action");
+            var val = el.getAttribute("data-val");
+
+            if (act === "download") {
+              ev.preventDefault();
+              var route = el.getAttribute("data-route");
+              var file = el.getAttribute("data-file");
+              showToast("Opens authorized download (" + route + ") for " + file);
+              return;
+            }
+            if (act === "set-viewport") { state.viewport = val; render(); }
+            else if (act === "set-viewer") {
+              state.viewer = val;
+              if (val !== "admin") state.action = "none";
+              render();
+            }
+            else if (act === "retry-documents") {
+              state.action = "none";
+              render();
+            }
+            else if (act === "set-action") {
+              if (!isAdmin()) return;
+              state.action = val;
+              if (val === "saved") {
+                state.evidence = buildInitialEvidence(true);
+                state.logEntries = buildInitialLog(true);
+                state.savedNotice = "Registration marked as checked. Header summary and document list updated.";
+                state.expandedHistory = { "ev-ins": false };
+              } else {
+                state.evidence = buildInitialEvidence(false);
+                state.logEntries = buildInitialLog(false);
+                state.savedNotice = "";
+                state.expandedHistory = { "ev-ins": val === "correct" };
+                if (val === "correct") {
+                  openCorrectFor("ev-ins");
+                  return;
+                }
+              }
+              render();
+            }
+            else if (act === "open-add") {
+              if (!isAdmin()) return;
+              state.action = activePanel() === "add" ? "none" : "add";
+              state.addDraft.error = "";
+              render();
+            }
+            else if (act === "open-add-kind") {
+              if (!isAdmin()) return;
+              state.addDraft.kind = val || "residency";
+              state.addDraft.error = "";
+              state.action = "add";
+              render();
+            }
+            else if (act === "open-check") {
+              if (!isAdmin()) return;
+              state.checkTargetId = val || "ev-reg";
+              state.action = "check";
+              render();
+            }
+            else if (act === "open-correct") {
+              if (!isAdmin()) return;
+              openCorrectFor(val || "ev-ins");
+            }
+            else if (act === "close-panel") {
+              state.action = "none";
+              render();
+            }
+            else if (act === "toggle-history") {
+              state.expandedHistory[val] = !state.expandedHistory[val];
+              render();
+            }
+            else if (act === "cycle-add-file") {
+              var sampleFiles = [
+                { name: "provincetown-excise-tax-receipt-2026.pdf", size: "184 KB" },
+                { name: "provincetown-water-utility-statement-nov-2026.pdf", size: "240 KB" }
+              ];
+              var next = state.addDraft.filename === sampleFiles[0].name ? sampleFiles[1] : sampleFiles[0];
+              state.addDraft.filename = next.name;
+              state.addDraft.size = next.size;
+              render();
+            }
+            else if (act === "submit-add") {
+              var d = state.addDraft;
+              if (d.effectiveOn && d.expiresOn && d.expiresOn < d.effectiveOn) {
+                d.error = "Expiration date must be on or after the effective date.";
+                render();
+                return;
+              }
+              var resIdx = -1;
+              for (var i = 0; i < state.evidence.length; i++) {
+                if (state.evidence[i].missing && state.evidence[i].kind === d.kind) {
+                  resIdx = i;
+                  break;
+                }
+              }
+              var newRow = {
+                id: "ev-new-" + Date.now(),
+                kind: d.kind,
+                kindLabel: labelForKind(d.kind),
+                subjectLabel: subjectForKind(d.kind),
+                missing: false,
+                filename: d.filename,
+                docId: "doc-new-2026",
+                size: d.size,
+                contentType: "application/pdf",
+                uploadedDay: "Dec 16, 2026",
+                sources: [{ kind: "profile", label: "Staff upload" }],
+                policyNumber: "",
+                liabilityLimit: "",
+                issuer: d.issuer.trim(),
+                effectiveOn: d.effectiveOn,
+                expiresOn: d.expiresOn,
+                notes: d.notes.trim(),
+                verificationState: d.markChecked ? "checked" : "unverified",
+                checkedBy: d.markChecked ? "Dana Reyes" : "",
+                checkedAt: d.markChecked ? "Dec 16, 2026" : "",
+                submittedBy: "Dana Reyes",
+                submittedAt: "Dec 16, 2026",
+                history: []
+              };
+              if (resIdx >= 0) {
+                state.evidence[resIdx] = newRow;
+              } else {
+                state.evidence.unshift(newRow);
+              }
+              state.logEntries.unshift({
+                day: "DEC 16, 2026",
+                time: "9:45 AM",
+                text: "Added " + labelForKind(d.kind).toLowerCase() + " evidence" + (d.markChecked ? " (Checked)" : " (Unverified)"),
+                actor: "Admin · Dana Reyes",
+                file: d.filename
+              });
+              state.action = "none";
+              state.savedNotice = labelForKind(d.kind) + " evidence added. Header summary and document list updated.";
+              render();
+            }
+            else if (act === "submit-check") {
+              var item = findEvidence(val);
+              if (item) {
+                item.verificationState = "checked";
+                item.checkedBy = "Dana Reyes";
+                item.checkedAt = "Dec 16, 2026";
+                if (state.checkNotes.trim()) item.notes = state.checkNotes.trim();
+                state.logEntries.unshift({
+                  day: "DEC 16, 2026",
+                  time: "9:42 AM",
+                  text: "Marked " + item.kindLabel.toLowerCase() + " as checked",
+                  actor: "Admin · Dana Reyes",
+                  file: item.filename
+                });
+                state.savedNotice = item.kindLabel + " marked as checked. Header summary and document list updated.";
+              }
+              state.action = "saved";
+              render();
+            }
+            else if (act === "clear-correct-date") {
+              state.correctDraft[val] = "";
+              state.correctDraft.error = "";
+              render();
+            }
+            else if (act === "toggle-replace-file") {
+              state.correctDraft.replaceFileOpen = !state.correctDraft.replaceFileOpen;
+              render();
+            }
+            else if (act === "submit-correct") {
+              var cd = state.correctDraft;
+              if (cd.effectiveOn && cd.expiresOn && cd.expiresOn < cd.effectiveOn) {
+                cd.error = "Expiration date must be on or after the effective date.";
+                render();
+                return;
+              }
+              var target = findEvidence(val);
+              if (target) {
+                target.history.unshift({
+                  id: target.id + "-prev-" + Date.now(),
+                  filename: target.filename,
+                  docId: target.docId,
+                  issuer: target.issuer,
+                  effectiveOn: target.effectiveOn,
+                  expiresOn: target.expiresOn,
+                  recordedBy: target.checkedBy || target.submittedBy || "Maria Costa",
+                  recordedAt: target.checkedAt || target.submittedAt || "Mar 14, 2026",
+                  supersededBy: "Dana Reyes",
+                  supersededAt: "Dec 16, 2026",
+                  notes: target.notes
+                });
+                target.issuer = cd.issuer.trim();
+                target.effectiveOn = cd.effectiveOn;
+                target.expiresOn = cd.expiresOn;
+                target.notes = cd.notes.trim();
+                if (cd.replaceFileOpen) {
+                  target.filename = "2026_Provincetown_Marine_Liability_Certificate_Policy_CM-88492014-REV5.pdf";
+                  target.uploadedDay = "Dec 16, 2026";
+                }
+                target.checkedBy = "Dana Reyes";
+                target.checkedAt = "Dec 16, 2026";
+                state.expandedHistory[target.id] = true;
+                state.logEntries.unshift({
+                  day: "DEC 16, 2026",
+                  time: "9:48 AM",
+                  text: "Recorded correction for " + target.kindLabel.toLowerCase() + " evidence (earlier record superseded)",
+                  actor: "Admin · Dana Reyes",
+                  file: target.filename
+                });
+                state.savedNotice = "Correction recorded. Earlier record kept in read-only history.";
+              }
+              state.action = "none";
+              render();
+            }
+            else if (act === "clear-saved-notice") {
+              state.savedNotice = "";
+              render();
+            }
+            else if (act === "clear-toast") {
+              state.toast = "";
+              render();
+            }
+            else if (act === "toast") {
+              showToast(el.getAttribute("data-msg") || "");
+            }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
