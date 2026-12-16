@@ -1,0 +1,2805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Organization Details &amp; Creation · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.92);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: rgba(251, 252, 251, 0.96);
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: rgba(237, 240, 239, 0.96);
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: var(--tl-paper);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: var(--tl-fog);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn-abyss {
+      background-color: var(--tl-abyss);
+      border: 1px solid var(--tl-abyss);
+      color: var(--tl-paper);
+      font-weight: 600;
+    }
+
+    .tl-btn-abyss:hover:not(:disabled) {
+      background-color: var(--tl-slate);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .tl-input, .tl-select, .tl-textarea {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background-color: var(--tl-paper);
+      color: var(--tl-abyss);
+      font-size: 13.5px;
+      padding: 7px 11px;
+      min-height: 38px;
+    }
+
+    .tl-input-error {
+      border-color: var(--tl-magenta);
+      background-color: #FBF0F6;
+    }
+
+    .tl-input:focus-visible, .tl-select:focus-visible, .tl-textarea:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 1px;
+    }
+
+    .tl-check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--tl-abyss);
+      cursor: pointer;
+      min-height: 32px;
+    }
+
+    .tl-check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--tl-magenta);
+      margin: 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* 390 px Dock-first 44 px minimum touch targets */
+    .is-phone .tl-btn,
+    .is-phone .tl-touch,
+    .is-phone .tl-input,
+    .is-phone .tl-select,
+    .is-phone .tl-check-row,
+    .is-phone .filter-pill,
+    .is-phone .subject-pill,
+    .is-phone .seg-btn,
+    .is-phone .tab-btn {
+      min-height: 44px;
+    }
+
+    .is-phone .tl-btn {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      text-align: left;
+      padding: 4px 0;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* DetailsLayout */
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: 22px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .is-phone .details-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .is-phone .details-col {
+      gap: 16px;
+    }
+
+    /* Banners */
+    .banner-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .state-banner {
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .state-banner-action {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-magenta);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .state-banner-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .state-banner {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .state-banner .tl-btn {
+      width: 100%;
+    }
+
+    /* Avatars */
+    .org-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+      border: 1px solid var(--tl-abyss);
+    }
+
+    .org-avatar-sm {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .person-avatar-sm {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--tl-fog);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 11.5px;
+      flex-shrink: 0;
+    }
+
+    .person-avatar-ended {
+      background: var(--tl-deep);
+      color: var(--tl-muted);
+      border-style: dashed;
+    }
+
+    .vessel-mark-sm {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      color: var(--tl-slate);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* FactsBox */
+    .facts-box {
+      width: 100%;
+      min-width: 0;
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+    }
+
+    .is-phone .facts-box {
+      padding: 16px;
+    }
+
+    .facts-head-layout {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .is-phone .facts-head-layout {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .facts-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .facts-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .facts-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 18px;
+      font-size: 13px;
+      padding-top: 6px;
+      border-top: 1px solid var(--tl-line);
+    }
+
+    .facts-span-2 {
+      grid-column: span 2;
+    }
+
+    .is-phone .facts-dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .is-phone .facts-span-2 {
+      grid-column: auto;
+    }
+
+    .facts-dl > div {
+      min-width: 0;
+    }
+
+    .facts-dl dt {
+      font-size: 11.5px;
+      color: var(--tl-muted);
+      font-weight: 500;
+      margin-bottom: 1px;
+    }
+
+    .facts-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    /* DetailsCard */
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .fields-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px 16px;
+    }
+
+    .is-phone .fields-dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .fields-dl .span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-muted);
+      margin-bottom: 2px;
+    }
+
+    .field-value {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    /* Pills & Glyphs */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+    }
+
+    .kind-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 6px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+      white-space: nowrap;
+    }
+
+    .role-badge-associate {
+      background: var(--tl-paper);
+      color: var(--tl-slate);
+    }
+
+    .source-pill {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 2px 8px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+
+    .subject-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .subject-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--tl-abyss);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .subject-pill:hover {
+      border-color: var(--tl-slate);
+      background: var(--tl-fog);
+    }
+
+    .is-phone .subject-pill {
+      padding: 6px 12px;
+    }
+
+    /* Filter & Tabs */
+    .filter-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .filter-pill {
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--tl-slate);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .filter-pill.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    .item-row {
+      border-radius: 12px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .item-row-muted {
+      background: var(--tl-deep);
+      border-style: dashed;
+    }
+
+    /* IndexPage & SortableTable */
+    .dir-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dir-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 1px solid var(--tl-line);
+      padding-bottom: 8px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--tl-slate);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .tab-btn.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+      font-weight: 600;
+    }
+
+    .tab-count {
+      font-size: 11.5px;
+      border-radius: 999px;
+      padding: 1px 6px;
+      background: rgba(13, 27, 30, 0.08);
+      color: var(--tl-slate);
+    }
+
+    .tab-btn.active .tab-count {
+      background: rgba(251, 252, 251, 0.2);
+      color: var(--tl-paper);
+    }
+
+    .dir-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dir-table-card {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      overflow: hidden;
+    }
+
+    .dir-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .dir-table th {
+      text-align: left;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--tl-muted);
+      background: var(--tl-deep);
+      border-bottom: 1px solid var(--tl-line);
+      padding: 8px 7px;
+      white-space: nowrap;
+    }
+
+    .dir-table td {
+      padding: 9px 7px;
+      border-bottom: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .dir-table .kind-badge {
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+
+    .dir-table .source-pill {
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+
+    .dir-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .dir-table tbody tr:hover {
+      background: rgba(210, 228, 235, 0.22);
+    }
+
+    .dir-table th.num, .dir-table td.num {
+      text-align: right;
+    }
+
+    .cell-trunc {
+      display: inline-block;
+      max-width: 144px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+
+    .name-trunc {
+      display: inline-block;
+      max-width: 168px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .is-phone .form-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .form-actions .tl-btn {
+      width: 100%;
+    }
+
+    .dir-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      font-size: 12px;
+      color: var(--tl-slate);
+    }
+
+    /* NewPersonForm + Cross-Town Lookup */
+    .form-card {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .is-phone .form-card {
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      border-radius: 10px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .is-phone .seg-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
+
+    .seg-btn {
+      border: 0;
+      border-radius: 7px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+      font-weight: 600;
+    }
+
+    .lookup-panel {
+      border-radius: 12px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lookup-row {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .is-phone .lookup-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .lookup-row .tl-btn {
+      width: 100%;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px 14px;
+    }
+
+    .is-phone .form-grid,
+    .is-phone .form-grid-3 {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .form-field label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .form-error {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-magenta-hover);
+    }
+
+    .no-signin-note {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+    }
+
+    .address-fieldset {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .address-fieldset legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--tl-slate);
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+
+    .log-day-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+      margin: 0 0 6px;
+    }
+
+    .log-entry {
+      padding: 9px 0;
+      border-top: 1px solid var(--tl-line);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-entry:first-of-type {
+      border-top: 0;
+      padding-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qScreen = params.get("screen");
+      var qState = params.get("state");
+      var qChrome = params.get("chrome");
+
+      var validScreens = ["detail", "directory", "new-org"];
+      var validStates = ["normal", "no-email", "denied", "duplicate-warn", "loading", "error"];
+
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        screen: validScreens.indexOf(qScreen) >= 0 ? qScreen : "detail",
+        pageState: validStates.indexOf(qState) >= 0 ? qState : "normal",
+        hideChrome: qChrome === "0",
+
+        /* Interactive detail controls */
+        editingOrg: false,
+        saveStatus: "idle",
+        localDisplayName: "Outer Cape Marine Services",
+        onAccount: true,
+        accountLimit: "5,000.00",
+        addingEmailInline: false,
+        inlineEmailDraft: "",
+        permitTab: "active",
+        logFilter: "all",
+
+        /* Interactive directory controls */
+        dirTab: "organizations",
+
+        /* Interactive new-org controls */
+        recordKind: "organization",
+        linkedGlobalId: null,
+        newOnAccount: true,
+        newEmailDraft: "elena@example.com",
+        overrideDupSent: false,
+
+        toast: ""
+      };
+
+      function esc(v) {
+        return String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function isPhone() {
+        return state.viewport === "phone";
+      }
+
+      var ORG = {
+        id: "org-outer-cape",
+        initials: "OC",
+        legalName: "Outer Cape Marine Services, LLC",
+        entityKind: "LLC",
+        jurisdiction: "MA",
+        registrationNumber: "001482910",
+        mailingAddress: "248 Commercial St, Suite 4, Provincetown, MA 02657",
+        phone: "(508) 555-0194",
+        phoneHref: "+15085550194",
+        contactEmail: "office@outercapemarine.example.com",
+        status: "Active",
+        provenance: "Staff entry",
+        balanceDue: "$1,420.00",
+        remainingLimit: "$3,580.00"
+      };
+
+      var DIRECTORY_ORGS = [
+        {
+          id: "org-outer-cape",
+          initials: "OC",
+          name: "Outer Cape Marine Services",
+          contact: "office@outercapemarine.example.com",
+          holds: ["CM-2026-004", "+1"],
+          vessels: 2,
+          balance: "$1,420.00",
+          balanceDue: true,
+          accountGlyph: "open",
+          accountLabel: "No sign-in",
+          signInLabel: "No sign-in"
+        },
+        {
+          id: "org-flyers",
+          initials: "FM",
+          name: "Flyer's Mooring Service",
+          contact: "(508) 555-0123",
+          holds: ["CM-2026-002"],
+          vessels: 3,
+          balance: "$0.00",
+          balanceDue: false,
+          accountGlyph: "open",
+          accountLabel: "No sign-in",
+          signInLabel: "No sign-in"
+        },
+        {
+          id: "org-charters",
+          initials: "PC",
+          name: "Provincetown Charter Fishing",
+          contact: "dispatch@ptowncharters.example.com",
+          holds: ["WS-2026-011"],
+          vessels: 2,
+          balance: "$640.00",
+          balanceDue: true,
+          accountGlyph: "open",
+          accountLabel: "No sign-in",
+          signInLabel: "No sign-in"
+        },
+        {
+          id: "org-bayview",
+          initials: "BB",
+          name: "Bayview Boatyard Trust",
+          contact: "billing@bayviewtrust.example.com",
+          holds: ["M-204", "+2"],
+          vessels: 1,
+          balance: "$0.00",
+          balanceDue: false,
+          accountGlyph: "open",
+          accountLabel: "No sign-in",
+          signInLabel: "No sign-in"
+        },
+        {
+          id: "org-conservation",
+          initials: "CE",
+          name: "Cape End Marine Conservation",
+          contact: "No contact email",
+          holds: ["WS-2026-028"],
+          vessels: 1,
+          balance: "$0.00",
+          balanceDue: false,
+          accountGlyph: "open",
+          accountLabel: "No sign-in",
+          signInLabel: "No sign-in"
+        },
+        {
+          id: "org-ferry",
+          initials: "SW",
+          name: "Schooner Wharf Ferry Corp.",
+          contact: "ops@schoonerferry.example.com",
+          holds: [],
+          vessels: 0,
+          balance: "$0.00",
+          balanceDue: false,
+          accountGlyph: "in_grace",
+          accountLabel: "Deactivated",
+          signInLabel: "No sign-in"
+        }
+      ];
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="held" data-shape="dot" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="open" data-shape="open-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="asked_for" data-shape="halo-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="offered" data-shape="thick-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="in_grace" data-shape="half-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="lapses_soon" data-shape="ringed-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderStateBadge(kind, label, needsAction, asPill) {
+        if (asPill) {
+          return '<span class="state-pill ' + (needsAction ? "state-pill-action" : "") + '">' +
+            renderGlyphSvg(kind, 14) + '<span>' + esc(label) + '</span></span>';
+        }
+        return '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;' +
+          (needsAction ? "color:" + C.magenta + ";font-weight:600;" : "color:" + C.slate + ";font-weight:500;") + '">' +
+          renderGlyphSvg(kind, 14) + '<span>' + esc(label) + '</span></span>';
+      }
+
+      function renderSubjectGlyph(kind) {
+        var inner = "";
+        if (kind === "person") inner = '<circle cx="6" cy="6" r="3.5" fill="currentColor" />';
+        else if (kind === "vessel") inner = '<polygon points="6,1.5 10.5,6 6,10.5 1.5,6" fill="none" stroke="currentColor" stroke-width="1.5" />';
+        else if (kind === "mooring") inner = '<circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="6" cy="6" r="1.4" fill="currentColor" />';
+        else inner = '<rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />';
+        return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="flex-shrink:0;color:' + C.slate + '">' + inner + '</svg>';
+      }
+
+      function renderVesselIcon() {
+        return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M3 16l2.5 4h13L21 16H3z" /><path d="M5 16V9h9l3 7" /><path d="M9 9V6h3v3" /></svg>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        function btn(action, val, label, active) {
+          return '<button type="button" data-action="' + action + '" data-val="' + val + '" class="tl-focus ' + (active ? "active" : "") + '">' + esc(label) + '</button>';
+        }
+        return '<div class="proto-toolbar" role="region" aria-label="Mockup controls"><div class="proto-toolbar-inner">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          btn("set-viewport", "desktop", "Desktop (1440 px)", state.viewport === "desktop") +
+          btn("set-viewport", "phone", "Phone (390 px)", state.viewport === "phone") +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">Screen</span><div class="proto-seg">' +
+          btn("set-screen", "detail", "Organization details", state.screen === "detail") +
+          btn("set-screen", "directory", "People · Organizations", state.screen === "directory") +
+          btn("set-screen", "new-org", "New organization form", state.screen === "new-org") +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">State</span><div class="proto-seg">' +
+          btn("set-state", "normal", "Normal", state.pageState === "normal") +
+          btn("set-state", "no-email", "No email", state.pageState === "no-email") +
+          btn("set-state", "duplicate-warn", "Duplicate warn", state.pageState === "duplicate-warn") +
+          btn("set-state", "denied", "403 Denied", state.pageState === "denied") +
+          btn("set-state", "loading", "Loading", state.pageState === "loading") +
+          btn("set-state", "error", "Error", state.pageState === "error") +
+          '</div></div>' +
+          '</div></div>';
+      }
+
+      /* ---------------- SCREEN 1 & 2: ORGANIZATION DETAILS ---------------- */
+
+      function renderOrgBanners() {
+        var isNoEmail = state.pageState === "no-email";
+        var html = '<div class="banner-stack" data-testid="details-state-banners">';
+
+        html += '<div class="state-banner state-banner-info" role="status">' +
+          '<div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+          '<strong style="font-size:13.5px;color:' + C.abyss + '">Organization record · No sign-in</strong>' +
+          renderStateBadge("open", "No sign-in", false, true) +
+          '</div>' +
+          '<span style="font-size:12.5px;color:' + C.slate + '">Organizations do not sign in or hold staff roles. People act for this organization through Related people.</span>' +
+          '</div>' +
+          '</div>';
+
+        if (isNoEmail) {
+          html += '<div class="state-banner state-banner-action" role="status">' +
+            '<div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<strong style="font-size:13.5px;color:' + C.abyss + '">No contact email on file</strong>' +
+            renderStateBadge("asked_for", "Action needed", true, true) +
+            '</div>' +
+            '<span style="font-size:12.5px;color:' + C.slate + '">Emailed invoices and group emails skip this organization until an Admin adds a contact email.</span>';
+
+          if (state.addingEmailInline) {
+            html += '<div role="group" aria-label="Add contact email" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px">' +
+              '<input type="email" id="inline-org-email" class="tl-input" style="max-width:300px" placeholder="office@outercapemarine.example.com" value="' + esc(state.inlineEmailDraft) + '" aria-label="Contact email" />' +
+              '<button type="button" data-action="save-inline-email" class="tl-btn tl-btn-primary tl-focus">Add contact email</button>' +
+              '<button type="button" data-action="toggle-inline-email" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+              '</div>';
+          }
+          html += '</div>';
+
+          if (!state.addingEmailInline) {
+            html += '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+              '<button type="button" data-action="toggle-inline-email" class="tl-btn tl-btn-primary tl-focus">Add contact email</button>' +
+              '</div>';
+          }
+          html += '</div>';
+        }
+
+        html += '</div>';
+        return html;
+      }
+
+      function renderOrgFactsBox() {
+        var isNoEmail = state.pageState === "no-email";
+        var emailValue = isNoEmail
+          ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            renderStateBadge("open", "None on file", false, false) +
+            '<button type="button" data-action="toggle-inline-email" class="tl-link tl-focus" style="font-size:12.5px">Add contact email</button>' +
+            '</div>'
+          : '<a href="mailto:' + esc(ORG.contactEmail) + '" class="tl-link wrap-anywhere">' + esc(ORG.contactEmail) + '</a>';
+
+        var billingSummary = state.onAccount
+          ? 'On account · $' + esc(state.accountLimit) + ' limit'
+          : 'Pay as you go';
+
+        return '<header class="facts-box" aria-label="Organization overview">' +
+          '<div class="facts-head-layout">' +
+          '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex-shrink:0">' +
+          '<div class="org-avatar" aria-label="Outer Cape Marine Services initials">' + esc(ORG.initials) + '</div>' +
+          '<span class="kind-badge">Organization</span>' +
+          '</div>' +
+          '<div class="facts-body">' +
+          '<div class="facts-title-row">' +
+          '<div style="min-width:0">' +
+          '<h1 class="facts-h1 wrap-anywhere">' + esc(state.localDisplayName) + '</h1>' +
+          '<div style="font-size:13px;color:' + C.slate + ';margin-top:2px">' + esc(ORG.legalName) + ' · ' + esc(ORG.entityKind) + ' · ' + esc(ORG.jurisdiction) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+          renderStateBadge("held", "Active", false, true) +
+          renderStateBadge("open", "No sign-in", false, true) +
+          renderStateBadge("asked_for", ORG.balanceDue + " due", true, true) +
+          '</div>' +
+          '</div>' +
+          '<dl class="facts-dl">' +
+          '<div><dt>Legal name</dt><dd class="wrap-anywhere">' + esc(ORG.legalName) + '</dd></div>' +
+          '<div><dt>Local display name</dt><dd class="wrap-anywhere">' + esc(state.localDisplayName) + '</dd></div>' +
+          '<div><dt>Entity kind · State</dt><dd>' + esc(ORG.entityKind) + ' · ' + esc(ORG.jurisdiction) + '</dd></div>' +
+          '<div><dt>Registration number</dt><dd class="tideline-mono">' + esc(ORG.registrationNumber) + '</dd></div>' +
+          '<div><dt>Phone</dt><dd class="tideline-tabular"><a href="tel:' + esc(ORG.phoneHref) + '" class="tl-link">' + esc(ORG.phone) + '</a></dd></div>' +
+          '<div><dt>Contact email</dt><dd>' + emailValue + '</dd></div>' +
+          '<div class="facts-span-2"><dt>Mailing address</dt><dd class="wrap-anywhere">' + esc(ORG.mailingAddress) + '</dd></div>' +
+          '<div><dt>Billing account</dt><dd class="tideline-tabular">' + billingSummary + '</dd></div>' +
+          '</dl>' +
+          '</div>' +
+          '</div></header>';
+      }
+
+      function renderOrgDetailsCard() {
+        var saveLabel = "";
+        if (state.saveStatus === "saving") saveLabel = '<span role="status" style="font-size:12px;color:' + C.muted + '">Saving…</span>';
+        else if (state.saveStatus === "saved") saveLabel = '<span role="status" style="font-size:12px;font-weight:600;color:' + C.abyss + '">Saved ✓</span>';
+
+        var body = "";
+        if (state.editingOrg) {
+          body = '<div role="group" aria-label="Edit organization details" style="display:flex;flex-direction:column;gap:12px">' +
+            '<div class="form-field">' +
+            '<label for="edit-local-name">Local display name</label>' +
+            '<input id="edit-local-name" type="text" class="tl-input" value="' + esc(state.localDisplayName) + '" />' +
+            '</div>' +
+            '<label class="tl-check-row">' +
+            '<input type="checkbox" data-action="toggle-edit-account" ' + (state.onAccount ? "checked" : "") + ' />' +
+            '<span>May buy on account</span>' +
+            '</label>' +
+            (state.onAccount
+              ? '<div class="form-field"><label for="edit-limit">Account limit (dollars, optional)</label>' +
+                '<input id="edit-limit" type="text" class="tl-input tideline-tabular" value="' + esc(state.accountLimit) + '" /></div>'
+              : '') +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:4px">' +
+            '<div>' + (saveLabel || '<span role="status" style="font-size:12px;color:' + C.muted + '">Changes save automatically</span>') + '</div>' +
+            '<button type="button" data-action="toggle-edit-org" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Done</button>' +
+            '</div></div>';
+        } else {
+          body = '<dl class="fields-dl">' +
+            '<div><dt class="field-label">Town status</dt><dd class="field-value">' + renderStateBadge("held", ORG.status, false, false) + '</dd></div>' +
+            '<div><dt class="field-label">Local display name</dt><dd class="field-value wrap-anywhere">' + esc(state.localDisplayName) + '</dd></div>' +
+            '<div><dt class="field-label">Billing account</dt><dd class="field-value">' + (state.onAccount ? "May buy on account" : "Not enabled") + '</dd></div>' +
+            '<div><dt class="field-label">Account limit</dt><dd class="field-value tideline-tabular">' + (state.onAccount ? "$" + esc(state.accountLimit) : "No limit") + '</dd></div>' +
+            '<div><dt class="field-label">Entity kind</dt><dd class="field-value">' + esc(ORG.entityKind) + '</dd></div>' +
+            '<div><dt class="field-label">Jurisdiction</dt><dd class="field-value">' + esc(ORG.jurisdiction) + '</dd></div>' +
+            '<div><dt class="field-label">Registration number</dt><dd class="field-value tideline-mono">' + esc(ORG.registrationNumber) + '</dd></div>' +
+            '<div><dt class="field-label">Provenance</dt><dd class="field-value">' + esc(ORG.provenance) + '</dd></div>' +
+            '</dl>';
+        }
+
+        return '<section class="card-section" aria-labelledby="h-org-details">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-org-details" class="card-heading">Organization details</h2>' +
+          '<button type="button" data-action="toggle-edit-org" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">' + (state.editingOrg ? "Done" : "Edit") + '</button>' +
+          '</div>' +
+          '<div class="card-box">' + body + '</div>' +
+          '</section>';
+      }
+
+      function renderRelatedPeopleCard() {
+        var people = [
+          {
+            initials: "EC",
+            name: "Elena Costa",
+            role: "Manager",
+            context: "Operations manager · Full edit and billing authority",
+            dates: "Since Mar 14, 2024",
+            source: "Source · Staff entry",
+            email: "elena.costa@outercapemarine.example.com",
+            phone: "(508) 555-0195",
+            phoneHref: "+15085550195",
+            ended: false
+          },
+          {
+            initials: "TD",
+            name: "Tomas Duarte",
+            role: "Associate",
+            context: "Dock contact · Read-only visibility",
+            dates: "Since Jun 1, 2025",
+            source: "Source · Application 2025-0142",
+            email: "",
+            phone: "(508) 555-0196",
+            phoneHref: "+15085550196",
+            ended: false
+          },
+          {
+            initials: "NB",
+            name: "Nora Breen",
+            role: "Associate",
+            context: "Former associate · Read-only history",
+            dates: "May 1, 2023 – Sep 30, 2025",
+            source: "Source · Staff entry",
+            email: "",
+            phone: "",
+            phoneHref: "",
+            ended: true
+          }
+        ];
+
+        var rows = people.map(function (p) {
+          var contactBits = [];
+          if (p.email) contactBits.push('<a href="mailto:' + esc(p.email) + '" class="tl-link wrap-anywhere" style="font-size:12px">' + esc(p.email) + '</a>');
+          if (p.phone) contactBits.push('<a href="tel:' + esc(p.phoneHref) + '" class="tl-link tideline-tabular" style="font-size:12px">' + esc(p.phone) + '</a>');
+          if (!p.ended && !p.email) contactBits.push('<span style="font-size:12px;color:' + C.muted + '">No email on file</span>');
+
+          return '<div class="item-row ' + (p.ended ? "item-row-muted" : "") + '" style="flex-direction:column;gap:6px">' +
+            '<div style="display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:space-between;gap:8px;width:100%">' +
+            '<div style="display:flex;align-items:flex-start;gap:9px;min-width:0;flex:1">' +
+            '<span class="person-avatar-sm ' + (p.ended ? "person-avatar-ended" : "") + '" aria-hidden="true">' + esc(p.initials) + '</span>' +
+            '<div style="min-width:0;flex:1">' +
+            (p.ended
+              ? '<span style="font-weight:600;color:' + C.slate + '">' + esc(p.name) + '</span>'
+              : '<button type="button" data-action="toast" data-msg="Opens Person Details for ' + esc(p.name) + '" class="tl-link tl-focus" style="font-weight:600">' + esc(p.name) + '</button>') +
+            '<div style="font-size:12px;color:' + C.slate + '">' + esc(p.context) + '</div>' +
+            '</div></div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;flex-shrink:0">' +
+            '<span class="role-badge ' + (p.role === "Associate" ? "role-badge-associate" : "") + '">' + esc(p.role) + '</span>' +
+            (p.ended ? '<span class="source-pill">Ended</span>' : '') +
+            '</div></div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:' + C.muted + '">' +
+            '<span class="tideline-tabular">' + esc(p.dates) + '</span>' +
+            '<span class="source-pill">' + esc(p.source) + '</span>' +
+            '</div>' +
+            (contactBits.length ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px">' + contactBits.join('<span aria-hidden="true" style="color:' + C.line + '">·</span>') + '</div>' : '') +
+            '</div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-related-people">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-related-people" class="card-heading">Related people</h2>' +
+          '<span style="font-size:12px;color:' + C.muted + '">Read-only</span>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' +
+          '<p style="margin:0;font-size:12px;color:' + C.slate + '">Authorized Manager and Associate links acting for this organization.</p>' +
+          rows +
+          '</div></section>';
+      }
+
+      function renderVesselsCard() {
+        var vessels = [
+          {
+            name: "Cape Hauler",
+            desc: "2021 Eastern 32 Workboat · 32 ft",
+            reg: "MA 4821 ZP",
+            role: "Manager",
+            insState: "held",
+            insLabel: "Insured to Jun 30, 2027",
+            needsAction: false
+          },
+          {
+            name: "Shoal Runner",
+            desc: "2019 Maritime Skiff 20 · 20 ft",
+            reg: "MA 6104 ZP",
+            role: "Manager",
+            insState: "lapses_soon",
+            insLabel: "Insurance expires May 15, 2026",
+            needsAction: true
+          }
+        ];
+
+        var rows = vessels.map(function (v) {
+          return '<div class="item-row" style="flex-direction:column;gap:6px">' +
+            '<div style="display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:space-between;gap:8px;width:100%">' +
+            '<div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">' +
+            '<span class="vessel-mark-sm">' + renderVesselIcon() + '</span>' +
+            '<div style="min-width:0;flex:1">' +
+            '<button type="button" data-action="toast" data-msg="Opens Vessel Details for ' + esc(v.name) + '" class="tl-link tl-focus" style="font-weight:600">' + esc(v.name) + '</button>' +
+            '<div style="font-size:12px;color:' + C.slate + '">' + esc(v.desc) + '</div>' +
+            '</div></div>' +
+            '<span class="role-badge" style="flex-shrink:0">' + esc(v.role) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;width:100%">' +
+            '<span class="tideline-mono" style="font-size:12px;color:' + C.slate + '">' + esc(v.reg) + '</span>' +
+            renderStateBadge(v.insState, v.insLabel, v.needsAction, false) +
+            '</div></div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-vessels">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-vessels" class="card-heading">Vessels</h2>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">2 vessels</span>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' + rows + '</div>' +
+          '</section>';
+      }
+
+      function renderDocumentsCard() {
+        var docs = [
+          {
+            filename: "outer-cape-marine-services-commercial-general-liability-certificate-2026-2027.pdf",
+            glyph: "held",
+            badge: "Valid",
+            meta: "Expires Jun 30, 2027 · 412 KB",
+            source: "Insurance · Policy CM-884120"
+          },
+          {
+            filename: "ma-llc-certificate-of-good-standing-2026.pdf",
+            glyph: "held",
+            badge: "Finalized",
+            meta: "Uploaded Mar 10, 2026 · 184 KB",
+            source: "Permit CM-2026-004"
+          }
+        ];
+
+        var rows = docs.map(function (d) {
+          return '<div class="item-row" style="flex-direction:column;gap:6px">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;width:100%">' +
+            '<button type="button" data-action="toast" data-msg="Downloads authorized file ' + esc(d.filename) + '" class="tl-link tl-focus wrap-anywhere" style="font-weight:600;text-align:left;flex:1;min-width:0">' + esc(d.filename) + '</button>' +
+            renderStateBadge(d.glyph, d.badge, false, true) +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:' + C.muted + '">' +
+            '<span class="tideline-tabular">' + esc(d.meta) + '</span>' +
+            '<span class="source-pill wrap-anywhere">' + esc(d.source) + '</span>' +
+            '</div></div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-documents">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-documents" class="card-heading">Documents</h2>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">2 authorized files</span>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' + rows + '</div>' +
+          '</section>';
+      }
+
+      function renderServicedMooringsCard() {
+        var moorings = [
+          {
+            id: "M-114",
+            field: "Inner Harbor Mooring Field",
+            tenureState: "held",
+            tenureLabel: "Assigned",
+            tenureAction: false,
+            inspState: "held",
+            inspLabel: "Current · Due Oct 1, 2026",
+            inspAction: false,
+            holder: "Maria Costa · Blue Heron (23 ft)"
+          },
+          {
+            id: "M-118",
+            field: "Inner Harbor Mooring Field",
+            tenureState: "asked_for",
+            tenureLabel: "Applied for",
+            tenureAction: true,
+            inspState: "asked_for",
+            inspLabel: "Needs work",
+            inspAction: true,
+            holder: "Robert Silva · Sea Mist (26 ft)"
+          }
+        ];
+
+        var rows = moorings.map(function (m) {
+          return '<div class="item-row">' +
+            '<div style="display:flex;flex-direction:column;gap:5px;min-width:0;flex:1">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens Mooring Details for ' + esc(m.id) + '" class="tl-link tl-focus tideline-mono" style="font-weight:700">' + esc(m.id) + '</button>' +
+            '<span style="font-size:12.5px;color:' + C.slate + '">' + esc(m.field) + '</span>' +
+            renderStateBadge(m.tenureState, m.tenureLabel, m.tenureAction, true) +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12.5px;color:' + C.slate + '">' +
+            '<span>Holder: <strong style="color:' + C.abyss + ';font-weight:500">' + esc(m.holder) + '</strong></span>' +
+            renderStateBadge(m.inspState, m.inspLabel, m.inspAction, false) +
+            '</div></div>' +
+            '<button type="button" data-action="toast" data-msg="Opens /console/moorings/' + esc(m.id) + '" class="tl-link tl-focus" style="font-size:12.5px;white-space:nowrap">Open →</button>' +
+            '</div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-serviced-moorings">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-serviced-moorings" class="card-heading">Serviced moorings</h2>' +
+          '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">2 moorings</span>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' + rows + '</div>' +
+          '</section>';
+      }
+
+      function renderPermitsCard() {
+        var allPermits = {
+          active: [
+            { num: "CM-2026-004", name: "Commercial mooring service permit", term: "Jan 1, 2026 – Dec 31, 2026", glyph: "held", label: "Held", action: false },
+            { num: "WS-2026-019", name: "Workboat slip permit · MacMillan Pier", term: "Apr 1, 2026 – Nov 15, 2026", glyph: "held", label: "Held", action: false }
+          ],
+          pending: [
+            { num: "2026-0091", name: "Commercial tender application", term: "Applied Oct 4, 2026", glyph: "asked_for", label: "Asked for", action: true }
+          ],
+          expired: [
+            { num: "CM-2025-004", name: "Commercial mooring service permit", term: "Jan 1, 2025 – Dec 31, 2025", glyph: "open", label: "Expired", action: false }
+          ]
+        };
+
+        var items = allPermits[state.permitTab] || allPermits.active;
+        function ptab(k, lbl, count) {
+          return '<button type="button" data-action="set-permit-tab" data-val="' + k + '" class="filter-pill tl-focus ' + (state.permitTab === k ? "active" : "") + '">' +
+            '<span>' + esc(lbl) + '</span><span class="tideline-tabular" style="opacity:0.8">' + count + '</span></button>';
+        }
+
+        var rows = items.map(function (p) {
+          return '<div class="item-row">' +
+            '<div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<button type="button" data-action="toast" data-msg="Opens Permit ' + esc(p.num) + '" class="tl-link tl-focus tideline-mono" style="font-weight:700">' + esc(p.num) + '</button>' +
+            '<span style="font-weight:500;color:' + C.abyss + '">' + esc(p.name) + '</span>' +
+            '</div>' +
+            '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(p.term) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:12px">' +
+            renderStateBadge(p.glyph, p.label, p.action, true) +
+            '<button type="button" data-action="toast" data-msg="Opens /console/permits/' + esc(p.num) + '" class="tl-link tl-focus" style="font-size:12.5px">Open →</button>' +
+            '</div></div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-permits">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-permits" class="card-heading">Permits</h2>' +
+          '<div class="filter-group" role="tablist" aria-label="Permit tabs">' +
+          ptab("pending", "Pending", 1) +
+          ptab("active", "Active", 2) +
+          ptab("expired", "Expired", 1) +
+          '</div></div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:10px">' + rows + '</div>' +
+          '</section>';
+      }
+
+      function renderBillingCard() {
+        var limitText = state.onAccount
+          ? 'May buy on account · Limit $' + esc(state.accountLimit) + ' · Remaining ' + esc(ORG.remainingLimit)
+          : 'On-account purchasing disabled';
+
+        return '<section class="card-section" aria-labelledby="h-billing">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-billing" class="card-heading">Billing</h2>' +
+          '<button type="button" data-action="toast" data-msg="Opens Record a payment dialog" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Record a payment</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid ' + C.line + '">' +
+          '<div><div style="font-weight:600;color:' + C.abyss + '">Balance due</div>' +
+          '<div class="tideline-tabular" style="font-size:12px;color:' + C.slate + ';margin-top:2px">' + limitText + '</div></div>' +
+          '<div class="tideline-tabular" style="font-size:20px;font-weight:700;color:' + C.magenta + '">' + esc(ORG.balanceDue) + '</div>' +
+          '</div>' +
+          '<div class="item-row">' +
+          '<div style="min-width:0;flex:1">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+          '<button type="button" data-action="toast" data-msg="Opens INV-2026-0118" class="tl-link tl-focus tideline-mono" style="font-weight:700">INV-2026-0118</button>' +
+          '<span style="font-size:12.5px;color:' + C.slate + '">Workboat slip permit WS-2026-019 · Due Oct 31, 2026</span>' +
+          '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<span class="tideline-tabular" style="font-weight:600">$1,420.00</span>' +
+          renderStateBadge("asked_for", "Due", true, true) +
+          '</div></div>' +
+          '<div class="item-row">' +
+          '<div style="min-width:0;flex:1">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+          '<button type="button" data-action="toast" data-msg="Opens INV-2026-0044" class="tl-link tl-focus tideline-mono" style="font-weight:700">INV-2026-0044</button>' +
+          '<span style="font-size:12.5px;color:' + C.slate + '">Commercial service permit CM-2026-004 · Paid Mar 12, 2026</span>' +
+          '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<span class="tideline-tabular" style="font-weight:600">$850.00</span>' +
+          renderStateBadge("held", "Paid", false, true) +
+          '</div></div>' +
+          '<div style="display:flex;justify-content:flex-end">' +
+          '<button type="button" data-action="toast" data-msg="Opens Accounting filtered to Outer Cape Marine Services" class="tl-link tl-focus" style="font-size:12.5px">Open in Accounting →</button>' +
+          '</div></div></section>';
+      }
+
+      function renderOrgLogbookCard() {
+        var isNoEmail = state.pageState === "no-email";
+        var entries = [
+          {
+            day: "Oct 12, 2026",
+            time: "2:15 PM",
+            cat: "billing",
+            text: isNoEmail
+              ? "Created invoice INV-2026-0118 ($1,420.00) · Not emailed (no contact email)"
+              : "Emailed invoice INV-2026-0118 ($1,420.00) to office@outercapemarine.example.com",
+            actor: "Harbormaster · Dana Reyes",
+            pills: [{ kind: "permit", label: "WS-2026-019" }, { kind: "invoice", label: "INV-2026-0118" }]
+          },
+          {
+            day: "Sep 24, 2026",
+            time: "10:40 AM",
+            cat: "moorings",
+            text: "Logged mooring inspection on M-118 (Needs work)",
+            actor: "Harbormaster · Dana Reyes",
+            pills: [{ kind: "mooring", label: "M-118" }, { kind: "person", label: "Elena Costa" }]
+          },
+          {
+            day: "Jun 1, 2025",
+            time: "9:05 AM",
+            cat: "permits",
+            text: "Added Tomas Duarte as Associate (Source: Application 2025-0142)",
+            actor: "Harbormaster · Dana Reyes",
+            pills: [{ kind: "person", label: "Tomas Duarte" }]
+          },
+          {
+            day: "Mar 14, 2024",
+            time: "11:20 AM",
+            cat: "permits",
+            text: "Linked Outer Cape Marine Services to Provincetown Harbor",
+            actor: "Harbormaster · Dana Reyes",
+            pills: [{ kind: "person", label: "Elena Costa" }]
+          }
+        ];
+
+        var filtered = entries.filter(function (e) {
+          return state.logFilter === "all" || e.cat === state.logFilter;
+        });
+
+        function fbtn(k, lbl) {
+          return '<button type="button" data-action="set-log-filter" data-val="' + k + '" class="filter-pill tl-focus ' + (state.logFilter === k ? "active" : "") + '">' + esc(lbl) + '</button>';
+        }
+
+        var listHtml = filtered.map(function (e) {
+          var pillsHtml = '<div class="subject-pills">' + e.pills.map(function (p) {
+            var kindName = p.kind === "person" ? "Person" : p.kind === "mooring" ? "Mooring" : p.kind === "permit" ? "Permit" : "Invoice";
+            var isMono = p.kind !== "person";
+            return '<button type="button" data-action="toast" data-msg="Opens ' + esc(kindName + ": " + p.label) + '" class="subject-pill tl-focus">' +
+              renderSubjectGlyph(p.kind) +
+              '<span style="color:' + C.muted + '">' + kindName + '</span>' +
+              '<span aria-hidden="true" style="color:' + C.muted + '">·</span>' +
+              '<span class="' + (isMono ? "tideline-mono" : "") + '" style="font-weight:600;color:' + C.abyss + '">' + esc(p.label) + '</span>' +
+              '</button>';
+          }).join("") + '</div>';
+
+          return '<div class="log-entry">' +
+            '<div class="log-day-heading tideline-tabular">' + esc(e.day) + '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px">' +
+            '<span class="tideline-tabular" style="font-size:12px;color:' + C.muted + '">' + esc(e.time) + '</span>' +
+            '<span class="wrap-anywhere" style="font-weight:500;color:' + C.abyss + '">' + esc(e.text) + '</span>' +
+            '<span style="font-size:12px;color:' + C.muted + '">· ' + esc(e.actor) + '</span>' +
+            '</div>' +
+            pillsHtml +
+            '</div>';
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="h-logbook">' +
+          '<div class="card-header-row">' +
+          '<h2 id="h-logbook" class="card-heading">Logbook</h2>' +
+          '<div class="filter-group">' +
+          fbtn("all", "All") + fbtn("moorings", "Moorings") + fbtn("permits", "Permits") + fbtn("billing", "Billing") +
+          '</div></div>' +
+          '<div class="card-box">' + listHtml + '</div>' +
+          '</section>';
+      }
+
+      /* ---------------- SCREEN 4: PEOPLE DIRECTORY · ORGANIZATIONS TAB ---------------- */
+
+      function renderDirectoryScreen(showNewOrgForm) {
+        function dtab(key, label, count) {
+          var active = state.dirTab === key;
+          return '<button type="button" role="tab" aria-selected="' + (active ? "true" : "false") + '" data-action="set-dir-tab" data-val="' + key + '" class="tab-btn tl-focus ' + (active ? "active" : "") + '">' +
+            '<span>' + esc(label) + '</span>' +
+            '<span class="tab-count tideline-tabular">' + esc(count) + '</span>' +
+            '</button>';
+        }
+
+        var headerHtml = '<div class="dir-header">' +
+          '<div style="min-width:0">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<h1 class="facts-h1">People</h1>' +
+          '<span class="source-pill tideline-tabular">1,162 records</span>' +
+          '</div>' +
+          '<p style="margin:3px 0 0;font-size:13px;color:' + C.slate + '">Individuals, organizations, permit holders, waitlisted applicants, and staff.</p>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+          (!isPhone() ? '<button type="button" data-action="toast" data-msg="Opens Export CSV column options" class="tl-btn tl-btn-secondary tl-focus">Export CSV</button>' : '') +
+          (!showNewOrgForm
+            ? '<button type="button" data-action="set-screen" data-val="new-org" class="tl-btn tl-btn-primary tl-focus">+ New person</button>'
+            : '') +
+          '</div></div>';
+
+        var formSection = showNewOrgForm ? renderNewOrgFormCard() : "";
+
+        var tabsHtml = '<div class="dir-tabs" role="tablist" aria-label="People views">' +
+          dtab("all", "All", "1,162") +
+          dtab("holders", "Holders", "402") +
+          dtab("waiting", "Waiting", "372") +
+          dtab("balance_due", "Balance due", "39") +
+          dtab("no_account", "No account", "611") +
+          dtab("organizations", "Organizations", "14") +
+          '</div>';
+
+        var filtersHtml = '<div class="dir-controls">' +
+          '<input type="search" class="tl-input" style="flex:1;min-width:210px" placeholder="Search name, email, or phone" aria-label="Search people" value="" />' +
+          '<select class="tl-select" style="width:auto;min-width:132px" aria-label="Kind filter">' +
+          '<option value="">All kinds</option>' +
+          '<option value="individual">Individual</option>' +
+          '<option value="organization" selected>Organization</option>' +
+          '</select>' +
+          '<select class="tl-select" style="width:auto;min-width:112px" aria-label="Holds filter">' +
+          '<option value="" selected>All holds</option>' +
+          '<option value="any">Any hold</option>' +
+          '<option value="active_permit">Active permit</option>' +
+          '<option value="waitlisted">Waitlisted</option>' +
+          '</select>' +
+          '<select class="tl-select" style="width:auto;min-width:124px" aria-label="Account filter">' +
+          '<option value="" selected>All accounts</option>' +
+          '<option value="active">Active</option>' +
+          '<option value="deactivated">Deactivated</option>' +
+          '<option value="no_account">No account</option>' +
+          '</select>' +
+          '<select class="tl-select" style="width:auto;min-width:128px" aria-label="Residency filter">' +
+          '<option value="" selected>All residency</option>' +
+          '<option value="unknown">Unknown</option>' +
+          '</select>' +
+          (!isPhone() ? '<button type="button" data-action="toast" data-msg="Opens Columns chooser" class="tl-btn tl-btn-secondary tl-focus">Columns</button>' : '') +
+          '</div>';
+
+        var rowsHtml = "";
+        if (isPhone()) {
+          rowsHtml = '<div style="display:flex;flex-direction:column;gap:10px">' +
+            DIRECTORY_ORGS.slice(0, 3).map(function (o) {
+              return '<div class="card-box" style="display:flex;flex-direction:column;gap:8px">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+                '<div style="display:flex;align-items:center;gap:9px;min-width:0">' +
+                '<span class="org-avatar-sm" aria-hidden="true">' + esc(o.initials) + '</span>' +
+                '<span class="wrap-anywhere" style="font-weight:600">' + esc(o.name) + '</span>' +
+                '</div>' +
+                '<span class="kind-badge">Organization</span>' +
+                '</div>' +
+                '<div style="font-size:12.5px;color:' + C.slate + '" class="wrap-anywhere">' + esc(o.contact) + '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+                renderStateBadge(o.accountGlyph, o.accountLabel, false, true) +
+                '<button type="button" data-action="set-screen" data-val="detail" class="tl-btn tl-btn-secondary tl-focus">Open →</button>' +
+                '</div></div>';
+            }).join("") + '</div>';
+        } else {
+          var trs = DIRECTORY_ORGS.map(function (o) {
+            var holdsHtml = o.holds.length
+              ? o.holds.map(function (h) {
+                  return '<span class="source-pill tideline-mono" style="margin-right:4px">' + esc(h) + '</span>';
+                }).join("")
+              : '<span style="color:' + C.muted + '">—</span>';
+
+            return '<tr>' +
+              '<td style="width:28px"><input type="checkbox" aria-label="Select ' + esc(o.name) + '" style="width:14px;height:14px;accent-color:' + C.magenta + ';cursor:pointer" /></td>' +
+              '<td>' +
+              '<div style="display:flex;align-items:center;gap:7px">' +
+              '<span class="org-avatar-sm" aria-hidden="true">' + esc(o.initials) + '</span>' +
+              '<button type="button" data-action="set-screen" data-val="detail" class="tl-link tl-focus name-trunc" style="font-weight:600" title="' + esc(o.name) + '">' + esc(o.name) + '</button>' +
+              '</div></td>' +
+              '<td><span class="kind-badge">Organization</span></td>' +
+              '<td><span class="cell-trunc ' + (o.contact.indexOf("(508)") === 0 ? "tideline-tabular" : "") + '" style="color:' + (o.contact === "No contact email" ? C.muted : C.slate) + '" title="' + esc(o.contact) + '">' + esc(o.contact) + '</span></td>' +
+              '<td>' + holdsHtml + '</td>' +
+              '<td class="num tideline-tabular">' + o.vessels + '</td>' +
+              '<td class="num tideline-tabular" style="' + (o.balanceDue ? "color:" + C.magenta + ";font-weight:600" : "color:" + C.slate) + '">' + esc(o.balance) + '</td>' +
+              '<td>' + renderStateBadge(o.accountGlyph, o.accountLabel, false, false) + '</td>' +
+              '<td style="color:' + C.muted + '">' + esc(o.signInLabel) + '</td>' +
+              '<td style="text-align:right"><button type="button" data-action="set-screen" data-val="detail" class="tl-link tl-focus" style="font-weight:600">Open →</button></td>' +
+              '</tr>';
+          }).join("");
+
+          rowsHtml = '<div class="dir-table-card">' +
+            '<table class="dir-table" aria-label="People directory — Organizations">' +
+            '<thead><tr>' +
+            '<th style="width:32px"><input type="checkbox" aria-label="Select every row on this page" style="width:15px;height:15px;accent-color:' + C.magenta + ';cursor:pointer" /></th>' +
+            '<th>Name ↓</th>' +
+            '<th>Kind</th>' +
+            '<th>Contact</th>' +
+            '<th>Holds</th>' +
+            '<th class="num">Vessels</th>' +
+            '<th class="num">Balance</th>' +
+            '<th>Account</th>' +
+            '<th>Sign-in</th>' +
+            '<th style="text-align:right">Actions</th>' +
+            '</tr></thead>' +
+            '<tbody>' + trs + '</tbody>' +
+            '</table>' +
+            '<div class="dir-footer">' +
+            '<span class="tideline-tabular">Showing 1–6 of 14 organizations</span>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+            '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm" disabled>← Previous</button>' +
+            '<span class="tideline-tabular">Page 1 of 3</span>' +
+            '<button type="button" data-action="toast" data-msg="Loads page 2" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Next →</button>' +
+            '</div></div></div>';
+        }
+
+        return '<div class="main-pane-inner">' +
+          headerHtml +
+          formSection +
+          tabsHtml +
+          filtersHtml +
+          rowsHtml +
+          '</div>';
+      }
+
+      /* ---------------- SCREEN 5: NEW ORGANIZATION FORM + LOOKUP + DUPLICATE WARN ---------------- */
+
+      function renderNewOrgFormCard() {
+        var isDupWarn = state.pageState === "duplicate-warn";
+        var isOrg = state.recordKind === "organization";
+
+        var segHtml = '<div class="seg-control" role="radiogroup" aria-label="Record kind">' +
+          '<button type="button" role="radio" aria-checked="' + (!isOrg ? "true" : "false") + '" data-action="set-record-kind" data-val="individual" class="seg-btn tl-focus ' + (!isOrg ? "active" : "") + '">Individual</button>' +
+          '<button type="button" role="radio" aria-checked="' + (isOrg ? "true" : "false") + '" data-action="set-record-kind" data-val="organization" class="seg-btn tl-focus ' + (isOrg ? "active" : "") + '">Organization</button>' +
+          '</div>';
+
+        var bodyHtml = "";
+
+        if (!isOrg) {
+          /* Existing Individual mode preserved for interactive comparison */
+          bodyHtml = '<div class="form-grid">' +
+            '<div class="form-field"><label for="np-name">Name</label><input id="np-name" type="text" class="tl-input" value="Elena Costa" /></div>' +
+            '<div class="form-field"><label for="np-phone">Phone</label><input id="np-phone" type="tel" class="tl-input tideline-tabular" placeholder="508-555-0142" value="(508) 555-0195" /></div>' +
+            '<div class="form-field"><label for="np-email">Email</label><input id="np-email" type="email" class="tl-input" value="' + esc(state.newEmailDraft) + '" /></div>' +
+            '</div>' +
+            (state.newEmailDraft
+              ? '<label class="tl-check-row"><input type="checkbox" checked /><span>Send a link to set a password</span></label>'
+              : '<div class="no-signin-note">' + renderStateBadge("open", "No email yet", false, false) + '<span>Add an email later if this person needs a sign-in link.</span></div>') +
+            '<label class="tl-check-row"><input type="checkbox" /><span>May buy on account</span></label>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px">' +
+            '<button type="button" data-action="toast" data-msg="Creates individual and opens Person Details" class="tl-btn tl-btn-primary tl-focus">Add person</button>' +
+            '<button type="button" data-action="set-screen" data-val="directory" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+            '</div>';
+        } else {
+          var searchVal = isDupWarn ? "Harbor Marine" : "Outer Cape";
+
+          var lookupRows = isDupWarn
+            ? '<div class="lookup-row">' +
+              '<div style="min-width:0;flex:1">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+              '<strong style="color:' + C.abyss + '">Harbor Marine Supply LLC</strong>' +
+              '<span class="kind-badge">LLC</span>' +
+              '<span class="source-pill">MA</span>' +
+              '<span class="source-pill tideline-mono">Reg 001674205</span>' +
+              '</div></div>' +
+              '<button type="button" data-action="link-global" data-val="org-harbor-supply" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Link to this town</button>' +
+              '</div>' +
+              '<div class="lookup-row">' +
+              '<div style="min-width:0;flex:1">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+              '<strong style="color:' + C.abyss + '">Outer Cape Marine Services, LLC</strong>' +
+              '<span class="kind-badge">LLC</span>' +
+              '<span class="source-pill">MA</span>' +
+              '<span class="source-pill tideline-mono">Reg 001482910</span>' +
+              '<span class="state-pill">Already in Provincetown</span>' +
+              '</div></div>' +
+              '<button type="button" data-action="set-screen" data-val="detail" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Open organization →</button>' +
+              '</div>'
+            : '<div class="lookup-row">' +
+              '<div style="min-width:0;flex:1">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+              '<strong style="color:' + C.abyss + '">Outer Cape Marine Services, LLC</strong>' +
+              '<span class="kind-badge">LLC</span>' +
+              '<span class="source-pill">MA</span>' +
+              '<span class="source-pill tideline-mono">Reg 001482910</span>' +
+              '<span class="state-pill">Already in this town</span>' +
+              '</div></div>' +
+              '<button type="button" data-action="set-screen" data-val="detail" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Open organization →</button>' +
+              '</div>' +
+              '<div class="lookup-row">' +
+              '<div style="min-width:0;flex:1">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+              '<strong style="color:' + C.abyss + '">Outer Cape Shellfish Co-op</strong>' +
+              '<span class="kind-badge">Nonprofit</span>' +
+              '<span class="source-pill">MA</span>' +
+              '<span class="source-pill tideline-mono">Reg 001893412</span>' +
+              '</div></div>' +
+              '<button type="button" data-action="link-global" data-val="org-shellfish" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">' + (state.linkedGlobalId === "org-shellfish" ? "Linked ✓" : "Link to this town") + '</button>' +
+              '</div>';
+
+          var dupBanner = isDupWarn
+            ? '<div class="state-banner tideline-hatch-magenta" role="alert" style="align-items:flex-start">' +
+              '<div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">' +
+              renderStateBadge("lapses_soon", "Possible matching organization found", true, false) +
+              '<p style="margin:0;font-size:13px;color:' + C.abyss + '">State is blank, and <strong>Harbor Marine Supply LLC</strong> matches an existing organization record (<strong>MA · LLC · Reg <span class="tideline-mono">001674205</span></strong>). Choose the matching organization or confirm creating a separate record.</p>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">' +
+              '<button type="button" data-action="link-global" data-val="org-harbor-supply" class="tl-btn tl-btn-abyss tl-focus">Use matching organization</button>' +
+              '<button type="button" data-action="override-dup" class="tl-btn tl-btn-secondary tl-focus">Add new organization anyway</button>' +
+              '</div></div></div>'
+            : '';
+
+          var legalVal = isDupWarn ? "Harbor Marine Supply LLC" : "Outer Cape Shellfish Co-op";
+          var displayVal = isDupWarn ? "Harbor Marine Supply" : "Outer Cape Shellfish";
+          var stateVal = isDupWarn ? "" : "MA";
+          var regVal = isDupWarn ? "" : "001893412";
+          var phoneVal = isDupWarn ? "(508) 555-0188" : "(508) 555-0148";
+          var emailVal = isDupWarn ? "orders@harbormarine.example.com" : "office@outercapeshellfish.example.com";
+
+          bodyHtml = '<div class="lookup-panel" role="region" aria-label="Cross-town organization lookup">' +
+            '<div class="form-field">' +
+            '<label for="org-global-search">Search organizations across towns</label>' +
+            '<input id="org-global-search" type="search" class="tl-input" placeholder="Search by legal name or registration number" value="' + esc(searchVal) + '" />' +
+            '<span class="form-hint">Shows legal name, state, entity kind, registration number, and whether the organization is already in Provincetown. Contact details and other towns stay private.</span>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px">' + lookupRows + '</div>' +
+            '</div>' +
+
+            dupBanner +
+
+            '<div class="form-grid">' +
+            '<div class="form-field">' +
+            '<label for="org-legal-name">Legal name</label>' +
+            '<input id="org-legal-name" type="text" class="tl-input ' + (isDupWarn ? "tl-input-error" : "") + '" value="' + esc(legalVal) + '" />' +
+            (isDupWarn ? '<span class="form-error">Matches an existing organization. Enter a state or confirm above.</span>' : '') +
+            '</div>' +
+            '<div class="form-field">' +
+            '<label for="org-local-name">Local display name (optional)</label>' +
+            '<input id="org-local-name" type="text" class="tl-input" value="' + esc(displayVal) + '" />' +
+            '</div>' +
+            '<div class="form-field">' +
+            '<label for="org-entity-kind">Entity kind</label>' +
+            '<select id="org-entity-kind" class="tl-select">' +
+            '<option value="corporation">Corporation</option>' +
+            '<option value="llc" ' + (isDupWarn ? "selected" : "") + '>LLC</option>' +
+            '<option value="nonprofit" ' + (!isDupWarn ? "selected" : "") + '>Nonprofit</option>' +
+            '<option value="trust">Trust</option>' +
+            '<option value="municipal">Municipal</option>' +
+            '<option value="other">Other</option>' +
+            '</select></div>' +
+            '<div class="form-field">' +
+            '<label for="org-state">State (optional, 2 letters)</label>' +
+            '<input id="org-state" type="text" maxlength="2" class="tl-input tideline-mono ' + (isDupWarn ? "tl-input-error" : "") + '" placeholder="MA" value="' + esc(stateVal) + '" />' +
+            (isDupWarn ? '<span class="form-error">Add a 2-letter state code to distinguish or match by jurisdiction.</span>' : '') +
+            '</div>' +
+            '<div class="form-field">' +
+            '<label for="org-reg-num">Registration number (optional)</label>' +
+            '<input id="org-reg-num" type="text" class="tl-input tideline-mono" placeholder="001482910" value="' + esc(regVal) + '" />' +
+            '</div>' +
+            '<div class="form-field">' +
+            '<label for="org-phone">Phone</label>' +
+            '<input id="org-phone" type="tel" class="tl-input tideline-tabular" placeholder="(508) 555-0142" value="' + esc(phoneVal) + '" />' +
+            '</div>' +
+            '<div class="form-field" style="grid-column:1 / -1">' +
+            '<label for="org-email">Contact email</label>' +
+            '<input id="org-email" type="email" class="tl-input" placeholder="office@organization.example.com" value="' + esc(emailVal) + '" />' +
+            '</div>' +
+            '</div>' +
+
+            '<fieldset class="address-fieldset">' +
+            '<legend>Mailing address</legend>' +
+            '<div class="form-grid">' +
+            '<div class="form-field"><label for="org-street">Street</label><input id="org-street" type="text" class="tl-input" value="142 Commercial St" /></div>' +
+            '<div class="form-field"><label for="org-street2">Line 2 (optional)</label><input id="org-street2" type="text" class="tl-input" placeholder="Suite or unit" value="Suite 2" /></div>' +
+            '</div>' +
+            '<div class="form-grid-3">' +
+            '<div class="form-field"><label for="org-city">City</label><input id="org-city" type="text" class="tl-input" value="Provincetown" /></div>' +
+            '<div class="form-field"><label for="org-addr-state">State</label><input id="org-addr-state" type="text" maxlength="2" class="tl-input tideline-mono" value="MA" /></div>' +
+            '<div class="form-field"><label for="org-zip">ZIP</label><input id="org-zip" type="text" class="tl-input tideline-tabular" value="02657" /></div>' +
+            '</div></fieldset>' +
+
+            '<div style="display:flex;flex-direction:column;gap:10px">' +
+            '<label class="tl-check-row">' +
+            '<input type="checkbox" data-action="toggle-new-account" ' + (state.newOnAccount ? "checked" : "") + ' />' +
+            '<span>May buy on account</span>' +
+            '</label>' +
+            (state.newOnAccount
+              ? '<div class="form-field" style="max-width:280px"><label for="org-limit">Account limit (dollars, optional)</label>' +
+                '<input id="org-limit" type="text" inputmode="decimal" class="tl-input tideline-tabular" placeholder="No limit" value="2500" /></div>'
+              : '') +
+            '</div>' +
+
+            '<div class="no-signin-note" role="note">' +
+            renderStateBadge("open", "No sign-in", false, true) +
+            '<span>Organizations do not sign in. Add contact people under Related people after saving.</span>' +
+            '</div>' +
+
+            '<div class="form-actions">' +
+            '<button type="submit" class="tl-btn tl-btn-primary tl-focus">Add organization</button>' +
+            '<button type="button" data-action="set-screen" data-val="directory" class="tl-btn tl-btn-secondary tl-focus">Cancel</button>' +
+            '</div>';
+        }
+
+        return '<form class="form-card" id="new-person-org-form" aria-label="New person or organization">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+          '<div>' +
+          '<h2 style="margin:0;font-size:16px;font-weight:600;color:' + C.abyss + '">' + (isOrg ? "New organization" : "New person") + '</h2>' +
+          '<p style="margin:2px 0 0;font-size:12.5px;color:' + C.slate + '">Create a town record or link an existing organization to Provincetown Harbor.</p>' +
+          '</div>' +
+          segHtml +
+          '</div>' +
+          bodyHtml +
+          '</form>';
+      }
+
+      /* ---------------- SPECIAL STATES (403 DENIED, LOADING, ERROR) ---------------- */
+
+      function renderSpecialState() {
+        if (state.pageState === "loading") {
+          return '<div class="facts-box" role="status" style="display:flex;flex-direction:column;gap:10px">' +
+            '<span style="font-size:13px;color:' + C.slate + '">Loading organization details…</span>' +
+            '<div style="height:22px;width:45%;border-radius:8px;background:' + C.fog + '"></div>' +
+            '<div style="height:14px;width:70%;border-radius:6px;background:' + C.fog + '"></div>' +
+            '</div>';
+        }
+        if (state.pageState === "error") {
+          return '<div class="facts-box" role="alert" style="display:flex;flex-direction:column;gap:12px">' +
+            renderStateBadge("lapses_soon", "Could not load organization", true, true) +
+            '<h1 class="facts-h1">Organization details could not be loaded</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Check your connection and try again. No changes were lost.</p>' +
+            '<div><button type="button" data-action="set-state" data-val="normal" class="tl-btn tl-btn-primary tl-focus">Try again</button></div>' +
+            '</div>';
+        }
+        if (state.pageState === "denied") {
+          return '<div class="facts-box" role="alert" style="display:flex;flex-direction:column;gap:12px">' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            renderStateBadge("lapses_soon", "403 · Permission required", true, true) +
+            '</div>' +
+            '<h1 class="facts-h1">Access denied</h1>' +
+            '<p style="margin:0;color:' + C.slate + ';max-width:640px">Organization records, related people, and billing details require Provincetown Harbor Admin permission. Return to the harbor chart (<span class="tideline-mono">/</span>) to view public harbor information.</p>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:2px">' +
+            '<button type="button" data-action="toast" data-msg="Opens public harbor chart /" class="tl-btn tl-btn-primary tl-focus">← Back to harbor chart</button>' +
+            '</div></div>';
+        }
+        return null;
+      }
+
+      /* ---------------- MAIN INNER CONTENT ---------------- */
+
+      function renderInnerContent() {
+        var special = renderSpecialState();
+        if (state.pageState === "denied") {
+          var publicBack = '<div style="display:flex;align-items:center;justify-content:space-between">' +
+            '<button type="button" data-action="toast" data-msg="Returns to /" class="tl-link tl-focus" style="font-size:13px">← Back to harbor chart</button>' +
+            '</div>';
+          return '<div class="main-pane-inner">' + publicBack + special + '</div>';
+        }
+
+        if (state.screen === "directory") {
+          return renderDirectoryScreen(false);
+        }
+
+        if (state.screen === "new-org") {
+          return renderDirectoryScreen(true);
+        }
+
+        /* Default: screen === "detail" */
+        var breadcrumb = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+          '<button type="button" data-action="set-screen" data-val="directory" class="tl-link tl-focus" style="font-size:13px">← People</button>' +
+          '</div>';
+
+        if (special) {
+          return '<div class="main-pane-inner">' + breadcrumb + special + '</div>';
+        }
+
+        var leftCol = renderOrgDetailsCard() + renderRelatedPeopleCard() + renderVesselsCard() + renderDocumentsCard();
+        var rightCol = renderServicedMooringsCard() + renderPermitsCard() + renderBillingCard() + renderOrgLogbookCard();
+
+        return '<div class="main-pane-inner">' +
+          breadcrumb +
+          renderOrgBanners() +
+          renderOrgFactsBox() +
+          '<div class="details-grid" data-details-grid="two-column">' +
+          '<div class="details-col" data-details-column="left">' + leftCol + '</div>' +
+          '<div class="details-col" data-details-column="right">' + rightCol + '</div>' +
+          '</div></div>';
+      }
+
+      function renderViewerFooter() {
+        var denied = state.pageState === "denied";
+        var role = denied ? "Customer or Visitor (403)" : "Provincetown Admin";
+        var caps = denied
+          ? ["public harbor chart only", "no organization records"]
+          : ["read organization records", "edit town billing & display name", "cross-town lookup (7 fields only)", "no organization sign-in"];
+        return '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">' + role + '</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          caps.map(function (c) { return '<span class="cap-chip">' + esc(c) + '</span>'; }).join("") +
+          '</div></footer>';
+      }
+
+      function renderDesktop() {
+        if (state.pageState === "denied") {
+          return '<div style="position:relative;min-height:100vh">' +
+            '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+            '<div class="task-veil">' +
+            '<div class="task-sheet tideline-glass-task">' +
+            '<header class="resident-header">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            renderPierKeeperMark() +
+            '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+            '<span style="color:' + C.line + '" aria-hidden="true">|</span>' +
+            '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Harbor chart</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+            '<button type="button" data-action="toast" data-msg="Returns to live harbor chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus">Back to harbor chart</button>' +
+            '</div></header>' +
+            '<main class="main-pane">' + renderInnerContent() + '</main>' +
+            renderViewerFooter() +
+            '</div></div></div>';
+        }
+
+        var sidebarGroups = [
+          { h: "Helm Station", items: [{ l: "Logbook" }, { l: "Review Applications", b: 1 }, { l: "Messages", b: 1 }, { l: "Issue a permit" }, { l: "Sell" }] },
+          { h: "Manifest", items: [{ l: "People", active: true }, { l: "Vessels" }, { l: "Moorings" }, { l: "Areas" }, { l: "Waitlists" }, { l: "Permits & applications" }, { l: "Accounting" }] },
+          { h: "Engine Room", items: [{ l: "Harbor settings" }, { l: "Finances" }, { l: "Permits" }, { l: "Applicant fields" }] }
+        ];
+
+        return '<div style="position:relative;min-height:100vh">' +
+          '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil">' +
+          '<div class="desk-pill-wrap"><span class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or <span class="tideline-mono" style="font-weight:600;color:' + C.abyss + '">×</span> to return to chart</span></div>' +
+          '<div class="desk-sheet tideline-glass-desk">' +
+          '<header class="console-header">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          renderPierKeeperMark() +
+          '<span style="width:10px;height:10px;border-radius:999px;background:#0369a1;display:inline-block" title="Provincetown brand color"></span>' +
+          '<span style="font-weight:700;font-size:14px;color:' + C.abyss + '">Provincetown Harbor</span>' +
+          '<span style="border-radius:6px;background:' + C.abyss + ';color:' + C.paper + ';font-size:11px;font-weight:600;padding:2px 8px;letter-spacing:0.05em">CONSOLE</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+          '<button type="button" data-action="toast" data-msg="Opens Issue a permit" class="tl-btn tl-btn-primary tl-btn-sm tl-focus">+ Issue a permit</button>' +
+          '<span style="font-size:12.5px;font-weight:500;color:' + C.slate + '">Dana Reyes</span>' +
+          '<button type="button" data-action="toast" data-msg="Returns to live chart" aria-label="Return to chart" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" style="padding:5px 9px">×</button>' +
+          '</div></header>' +
+          '<div class="console-body">' +
+          '<aside class="console-sidebar" aria-label="Console navigation">' +
+          sidebarGroups.map(function (g) {
+            return '<div><h3 class="sidebar-heading">' + esc(g.h) + '</h3><ul class="sidebar-list">' +
+              g.items.map(function (it) {
+                return '<li><button type="button" data-action="' + (it.l === "People" ? "set-screen" : "toast") + '" data-val="directory" data-msg="Opens ' + esc(it.l) + '" class="sidebar-item tl-focus ' + (it.active ? "active" : "") + '">' +
+                  '<span>' + esc(it.l) + '</span>' +
+                  (it.b ? '<span class="sidebar-badge tideline-tabular">' + it.b + '</span>' : '') +
+                  '</button></li>';
+              }).join("") + '</ul></div>';
+          }).join("") +
+          '</aside>' +
+          '<main class="main-pane">' + renderInnerContent() + '</main>' +
+          '</div>' +
+          renderViewerFooter() +
+          '</div></div></div>';
+      }
+
+      function renderPhone() {
+        var denied = state.pageState === "denied";
+        var special = renderSpecialState();
+        var bodyHtml = "";
+        var stickyLeft = "";
+        var stickyTitle = "";
+
+        if (denied) {
+          stickyLeft = '<button type="button" data-action="toast" data-msg="Returns to /" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← Chart</button>';
+          stickyTitle = "Access denied";
+          bodyHtml = special;
+        } else if (state.screen === "new-org") {
+          stickyLeft = '<button type="button" data-action="set-screen" data-val="directory" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← People</button>';
+          stickyTitle = state.recordKind === "organization" ? "New organization" : "New person";
+          bodyHtml = renderNewOrgFormCard();
+        } else if (state.screen === "directory") {
+          stickyLeft = '<button type="button" data-action="toast" data-msg="Opens Console menu" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Menu</button>';
+          stickyTitle = "People";
+          bodyHtml = renderDirectoryScreen(false);
+        } else {
+          stickyLeft = '<button type="button" data-action="set-screen" data-val="directory" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">← People</button>';
+          stickyTitle = state.localDisplayName;
+          bodyHtml = special ? special : (
+            renderOrgBanners() +
+            renderOrgFactsBox() +
+            '<div class="details-grid" data-details-grid="two-column">' +
+            '<div class="details-col" data-details-column="left">' + renderOrgDetailsCard() + renderRelatedPeopleCard() + renderVesselsCard() + renderDocumentsCard() + '</div>' +
+            '<div class="details-col" data-details-column="right">' + renderServicedMooringsCard() + renderPermitsCard() + renderBillingCard() + renderOrgLogbookCard() + '</div>' +
+            '</div>'
+          );
+        }
+
+        return '<div class="phone-frame-outer is-phone ' + (state.hideChrome ? "chromeless" : "") + '">' +
+          '<div class="phone-device">' +
+          '<header class="phone-sticky-bar">' +
+          stickyLeft +
+          '<span style="font-weight:600;font-size:13.5px;color:' + C.abyss + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(stickyTitle) + '</span>' +
+          '<button type="button" data-action="toast" data-msg="Opens live chart" class="tl-btn tl-btn-secondary tl-focus" style="border:0;background:transparent;padding:0 6px">Chart</button>' +
+          '</header>' +
+          '<main class="phone-content">' + bodyHtml + '</main>' +
+          renderViewerFooter() +
+          '</div></div>';
+      }
+
+      function renderToast() {
+        if (!state.toast) return "";
+        return '<div role="status" class="' + (isPhone() ? "is-phone" : "") + '" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:60;border-radius:10px;background:' + C.abyss + ';color:' + C.paper + ';padding:9px 14px;font-size:12.5px;font-weight:500;box-shadow:0 12px 28px rgba(13,27,30,0.25);display:flex;align-items:center;gap:12px">' +
+          '<span style="min-width:0;overflow-wrap:anywhere">' + esc(state.toast) + '</span>' +
+          '<button type="button" data-action="clear-toast" class="tl-touch" style="flex-shrink:0;border:0;background:transparent;color:' + C.shoal + ';cursor:pointer;font-size:12px">Dismiss</button>' +
+          '</div>';
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        state.toast = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { state.toast = ""; render(); }, 3000);
+        render();
+      }
+
+      function render() {
+        var html = (state.hideChrome ? "" : renderToolbar()) +
+          (isPhone() ? renderPhone() : renderDesktop()) +
+          renderToast();
+        document.getElementById("app").innerHTML = html;
+        bindEvents();
+      }
+
+      function bindEvents() {
+        var form = document.getElementById("new-person-org-form");
+        if (form) {
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            showToast("Created organization record · Opening Organization Details");
+            state.screen = "detail";
+            state.pageState = "normal";
+            render();
+          });
+        }
+
+        var editName = document.getElementById("edit-local-name");
+        if (editName) {
+          editName.addEventListener("input", function (e) {
+            state.localDisplayName = e.target.value || ORG.legalName;
+            state.saveStatus = "saved";
+          });
+        }
+
+        var inlineEmailInput = document.getElementById("inline-org-email");
+        if (inlineEmailInput) {
+          inlineEmailInput.addEventListener("input", function (e) {
+            state.inlineEmailDraft = e.target.value;
+          });
+        }
+
+        document.querySelectorAll("[data-action]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var act = el.getAttribute("data-action");
+            var val = el.getAttribute("data-val");
+            if (act === "set-viewport") { state.viewport = val; render(); }
+            else if (act === "set-screen") {
+              state.screen = val;
+              if (val !== "new-org" && state.pageState === "duplicate-warn") state.pageState = "normal";
+              if (val !== "detail" && state.pageState === "no-email") state.pageState = "normal";
+              render();
+            }
+            else if (act === "set-state") {
+              state.pageState = val;
+              if (val === "duplicate-warn") state.screen = "new-org";
+              if (val === "no-email") state.screen = "detail";
+              render();
+            }
+            else if (act === "toggle-edit-org") {
+              state.editingOrg = !state.editingOrg;
+              state.saveStatus = state.editingOrg ? "saved" : "idle";
+              render();
+            }
+            else if (act === "toggle-edit-account") {
+              state.onAccount = !state.onAccount;
+              state.saveStatus = "saved";
+              render();
+            }
+            else if (act === "toggle-inline-email") {
+              state.addingEmailInline = !state.addingEmailInline;
+              render();
+            }
+            else if (act === "save-inline-email") {
+              state.addingEmailInline = false;
+              state.pageState = "normal";
+              showToast("Contact email saved ✓");
+              render();
+            }
+            else if (act === "set-permit-tab") { state.permitTab = val; render(); }
+            else if (act === "set-log-filter") { state.logFilter = val; render(); }
+            else if (act === "set-dir-tab") { state.dirTab = val; render(); }
+            else if (act === "set-record-kind") { state.recordKind = val; render(); }
+            else if (act === "toggle-new-account") { state.newOnAccount = !state.newOnAccount; render(); }
+            else if (act === "link-global") {
+              state.linkedGlobalId = val;
+              showToast("Selected existing organization to link to Provincetown Harbor");
+              render();
+            }
+            else if (act === "override-dup") {
+              state.overrideDupSent = true;
+              showToast("Confirmed adding new organization record");
+              render();
+            }
+            else if (act === "toast") { showToast(el.getAttribute("data-msg") || ""); }
+            else if (act === "clear-toast") { state.toast = ""; render(); }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
