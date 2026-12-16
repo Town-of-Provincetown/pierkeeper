@@ -8,6 +8,7 @@ import (
 	"net/mail"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,14 @@ const (
 	defaultOrganizationLookupLimit   = 20
 	maxOrganizationLookupLimit       = 50
 	maxOrganizationQueryRunes        = 100
+	maxOrganizationNameRunes         = 200
+	maxOrganizationRegistrationRunes = maxOrganizationQueryRunes
+	maxOrganizationPhoneRunes        = 40
+	maxOrganizationEmailRunes        = 254
+	maxOrganizationStreetRunes       = 200
+	maxOrganizationCityRunes         = 100
+	maxOrganizationAddrStateRunes    = 20
+	maxOrganizationZipRunes          = 20
 )
 
 // NormalizeOrganizationName trims outer spaces, collapses inner whitespace runs
@@ -43,6 +52,9 @@ func NormalizeOrganizationName(raw string) string {
 // NormalizeOrganizationState trims and uppercases a two-letter postal or jurisdiction code.
 // An empty string stays empty when the jurisdiction is unknown.
 func NormalizeOrganizationState(raw string) (string, error) {
+	if hasInvalidOrgText(raw) {
+		return "", fmt.Errorf("state contains invalid characters")
+	}
 	s := strings.ToUpper(strings.TrimSpace(raw))
 	if s == "" {
 		return "", nil
@@ -112,6 +124,23 @@ func orgBad(field, msg string) error {
 	return &OrganizationError{Status: 400, Field: field, Message: msg}
 }
 
+func hasInvalidOrgText(raw string) bool {
+	return !utf8.ValidString(raw) || strings.ContainsRune(raw, '\x00')
+}
+
+// cleanOrgText rejects invalid UTF-8 and NUL bytes, trims outer spaces, and enforces a maximum
+// rune length. Refusals return a 400 OrganizationError on field.
+func cleanOrgText(field, label, raw string, maxRunes int) (string, error) {
+	if hasInvalidOrgText(raw) {
+		return "", orgBad(field, fmt.Sprintf("Remove invalid characters from %s.", label))
+	}
+	trimmed := strings.TrimSpace(raw)
+	if maxRunes > 0 && utf8.RuneCountInString(trimmed) > maxRunes {
+		return "", orgBad(field, fmt.Sprintf("Keep %s to %d characters or fewer.", label, maxRunes))
+	}
+	return trimmed, nil
+}
+
 // OrganizationInput holds admin input to create or link an organization in the current town.
 type OrganizationInput struct {
 	OrganizationID      *uuid.UUID
@@ -161,7 +190,7 @@ func (s *Service) CreateOrganization(ctx context.Context, actor *Identity, tid u
 	if in.SendSetPasswordLink {
 		return OrganizationResult{}, orgBad("sendSetPasswordLink", "Organizations cannot sign in or receive a password link.")
 	}
-	if strings.TrimSpace(in.Email) != "" {
+	if hasInvalidOrgText(in.Email) || strings.TrimSpace(in.Email) != "" {
 		return OrganizationResult{}, orgBad("email", "Use contactEmail for an organization. Organizations cannot sign in.")
 	}
 	if in.AccountLimitCents != nil {
@@ -173,7 +202,10 @@ func (s *Service) CreateOrganization(ctx context.Context, actor *Identity, tid u
 		}
 	}
 
-	localDisplayName := strings.TrimSpace(in.LocalDisplayName)
+	localDisplayName, err := cleanOrgText("localDisplayName", "the local display name", in.LocalDisplayName, maxOrganizationNameRunes)
+	if err != nil {
+		return OrganizationResult{}, err
+	}
 
 	var (
 		legalName       string
@@ -191,32 +223,50 @@ func (s *Service) CreateOrganization(ctx context.Context, actor *Identity, tid u
 			return OrganizationResult{}, orgBad("organizationId", "Enter a valid organization ID.")
 		}
 	} else {
-		legalName = strings.TrimSpace(in.LegalName)
+		legalName, err = cleanOrgText("legalName", "the legal name", in.LegalName, maxOrganizationNameRunes)
+		if err != nil {
+			return OrganizationResult{}, err
+		}
 		normalizedName = NormalizeOrganizationName(legalName)
 		if legalName == "" || normalizedName == "" {
 			return OrganizationResult{}, orgBad("legalName", "Enter the legal name of the organization.")
 		}
-		var err error
 		state, err = NormalizeOrganizationState(in.State)
 		if err != nil {
 			return OrganizationResult{}, orgBad("state", "Enter a two-letter state code, for example MA.")
 		}
-		regNum = strings.TrimSpace(in.RegistrationNumber)
+		regNum, err = cleanOrgText("registrationNumber", "the registration number", in.RegistrationNumber, maxOrganizationRegistrationRunes)
+		if err != nil {
+			return OrganizationResult{}, err
+		}
+		if hasInvalidOrgText(in.EntityKind) {
+			return OrganizationResult{}, orgBad("entityKind", "Choose corporation, llc, nonprofit, trust, municipal, or other.")
+		}
 		entityKind = strings.TrimSpace(in.EntityKind)
 		if !IsKnownEntityKind(entityKind) {
 			return OrganizationResult{}, orgBad("entityKind", "Choose corporation, llc, nonprofit, trust, municipal, or other.")
 		}
-		if rawPhone := strings.TrimSpace(in.Phone); rawPhone != "" {
-			p, err := phone.Normalize(rawPhone)
-			if err != nil {
-				return OrganizationResult{}, orgBad("phone", err.Error())
+		var rawPhone string
+		rawPhone, err = cleanOrgText("phone", "the phone number", in.Phone, maxOrganizationPhoneRunes)
+		if err != nil {
+			return OrganizationResult{}, err
+		}
+		if rawPhone != "" {
+			p, pErr := phone.Normalize(rawPhone)
+			if pErr != nil {
+				return OrganizationResult{}, orgBad("phone", pErr.Error())
 			}
 			e164 = p
 		}
-		if rawEmail := strings.TrimSpace(in.ContactEmail); rawEmail != "" {
-			a, err := parseOrgContactEmail(rawEmail)
-			if err != nil {
-				return OrganizationResult{}, err
+		var rawEmail string
+		rawEmail, err = cleanOrgText("contactEmail", "the contact email", in.ContactEmail, maxOrganizationEmailRunes)
+		if err != nil {
+			return OrganizationResult{}, err
+		}
+		if rawEmail != "" {
+			a, eErr := parseOrgContactEmail(rawEmail)
+			if eErr != nil {
+				return OrganizationResult{}, eErr
 			}
 			contactEmail = a
 		}
@@ -243,7 +293,7 @@ func (s *Service) CreateOrganization(ctx context.Context, actor *Identity, tid u
 	}
 
 	var out OrganizationResult
-	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
 		var (
 			org           gen.Organization
 			existingOrg   bool
@@ -470,12 +520,13 @@ func (s *Service) CreateOrganization(ctx context.Context, actor *Identity, tid u
 // only the 7 fields permitted by ADR #158 d2 (opt_b). Returns an empty slice when both Query
 // (after normalization) and RegistrationNumber are blank.
 func (s *Service) LookupGlobalOrganizations(ctx context.Context, tid uuid.UUID, in OrganizationLookupInput) ([]OrganizationLookupItem, error) {
-	if len([]rune(strings.TrimSpace(in.Query))) > maxOrganizationQueryRunes {
-		return nil, orgBad("q", "Search query must be 100 characters or fewer.")
+	query, err := cleanOrgText("q", "the search query", in.Query, maxOrganizationQueryRunes)
+	if err != nil {
+		return nil, err
 	}
-	regNum := strings.TrimSpace(in.RegistrationNumber)
-	if len([]rune(regNum)) > maxOrganizationQueryRunes {
-		return nil, orgBad("registrationNumber", "Registration number must be 100 characters or fewer.")
+	regNum, err := cleanOrgText("registrationNumber", "the registration number", in.RegistrationNumber, maxOrganizationRegistrationRunes)
+	if err != nil {
+		return nil, err
 	}
 	state, err := NormalizeOrganizationState(in.State)
 	if err != nil {
@@ -488,7 +539,7 @@ func (s *Service) LookupGlobalOrganizations(ctx context.Context, tid uuid.UUID, 
 		}
 		limit = *in.Limit
 	}
-	namePattern := OrganizationSearchPattern(in.Query)
+	namePattern := OrganizationSearchPattern(query)
 	if namePattern == "" && regNum == "" {
 		return []OrganizationLookupItem{}, nil
 	}
@@ -603,6 +654,9 @@ func existingOrganizationConflict(org gen.Organization, rec gen.OrganizationTown
 }
 
 func parseOrgContactEmail(raw string) (string, error) {
+	if hasInvalidOrgText(raw) {
+		return "", orgBad("contactEmail", "Remove invalid characters from the contact email.")
+	}
 	a, err := mail.ParseAddress(raw)
 	if err != nil || a.Address != raw || !strings.Contains(a.Address[strings.LastIndex(a.Address, "@"):], ".") {
 		return "", orgBad("contactEmail", "Enter a valid email address, for example name@example.com.")
@@ -614,12 +668,32 @@ func marshalOrgMailingAddress(addr *OrganizationAddress) ([]byte, error) {
 	if addr == nil {
 		return []byte("{}"), nil
 	}
+	street, err := cleanOrgText("mailingAddress", "the street address", addr.Street, maxOrganizationStreetRunes)
+	if err != nil {
+		return nil, err
+	}
+	street2, err := cleanOrgText("mailingAddress", "the second address line", addr.Street2, maxOrganizationStreetRunes)
+	if err != nil {
+		return nil, err
+	}
+	city, err := cleanOrgText("mailingAddress", "the city", addr.City, maxOrganizationCityRunes)
+	if err != nil {
+		return nil, err
+	}
+	state, err := cleanOrgText("mailingAddress", "the address state", addr.State, maxOrganizationAddrStateRunes)
+	if err != nil {
+		return nil, err
+	}
+	zip, err := cleanOrgText("mailingAddress", "the ZIP code", addr.Zip, maxOrganizationZipRunes)
+	if err != nil {
+		return nil, err
+	}
 	clean := OrganizationAddress{
-		Street:  strings.TrimSpace(addr.Street),
-		Street2: strings.TrimSpace(addr.Street2),
-		City:    strings.TrimSpace(addr.City),
-		State:   strings.TrimSpace(addr.State),
-		Zip:     strings.TrimSpace(addr.Zip),
+		Street:  street,
+		Street2: street2,
+		City:    city,
+		State:   state,
+		Zip:     zip,
 	}
 	if clean.Street == "" && clean.Street2 == "" && clean.City == "" && clean.State == "" && clean.Zip == "" {
 		return []byte("{}"), nil
