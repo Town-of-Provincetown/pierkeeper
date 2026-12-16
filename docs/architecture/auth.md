@@ -509,6 +509,15 @@ A town admin or Superuser (`RequireAdmin`, which now includes a Superuser inside
 - **Account emails** (`RequestSetPassword`, `ResendVerification`, `ClaimLink`) answer as usual
   and send nothing for a blank email or a person with no email.
 
+### Creating an organization and cross-town lookup (issue #226)
+
+A town admin or Superuser (`RequireAdmin`) adds an organization through `POST /admin/people` with `kind: "organization"` ([`Service.CreateOrganization`](../../backend/internal/auth/organization.go)). They search global organizations through `GET /admin/organizations/lookup` ([`Service.LookupGlobalOrganizations`](../../backend/internal/auth/organization.go)).
+
+- **No credentials or staff access.** The server rejects `sendSetPasswordLink: true` with `400` on `sendSetPasswordLink` and rejects `email` with `400` on `email`. It never writes to `identities`, `identity_emails`, `users`, or `identity_auth_tokens` and never grants a staff role.
+- **One transaction with race recovery.** The server validates `legalName`, `state`, `entityKind`, optional `phone`, optional `contactEmail`, optional `mailingAddress`, and `accountLimitCents`. Inside `WithTenantTx`, it reuses exact active global matches by `organizationId`, `(state, lower(registration_number))`, or `(normalized_name, state)`, then links `organization_town_records`. Savepoints recover from concurrent unique-index races without `500` errors.
+- **Duplicate warnings and conflicts.** When `state` is empty and active global organizations share `normalized_name`, the server returns `409` with safe `candidates` unless `allowDuplicateName` is `true`. When `(normalized_name, state)` matches an organization with a different registration number, the server returns `409` on `registrationNumber` with safe `candidates`. When this town already holds a record for the organization, the server returns `409` with `existingId` (`organization_town_records.id`) and changes nothing. Missing or deactivated `organizationId` targets return `404`.
+- **Cross-town lookup privacy.** `GET /admin/organizations/lookup` returns only `id`, `legalName`, `state`, `entityKind`, `registrationNumber`, `alreadyInThisTown`, and `localRecordId`. The server sets `localRecordId` only when `alreadyInThisTown` is `true`. Blank queries return an empty list.
+- **Audit and Logbook.** Each create or link writes `organization.created` or `organization.linked` to `admin_audit_log` with `target_user_id = NULL`. It also writes `organization.created` to `activity_feed` inside `feed.Guard`.
 
 ### Phone and email of a person (issue #15)
 

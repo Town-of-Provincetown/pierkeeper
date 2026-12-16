@@ -1310,6 +1310,42 @@ func (e ConversationLastFromRole) Valid() bool {
 	}
 }
 
+// Defines values for CreatePersonRequestKind.
+const (
+	CreatePersonRequestKindIndividual   CreatePersonRequestKind = "individual"
+	CreatePersonRequestKindOrganization CreatePersonRequestKind = "organization"
+)
+
+// Valid indicates whether the value is a known member of the CreatePersonRequestKind enum.
+func (e CreatePersonRequestKind) Valid() bool {
+	switch e {
+	case CreatePersonRequestKindIndividual:
+		return true
+	case CreatePersonRequestKindOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreatePersonResultRecordKind.
+const (
+	CreatePersonResultRecordKindIndividual   CreatePersonResultRecordKind = "individual"
+	CreatePersonResultRecordKindOrganization CreatePersonResultRecordKind = "organization"
+)
+
+// Valid indicates whether the value is a known member of the CreatePersonResultRecordKind enum.
+func (e CreatePersonResultRecordKind) Valid() bool {
+	switch e {
+	case CreatePersonResultRecordKindIndividual:
+		return true
+	case CreatePersonResultRecordKindOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecideAuthorityFactRequestDecision.
 const (
 	DecideAuthorityFactRequestDecisionApprove        DecideAuthorityFactRequestDecision = "approve"
@@ -2831,6 +2867,54 @@ func (e OnlineSale) Valid() bool {
 	case OnlineSaleMembers:
 		return true
 	case OnlineSaleOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationEntityKind.
+const (
+	OrganizationEntityKindCorporation OrganizationEntityKind = "corporation"
+	OrganizationEntityKindLlc         OrganizationEntityKind = "llc"
+	OrganizationEntityKindMunicipal   OrganizationEntityKind = "municipal"
+	OrganizationEntityKindNonprofit   OrganizationEntityKind = "nonprofit"
+	OrganizationEntityKindOther       OrganizationEntityKind = "other"
+	OrganizationEntityKindTrust       OrganizationEntityKind = "trust"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationEntityKind enum.
+func (e OrganizationEntityKind) Valid() bool {
+	switch e {
+	case OrganizationEntityKindCorporation:
+		return true
+	case OrganizationEntityKindLlc:
+		return true
+	case OrganizationEntityKindMunicipal:
+		return true
+	case OrganizationEntityKindNonprofit:
+		return true
+	case OrganizationEntityKindOther:
+		return true
+	case OrganizationEntityKindTrust:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationRecordSummaryStatus.
+const (
+	OrganizationRecordSummaryStatusActive      OrganizationRecordSummaryStatus = "active"
+	OrganizationRecordSummaryStatusDeactivated OrganizationRecordSummaryStatus = "deactivated"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationRecordSummaryStatus enum.
+func (e OrganizationRecordSummaryStatus) Valid() bool {
+	switch e {
+	case OrganizationRecordSummaryStatusActive:
+		return true
+	case OrganizationRecordSummaryStatusDeactivated:
 		return true
 	default:
 		return false
@@ -6054,6 +6138,15 @@ type AddTotpRequest struct {
 	Label *string `json:"label,omitempty"`
 }
 
+// Address The structured value stored for a profile field of type=address (documentary).
+type Address struct {
+	City    *string `json:"city,omitempty"`
+	State   *string `json:"state,omitempty"`
+	Street  *string `json:"street,omitempty"`
+	Street2 *string `json:"street2,omitempty"`
+	Zip     *string `json:"zip,omitempty"`
+}
+
 // AdminApplicationDetail defines model for AdminApplicationDetail.
 type AdminApplicationDetail struct {
 	Applicant ApplicantSummary `json:"applicant"`
@@ -7805,9 +7898,15 @@ type CreateMunicipalityRequest struct {
 	TownGeoid *string `json:"townGeoid,omitempty"`
 }
 
-// CreatePersonConflict A 409 from createPerson. It is an ErrorResponse that may carry the id of the record that already exists.
+// CreatePersonConflict A 409 from createPerson. It is an ErrorResponse that may carry the id of an existing record or safe duplicate organization candidates.
 type CreatePersonConflict struct {
-	// ExistingPersonId the record in this town that already has this email; the person page is /admin/users/{id}
+	// Candidates Safe cross-town lookup matches returned for empty-state duplicate warnings or registration number conflicts.
+	Candidates *[]OrganizationLookupItem `json:"candidates,omitempty"`
+
+	// ExistingId the organization town record in this town (organization_town_records.id) that already exists; the organization page is /console/organizations/{id}. Never a users.id.
+	ExistingId *openapi_types.UUID `json:"existingId,omitempty"`
+
+	// ExistingPersonId the individual record in this town (users.id) that already has this email; the person page is /console/users/{id}
 	ExistingPersonId *openapi_types.UUID `json:"existingPersonId,omitempty"`
 
 	// Field the input that caused it
@@ -7817,7 +7916,7 @@ type CreatePersonConflict struct {
 	Message string `json:"message"`
 }
 
-// CreatePersonRequest A phone number or an email is required.
+// CreatePersonRequest Request body to create an individual (default kind) or organization town record.
 type CreatePersonRequest struct {
 	// AccountAllowed May buy on account. Default false.
 	AccountAllowed *bool `json:"accountAllowed,omitempty"`
@@ -7825,24 +7924,73 @@ type CreatePersonRequest struct {
 	// AccountLimitCents Account limit in cents; null = no limit. Used only when accountAllowed is true.
 	AccountLimitCents *int `json:"accountLimitCents,omitempty"`
 
-	// AllowDuplicatePhone Add the person although another record in this town has the same phone.
-	AllowDuplicatePhone *bool   `json:"allowDuplicatePhone,omitempty"`
-	DisplayName         string  `json:"displayName"`
-	Email               *string `json:"email,omitempty"`
+	// AllowDuplicateName Create a new global organization when state is empty and matching global names exist.
+	AllowDuplicateName *bool `json:"allowDuplicateName,omitempty"`
+
+	// AllowDuplicatePhone Add the individual although another record in this town has the same phone.
+	AllowDuplicatePhone *bool `json:"allowDuplicatePhone,omitempty"`
+
+	// ContactEmail Optional lowercased contact email for organization notices and invoices only. Never creates login credentials.
+	ContactEmail *string `json:"contactEmail,omitempty"`
+
+	// DisplayName Full name for an individual record. Required when kind is individual.
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Email Email address for an individual record.
+	Email *string `json:"email,omitempty"`
+
+	// EntityKind Allowed legal entity kind for a global organization.
+	EntityKind *OrganizationEntityKind `json:"entityKind,omitempty"`
+
+	// Kind Record kind. Defaults to individual when omitted.
+	Kind *CreatePersonRequestKind `json:"kind,omitempty"`
+
+	// LegalName Legal name of the organization. Required for kind=organization unless organizationId is provided.
+	LegalName *string `json:"legalName,omitempty"`
+
+	// LocalDisplayName Optional town-specific display name override for an organization.
+	LocalDisplayName *string `json:"localDisplayName,omitempty"`
+
+	// MailingAddress The structured value stored for a profile field of type=address (documentary).
+	MailingAddress *Address `json:"mailingAddress,omitempty"`
+
+	// OrganizationId Existing global organization ID selected from GET /admin/organizations/lookup (kind=organization).
+	OrganizationId *openapi_types.UUID `json:"organizationId,omitempty"`
 
 	// Phone As typed, for example 508-555-0142. The server stores E.164.
 	Phone *string `json:"phone,omitempty"`
 
-	// SendSetPasswordLink Email a set-password link when an email is given. Default false.
+	// RegistrationNumber Optional jurisdiction registration number for an organization.
+	RegistrationNumber *string `json:"registrationNumber,omitempty"`
+
+	// SendSetPasswordLink Email a set-password link when an individual email is given. Default false. Rejected with 400 for organizations.
 	SendSetPasswordLink *bool `json:"sendSetPasswordLink,omitempty"`
+
+	// State Optional two-letter uppercase jurisdiction code for an organization, for example MA.
+	State *string `json:"state,omitempty"`
 }
+
+// CreatePersonRequestKind Record kind. Defaults to individual when omitted.
+type CreatePersonRequestKind string
 
 // CreatePersonResult defines model for CreatePersonResult.
 type CreatePersonResult struct {
-	// ExistingAccount The email already had an account in another town. The record in this town is new.
-	ExistingAccount bool      `json:"existingAccount"`
-	Person          AdminUser `json:"person"`
+	// ExistingAccount For individual records: true when the email already had an account in another town. Always false for organizations.
+	ExistingAccount bool `json:"existingAccount"`
+
+	// ExistingOrganization For organization records: true when an existing global organization was linked to this town.
+	ExistingOrganization *bool `json:"existingOrganization,omitempty"`
+
+	// Organization Town record returned when creating or linking an organization through POST /admin/people.
+	Organization *OrganizationRecordSummary `json:"organization,omitempty"`
+	Person       *AdminUser                 `json:"person,omitempty"`
+
+	// RecordKind Indicates whether this response contains an individual person or an organization town record.
+	RecordKind CreatePersonResultRecordKind `json:"recordKind"`
 }
+
+// CreatePersonResultRecordKind Indicates whether this response contains an individual person or an organization town record.
+type CreatePersonResultRecordKind string
 
 // CreateVesselTenderLinkInput defines model for CreateVesselTenderLinkInput.
 type CreateVesselTenderLinkInput struct {
@@ -10287,6 +10435,65 @@ type OnlineSale string
 type OpenCount struct {
 	Count int `json:"count"`
 }
+
+// OrganizationEntityKind Allowed legal entity kind for a global organization.
+type OrganizationEntityKind string
+
+// OrganizationLookupItem Safe cross-town organization lookup result (#158 d2: opt_b). Never includes contact fields, other towns, or linked people.
+type OrganizationLookupItem struct {
+	// AlreadyInThisTown True when this town already has an organization_town_records row for this organization.
+	AlreadyInThisTown bool `json:"alreadyInThisTown"`
+
+	// EntityKind Allowed legal entity kind for a global organization.
+	EntityKind OrganizationEntityKind `json:"entityKind"`
+
+	// Id Global organization ID (organizations.id).
+	Id        openapi_types.UUID `json:"id"`
+	LegalName string             `json:"legalName"`
+
+	// LocalRecordId This town's organization_town_records.id; populated only when alreadyInThisTown is true.
+	LocalRecordId *openapi_types.UUID `json:"localRecordId,omitempty"`
+
+	// RegistrationNumber Jurisdiction registration number, or empty when unknown.
+	RegistrationNumber string `json:"registrationNumber"`
+
+	// State Two-letter uppercase jurisdiction code, or empty when unknown.
+	State string `json:"state"`
+}
+
+// OrganizationLookupResponse defines model for OrganizationLookupResponse.
+type OrganizationLookupResponse struct {
+	Items []OrganizationLookupItem `json:"items"`
+}
+
+// OrganizationRecordSummary Town record returned when creating or linking an organization through POST /admin/people.
+type OrganizationRecordSummary struct {
+	AccountAllowed    bool `json:"accountAllowed"`
+	AccountLimitCents *int `json:"accountLimitCents,omitempty"`
+
+	// EntityKind Allowed legal entity kind for a global organization.
+	EntityKind OrganizationEntityKind `json:"entityKind"`
+
+	// Id Town record ID (organization_town_records.id). Never a users.id.
+	Id        openapi_types.UUID `json:"id"`
+	LegalName string             `json:"legalName"`
+
+	// LocalDisplayName Town-specific display name override, or null when legalName is used.
+	LocalDisplayName *string `json:"localDisplayName,omitempty"`
+
+	// OrganizationId Global organization ID (organizations.id).
+	OrganizationId openapi_types.UUID `json:"organizationId"`
+
+	// RegistrationNumber Jurisdiction registration number, or empty when unknown.
+	RegistrationNumber string `json:"registrationNumber"`
+
+	// State Two-letter uppercase jurisdiction code, or empty when unknown.
+	State  string                          `json:"state"`
+	Status OrganizationRecordSummaryStatus `json:"status"`
+}
+
+// OrganizationRecordSummaryStatus defines model for OrganizationRecordSummary.Status.
+type OrganizationRecordSummaryStatus string
 
 // OutstandingItem defines model for OutstandingItem.
 type OutstandingItem struct {
@@ -14328,6 +14535,21 @@ type GetAdminMooringPhotoImageParams struct {
 // GetAdminMooringPhotoImageParamsSize defines parameters for GetAdminMooringPhotoImage.
 type GetAdminMooringPhotoImageParamsSize string
 
+// LookupGlobalOrganizationsParams defines parameters for LookupGlobalOrganizations.
+type LookupGlobalOrganizationsParams struct {
+	// Q Organization name text matched against normalized_name.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// State Optional two-letter uppercase jurisdiction code, for example MA.
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// RegistrationNumber Optional exact jurisdiction registration number (case-insensitive).
+	RegistrationNumber *string `form:"registrationNumber,omitempty" json:"registrationNumber,omitempty"`
+
+	// Limit Maximum number of matches to return (1 to 50, default 20).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListPatonsParams defines parameters for ListPatons.
 type ListPatonsParams struct {
 	// Archived when true, return archived (soft-deleted) PATONs instead of active ones
@@ -16200,6 +16422,9 @@ type ServerInterface interface {
 	// SaveAdminNavigation Save the signed-in administrator's personal menu order
 	// (PUT /admin/navigation)
 	SaveAdminNavigation(w http.ResponseWriter, r *http.Request)
+	// LookupGlobalOrganizations Search active global organizations across towns (#226)
+	// (GET /admin/organizations/lookup)
+	LookupGlobalOrganizations(w http.ResponseWriter, r *http.Request, params LookupGlobalOrganizationsParams)
 	// ListPatons List private aids to navigation (admin)
 	// (GET /admin/patons)
 	ListPatons(w http.ResponseWriter, r *http.Request, params ListPatonsParams)
@@ -16236,7 +16461,7 @@ type ServerInterface interface {
 	// RefundPayment Fully refund a payment — card reverses at Stripe, offline is record-keeping (admin)
 	// (POST /admin/payments/{id}/refund)
 	RefundPayment(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// CreatePerson Add a person to the town with a phone number or an email
+	// CreatePerson Add an individual or organization record to the town
 	// (POST /admin/people)
 	CreatePerson(w http.ResponseWriter, r *http.Request)
 	// ListPeopleDirectory Paged People directory for a municipality (#180)
@@ -18171,6 +18396,12 @@ func (_ Unimplemented) SaveAdminNavigation(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// LookupGlobalOrganizations Search active global organizations across towns (#226)
+// (GET /admin/organizations/lookup)
+func (_ Unimplemented) LookupGlobalOrganizations(w http.ResponseWriter, r *http.Request, params LookupGlobalOrganizationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPatons List private aids to navigation (admin)
 // (GET /admin/patons)
 func (_ Unimplemented) ListPatons(w http.ResponseWriter, r *http.Request, params ListPatonsParams) {
@@ -18243,7 +18474,7 @@ func (_ Unimplemented) RefundPayment(w http.ResponseWriter, r *http.Request, id 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreatePerson Add a person to the town with a phone number or an email
+// CreatePerson Add an individual or organization record to the town
 // (POST /admin/people)
 func (_ Unimplemented) CreatePerson(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -25310,6 +25541,78 @@ func (siw *ServerInterfaceWrapper) SaveAdminNavigation(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SaveAdminNavigation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupGlobalOrganizations operation middleware
+func (siw *ServerInterfaceWrapper) LookupGlobalOrganizations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LookupGlobalOrganizationsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "registrationNumber" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "registrationNumber", r.URL.Query(), &params.RegistrationNumber, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "registrationNumber"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "registrationNumber", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupGlobalOrganizations(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33963,6 +34266,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/people", wrapper.CreatePerson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/organizations/lookup", wrapper.LookupGlobalOrganizations)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/people/directory", wrapper.ListPeopleDirectory)
@@ -44956,6 +45262,58 @@ func (response SaveAdminNavigation403Response) VisitSaveAdminNavigationResponse(
 	return nil
 }
 
+type LookupGlobalOrganizationsRequestObject struct {
+	Params LookupGlobalOrganizationsParams
+}
+
+type LookupGlobalOrganizationsResponseObject interface {
+	VisitLookupGlobalOrganizationsResponse(w http.ResponseWriter) error
+}
+
+type LookupGlobalOrganizations200JSONResponse OrganizationLookupResponse
+
+func (response LookupGlobalOrganizations200JSONResponse) VisitLookupGlobalOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupGlobalOrganizations400JSONResponse ErrorResponse
+
+func (response LookupGlobalOrganizations400JSONResponse) VisitLookupGlobalOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupGlobalOrganizations401Response struct {
+}
+
+func (response LookupGlobalOrganizations401Response) VisitLookupGlobalOrganizationsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type LookupGlobalOrganizations403Response struct {
+}
+
+func (response LookupGlobalOrganizations403Response) VisitLookupGlobalOrganizationsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
 type ListPatonsRequestObject struct {
 	Params ListPatonsParams
 }
@@ -45664,6 +46022,20 @@ type CreatePerson403Response struct {
 func (response CreatePerson403Response) VisitCreatePersonResponse(w http.ResponseWriter) error {
 	w.WriteHeader(403)
 	return nil
+}
+
+type CreatePerson404JSONResponse ErrorResponse
+
+func (response CreatePerson404JSONResponse) VisitCreatePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type CreatePerson409JSONResponse CreatePersonConflict
@@ -61748,6 +62120,9 @@ type StrictServerInterface interface {
 	// SaveAdminNavigation Save the signed-in administrator's personal menu order
 	// (PUT /admin/navigation)
 	SaveAdminNavigation(ctx context.Context, request SaveAdminNavigationRequestObject) (SaveAdminNavigationResponseObject, error)
+	// LookupGlobalOrganizations Search active global organizations across towns (#226)
+	// (GET /admin/organizations/lookup)
+	LookupGlobalOrganizations(ctx context.Context, request LookupGlobalOrganizationsRequestObject) (LookupGlobalOrganizationsResponseObject, error)
 	// ListPatons List private aids to navigation (admin)
 	// (GET /admin/patons)
 	ListPatons(ctx context.Context, request ListPatonsRequestObject) (ListPatonsResponseObject, error)
@@ -61784,7 +62159,7 @@ type StrictServerInterface interface {
 	// RefundPayment Fully refund a payment — card reverses at Stripe, offline is record-keeping (admin)
 	// (POST /admin/payments/{id}/refund)
 	RefundPayment(ctx context.Context, request RefundPaymentRequestObject) (RefundPaymentResponseObject, error)
-	// CreatePerson Add a person to the town with a phone number or an email
+	// CreatePerson Add an individual or organization record to the town
 	// (POST /admin/people)
 	CreatePerson(ctx context.Context, request CreatePersonRequestObject) (CreatePersonResponseObject, error)
 	// ListPeopleDirectory Paged People directory for a municipality (#180)
@@ -67784,6 +68159,32 @@ func (sh *strictHandler) SaveAdminNavigation(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveAdminNavigationResponseObject); ok {
 		if err := validResponse.VisitSaveAdminNavigationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LookupGlobalOrganizations operation middleware
+func (sh *strictHandler) LookupGlobalOrganizations(w http.ResponseWriter, r *http.Request, params LookupGlobalOrganizationsParams) {
+	var request LookupGlobalOrganizationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LookupGlobalOrganizations(ctx, request.(LookupGlobalOrganizationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookupGlobalOrganizations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookupGlobalOrganizationsResponseObject); ok {
+		if err := validResponse.VisitLookupGlobalOrganizationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

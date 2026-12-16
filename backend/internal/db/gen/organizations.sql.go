@@ -381,6 +381,68 @@ func (q *Queries) GetOrganizationTownRecordByOrganizationID(ctx context.Context,
 	return i, err
 }
 
+const listActiveOrganizationsByNormalizedName = `-- name: ListActiveOrganizationsByNormalizedName :many
+SELECT
+    o.id,
+    o.legal_name,
+    o.state,
+    o.entity_kind,
+    o.registration_number,
+    (otr.id IS NOT NULL)::boolean AS already_in_this_town,
+    otr.id AS local_record_id
+FROM organizations o
+LEFT JOIN organization_town_records otr ON otr.organization_id = o.id
+WHERE o.status = 'active'
+  AND o.normalized_name = $1::text
+ORDER BY o.state ASC, o.id ASC
+LIMIT $2::int
+`
+
+type ListActiveOrganizationsByNormalizedNameParams struct {
+	NormalizedName string `json:"normalized_name"`
+	LimitRows      int32  `json:"limit_rows"`
+}
+
+type ListActiveOrganizationsByNormalizedNameRow struct {
+	ID                 uuid.UUID   `json:"id"`
+	LegalName          string      `json:"legal_name"`
+	State              string      `json:"state"`
+	EntityKind         string      `json:"entity_kind"`
+	RegistrationNumber string      `json:"registration_number"`
+	AlreadyInThisTown  bool        `json:"already_in_this_town"`
+	LocalRecordID      pgtype.UUID `json:"local_record_id"`
+}
+
+// Exact normalized_name match inside WithTenantTx for nameless-state duplicate warnings (#226).
+// Returns only allowed global lookup fields plus already_in_this_town and local_record_id.
+func (q *Queries) ListActiveOrganizationsByNormalizedName(ctx context.Context, arg ListActiveOrganizationsByNormalizedNameParams) ([]ListActiveOrganizationsByNormalizedNameRow, error) {
+	rows, err := q.db.Query(ctx, listActiveOrganizationsByNormalizedName, arg.NormalizedName, arg.LimitRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveOrganizationsByNormalizedNameRow
+	for rows.Next() {
+		var i ListActiveOrganizationsByNormalizedNameRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegalName,
+			&i.State,
+			&i.EntityKind,
+			&i.RegistrationNumber,
+			&i.AlreadyInThisTown,
+			&i.LocalRecordID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrganizationTownRecords = `-- name: ListOrganizationTownRecords :many
 SELECT
     otr.id,
@@ -476,6 +538,33 @@ func (q *Queries) ListOrganizationTownRecords(ctx context.Context) ([]ListOrgani
 		return nil, err
 	}
 	return items, nil
+}
+
+const orgReleaseSavepoint = `-- name: OrgReleaseSavepoint :exec
+RELEASE SAVEPOINT org_write
+`
+
+func (q *Queries) OrgReleaseSavepoint(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, orgReleaseSavepoint)
+	return err
+}
+
+const orgRollbackToSavepoint = `-- name: OrgRollbackToSavepoint :exec
+ROLLBACK TO SAVEPOINT org_write
+`
+
+func (q *Queries) OrgRollbackToSavepoint(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, orgRollbackToSavepoint)
+	return err
+}
+
+const orgSavepoint = `-- name: OrgSavepoint :exec
+SAVEPOINT org_write
+`
+
+func (q *Queries) OrgSavepoint(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, orgSavepoint)
+	return err
 }
 
 const searchGlobalOrganizations = `-- name: SearchGlobalOrganizations :many

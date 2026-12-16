@@ -73,6 +73,33 @@ WHERE o.status = 'active'
 ORDER BY o.normalized_name ASC, o.state ASC, o.id ASC
 LIMIT sqlc.arg('limit_rows')::int;
 
+-- name: ListActiveOrganizationsByNormalizedName :many
+-- Exact normalized_name match inside WithTenantTx for nameless-state duplicate warnings (#226).
+-- Returns only allowed global lookup fields plus already_in_this_town and local_record_id.
+SELECT
+    o.id,
+    o.legal_name,
+    o.state,
+    o.entity_kind,
+    o.registration_number,
+    (otr.id IS NOT NULL)::boolean AS already_in_this_town,
+    otr.id AS local_record_id
+FROM organizations o
+LEFT JOIN organization_town_records otr ON otr.organization_id = o.id
+WHERE o.status = 'active'
+  AND o.normalized_name = sqlc.arg('normalized_name')::text
+ORDER BY o.state ASC, o.id ASC
+LIMIT sqlc.arg('limit_rows')::int;
+
+-- name: OrgSavepoint :exec
+SAVEPOINT org_write;
+
+-- name: OrgRollbackToSavepoint :exec
+ROLLBACK TO SAVEPOINT org_write;
+
+-- name: OrgReleaseSavepoint :exec
+RELEASE SAVEPOINT org_write;
+
 -- name: CreateOrganizationTownRecord :one
 INSERT INTO organization_town_records (
     tenant_id, organization_id, local_display_name, status,

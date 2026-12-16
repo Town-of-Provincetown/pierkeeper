@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
@@ -141,5 +142,447 @@ func TestResolveEmailLessAdminFailsClosed(t *testing.T) {
 	if resolved.Role != auth.RoleUser || len(resolved.Permissions) != 0 || resolved.IsAdminHere() {
 		t.Fatalf("expected fail-closed customer role without permissions, got role=%q perms=%v isAdmin=%v",
 			resolved.Role, resolved.Permissions, resolved.IsAdminHere())
+	}
+}
+
+func orgErr(t *testing.T, err error, status int, field string) *auth.OrganizationError {
+	t.Helper()
+	oe, ok := errors.AsType[*auth.OrganizationError](err)
+	if !ok {
+		t.Fatalf("want an OrganizationError, got %T: %v", err, err)
+	}
+	if oe.Status != status || oe.Field != field {
+		t.Fatalf("want %d on %q, got %d on %q (%s)", status, field, oe.Status, oe.Field, oe.Message)
+	}
+	return oe
+}
+
+func TestCreateOrganizationAndCredentialSeparation(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actor := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+
+	identsBefore := count(t, f, `SELECT count(*)::text FROM identities`)
+	emailsBefore := count(t, f, `SELECT count(*)::text FROM identity_emails`)
+	usersBefore := count(t, f, `SELECT count(*)::text FROM users`)
+	tokensBefore := count(t, f, `SELECT count(*)::text FROM identity_auth_tokens`)
+
+	limit := 250000
+	res, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, auth.OrganizationInput{
+		LegalName:          "  Menantic   Marine Services, LLC. ",
+		LocalDisplayName:   "Menantic Marine (Ptown)",
+		State:              "ma",
+		RegistrationNumber: "MA-100",
+		EntityKind:         "llc",
+		MailingAddress: &auth.OrganizationAddress{
+			Street: "1 Pier Way",
+			City:   "Provincetown",
+			State:  "MA",
+			Zip:    "02657",
+		},
+		Phone:             "(508) 555-0142",
+		ContactEmail:      "Billing@Menantic.TEST",
+		AccountAllowed:    true,
+		AccountLimitCents: &limit,
+	})
+	if err != nil {
+		t.Fatalf("CreateOrganization: %v", err)
+	}
+	if res.ID == uuid.Nil || res.OrganizationID == uuid.Nil || res.ID == res.OrganizationID {
+		t.Fatalf("unexpected IDs: %+v", res)
+	}
+	if res.LegalName != "Menantic   Marine Services, LLC." || res.State != "MA" || res.RegistrationNumber != "MA-100" ||
+		res.EntityKind != "llc" || res.Status != "active" || !res.AccountAllowed ||
+		res.AccountLimitCents == nil || *res.AccountLimitCents != 250000 ||
+		res.LocalDisplayName == nil || *res.LocalDisplayName != "Menantic Marine (Ptown)" || res.ExistingOrganization {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+
+	// Stored global organization row has normalized name, uppercase state, E.164 phone, and lowercase contact email.
+	orgRow := superQuery(t, f, `SELECT normalized_name||'|'||state||'|'||registration_number||'|'||entity_kind||'|'||phone||'|'||contact_email||'|'||(mailing_address->>'street')
+		FROM organizations WHERE id = $1`, res.OrganizationID)
+	if len(orgRow) != 1 || orgRow[0] != "menantic marine services, llc|MA|MA-100|llc|+15085550142|billing@menantic.test|1 Pier Way" {
+		t.Fatalf("stored organization: %v", orgRow)
+	}
+
+	// Strict credential separation: zero writes to identities, identity_emails, users, or identity_auth_tokens, and zero emails sent.
+	if got := count(t, f, `SELECT count(*)::text FROM identities`); got != identsBefore {
+		t.Fatalf("identities changed: before=%s after=%s", identsBefore, got)
+	}
+	if got := count(t, f, `SELECT count(*)::text FROM identity_emails`); got != emailsBefore {
+		t.Fatalf("identity_emails changed: before=%s after=%s", emailsBefore, got)
+	}
+	if got := count(t, f, `SELECT count(*)::text FROM users`); got != usersBefore {
+		t.Fatalf("users changed: before=%s after=%s", usersBefore, got)
+	}
+	if got := count(t, f, `SELECT count(*)::text FROM identity_auth_tokens`); got != tokensBefore {
+		t.Fatalf("identity_auth_tokens changed: before=%s after=%s", tokensBefore, got)
+	}
+	if f.mailer.Count() != 0 {
+		t.Fatalf("expected 0 emails sent, got %d", f.mailer.Count())
+	}
+
+	// Audit and Logbook entries were written atomically with NULL target_user_id / subject_user_id.
+	if n := count(t, f, `SELECT count(*)::text FROM admin_audit_log WHERE action='organization.created' AND target_user_id IS NULL AND detail->>'organizationRecordId'=$1`, res.ID.String()); n != "1" {
+		t.Fatalf("audit rows: %s", n)
+	}
+	feedRow := superQuery(t, f, `SELECT category||'|'||prominence||'|'||actor_kind||'|'||coalesce(subject_user_id::text,'NULL')||'|'||summary||'|'||link
+		FROM activity_feed WHERE kind='organization.created' AND tenant_id=$1`, f.tenantA)
+	wantFeed := "people|major|staff|NULL|Harbor Boss added the organization Menantic Marine (Ptown)|/console/organizations/" + res.ID.String()
+	if len(feedRow) != 1 || feedRow[0] != wantFeed {
+		t.Fatalf("activity_feed row = %v, want [%s]", feedRow, wantFeed)
+	}
+}
+
+func TestCreateOrganizationValidation(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actor := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+	neg, big := -1, 100_000_001
+	nilID := uuid.Nil
+	someID := uuid.New()
+
+	cases := []struct {
+		name  string
+		in    auth.OrganizationInput
+		field string
+	}{
+		{"sendSetPasswordLink on new", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", SendSetPasswordLink: true}, "sendSetPasswordLink"},
+		{"sendSetPasswordLink on link", auth.OrganizationInput{OrganizationID: &someID, SendSetPasswordLink: true}, "sendSetPasswordLink"},
+		{"individual email field", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", Email: "a@b.test"}, "email"},
+		{"missing legalName", auth.OrganizationInput{EntityKind: "llc"}, "legalName"},
+		{"punctuation-only legalName", auth.OrganizationInput{LegalName: " ... !!! ", EntityKind: "llc"}, "legalName"},
+		{"bad state", auth.OrganizationInput{LegalName: "Acme LLC", State: "Massachusetts", EntityKind: "llc"}, "state"},
+		{"missing entityKind", auth.OrganizationInput{LegalName: "Acme LLC"}, "entityKind"},
+		{"bad entityKind", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "owner"}, "entityKind"},
+		{"bad phone", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", Phone: "555-0100"}, "phone"},
+		{"bad contactEmail", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", ContactEmail: "nope"}, "contactEmail"},
+		{"incomplete address", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", MailingAddress: &auth.OrganizationAddress{Street: "1 Main"}}, "mailingAddress"},
+		{"negative limit", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", AccountAllowed: true, AccountLimitCents: &neg}, "accountLimitCents"},
+		{"excessive limit", auth.OrganizationInput{LegalName: "Acme LLC", EntityKind: "llc", AccountAllowed: true, AccountLimitCents: &big}, "accountLimitCents"},
+		{"nil organizationId", auth.OrganizationInput{OrganizationID: &nilID}, "organizationId"},
+	}
+	for _, tc := range cases {
+		_, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, tc.in)
+		orgErr(t, err, 400, tc.field)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organizations`); n != "0" {
+		t.Fatalf("validation refusals left %s organizations", n)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organization_town_records`); n != "0" {
+		t.Fatalf("validation refusals left %s town records", n)
+	}
+}
+
+func TestCreateOrganizationCrossTownReuseAndLookup(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actorA := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+	actorB := townAdmin(t, f, f.tenantB, "boss@glou.test")
+
+	limitA := 50000
+	recA, err := f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+		LegalName:          "Harbor Fuel & Ice Corp",
+		LocalDisplayName:   "Fuel Co (Town A Private)",
+		State:              "MA",
+		RegistrationNumber: "MA-770",
+		EntityKind:         "corporation",
+		Phone:              "508-555-0191",
+		ContactEmail:       "private-a@harborfuel.test",
+		AccountAllowed:     true,
+		AccountLimitCents:  &limitA,
+	})
+	if err != nil {
+		t.Fatalf("town A create: %v", err)
+	}
+
+	// Lookup validation and blank query behavior.
+	if empty, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantB, auth.OrganizationLookupInput{Query: "   "}); err != nil || len(empty) != 0 {
+		t.Fatalf("blank lookup = %v err=%v", empty, err)
+	}
+	badLimit := 51
+	if _, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantB, auth.OrganizationLookupInput{Query: "fuel", Limit: &badLimit}); err == nil {
+		t.Fatal("expected 400 for limit > 50")
+	} else {
+		orgErr(t, err, 400, "limit")
+	}
+	if _, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantB, auth.OrganizationLookupInput{Query: "fuel", State: "MASS"}); err == nil {
+		t.Fatal("expected 400 for invalid state")
+	} else {
+		orgErr(t, err, 400, "state")
+	}
+
+	// Town B lookup sees only global safe fields with AlreadyInThisTown=false and nil LocalRecordID.
+	hitsB, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantB, auth.OrganizationLookupInput{Query: "harbor fuel", State: "ma"})
+	if err != nil || len(hitsB) != 1 {
+		t.Fatalf("town B lookup: %+v err=%v", hitsB, err)
+	}
+	if hitsB[0].ID != recA.OrganizationID || hitsB[0].AlreadyInThisTown || hitsB[0].LocalRecordID != nil {
+		t.Fatalf("town B lookup leak: %+v", hitsB[0])
+	}
+	// Town A lookup sees AlreadyInThisTown=true and its own LocalRecordID.
+	hitsA, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantA, auth.OrganizationLookupInput{RegistrationNumber: "ma-770"})
+	if err != nil || len(hitsA) != 1 || !hitsA[0].AlreadyInThisTown || hitsA[0].LocalRecordID == nil || *hitsA[0].LocalRecordID != recA.ID {
+		t.Fatalf("town A lookup: %+v err=%v", hitsA, err)
+	}
+
+	// Town A creating same org again gets 409 with ExistingID == recA.ID.
+	_, err = f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+		LegalName:  "Harbor Fuel & Ice Corp!",
+		State:      "MA",
+		EntityKind: "corporation",
+	})
+	dupA := orgErr(t, err, 409, "legalName")
+	if dupA.ExistingID != recA.ID {
+		t.Fatalf("dupA ExistingID=%s, want %s", dupA.ExistingID, recA.ID)
+	}
+
+	// Town A with a conflicting registration number gets 409 on registrationNumber with its own ExistingID.
+	_, err = f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+		LegalName:          "Harbor Fuel & Ice Corp",
+		State:              "MA",
+		RegistrationNumber: "MA-999",
+		EntityKind:         "corporation",
+	})
+	conflictRegA := orgErr(t, err, 409, "registrationNumber")
+	if conflictRegA.ExistingID != recA.ID {
+		t.Fatalf("conflictRegA ExistingID=%s, want %s", conflictRegA.ExistingID, recA.ID)
+	}
+
+	// Town B with same (normalized_name, state) and a conflicting registration number gets 409 with safe candidates (zero Town A leaks).
+	_, err = f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{
+		LegalName:          "Harbor Fuel & Ice Corp",
+		State:              "MA",
+		RegistrationNumber: "MA-999",
+		EntityKind:         "corporation",
+	})
+	conflictRegB := orgErr(t, err, 409, "registrationNumber")
+	if conflictRegB.ExistingID != uuid.Nil || len(conflictRegB.Candidates) != 1 ||
+		conflictRegB.Candidates[0].ID != recA.OrganizationID ||
+		conflictRegB.Candidates[0].RegistrationNumber != "MA-770" ||
+		conflictRegB.Candidates[0].AlreadyInThisTown ||
+		conflictRegB.Candidates[0].LocalRecordID != nil {
+		t.Fatalf("conflictRegB = %+v", conflictRegB)
+	}
+
+	// Town B matches by registration number (even with different typed name) and reuses global org without seeing Town A's local settings.
+	recB, err := f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{
+		LegalName:          "Harbor Fuel Alias",
+		State:              "MA",
+		RegistrationNumber: "ma-770",
+		EntityKind:         "corporation",
+	})
+	if err != nil {
+		t.Fatalf("town B link by reg: %v", err)
+	}
+	if !recB.ExistingOrganization || recB.OrganizationID != recA.OrganizationID || recB.ID == recA.ID {
+		t.Fatalf("town B link result: %+v", recB)
+	}
+	if recB.LocalDisplayName != nil || recB.AccountAllowed || recB.AccountLimitCents != nil {
+		t.Fatalf("town B leaked town A local settings: %+v", recB)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM admin_audit_log WHERE tenant_id=$1 AND action='organization.linked' AND detail->>'organizationRecordId'=$2`, f.tenantB, recB.ID.String()); n != "1" {
+		t.Fatalf("town B linked audit rows: %s", n)
+	}
+
+	// Explicit organizationId link + 404 on unknown and deactivated global orgs.
+	missingID := uuid.New()
+	_, err = f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{OrganizationID: &missingID})
+	orgErr(t, err, 404, "organizationId")
+
+	var deactivatedOrgID uuid.UUID
+	superExec(t, f, `INSERT INTO organizations (legal_name, normalized_name, state, entity_kind, status) VALUES ('Closed Marine LLC', 'closed marine llc', 'MA', 'llc', 'deactivated')`)
+	deactRows := superQuery(t, f, `SELECT id::text FROM organizations WHERE normalized_name = 'closed marine llc'`)
+	deactivatedOrgID, err = uuid.Parse(deactRows[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{OrganizationID: &deactivatedOrgID})
+	orgErr(t, err, 404, "organizationId")
+}
+
+func TestCreateOrganizationNamelessStateWarningAndOverride(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actorA := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+	actorB := townAdmin(t, f, f.tenantB, "boss@glou.test")
+
+	recA, err := f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+		LegalName:    "Cape Cod Boatyard LLC",
+		State:        "MA",
+		EntityKind:   "llc",
+		ContactEmail: "secret@boatyard.test",
+		Phone:        "508-555-0177",
+	})
+	if err != nil {
+		t.Fatalf("seed org A: %v", err)
+	}
+
+	// Empty state in Town B warns with safe candidates (AlreadyInThisTown=false, LocalRecordID=nil).
+	_, err = f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{
+		LegalName:  "  Cape   Cod Boatyard LLC! ",
+		EntityKind: "llc",
+	})
+	warnB := orgErr(t, err, 409, "legalName")
+	if len(warnB.Candidates) != 1 || warnB.Candidates[0].ID != recA.OrganizationID || warnB.Candidates[0].AlreadyInThisTown || warnB.Candidates[0].LocalRecordID != nil {
+		t.Fatalf("warnB candidates: %+v", warnB.Candidates)
+	}
+
+	// Empty state in Town A warns with AlreadyInThisTown=true and LocalRecordID=&recA.ID.
+	_, err = f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+		LegalName:  "Cape Cod Boatyard LLC",
+		EntityKind: "llc",
+	})
+	warnA := orgErr(t, err, 409, "legalName")
+	if len(warnA.Candidates) != 1 || !warnA.Candidates[0].AlreadyInThisTown || warnA.Candidates[0].LocalRecordID == nil || *warnA.Candidates[0].LocalRecordID != recA.ID {
+		t.Fatalf("warnA candidates: %+v", warnA.Candidates)
+	}
+
+	// AllowDuplicateName=true creates a separate global org and links it to Town B.
+	recB, err := f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{
+		LegalName:          "Cape Cod Boatyard LLC",
+		EntityKind:         "llc",
+		AllowDuplicateName: true,
+	})
+	if err != nil {
+		t.Fatalf("override create: %v", err)
+	}
+	if recB.ExistingOrganization || recB.OrganizationID == recA.OrganizationID || recB.State != "" {
+		t.Fatalf("override result: %+v", recB)
+	}
+}
+
+func TestCreateOrganizationRollbackAndFeedGuard(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actor := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+
+	// 1. Audit failure rolls back BOTH organizations and organization_town_records atomically.
+	superExec(t, f, `ALTER TABLE admin_audit_log ADD CONSTRAINT test_no_org_audit CHECK (false) NOT VALID`)
+	_, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, auth.OrganizationInput{
+		LegalName:  "Rollback Marine LLC",
+		State:      "MA",
+		EntityKind: "llc",
+	})
+	superExec(t, f, `ALTER TABLE admin_audit_log DROP CONSTRAINT IF EXISTS test_no_org_audit`)
+	if err == nil {
+		t.Fatal("expected audit failure to fail CreateOrganization")
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organizations WHERE normalized_name='rollback marine llc'`); n != "0" {
+		t.Fatalf("organization survived rollback: %s", n)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organization_town_records`); n != "0" {
+		t.Fatalf("town record survived rollback: %s", n)
+	}
+
+	// 2. Feed failure inside feed.Guard is dropped and reported, while organization + audit still commit.
+	var dropped []string
+	prev := feed.OnDrop(func(kind string, _ error) { dropped = append(dropped, kind) })
+	t.Cleanup(func() { feed.OnDrop(prev) })
+	superExec(t, f, `ALTER TABLE activity_feed ADD CONSTRAINT test_no_org_feed CHECK (false) NOT VALID`)
+	t.Cleanup(func() { superExec(t, f, `ALTER TABLE activity_feed DROP CONSTRAINT IF EXISTS test_no_org_feed`) })
+
+	res, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, auth.OrganizationInput{
+		LegalName:  "Feed Guard Marine LLC",
+		State:      "MA",
+		EntityKind: "llc",
+	})
+	if err != nil {
+		t.Fatalf("feed failure must not fail CreateOrganization: %v", err)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organization_town_records WHERE id=$1`, res.ID); n != "1" {
+		t.Fatalf("town record missing after feed drop: %s", n)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM admin_audit_log WHERE action='organization.created' AND detail->>'organizationRecordId'=$1`, res.ID.String()); n != "1" {
+		t.Fatalf("audit row missing after feed drop: %s", n)
+	}
+	if len(dropped) != 1 || dropped[0] != "organization.created" {
+		t.Fatalf("dropped feed rows = %v, want [organization.created]", dropped)
+	}
+}
+
+func TestCreateOrganizationConcurrentDuplicates(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actorA := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+	actorB := townAdmin(t, f, f.tenantB, "boss@glou.test")
+
+	// Same-town race: 6 concurrent creates -> 1 success, 5 deterministic 409s with matching ExistingID, zero 500s.
+	const workers = 6
+	start := make(chan struct{})
+	type outcome struct {
+		res auth.OrganizationResult
+		err error
+	}
+	results := make(chan outcome, workers)
+	for range workers {
+		go func() {
+			<-start
+			r, err := f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+				LegalName:          "Concurrent Harbor LLC",
+				State:              "MA",
+				RegistrationNumber: "MA-RACE-1",
+				EntityKind:         "llc",
+			})
+			results <- outcome{res: r, err: err}
+		}()
+	}
+	close(start)
+
+	var winner auth.OrganizationResult
+	wins, conflicts := 0, 0
+	var conflictIDs []uuid.UUID
+	for range workers {
+		o := <-results
+		if o.err == nil {
+			wins++
+			winner = o.res
+			continue
+		}
+		oe, ok := errors.AsType[*auth.OrganizationError](o.err)
+		if !ok || oe.Status != 409 || oe.ExistingID == uuid.Nil {
+			t.Fatalf("unexpected concurrent error: %v", o.err)
+		}
+		conflicts++
+		conflictIDs = append(conflictIDs, oe.ExistingID)
+	}
+	if wins != 1 || conflicts != workers-1 {
+		t.Fatalf("same-town race: wins=%d conflicts=%d, want 1 and %d", wins, conflicts, workers-1)
+	}
+	for _, cid := range conflictIDs {
+		if cid != winner.ID {
+			t.Fatalf("conflict ExistingID=%s, want winner %s", cid, winner.ID)
+		}
+	}
+
+	// Cross-town race: Town A and Town B concurrently create the same global organization -> both succeed sharing one global ID.
+	for i := range 5 {
+		name := "Cross Town Race " + string(rune('A'+i)) + " LLC"
+		reg := "MA-XRACE-" + string(rune('A'+i))
+		gate := make(chan struct{})
+		chA := make(chan outcome, 1)
+		chB := make(chan outcome, 1)
+		go func() {
+			<-gate
+			r, err := f.svc.CreateOrganization(ctx, actorA, f.tenantA, auth.OrganizationInput{
+				LegalName: name, State: "MA", RegistrationNumber: reg, EntityKind: "llc",
+			})
+			chA <- outcome{res: r, err: err}
+		}()
+		go func() {
+			<-gate
+			r, err := f.svc.CreateOrganization(ctx, actorB, f.tenantB, auth.OrganizationInput{
+				LegalName: name, State: "MA", RegistrationNumber: reg, EntityKind: "llc",
+			})
+			chB <- outcome{res: r, err: err}
+		}()
+		close(gate)
+		outA, outB := <-chA, <-chB
+		if outA.err != nil || outB.err != nil {
+			t.Fatalf("cross-town race %d failed: errA=%v errB=%v", i, outA.err, outB.err)
+		}
+		if outA.res.OrganizationID != outB.res.OrganizationID || outA.res.ID == outB.res.ID {
+			t.Fatalf("cross-town race %d mismatch: A=%+v B=%+v", i, outA.res, outB.res)
+		}
 	}
 }

@@ -93,6 +93,73 @@ func auditMember(ctx context.Context, q *gen.Queries, tid uuid.UUID, actor *Iden
 	}, detail)
 }
 
+// auditOrganization writes the admin audit row and Logbook feed row for an organization town
+// record in the caller's tenant transaction. TargetUserID stays NULL because organizations
+// are never users, and activity_subject_tags stays empty until a later migration adds the
+// organization subject kind.
+func auditOrganization(ctx context.Context, q *gen.Queries, tid uuid.UUID, actor *Identity, action string, recID uuid.UUID, orgLabel string, detail map[string]any) error {
+	raw, _ := json.Marshal(detail)
+	var actorID, actorIdentID pgtype.UUID
+	var actorEmail string
+	if actor != nil {
+		if uid := actor.RealUserID(); uid != uuid.Nil && actor.TenantID == tid {
+			actorID = pgtype.UUID{Bytes: uid, Valid: true}
+		}
+		if iid := actor.RealIdentityID(); iid != uuid.Nil {
+			actorIdentID = pgtype.UUID{Bytes: iid, Valid: true}
+		}
+		actorEmail = actor.RealEmail()
+	}
+	if err := q.InsertAdminAudit(ctx, gen.InsertAdminAuditParams{
+		TenantID:        tid,
+		ActorUserID:     actorID,
+		ActorIdentityID: actorIdentID,
+		ActorEmail:      actorEmail,
+		Action:          action,
+		TargetUserID:    pgtype.UUID{},
+		Detail:          raw,
+	}); err != nil {
+		return err
+	}
+	kind, ok := feed.AuditKind(action)
+	if !ok {
+		return nil
+	}
+	return recordOrganization(ctx, q, tid, actor, kind, recID, orgLabel, detail)
+}
+
+// recordOrganization writes one Logbook row for an organization inside feed.Guard so a feed
+// failure never rolls back the organization write.
+func recordOrganization(ctx context.Context, q *gen.Queries, tid uuid.UUID, actor *Identity, kind string, recID uuid.UUID, orgLabel string, detail map[string]any) error {
+	return feed.Guard(ctx, q, kind, func() error {
+		return recordOrganizationRow(ctx, q, tid, actor, kind, recID, orgLabel, detail)
+	})
+}
+
+func recordOrganizationRow(ctx context.Context, q *gen.Queries, tid uuid.UUID, actor *Identity, kind string, recID uuid.UUID, orgLabel string, detail map[string]any) error {
+	ak, aid, an, err := identityActor(ctx, q, actor)
+	if err != nil {
+		return err
+	}
+	var actorIdentID *uuid.UUID
+	if actor != nil && actor.RealIdentityID() != uuid.Nil {
+		iid := actor.RealIdentityID()
+		actorIdentID = &iid
+	}
+	label := feed.Or(orgLabel, "an organization")
+	return feed.Record(ctx, q, tid, feed.Event{
+		Kind:            kind,
+		ActorKind:       ak,
+		ActorUserID:     aid,
+		ActorIdentityID: actorIdentID,
+		ActorName:       an,
+		SubjectName:     label,
+		Summary:         an + " added the organization " + label,
+		Link:            "/console/organizations/" + recID.String(),
+		Detail:          detail,
+	})
+}
+
 // auditSentence is the sentence of an audited member change. Pure.
 func auditSentence(action, actor, member string, d map[string]any) string {
 	switch action {

@@ -142,6 +142,7 @@ var Kinds = map[string]Kind{
 	"member.contact":            major(CategoryPeople), // an admin added an email or changed the phone of a person
 	"member.deactivated":        major(CategoryPeople),
 	"member.reactivated":        major(CategoryPeople),
+	"organization.created":      major(CategoryPeople),
 
 	// email delivery (all minor)
 	"email.sent":           minor(CategoryEmail),
@@ -232,6 +233,8 @@ func AuditKind(action string) (kind string, ok bool) {
 		return "sale.line_voided", true
 	case "member.created", "member.role", "member.permissions", "member.account", "member.contact", "member.deactivated", "member.reactivated":
 		return action, true
+	case "organization.created", "organization.linked":
+		return "organization.created", true
 	case "gl_code.delete", "gl_code.restore":
 		return "setup.gl_code", true
 	}
