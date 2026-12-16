@@ -274,7 +274,7 @@ func (s *EvidenceService) CreateEvidence(ctx context.Context, tenantID uuid.UUID
 				return ErrEvidenceCheckForbidden
 			}
 		}
-		finalizeIDs, e := validateAndLockEvidenceSources(ctx, q, tenantID, actor, info, in.DocumentID, in.InsurancePolicyID, s.servicerChecker, in.SubjectKind, in.SubjectID, in.EvidenceKind)
+		finalizeIDs, polDocID, e := validateAndLockEvidenceSources(ctx, q, tenantID, actor, info, in.DocumentID, in.InsurancePolicyID, s.servicerChecker, in.SubjectKind, in.SubjectID, in.EvidenceKind)
 		if e != nil {
 			return e
 		}
@@ -283,8 +283,12 @@ func (s *EvidenceService) CreateEvidence(ctx context.Context, tenantID uuid.UUID
 				return e
 			}
 		}
+		effectiveDocID := in.DocumentID
+		if in.MarkChecked && effectiveDocID == nil && polDocID != nil {
+			effectiveDocID = polDocID
+		}
 
-		params := buildInsertParams(tenantID, actor, in.EvidenceKind, in.SubjectKind, in.SubjectID, in.DocumentID, in.InsurancePolicyID, in.Issuer, effectiveOn, expiresOn, in.Notes, in.MarkChecked, time.Now().UTC())
+		params := buildInsertParams(tenantID, actor, in.EvidenceKind, in.SubjectKind, in.SubjectID, effectiveDocID, in.InsurancePolicyID, in.Issuer, effectiveOn, expiresOn, in.Notes, in.MarkChecked, time.Now().UTC())
 		row, e := q.InsertEvidenceRecord(ctx, params)
 		if e != nil {
 			return e
@@ -337,9 +341,6 @@ func (s *EvidenceService) MarkEvidenceChecked(ctx context.Context, tenantID uuid
 		if e != nil {
 			return e
 		}
-		if row.SupersededAt.Valid {
-			return ErrEvidenceSuperseded
-		}
 		kind := EvidenceKind(row.EvidenceKind)
 		subjectKind := SubjectKind(row.SubjectKind)
 		allowed, ve := s.CanVerify(ctx, tenantID, actor, kind, subjectKind, row.SubjectID)
@@ -353,7 +354,10 @@ func (s *EvidenceService) MarkEvidenceChecked(ctx context.Context, tenantID uuid
 		if e != nil {
 			return e
 		}
-		finalizeIDs, e := validateAndLockExistingEvidenceSourcesForCheck(ctx, q, tenantID, actor, info, row)
+		if row.SupersededAt.Valid {
+			return ErrEvidenceSuperseded
+		}
+		finalizeIDs, polDocID, e := validateAndLockExistingEvidenceSourcesForCheck(ctx, q, tenantID, actor, info, row)
 		if e != nil {
 			return e
 		}
@@ -361,8 +365,13 @@ func (s *EvidenceService) MarkEvidenceChecked(ctx context.Context, tenantID uuid
 			return e
 		}
 
+		var pinDocID *uuid.UUID
+		if !row.DocumentID.Valid && polDocID != nil {
+			pinDocID = polDocID
+		}
 		now := time.Now().UTC()
 		if _, e := q.MarkEvidenceChecked(ctx, gen.MarkEvidenceCheckedParams{
+			DocumentID:          pgUUID(pinDocID),
 			CheckedByUserID:     actorUserPGUUID(actor, tenantID),
 			CheckedByIdentityID: actorIdentityPGUUID(actor),
 			CheckedAt:           pgtype.Timestamptz{Time: now, Valid: true},
@@ -436,12 +445,12 @@ func (s *EvidenceService) UpdateEvidenceMetadata(ctx context.Context, tenantID u
 		if e != nil {
 			return e
 		}
-		if row.SupersededAt.Valid {
-			return ErrEvidenceSuperseded
-		}
 		info, e := resolveAndAuthorizeSubject(ctx, q, tenantID, actor, SubjectKind(row.SubjectKind), row.SubjectID, EvidenceKind(row.EvidenceKind), s.servicerChecker)
 		if e != nil {
 			return e
+		}
+		if row.SupersededAt.Valid {
+			return ErrEvidenceSuperseded
 		}
 		if row.VerificationState == string(VerificationChecked) {
 			allowed, ve := s.CanVerify(ctx, tenantID, actor, EvidenceKind(row.EvidenceKind), SubjectKind(row.SubjectKind), row.SubjectID)
@@ -548,14 +557,8 @@ func (s *EvidenceService) ReplaceEvidence(ctx context.Context, tenantID uuid.UUI
 		if e != nil {
 			return e
 		}
-		if prior.SupersededAt.Valid {
-			return ErrEvidenceSuperseded
-		}
 		kind := EvidenceKind(prior.EvidenceKind)
 		subjectKind := SubjectKind(prior.SubjectKind)
-		if e := validateSourceIDs(kind, in.DocumentID, in.InsurancePolicyID); e != nil {
-			return e
-		}
 		info, e := resolveAndAuthorizeSubject(ctx, q, tenantID, actor, subjectKind, prior.SubjectID, kind, s.servicerChecker)
 		if e != nil {
 			return e
@@ -569,7 +572,13 @@ func (s *EvidenceService) ReplaceEvidence(ctx context.Context, tenantID uuid.UUI
 				return ErrEvidenceCheckForbidden
 			}
 		}
-		finalizeIDs, e := validateAndLockEvidenceSources(ctx, q, tenantID, actor, info, in.DocumentID, in.InsurancePolicyID, s.servicerChecker, subjectKind, prior.SubjectID, kind)
+		if prior.SupersededAt.Valid {
+			return ErrEvidenceSuperseded
+		}
+		if e := validateSourceIDs(kind, in.DocumentID, in.InsurancePolicyID); e != nil {
+			return e
+		}
+		finalizeIDs, polDocID, e := validateAndLockEvidenceSources(ctx, q, tenantID, actor, info, in.DocumentID, in.InsurancePolicyID, s.servicerChecker, subjectKind, prior.SubjectID, kind)
 		if e != nil {
 			return e
 		}
@@ -578,9 +587,13 @@ func (s *EvidenceService) ReplaceEvidence(ctx context.Context, tenantID uuid.UUI
 				return e
 			}
 		}
+		effectiveDocID := in.DocumentID
+		if in.MarkChecked && effectiveDocID == nil && polDocID != nil {
+			effectiveDocID = polDocID
+		}
 
 		now := time.Now().UTC()
-		params := buildInsertParams(tenantID, actor, kind, subjectKind, prior.SubjectID, in.DocumentID, in.InsurancePolicyID, in.Issuer, effectiveOn, expiresOn, in.Notes, in.MarkChecked, now)
+		params := buildInsertParams(tenantID, actor, kind, subjectKind, prior.SubjectID, effectiveDocID, in.InsurancePolicyID, in.Issuer, effectiveOn, expiresOn, in.Notes, in.MarkChecked, now)
 		newRow, e := q.InsertEvidenceRecord(ctx, params)
 		if e != nil {
 			return e
@@ -878,11 +891,11 @@ func resolveAndAuthorizeSubject(
 				return info, ErrSubjectNotFound
 			}
 		} else {
-			if v.RemovedAt.Valid {
-				return info, ErrSubjectNotFound
-			}
 			if info.OwnerIdentityID == nil || *info.OwnerIdentityID != actor.IdentityID {
 				return info, ErrNotOwner
+			}
+			if v.RemovedAt.Valid {
+				return info, ErrSubjectNotFound
 			}
 		}
 
@@ -982,7 +995,7 @@ func resolveAndAuthorizeSubject(
 
 // validateAndLockEvidenceSources enforces strict document and policy ownership/tenancy rules,
 // locks referenced document rows with FOR UPDATE in deterministic order, and returns the
-// active document IDs to finalize if the mutation marks the evidence checked.
+// active document IDs to finalize plus any active policy certificate ID to pin on verification.
 func validateAndLockEvidenceSources(
 	ctx context.Context,
 	q *gen.Queries,
@@ -995,11 +1008,11 @@ func validateAndLockEvidenceSources(
 	subjectKind SubjectKind,
 	subjectID uuid.UUID,
 	kind EvidenceKind,
-) ([]uuid.UUID, error) {
+) ([]uuid.UUID, *uuid.UUID, error) {
 	isAdmin := isAdminForTenant(actor, tenantID)
 	isServicer := !isAdmin && (isServicerForTenant(actor, tenantID) || info.ActingAsServicer)
 	if !isAdmin && !isServicer && actor.TenantID != uuid.Nil && actor.TenantID != tenantID {
-		return nil, ErrNotOwner
+		return nil, nil, ErrNotOwner
 	}
 
 	var polDocID *uuid.UUID
@@ -1007,17 +1020,17 @@ func validateAndLockEvidenceSources(
 	if policyID != nil {
 		pol, err := q.GetInsurancePolicy(ctx, *policyID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && pol.RemovedAt.Valid) {
-			return nil, &FieldError{Field: "insurancePolicyId", Message: "Choose an active insurance policy.", Cause: ErrNotFound}
+			return nil, nil, &FieldError{Field: "insurancePolicyId", Message: "Choose an active insurance policy.", Cause: ErrNotFound}
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if isAdmin {
 			if info.OwnerIdentityID == nil || !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != *info.OwnerIdentityID {
-				return nil, ErrNotOwner
+				return nil, nil, ErrNotOwner
 			}
 		} else if !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != actor.IdentityID {
-			return nil, ErrNotOwner
+			return nil, nil, ErrNotOwner
 		}
 		polOwnerID = uuid.UUID(pol.IdentityID.Bytes)
 		if pol.DocumentID.Valid {
@@ -1032,12 +1045,12 @@ func validateAndLockEvidenceSources(
 		doc, err := q.GetDocumentForUpdate(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if docID != nil && id == *docID {
-				return nil, &FieldError{Field: "documentId", Message: "Choose an active uploaded document.", Cause: ErrNotFound}
+				return nil, nil, &FieldError{Field: "documentId", Message: "Choose an active uploaded document.", Cause: ErrNotFound}
 			}
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		lockedDocs[id] = doc
 	}
@@ -1046,45 +1059,61 @@ func validateAndLockEvidenceSources(
 	if docID != nil {
 		doc, ok := lockedDocs[*docID]
 		if !ok || doc.RemovedAt.Valid || strings.TrimSpace(doc.StorageKey) == "" || doc.SizeBytes <= 0 {
-			return nil, &FieldError{Field: "documentId", Message: "Choose an active uploaded document.", Cause: ErrNotFound}
+			return nil, nil, &FieldError{Field: "documentId", Message: "Choose an active uploaded document.", Cause: ErrNotFound}
 		}
 		if doc.TenantID.Valid && uuid.UUID(doc.TenantID.Bytes) != tenantID {
-			return nil, ErrNotOwner
+			return nil, nil, ErrNotOwner
 		}
 		switch {
 		case isAdmin:
 			ownedBySubject := info.OwnerIdentityID != nil && doc.IdentityID == *info.OwnerIdentityID
-			ownedByActor := doc.IdentityID == actor.IdentityID || doc.IdentityID == actor.RealIdentityID()
+			ownedByActor := doc.IdentityID == actor.RealIdentityID()
 			if !ownedBySubject && !ownedByActor {
-				return nil, ErrNotOwner
+				return nil, nil, ErrNotOwner
 			}
 		case isServicer:
 			if kind != EvidenceKindInspectionReport || subjectKind != SubjectKindMooring || checker == nil {
-				return nil, ErrEvidenceCheckForbidden
+				return nil, nil, ErrEvidenceCheckForbidden
 			}
-			if doc.IdentityID != actor.IdentityID {
-				return nil, ErrNotOwner
+			if doc.IdentityID != actor.RealIdentityID() {
+				return nil, nil, ErrNotOwner
 			}
 		default:
 			if doc.IdentityID != actor.IdentityID {
-				return nil, ErrNotOwner
+				return nil, nil, ErrNotOwner
 			}
 		}
 		finalizeIDs = append(finalizeIDs, doc.ID)
 	}
 
-	if polDocID != nil && (docID == nil || *polDocID != *docID) {
-		if polDoc, ok := lockedDocs[*polDocID]; ok &&
-			polDoc.IdentityID == polOwnerID &&
-			!polDoc.RemovedAt.Valid &&
-			strings.TrimSpace(polDoc.StorageKey) != "" &&
-			polDoc.SizeBytes > 0 &&
-			(!polDoc.TenantID.Valid || uuid.UUID(polDoc.TenantID.Bytes) == tenantID) {
+	if polDocID != nil {
+		polDoc, ok := lockedDocs[*polDocID]
+		if !ok {
+			return nil, nil, &FieldError{
+				Field:   "insurancePolicyId",
+				Message: "This insurance policy certificate is not an active uploaded document.",
+				Cause:   ErrNotFound,
+			}
+		}
+		if polDoc.TenantID.Valid && uuid.UUID(polDoc.TenantID.Bytes) != tenantID {
+			return nil, nil, ErrNotOwner
+		}
+		if polDoc.IdentityID != polOwnerID {
+			return nil, nil, ErrNotOwner
+		}
+		if polDoc.RemovedAt.Valid || strings.TrimSpace(polDoc.StorageKey) == "" || polDoc.SizeBytes <= 0 {
+			return nil, nil, &FieldError{
+				Field:   "insurancePolicyId",
+				Message: "This insurance policy certificate is not an active uploaded document.",
+				Cause:   ErrNotFound,
+			}
+		}
+		if docID == nil || *polDocID != *docID {
 			finalizeIDs = append(finalizeIDs, polDoc.ID)
 		}
 	}
 
-	return finalizeIDs, nil
+	return finalizeIDs, polDocID, nil
 }
 
 // validateAndLockExistingEvidenceSourcesForCheck re-validates and locks source documents and
@@ -1096,7 +1125,7 @@ func validateAndLockExistingEvidenceSourcesForCheck(
 	actor *auth.Identity,
 	info subjectAuthInfo,
 	row gen.EvidenceRecord,
-) ([]uuid.UUID, error) {
+) ([]uuid.UUID, *uuid.UUID, error) {
 	var docID *uuid.UUID
 	if row.DocumentID.Valid {
 		id := uuid.UUID(row.DocumentID.Bytes)
@@ -1108,17 +1137,13 @@ func validateAndLockExistingEvidenceSourcesForCheck(
 		polID := uuid.UUID(row.InsurancePolicyID.Bytes)
 		pol, err := q.GetInsurancePolicy(ctx, polID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && pol.RemovedAt.Valid) {
-			return nil, &FieldError{Field: "insurancePolicyId", Message: "This insurance policy is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
+			return nil, nil, &FieldError{Field: "insurancePolicyId", Message: "This insurance policy is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if isAdminForTenant(actor, tenantID) {
-			if info.OwnerIdentityID == nil || !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != *info.OwnerIdentityID {
-				return nil, ErrNotOwner
-			}
-		} else if !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != actor.IdentityID {
-			return nil, ErrNotOwner
+		if info.OwnerIdentityID == nil || !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != *info.OwnerIdentityID {
+			return nil, nil, ErrNotOwner
 		}
 		polOwnerID = uuid.UUID(pol.IdentityID.Bytes)
 		if pol.DocumentID.Valid {
@@ -1133,12 +1158,12 @@ func validateAndLockExistingEvidenceSourcesForCheck(
 		doc, err := q.GetDocumentForUpdate(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if docID != nil && id == *docID {
-				return nil, &FieldError{Field: "documentId", Message: "This document is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
+				return nil, nil, &FieldError{Field: "documentId", Message: "This document is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
 			}
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		lockedDocs[id] = doc
 	}
@@ -1147,33 +1172,48 @@ func validateAndLockExistingEvidenceSourcesForCheck(
 	if docID != nil {
 		doc, ok := lockedDocs[*docID]
 		if !ok || doc.RemovedAt.Valid || strings.TrimSpace(doc.StorageKey) == "" || doc.SizeBytes <= 0 {
-			return nil, &FieldError{Field: "documentId", Message: "This document is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
+			return nil, nil, &FieldError{Field: "documentId", Message: "This document is no longer available to verify.", Cause: ErrEvidenceSourceUnavailable}
 		}
 		if doc.TenantID.Valid && uuid.UUID(doc.TenantID.Bytes) != tenantID {
-			return nil, ErrNotOwner
+			return nil, nil, ErrNotOwner
 		}
 		allowedOwner := (row.SubmittedByIdentityID.Valid && doc.IdentityID == uuid.UUID(row.SubmittedByIdentityID.Bytes)) ||
 			(info.OwnerIdentityID != nil && doc.IdentityID == *info.OwnerIdentityID) ||
-			doc.IdentityID == actor.IdentityID ||
 			doc.IdentityID == actor.RealIdentityID()
 		if !allowedOwner {
-			return nil, ErrNotOwner
+			return nil, nil, ErrNotOwner
 		}
 		finalizeIDs = append(finalizeIDs, doc.ID)
 	}
 
-	if polDocID != nil && (docID == nil || *polDocID != *docID) {
-		if polDoc, ok := lockedDocs[*polDocID]; ok &&
-			polDoc.IdentityID == polOwnerID &&
-			!polDoc.RemovedAt.Valid &&
-			strings.TrimSpace(polDoc.StorageKey) != "" &&
-			polDoc.SizeBytes > 0 &&
-			(!polDoc.TenantID.Valid || uuid.UUID(polDoc.TenantID.Bytes) == tenantID) {
+	if polDocID != nil {
+		polDoc, ok := lockedDocs[*polDocID]
+		if !ok {
+			return nil, nil, &FieldError{
+				Field:   "insurancePolicyId",
+				Message: "This insurance policy certificate is no longer available to verify.",
+				Cause:   ErrEvidenceSourceUnavailable,
+			}
+		}
+		if polDoc.TenantID.Valid && uuid.UUID(polDoc.TenantID.Bytes) != tenantID {
+			return nil, nil, ErrNotOwner
+		}
+		if polDoc.IdentityID != polOwnerID {
+			return nil, nil, ErrNotOwner
+		}
+		if polDoc.RemovedAt.Valid || strings.TrimSpace(polDoc.StorageKey) == "" || polDoc.SizeBytes <= 0 {
+			return nil, nil, &FieldError{
+				Field:   "insurancePolicyId",
+				Message: "This insurance policy certificate is no longer available to verify.",
+				Cause:   ErrEvidenceSourceUnavailable,
+			}
+		}
+		if docID == nil || *polDocID != *docID {
 			finalizeIDs = append(finalizeIDs, polDoc.ID)
 		}
 	}
 
-	return finalizeIDs, nil
+	return finalizeIDs, polDocID, nil
 }
 
 func collectUniqueSortedUUIDs(ids ...*uuid.UUID) []uuid.UUID {

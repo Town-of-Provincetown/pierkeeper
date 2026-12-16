@@ -1367,5 +1367,85 @@ func TestEvidenceAtomicFinalizationAuditAndFeed(t *testing.T) {
 			t.Fatalf("expected FieldError(notes), got %v", err)
 		}
 	}
+
+	// 9. Impersonation ownership alignment (servicer & check) + wrong-owner policy certificate fail-closed.
+	impServicer := &auth.Identity{
+		IdentityID: f.servicerA.IdentityID,
+		TenantID:   f.tenantA,
+		Role:       documents.RoleServicer,
+		Impersonator: &auth.Impersonator{
+			IdentityID: f.superuser.IdentityID,
+			Email:      "super@x.test",
+		},
+	}
+	if _, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, impServicer, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindInspectionReport,
+		SubjectKind:  documents.SubjectKindMooring,
+		SubjectID:    f.mooringA1,
+		DocumentID:   &f.docServ,
+		MarkChecked:  true,
+	}); !errors.Is(err, documents.ErrNotOwner) {
+		t.Fatalf("impersonated servicer attaching target servicer private doc: want ErrNotOwner, got %v", err)
+	}
+
+	// Policy pointing to a document owned by someone else must fail closed with ErrNotOwner on Create and Check.
+	var wrongOwnerDocPol uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `INSERT INTO insurance_policies (identity_id, insured_name, provider, policy_number, document_id)
+		VALUES ($1, 'Customer A1', 'Bad Cert Ins', 'BAD-1', $2) RETURNING id`, f.customerA1.IdentityID, f.docA2).Scan(&wrongOwnerDocPol); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.adminA, documents.CreateEvidenceInput{
+		EvidenceKind:      documents.EvidenceKindInsurance,
+		SubjectKind:       documents.SubjectKindVessel,
+		SubjectID:         f.vesselA1,
+		InsurancePolicyID: &wrongOwnerDocPol,
+		MarkChecked:       true,
+	}); !errors.Is(err, documents.ErrNotOwner) {
+		t.Fatalf("create with wrong-owner policy cert: want ErrNotOwner, got %v", err)
+	}
+
+	var swapWrongOwnerPol uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `INSERT INTO insurance_policies (identity_id, insured_name, provider, policy_number)
+		VALUES ($1, 'Customer A1', 'Swap Bad Ins', 'SB-1') RETURNING id`, f.customerA1.IdentityID).Scan(&swapWrongOwnerPol); err != nil {
+		t.Fatal(err)
+	}
+	evSwapWrong, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.customerA1, documents.CreateEvidenceInput{
+		EvidenceKind:      documents.EvidenceKindInsurance,
+		SubjectKind:       documents.SubjectKindVessel,
+		SubjectID:         f.vesselA1,
+		InsurancePolicyID: &swapWrongOwnerPol,
+	})
+	if err != nil {
+		t.Fatalf("create unverified swapWrongOwnerPol: %v", err)
+	}
+	if _, err := f.superPool.Exec(f.ctx, `UPDATE insurance_policies SET document_id = $1 WHERE id = $2`, f.docA2, swapWrongOwnerPol); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, f.adminA, evSwapWrong.ID); !errors.Is(err, documents.ErrNotOwner) {
+		t.Fatalf("check with wrong-owner policy cert: want ErrNotOwner, got %v", err)
+	}
+
+	// Forged row with impersonated admin's target doc cannot be verified via actor.IdentityID match.
+	docAdminPrivate := uploadFresh(f.adminA.IdentityID, nil, "admin-private.pdf")
+	var forgedImpEvID uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `
+		INSERT INTO evidence_records (tenant_id, evidence_kind, subject_kind, subject_id, document_id, submitted_by_identity_id)
+		VALUES ($1, 'residency', 'person', $2, $3, $4) RETURNING id`,
+		f.tenantA, f.customerA1.MembershipID, docAdminPrivate, f.superuser.IdentityID).Scan(&forgedImpEvID); err != nil {
+		t.Fatal(err)
+	}
+	impAdmin := &auth.Identity{
+		IdentityID:   f.adminA.IdentityID,
+		MembershipID: f.adminA.MembershipID,
+		TenantID:     f.tenantA,
+		Role:         auth.RoleAdmin,
+		Impersonator: &auth.Impersonator{
+			IdentityID: f.superuser.IdentityID,
+			Email:      "super@x.test",
+		},
+	}
+	if _, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, impAdmin, forgedImpEvID); !errors.Is(err, documents.ErrNotOwner) {
+		t.Fatalf("impersonated admin checking target admin private doc: want ErrNotOwner, got %v", err)
+	}
 }
 

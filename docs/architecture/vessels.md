@@ -576,9 +576,10 @@ The service lives in [`backend/internal/documents/evidence.go`](../../backend/in
   These routes support list, create, read, check, partial `PATCH` metadata updates, and superseding replacements.
   Policy-only evidence without a document file stays on `/admin/evidence` and `/evidence`.
   Document projections never emit rows without a file.
-- **Atomic file locking and finalization:** Write paths lock referenced `documents` rows with `GetDocumentForUpdate` and reject missing, soft-deleted, empty, or unauthorized files.
-  Marking evidence `checked` calls `FinalizeDocuments` in the same `WithTenantTx` so the owner cannot soft-delete a verified file (`409`).
-  `POST /admin/evidence/{id}/check` and `POST /evidence/{id}/check` return `409` when a linked document or policy is no longer active.
+- **Atomic file locking and finalization:** Write paths lock referenced `documents` rows (including policy certificates) with `GetDocumentForUpdate` and reject missing, soft-deleted, empty, or unauthorized files.
+  Marking evidence `checked` calls `FinalizeDocuments` in the same `WithTenantTx` and pins any policy certificate to `evidence_records.document_id`.
+  Later policy edits never transfer `checked` status onto an unreviewed file.
+  `POST /admin/evidence/{id}/check` and `POST /evidence/{id}/check` return `409` when a linked document, policy, or policy certificate is no longer active.
 - **Audit, Logbook, and compliance separation:** Staff and assigned Servicer mutations write `admin_audit_log` (`evidence.create`, `evidence.check`, `evidence.update`, `evidence.replace`).
   All mutations write `activity_feed` (`evidence.added`, `evidence.checked`, `evidence.updated`, `evidence.replaced`) inside `feed.Guard`.
   Evidence verification never mutates `permits.status`, `permits.conditional`, or `permit_applications.status`.

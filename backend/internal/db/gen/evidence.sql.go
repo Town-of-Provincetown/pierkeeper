@@ -668,15 +668,17 @@ func (q *Queries) ListMyEvidenceRecords(ctx context.Context, arg ListMyEvidenceR
 const markEvidenceChecked = `-- name: MarkEvidenceChecked :one
 UPDATE evidence_records
 SET verification_state = 'checked',
-    checked_by_user_id = $1,
-    checked_by_identity_id = $2,
-    checked_at = $3,
+    document_id = COALESCE(document_id, $1),
+    checked_by_user_id = $2,
+    checked_by_identity_id = $3,
+    checked_at = $4,
     updated_at = now()
-WHERE id = $4 AND superseded_at IS NULL
+WHERE id = $5 AND superseded_at IS NULL
 RETURNING id, tenant_id, evidence_kind, subject_kind, subject_id, document_id, insurance_policy_id, issuer, effective_on, expires_on, notes, verification_state, checked_by_user_id, checked_by_identity_id, checked_at, submitted_by_user_id, submitted_by_identity_id, superseded_at, superseded_by_id, created_at, updated_at
 `
 
 type MarkEvidenceCheckedParams struct {
+	DocumentID          pgtype.UUID        `json:"document_id"`
 	CheckedByUserID     pgtype.UUID        `json:"checked_by_user_id"`
 	CheckedByIdentityID pgtype.UUID        `json:"checked_by_identity_id"`
 	CheckedAt           pgtype.Timestamptz `json:"checked_at"`
@@ -685,6 +687,7 @@ type MarkEvidenceCheckedParams struct {
 
 func (q *Queries) MarkEvidenceChecked(ctx context.Context, arg MarkEvidenceCheckedParams) (EvidenceRecord, error) {
 	row := q.db.QueryRow(ctx, markEvidenceChecked,
+		arg.DocumentID,
 		arg.CheckedByUserID,
 		arg.CheckedByIdentityID,
 		arg.CheckedAt,

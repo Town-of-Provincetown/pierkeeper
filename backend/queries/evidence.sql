@@ -36,6 +36,7 @@ SELECT * FROM evidence_records WHERE id = $1 FOR UPDATE;
 -- name: MarkEvidenceChecked :one
 UPDATE evidence_records
 SET verification_state = 'checked',
+    document_id = COALESCE(document_id, sqlc.narg(document_id)),
     checked_by_user_id = sqlc.narg(checked_by_user_id),
     checked_by_identity_id = sqlc.narg(checked_by_identity_id),
     checked_at = sqlc.arg(checked_at),
