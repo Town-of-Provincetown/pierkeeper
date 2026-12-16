@@ -3911,6 +3911,39 @@ func (e QueueApplicationPaymentState) Valid() bool {
 	}
 }
 
+// Defines values for RecordKind.
+const (
+	RecordKindAreas     RecordKind = "areas"
+	RecordKindInventory RecordKind = "inventory"
+	RecordKindMoorings  RecordKind = "moorings"
+	RecordKindPeople    RecordKind = "people"
+	RecordKindPermits   RecordKind = "permits"
+	RecordKindVessels   RecordKind = "vessels"
+	RecordKindWaitlists RecordKind = "waitlists"
+)
+
+// Valid indicates whether the value is a known member of the RecordKind enum.
+func (e RecordKind) Valid() bool {
+	switch e {
+	case RecordKindAreas:
+		return true
+	case RecordKindInventory:
+		return true
+	case RecordKindMoorings:
+		return true
+	case RecordKindPeople:
+		return true
+	case RecordKindPermits:
+		return true
+	case RecordKindVessels:
+		return true
+	case RecordKindWaitlists:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResearchCreatedFactState.
 const (
 	ResearchCreatedFactStateApproved   ResearchCreatedFactState = "approved"
@@ -6852,7 +6885,7 @@ type AssignRequest struct {
 	SpecialConditions *string `json:"specialConditions,omitempty"`
 }
 
-// Audience Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit.
+// Audience Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds.
 type Audience struct {
 	// ApplicantStatuses has an application with one of these statuses; with holderStatuses, either matches
 	ApplicantStatuses *[]AudienceApplicantStatuses `json:"applicantStatuses,omitempty"`
@@ -6867,7 +6900,13 @@ type Audience struct {
 
 	// PermitTypeIds narrows the permit filters to these types (empty = any type)
 	PermitTypeIds *[]openapi_types.UUID `json:"permitTypeIds,omitempty"`
-	Roles         *[]AudienceRoles      `json:"roles,omitempty"`
+
+	// RecordKind The directory that selectedIds come from.
+	RecordKind *RecordKind      `json:"recordKind,omitempty"`
+	Roles      *[]AudienceRoles `json:"roles,omitempty"`
+
+	// SelectedIds selected record IDs from recordKind (at most 2000)
+	SelectedIds *[]openapi_types.UUID `json:"selectedIds,omitempty"`
 
 	// UserIds people picked by hand
 	UserIds *[]openapi_types.UUID `json:"userIds,omitempty"`
@@ -6882,15 +6921,53 @@ type AudienceHolderStatuses string
 // AudienceRoles defines model for Audience.Roles.
 type AudienceRoles string
 
+// AudienceExclusions Counts of selected records and people excluded from delivery, without disclosing private or cross-town details.
+type AudienceExclusions struct {
+	// Blocked Removed, archived, ineligible, or deactivated records and people.
+	Blocked int `json:"blocked"`
+
+	// MissingContact Active unclaimed people who have no email address.
+	MissingContact int `json:"missingContact"`
+
+	// Total Sum of all excluded records and people.
+	Total int `json:"total"`
+
+	// Unavailable Selected IDs that are not available in this municipality.
+	Unavailable int `json:"unavailable"`
+
+	// UnknownHolder Active selected records with no resolved holder or owner.
+	UnknownHolder int `json:"unknownHolder"`
+}
+
 // AudiencePreview defines model for AudiencePreview.
 type AudiencePreview struct {
-	Count int `json:"count"`
+	// Audience Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds.
+	Audience *Audience `json:"audience,omitempty"`
+	Count    int       `json:"count"`
+
+	// EmailOnlyCount How many eligible recipients have an unclaimed account and can receive email only.
+	EmailOnlyCount *int `json:"emailOnlyCount,omitempty"`
+
+	// Exclusions Counts of selected records and people excluded from delivery, without disclosing private or cross-town details.
+	Exclusions *AudienceExclusions `json:"exclusions,omitempty"`
+
+	// ResolvedFingerprint Digest of the resolved recipients and exclusions for send-time revalidation.
+	ResolvedFingerprint *string `json:"resolvedFingerprint,omitempty"`
 
 	// Sample the first 25, by name
 	Sample []AudienceRecipient `json:"sample"`
 
+	// SelectedCount How many deduplicated directory records were selected.
+	SelectedCount *int `json:"selectedCount,omitempty"`
+
 	// Summary who it reaches, in plain words
 	Summary string `json:"summary"`
+
+	// WithEmail How many eligible recipients have an email address.
+	WithEmail *int `json:"withEmail,omitempty"`
+
+	// WithInApp How many eligible recipients can receive in-app messages.
+	WithInApp *int `json:"withInApp,omitempty"`
 
 	// WithPhone how many have a phone number (for texts)
 	WithPhone int `json:"withPhone"`
@@ -6898,7 +6975,15 @@ type AudiencePreview struct {
 
 // AudienceRecipient defines model for AudienceRecipient.
 type AudienceRecipient struct {
-	Email    string             `json:"email"`
+	// CanInApp True when the person has a claimed account and can receive in-app messages.
+	CanInApp *bool  `json:"canInApp,omitempty"`
+	Email    string `json:"email"`
+
+	// EmailOnly True when the person has an unclaimed account with email and can receive email only.
+	EmailOnly *bool `json:"emailOnly,omitempty"`
+
+	// HasEmail True when the person has an email address.
+	HasEmail *bool              `json:"hasEmail,omitempty"`
 	HasPhone bool               `json:"hasPhone"`
 	Name     string             `json:"name"`
 	UserId   openapi_types.UUID `json:"userId"`
@@ -6906,7 +6991,7 @@ type AudienceRecipient struct {
 
 // AudienceRequest defines model for AudienceRequest.
 type AudienceRequest struct {
-	// Audience Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit.
+	// Audience Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds.
 	Audience Audience `json:"audience"`
 }
 
@@ -7303,7 +7388,7 @@ type BroadcastDeliveryStatus string
 
 // BroadcastDetail defines model for BroadcastDetail.
 type BroadcastDetail struct {
-	// Audience Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit.
+	// Audience Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds.
 	Audience        Audience           `json:"audience"`
 	AudienceSummary string             `json:"audienceSummary"`
 	Body            string             `json:"body"`
@@ -7337,13 +7422,16 @@ type BroadcastRecipient struct {
 
 // BroadcastRequest defines model for BroadcastRequest.
 type BroadcastRequest struct {
-	// Audience Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit.
+	// Audience Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds.
 	Audience Audience `json:"audience"`
 
 	// Body plain text; a blank line starts a new paragraph
 	Body     string                     `json:"body"`
 	Channels []BroadcastRequestChannels `json:"channels"`
-	Subject  string                     `json:"subject"`
+
+	// ExpectedFingerprint Optional resolvedFingerprint from previewMessageAudience; the server returns 409 if the audience changed.
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty"`
+	Subject             string  `json:"subject"`
 }
 
 // BroadcastRequestChannels defines model for BroadcastRequest.Channels.
@@ -11948,6 +12036,9 @@ type RecordComplianceReviewRequest struct {
 	// ReviewedOn YYYY-MM-DD
 	ReviewedOn string `json:"reviewedOn"`
 }
+
+// RecordKind The directory that selectedIds come from.
+type RecordKind string
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -44749,6 +44840,20 @@ func (response SendBroadcast403JSONResponse) VisitSendBroadcastResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBroadcast409JSONResponse ErrorResponse
+
+func (response SendBroadcast409JSONResponse) VisitSendBroadcastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

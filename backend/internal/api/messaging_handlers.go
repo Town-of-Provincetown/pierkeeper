@@ -40,6 +40,12 @@ func audienceFromAPI(a Audience) messaging.Audience {
 			out.Roles = append(out.Roles, string(v))
 		}
 	}
+	if a.RecordKind != nil {
+		out.RecordKind = string(*a.RecordKind)
+	}
+	if a.SelectedIds != nil {
+		out.SelectedIDs = *a.SelectedIds
+	}
 	return out
 }
 
@@ -84,6 +90,14 @@ func audienceToAPI(a messaging.Audience) Audience {
 		}
 		out.Roles = &v
 	}
+	if a.RecordKind != "" {
+		rk := RecordKind(a.RecordKind)
+		out.RecordKind = &rk
+	}
+	if len(a.SelectedIDs) > 0 {
+		v := a.SelectedIDs
+		out.SelectedIds = &v
+	}
 	return out
 }
 
@@ -123,39 +137,111 @@ func (s *Server) ListMessageChannels(ctx context.Context, _ ListMessageChannelsR
 	return out, nil
 }
 
-func (s *Server) PreviewMessageAudience(ctx context.Context, req PreviewMessageAudienceRequestObject) (PreviewMessageAudienceResponseObject, error) {
-	tid, ok := adminTenant(ctx)
-	if !ok || req.Body == nil {
-		return PreviewMessageAudience400JSONResponse{Message: "Open this page on the municipality's own site."}, nil
+// authorizeMessageSender verifies authentication, resolved town context, messages.send
+// permission, and the municipality's messaging feature flag. A platform Superuser holds
+// standing town-admin access in any resolved town without needing a local town record.
+func authorizeMessageSender(ctx context.Context) (*tenancy.Tenant, *auth.Identity, int, *ErrorResponse) {
+	id, okI := auth.IdentityFrom(ctx)
+	if !okI {
+		return nil, nil, 401, nil
 	}
-	if t, okT := tenancy.FromContext(ctx); okT && !t.AllowsMessaging() {
-		return PreviewMessageAudience403JSONResponse{Message: "Messaging is not enabled for this Authority.", Field: fieldPtr("messaging")}, nil
+	t, okT := tenancy.FromContext(ctx)
+	if !okT || t == nil {
+		return nil, nil, 400, &ErrorResponse{Message: "Open this page on the municipality's own site."}
+	}
+	allowed := false
+	if id.IsPlatformAdmin && !id.IsImpersonating() {
+		allowed = true
+	} else if id.IsAdminHere() && id.Can(auth.PermissionSendMessages) && id.TenantID == t.ID {
+		allowed = true
+	}
+	if !allowed {
+		return nil, nil, 403, &ErrorResponse{Message: "You do not have permission to send messages."}
+	}
+	if !t.AllowsMessaging() {
+		return nil, nil, 403, &ErrorResponse{Message: "Messaging is not enabled for this Authority.", Field: fieldPtr("messaging")}
+	}
+	return t, id, 0, nil
+}
+
+func (s *Server) PreviewMessageAudience(ctx context.Context, req PreviewMessageAudienceRequestObject) (PreviewMessageAudienceResponseObject, error) {
+	t, _, status, refusal := authorizeMessageSender(ctx)
+	switch status {
+	case 401:
+		return PreviewMessageAudience401Response{}, nil
+	case 403:
+		return PreviewMessageAudience403JSONResponse(*refusal), nil
+	case 400:
+		return PreviewMessageAudience400JSONResponse(*refusal), nil
+	}
+	if req.Body == nil {
+		return PreviewMessageAudience400JSONResponse{Message: "Choose who receives the message.", Field: fieldPtr("audience")}, nil
 	}
 	if s.messaging == nil {
 		return nil, errMessagingOff
 	}
-	p, err := s.messaging.PreviewAudience(ctx, tid, audienceFromAPI(req.Body.Audience))
+	p, err := s.messaging.PreviewAudience(ctx, t.ID, audienceFromAPI(req.Body.Audience))
 	if r := audienceRefusal(err); r != nil {
 		return PreviewMessageAudience400JSONResponse(*r), nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	out := PreviewMessageAudience200JSONResponse{Count: p.Count, WithPhone: p.WithPhone, Summary: p.Summary, Sample: []AudienceRecipient{}}
+	withEmail := p.WithEmail
+	withInApp := p.WithInApp
+	emailOnlyCount := p.EmailOnlyCount
+	selectedCount := p.SelectedCount
+	exclusions := AudienceExclusions{
+		UnknownHolder:  p.Exclusions.UnknownHolder,
+		Blocked:        p.Exclusions.Blocked,
+		MissingContact: p.Exclusions.MissingContact,
+		Unavailable:    p.Exclusions.Unavailable,
+		Total:          p.Exclusions.Total(),
+	}
+	audAPI := audienceToAPI(p.Audience)
+	fp := p.ResolvedFingerprint
+	out := PreviewMessageAudience200JSONResponse{
+		Count:               p.Count,
+		WithPhone:           p.WithPhone,
+		WithEmail:           &withEmail,
+		WithInApp:           &withInApp,
+		EmailOnlyCount:      &emailOnlyCount,
+		SelectedCount:       &selectedCount,
+		Exclusions:          &exclusions,
+		Audience:            &audAPI,
+		ResolvedFingerprint: &fp,
+		Summary:             p.Summary,
+		Sample:              make([]AudienceRecipient, 0, len(p.Sample)),
+	}
 	for _, r := range p.Sample {
-		out.Sample = append(out.Sample, AudienceRecipient{UserId: r.UserID, Email: r.Email, Name: r.Name, HasPhone: r.Phone != ""})
+		emailOnly := r.Unclaimed && r.Email != ""
+		hasEmail := r.Email != ""
+		canInApp := !r.Unclaimed
+		out.Sample = append(out.Sample, AudienceRecipient{
+			UserId:    r.UserID,
+			Email:     r.Email,
+			Name:      r.Name,
+			HasPhone:  !r.Unclaimed && r.Phone != "",
+			EmailOnly: &emailOnly,
+			HasEmail:  &hasEmail,
+			CanInApp:  &canInApp,
+		})
 	}
 	return out, nil
 }
 
 func (s *Server) SendBroadcast(ctx context.Context, req SendBroadcastRequestObject) (SendBroadcastResponseObject, error) {
-	tid, ok := adminTenant(ctx)
-	id, okI := auth.IdentityFrom(ctx)
-	if !ok || !okI || req.Body == nil {
-		return SendBroadcast400JSONResponse{Message: "Open this page on the municipality's own site."}, nil
+	t, id, status, refusal := authorizeMessageSender(ctx)
+	switch status {
+	case 401:
+		return SendBroadcast401Response{}, nil
+	case 403:
+		return SendBroadcast403JSONResponse(*refusal), nil
+	case 400:
+		return SendBroadcast400JSONResponse(*refusal), nil
 	}
-	if t, okT := tenancy.FromContext(ctx); okT && !t.AllowsMessaging() {
-		return SendBroadcast403JSONResponse{Message: "Messaging is not enabled for this Authority.", Field: fieldPtr("messaging")}, nil
+	if req.Body == nil {
+		return SendBroadcast400JSONResponse{Message: "Write the message and choose who receives it.", Field: fieldPtr("audience")}, nil
 	}
 	if s.messaging == nil {
 		return nil, errMessagingOff
@@ -164,9 +250,23 @@ func (s *Server) SendBroadcast(ctx context.Context, req SendBroadcastRequestObje
 	for _, c := range req.Body.Channels {
 		chans = append(chans, string(c))
 	}
-	b, err := s.messaging.Send(ctx, tid, id, messaging.SendInput{
-		Subject: req.Body.Subject, Body: req.Body.Body, Channels: chans, Audience: audienceFromAPI(req.Body.Audience),
+	var expectedFP string
+	if req.Body.ExpectedFingerprint != nil {
+		expectedFP = *req.Body.ExpectedFingerprint
+	}
+	b, err := s.messaging.Send(ctx, t.ID, id, messaging.SendInput{
+		Subject:             req.Body.Subject,
+		Body:                req.Body.Body,
+		Channels:            chans,
+		Audience:            audienceFromAPI(req.Body.Audience),
+		ExpectedFingerprint: expectedFP,
 	})
+	if errors.Is(err, messaging.ErrStaleAudience) {
+		return SendBroadcast409JSONResponse{
+			Message: "The recipients changed since you previewed this message. Review the updated count before sending.",
+			Field:   fieldPtr("audience"),
+		}, nil
+	}
 	if r := audienceRefusal(err); r != nil {
 		return SendBroadcast400JSONResponse(*r), nil
 	}

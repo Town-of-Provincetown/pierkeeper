@@ -64,6 +64,25 @@ app**, and (later) **text**. Gated by the `messages.send` permission (above).
   another person), `messaging/audience_test.go`, `db/migrate_broadcasts_test.go`, web
   `messages/Messages.test.tsx` + `messageText.test.ts`.
 
+### Selected-record directory audiences (`#179`, [`resolve.go`](../../backend/internal/messaging/resolve.go), [`messages_audience.sql`](../../backend/queries/messages_audience.sql))
+
+Staff can preview and send a broadcast to people resolved from selected rows in any of the seven admin directories.
+
+- **Audience input (`Audience.recordKind`, `Audience.selectedIds`):** `recordKind` accepts `people`, `permits`, `waitlists`, `inventory`, `vessels`, `moorings`, and `areas`. `Audience.Normalize` validates the kind, rejects empty or nil UUIDs, deduplicates IDs, and limits one batch to `2000` records. The server rejects any payload that mixes `recordKind` or `selectedIds` with `everyone`, filters, or `userIds` (`400`, `field: audience`).
+- **Directory resolution inside `WithTenantTx`:** Both `PreviewMessageAudience` and `SendBroadcast` call `resolveAudienceTx` inside `WithTenantTx` with forced row-level security.
+  - `people`: Resolves town `users.id` rows in the current municipality.
+  - `permits`: Matches both `permits.id` and `permit_applications.id`. For an application row, the server selects the latest permit holder or falls back to `permit_applications.user_id`.
+  - `waitlists`: Matches `permit_applications.id` where `status` is `waitlisted` or `offered`. Other statuses in the municipality count as `blocked`.
+  - `inventory`: Matches non-removed `inventory_nodes` rows where `kind = 'unit'`. The server resolves all active permits on each unit to support shared capacity.
+  - `vessels`: Joins global `vessels` strictly through `tenant_vessel_usage UNION permit_vessels`. Removed vessels count as `blocked`. Unknown owners count as `unknownHolder`. Owners without a town record count as `unavailable`.
+  - `moorings`: Matches `moorings.id` and marks removed moorings as `blocked`. Active moorings union active `mooring_tenure_history` rows, active `permits`, and legacy `moorings.owner_user_id` (only when `status = 'assigned'` and no tenure or permit history exists).
+  - `areas`: Matches `mooring_fields` and `restricted_areas` and marks archived areas as `blocked`. Active areas use PostGIS (`ST_Covers` and `ST_Intersects` with `ST_MakeValid`) across four spatial paths: non-removed moorings, non-removed inventory units (including `shares_location` ancestors), active `permit_types.area_geom` (`spatial_mode = 'area'`), and active permits without a mooring whose `proposed_point` or `requested_point` lies inside the area. The server also resolves linked active vessels inside `tenant_vessel_usage UNION permit_vessels`. Unknown-owner vessels without related users and empty active areas count in `unknownHolder`.
+- **Related people hook (`RelatedPeopleResolver`):** `messaging.Service.SetRelatedPeopleResolver` plugs in dated `Manager` and `Associate` relationships (`#206`) for selected `vessels`, selected `moorings`, and spatially matched active moorings and vessels in `areas` before unknown-holder checks and deduplication.
+- **Unclaimed contacts (email only):** Active identities with no password (`password_hash IS NULL`) and a primary email can receive email only. `initialStatus` marks `in_app` and `sms` deliveries as `skipped` (`"Account not claimed yet"`). `BroadcastEmail` omits the account link button when `in_app` is not `sent`, and resident inbox and bell queries require `broadcast_deliveries.status = 'sent'`. Selected-record resolution excludes unclaimed contacts with no email into `exclusions.missingContact`, and refuses `SendBroadcast` (`400`, `field: channels`) when every chosen channel skips every recipient.
+- **Exclusions and privacy (`AudienceExclusions`):** `AudiencePreview` returns `withEmail`, `withInApp`, `emailOnlyCount`, `selectedCount`, `exclusions` (`unknownHolder`, `blocked`, `missingContact`, `unavailable`, `total`), the normalized `audience`, and `resolvedFingerprint`. Foreign-town IDs and nonexistent IDs both increment `unavailable` with no cross-town disclosure.
+- **Send-time revalidation (`expectedFingerprint`):** `SendBroadcast` resolves the complete audience and never truncates to the 25-row preview sample. When `expectedFingerprint` does not match the current `resolvedFingerprint`, `SendBroadcast` returns `409 Conflict` (`field: audience`) and writes no broadcast rows.
+- **Tests:** [`messaging/audience_test.go`](../../backend/internal/messaging/audience_test.go), [`api/messaging_selected_e2e_test.go`](../../backend/internal/api/messaging_selected_e2e_test.go).
+
 ## Vessel conversations, the inbox and the vessel timeline (built; migration 0086, `internal/vessels/{chat,timeline}.go`, `internal/inbox`)
 
 The harbormaster photographs a boat, writes a note or a question, and sends it to the owner.
