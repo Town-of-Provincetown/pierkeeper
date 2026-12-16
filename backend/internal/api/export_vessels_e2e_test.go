@@ -513,7 +513,22 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Count audit and feed rows before exports to prove exports are strictly read-only.
+	boater := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, boater, "vexp-boater@ptown.test")
+
+	glouAdminAtPtown := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, glouAdminAtPtown, "vexp-admin@glou.test")
+
+	superAtPtown := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, superAtPtown, "vexp-super@harbor.app")
+
+	admin := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, admin, "vexp-admin@ptown.test")
+
+	glouAdmin := newPrefTestClient(t, addr, "glou")
+	loginPrefClient(t, glouAdmin, "vexp-admin@glou.test")
+
+	// Count audit and feed rows after logins and before exports to prove exports are strictly read-only.
 	countAuditAndFeed := func() (int64, int64) {
 		var auditCount, feedCount int64
 		if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditCount); err != nil {
@@ -562,20 +577,14 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		t.Fatalf("anon export status = %d, want 401", code)
 	}
 
-	boater := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, boater, "vexp-boater@ptown.test")
 	if code, _, _ := postExport(boater, map[string]any{}); code != http.StatusForbidden {
 		t.Fatalf("boater export status = %d, want 403", code)
 	}
 
-	glouAdminAtPtown := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, glouAdminAtPtown, "vexp-admin@glou.test")
 	if code, _, _ := postExport(glouAdminAtPtown, map[string]any{}); code != http.StatusForbidden {
 		t.Fatalf("glou admin at ptown status = %d, want 403", code)
 	}
 
-	superAtPtown := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, superAtPtown, "vexp-super@harbor.app")
 	if code, _, raw := postExport(superAtPtown, map[string]any{}); code != http.StatusOK {
 		t.Fatalf("platform superuser at ptown status = %d, want 200 (body=%s)", code, string(raw))
 	} else {
@@ -584,9 +593,6 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 			t.Fatalf("superuser exported %d rows, want 29", len(recs)-1)
 		}
 	}
-
-	admin := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, admin, "vexp-admin@ptown.test")
 
 	// 2. Full unbounded export (>25 vessels), headers, BOM, CRLF, cell formatting, formula neutralization, and privacy.
 	code, hdr, raw := postExport(admin, map[string]any{})
@@ -846,8 +852,6 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	}
 
 	// Prove glouOnlyVesselID genuinely exports inside glou (so ptown exclusion is real isolation).
-	glouAdmin := newPrefTestClient(t, addr, "glou")
-	loginPrefClient(t, glouAdmin, "vexp-admin@glou.test")
 	if c, _, b := postExport(glouAdmin, map[string]any{
 		"selectedIds": []uuid.UUID{glouOnlyVesselID, vMooringValid},
 	}); c != http.StatusOK {

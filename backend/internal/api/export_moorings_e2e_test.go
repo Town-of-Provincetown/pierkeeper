@@ -385,11 +385,19 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 			now := time.Now().UTC()
 			removedAt = &now
 		}
+		holderName := ""
+		if legacyHolder != nil {
+			holderName = *legacyHolder
+		}
+		vesselName := ""
+		if legacyVessel != nil {
+			vesselName = *legacyVessel
+		}
 		if err := superPool.QueryRow(ctx, `
 			INSERT INTO moorings (tenant_id, label, geom, reserved_radius_m, status, physical_state, use_class, measured_depth_m, rated_capacity_ft, holder_name, vessel_name, removed_at)
 			VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326), 15.0, $5, $6, $7, $8, $9, $10, $11, $12)
 			RETURNING id`,
-			tid, label, lng, lat, status, physicalState, useClass, measuredDepth, ratedCapacity, legacyHolder, legacyVessel, removedAt,
+			tid, label, lng, lat, status, physicalState, useClass, measuredDepth, ratedCapacity, holderName, vesselName, removedAt,
 		).Scan(&mid); err != nil {
 			t.Fatalf("insert mooring %s: %v", label, err)
 		}
@@ -515,6 +523,23 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 	admin := newPrefTestClient(t, addr, "ptown")
 	loginPrefClient(t, admin, "mexp-admin@ptown.test")
 
+	boater := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, boater, "mexp-boater@ptown.test")
+
+	superClient := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, superClient, "mexp-super@harbor.app")
+
+	glouAdmin := newPrefTestClient(t, addr, "glou")
+	loginPrefClient(t, glouAdmin, "mexp-admin@glou.test")
+
+	var auditBefore, feedBefore int
+	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log WHERE tenant_id = $1`, ptownID).Scan(&auditBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedBefore); err != nil {
+		t.Fatal(err)
+	}
+
 	postExport := func(client *prefTestClient, body any) (int, http.Header, []byte) {
 		r := client.do(http.MethodPost, "/api/v1/admin/moorings/directory/export", body)
 		defer r.Body.Close()
@@ -574,14 +599,10 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 		t.Fatalf("unauthenticated export status = %d, want 401", code)
 	}
 
-	boater := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, boater, "mexp-boater@ptown.test")
 	if code, _, _ := postExport(boater, map[string]any{}); code != http.StatusForbidden {
 		t.Fatalf("non-admin export status = %d, want 403", code)
 	}
 
-	superClient := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, superClient, "mexp-super@harbor.app")
 	if code, _, superRaw := postExport(superClient, map[string]any{}); code != http.StatusOK {
 		t.Fatalf("platform superuser export status = %d, want 200", code)
 	} else if recs := parseCSV(superRaw); len(recs) != 31 {
@@ -869,8 +890,6 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 	}
 
 	// 7. Cross-tenant isolation: glou admin exports ONLY GL-99, defaults to ft when harbor_settings missing, filename glou-moorings.csv.
-	glouAdmin := newPrefTestClient(t, addr, "glou")
-	loginPrefClient(t, glouAdmin, "mexp-admin@glou.test")
 	code, glouHdrs, glouRaw := postExport(glouAdmin, map[string]any{})
 	if code != http.StatusOK {
 		t.Fatalf("glou export status = %d body=%s", code, string(glouRaw))
@@ -899,7 +918,7 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedCount); err != nil {
 		t.Fatal(err)
 	}
-	if auditCount != 0 || feedCount != 0 {
-		t.Fatalf("read-only export wrote audit/feed rows: audit=%d feed=%d, want 0/0", auditCount, feedCount)
+	if auditCount != auditBefore || feedCount != feedBefore {
+		t.Fatalf("read-only export wrote audit/feed rows: audit=%d->%d feed=%d->%d", auditBefore, auditCount, feedBefore, feedCount)
 	}
 }

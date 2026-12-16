@@ -409,7 +409,7 @@ func TestSelectedDirectoryResolutionAndDelivery(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, name, length_ft) VALUES ($1, $2, $3, 'Bob Permit Boat', 22) RETURNING id`, tidA, bobIdent, vtA).Scan(&vesselViaPermitA); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO permit_vessels (tenant_id, permit_id, vessel_id, status) VALUES ($1, $2, $3, 'approved')`, tidA, invPermitAlice, vesselViaPermitA); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO permit_vessels (tenant_id, permit_id, vessel_id, status) VALUES ($1, $2, $3, 'approved')`, tidA, permitFromAppA, vesselViaPermitA); err != nil {
 		t.Fatal(err)
 	}
 	// Unknown owner vessel in Town A.

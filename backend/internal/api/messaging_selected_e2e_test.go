@@ -96,24 +96,39 @@ func TestSelectedDirectoryMessagingE2E(t *testing.T) {
 
 	// Unclaimed email-only contact created by admin (no password).
 	var unclaimedMade struct {
-		ID string `json:"id"`
+		Person struct {
+			ID string `json:"id"`
+		} `json:"person"`
 	}
 	decodeStatus(t, admin.post("/api/v1/admin/people", obj("displayName", "Unclaimed Email", "email", "unclaimed-sel@ptown.test", "phone", "508-555-0191")), 200, &unclaimedMade)
-	unclaimedUserID := unclaimedMade.ID
+	unclaimedUserID := unclaimedMade.Person.ID
+	if unclaimedUserID == "" {
+		t.Fatal("missing unclaimed person.id")
+	}
 
 	// Unclaimed phone-only contact (no email -> missingContact).
 	var phoneOnlyMade struct {
-		ID string `json:"id"`
+		Person struct {
+			ID string `json:"id"`
+		} `json:"person"`
 	}
 	decodeStatus(t, admin.post("/api/v1/admin/people", obj("displayName", "Phone Only", "phone", "508-555-0192")), 200, &phoneOnlyMade)
-	phoneOnlyUserID := phoneOnlyMade.ID
+	phoneOnlyUserID := phoneOnlyMade.Person.ID
+	if phoneOnlyUserID == "" {
+		t.Fatal("missing phoneOnly person.id")
+	}
 
 	// Deactivated user -> blocked.
 	var blockedMade struct {
-		ID string `json:"id"`
+		Person struct {
+			ID string `json:"id"`
+		} `json:"person"`
 	}
 	decodeStatus(t, admin.post("/api/v1/admin/people", obj("displayName", "Blocked Person", "email", "blocked-sel@ptown.test")), 200, &blockedMade)
-	blockedUserID := blockedMade.ID
+	blockedUserID := blockedMade.Person.ID
+	if blockedUserID == "" {
+		t.Fatal("missing blocked person.id")
+	}
 	if _, err := e.superPool.Exec(ctx, `UPDATE users SET status = 'deactivated' WHERE id = $1`, blockedUserID); err != nil {
 		t.Fatal(err)
 	}

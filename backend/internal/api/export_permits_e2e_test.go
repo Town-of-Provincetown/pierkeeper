@@ -258,7 +258,7 @@ func TestExportPermitsDirectoryE2E(t *testing.T) {
 	var phoneOnlyIdent uuid.UUID
 	if err := superPool.QueryRow(ctx,
 		`INSERT INTO identities (display_name, phone, is_platform_admin, status)
-		 VALUES ('Bob Phone', '5085551234', false, 'active') RETURNING id`,
+		 VALUES ('Bob Phone', '+15085551234', false, 'active') RETURNING id`,
 	).Scan(&phoneOnlyIdent); err != nil {
 		t.Fatal(err)
 	}

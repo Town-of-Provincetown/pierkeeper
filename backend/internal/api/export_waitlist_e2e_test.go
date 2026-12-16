@@ -339,10 +339,6 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 	) uuid.UUID {
 		appSeq++
 		var aid uuid.UUID
-		var vnPtr *string
-		if inlineVesselName != "" {
-			vnPtr = &inlineVesselName
-		}
 		if err := superPool.QueryRow(ctx, fmt.Sprintf(`
 			INSERT INTO permit_applications (
 				tenant_id, user_id, permit_type_id, application_number, kind, status,
@@ -350,7 +346,7 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 				vessel_id, vessel_name, offered_mooring_id, inventory_unit_id, mooring_field_id
 			)
 			VALUES ($1, $2, $3, $4, $5, $6, %s, now(), $7::jsonb, $8, $9, $10, $11, $12, $13) RETURNING id`, waitlistedSQL),
-			tid, memberID, ptID, appSeq, kind, status, pubJSON, rejectedOffers, vesselID, vnPtr, offeredMID, invUID, fieldID,
+			tid, memberID, ptID, appSeq, kind, status, pubJSON, rejectedOffers, vesselID, inlineVesselName, offeredMID, invUID, fieldID,
 		).Scan(&aid); err != nil {
 			t.Fatal(err)
 		}
@@ -361,7 +357,7 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 	// #1: Offered Maria Costa with Blue Heron, M-084, plus a real charge row and recent updated_at.
 	idMaria, memMaria := seedApplicant(ptownID, "maria-exp@ptown.test", "Maria Costa")
 	vHeron := insertVessel(idMaria, "Blue Heron", 23.5)
-	appOffered1 := insertWLApp(ptownID, memMaria, ptMooring, "new", "offered", "'2026-01-01T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, &vHeron, &offeredMooringID, nil, nil, "")
+	appOffered1 := insertWLApp(ptownID, memMaria, ptMooring, "point", "offered", "'2026-01-01T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, &vHeron, &offeredMooringID, nil, nil, "")
 
 	// Insert a real paid charge linked to appOffered1 to prove thisSeason never infers seasonal renewal from charges or updated_at.
 	var invID uuid.UUID
@@ -383,34 +379,37 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 	// #2: Kept-place declined applicant Bob Mariner with redacted vesselName.
 	idBob, memBob := seedApplicant(ptownID, "bob-exp@ptown.test", "Bob Mariner")
 	vGull := insertVessel(idBob, "Sea Gull", 21.0)
-	appKept2 := insertWLApp(ptownID, memBob, ptMooring, "new", "waitlisted", "'2026-01-02T10:00:00Z'", `{"suppressed":false,"redactedFields":["vesselName"]}`, 1, &vGull, nil, nil, nil, "")
+	appKept2 := insertWLApp(ptownID, memBob, ptMooring, "point", "waitlisted", "'2026-01-02T10:00:00Z'", `{"suppressed":false,"redactedFields":["vesselName"]}`, 1, &vGull, nil, nil, nil, "")
 
 	// #3 & #4: Exact waitlisted_at timestamp tie (both rank #3 of 30; next entry ranks #5 of 30).
 	_, memTieA := seedApplicant(ptownID, "tie-a-exp@ptown.test", "Tie Alpha")
 	_, memTieB := seedApplicant(ptownID, "tie-b-exp@ptown.test", "Tie Bravo")
-	appTieA := insertWLApp(ptownID, memTieA, ptMooring, "new", "waitlisted", "'2026-01-03T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
-	appTieB := insertWLApp(ptownID, memTieB, ptMooring, "new", "waitlisted", "'2026-01-03T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	appTieA := insertWLApp(ptownID, memTieA, ptMooring, "point", "waitlisted", "'2026-01-03T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	appTieB := insertWLApp(ptownID, memTieB, ptMooring, "point", "waitlisted", "'2026-01-03T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	// #5: Escaped % applicant name ("100% Runner").
 	_, memPct := seedApplicant(ptownID, "pct-exp@ptown.test", "100% Runner")
-	appPct5 := insertWLApp(ptownID, memPct, ptMooring, "new", "waitlisted", "'2026-01-05T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	appPct5 := insertWLApp(ptownID, memPct, ptMooring, "point", "waitlisted", "'2026-01-05T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
-	// #6: Formula injection applicant (=CMD) and vessel (+1+1) with 0.0 ft length.
+	// #6: Formula injection applicant (=CMD) and vessel (+1+1) with 0.0 ft application LOA.
 	idForm1, memForm1 := seedApplicant(ptownID, "form1-exp@ptown.test", "=CMD|' /C calc'!A0")
-	vPlus := insertVessel(idForm1, "+1+1", 0.0)
-	_ = insertWLApp(ptownID, memForm1, ptMooring, "new", "waitlisted", "'2026-01-06T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, &vPlus, nil, nil, nil, "")
+	vPlus := insertVessel(idForm1, "+1+1", 19.0)
+	appForm1 := insertWLApp(ptownID, memForm1, ptMooring, "point", "waitlisted", "'2026-01-06T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, &vPlus, nil, nil, nil, "")
+	if _, err := superPool.Exec(ctx, `UPDATE permit_applications SET vessel_loa_ft = 0 WHERE id = $1`, appForm1); err != nil {
+		t.Fatal(err)
+	}
 
 	// #7: Formula injection applicant (-SUM) and inline vessel name (@HYPERLINK) without length.
 	_, memForm2 := seedApplicant(ptownID, "form2-exp@ptown.test", "-SUM(A1:A2)")
-	_ = insertWLApp(ptownID, memForm2, ptMooring, "new", "waitlisted", "'2026-01-07T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, `@HYPERLINK("http://evil")`)
+	_ = insertWLApp(ptownID, memForm2, ptMooring, "point", "waitlisted", "'2026-01-07T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, `@HYPERLINK("http://evil")`)
 
 	// #8: Email-less applicant.
 	_, memNoEmail := seedEmaillessApplicant(ptownID, "Phone Only Applicant")
-	_ = insertWLApp(ptownID, memNoEmail, ptMooring, "new", "waitlisted", "'2026-01-08T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	_ = insertWLApp(ptownID, memNoEmail, ptMooring, "point", "waitlisted", "'2026-01-08T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	// #9: Blank display name -> applicant_name falls back to email (must not repeat email).
 	_, memEmailOnly := seedApplicant(ptownID, "onlyemail-exp@ptown.test", "")
-	_ = insertWLApp(ptownID, memEmailOnly, ptMooring, "new", "waitlisted", "'2026-01-09T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	_ = insertWLApp(ptownID, memEmailOnly, ptMooring, "point", "waitlisted", "'2026-01-09T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	// #10..#29: Include a second offered entry at #17 and save #19 for selectedIds testing.
 	var appOffered17, appRank19 uuid.UUID
@@ -422,7 +421,7 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 			name = "Mid Queue Offered"
 		}
 		_, m := seedApplicant(ptownID, fmt.Sprintf("waiter-exp-%02d@ptown.test", i), name)
-		aid := insertWLApp(ptownID, m, ptMooring, "new", status, fmt.Sprintf("'2026-01-%02dT10:00:00Z'", i), `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+		aid := insertWLApp(ptownID, m, ptMooring, "point", status, fmt.Sprintf("'2026-01-%02dT10:00:00Z'", i), `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 		if i == 17 {
 			appOffered17 = aid
 		}
@@ -433,7 +432,7 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 
 	// #30: Historical NULL waitlisted_at sorts last at #30 of 30 with blank Waiting since.
 	_, memNull := seedApplicant(ptownID, "null-ts-exp@ptown.test", "Historical Null")
-	_ = insertWLApp(ptownID, memNull, ptMooring, "new", "waitlisted", "NULL", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	_ = insertWLApp(ptownID, memNull, ptMooring, "point", "waitlisted", "NULL", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	// Per-mooring-field waitlists on ptMooring: North Field (3 entries) and South Field (2 entries).
 	var appNorth2 uuid.UUID
@@ -451,19 +450,19 @@ func TestExportWaitlistDirectoryE2E(t *testing.T) {
 
 	// ptKayak (1 suppressed entry with inventory unit R-01).
 	_, memKayak := seedApplicant(ptownID, "kayak-exp@ptown.test", "Kayak Suppressed")
-	_ = insertWLApp(ptownID, memKayak, ptKayak, "new", "waitlisted", "'2026-03-01T10:00:00Z'", `{"suppressed":true,"redactedFields":[]}`, 0, nil, nil, &invUnitID, nil, "")
+	_ = insertWLApp(ptownID, memKayak, ptKayak, "point", "waitlisted", "'2026-03-01T10:00:00Z'", `{"suppressed":true,"redactedFields":[]}`, 0, nil, nil, &invUnitID, nil, "")
 
 	// ptClosed (1 holdover entry).
 	_, memClosed := seedApplicant(ptownID, "closed-exp@ptown.test", "Closed Holdover")
-	_ = insertWLApp(ptownID, memClosed, ptClosed, "new", "waitlisted", "'2026-03-02T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	_ = insertWLApp(ptownID, memClosed, ptClosed, "point", "waitlisted", "'2026-03-02T10:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
-	// Non-waitlist application in ptown (status = in_review): must never export, even in selectedIds.
+	// Non-waitlist application in ptown (status = under_review): must never export, even in selectedIds.
 	_, memReview := seedApplicant(ptownID, "review-exp@ptown.test", "In Review Not Waitlisted")
-	appInReview := insertWLApp(ptownID, memReview, ptMooring, "new", "in_review", "NULL", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	appInReview := insertWLApp(ptownID, memReview, ptMooring, "point", "under_review", "NULL", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	// Foreign Gloucester waitlist entry: must never leak to Provincetown.
 	_, memGlou := seedApplicant(glouID, "secret-exp@glou.test", "Glou Secret")
-	appGlou := insertWLApp(glouID, memGlou, ptGlou, "new", "waitlisted", "'2026-01-01T00:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
+	appGlou := insertWLApp(glouID, memGlou, ptGlou, "point", "waitlisted", "'2026-01-01T00:00:00Z'", `{"suppressed":false,"redactedFields":[]}`, 0, nil, nil, nil, nil, "")
 
 	admin := newPrefTestClient(t, addr, "ptown")
 	loginPrefClient(t, admin, "wlexp-admin@ptown.test")

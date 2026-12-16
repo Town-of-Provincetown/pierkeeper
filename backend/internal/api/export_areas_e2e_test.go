@@ -490,6 +490,14 @@ func TestExportAreasDirectoryE2E(t *testing.T) {
 	unauthed := newPrefTestClient(t, addr, "ptown")
 	unauthed.ensureCSRF()
 
+	var auditBefore, feedBefore int
+	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM admin_audit_log WHERE tenant_id = $1`, ptownID).Scan(&auditBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedBefore); err != nil {
+		t.Fatal(err)
+	}
+
 	postExport := func(c *prefTestClient, body any) (int, http.Header, []byte) {
 		r := c.do(http.MethodPost, "/api/v1/admin/areas/directory/export", body)
 		defer r.Body.Close()
@@ -684,8 +692,8 @@ func TestExportAreasDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedCount); err != nil {
 		t.Fatal(err)
 	}
-	if auditCount != 0 || feedCount != 0 {
-		t.Fatalf("read-only export wrote audit=%d feed=%d, want 0/0", auditCount, feedCount)
+	if auditCount != auditBefore || feedCount != feedBefore {
+		t.Fatalf("read-only export wrote audit=%d->%d feed=%d->%d", auditBefore, auditCount, feedBefore, feedCount)
 	}
 
 	// 2. Depth unit "m" formatting parity with harbor_settings.depth_unit.

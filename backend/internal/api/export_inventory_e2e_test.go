@@ -538,7 +538,19 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Record baseline audit/feed counts to prove exports stay read-only.
+	admin := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, admin, "invexp-admin@ptown.test")
+
+	customer := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, customer, "invexp-user@ptown.test")
+
+	foreignAdmin := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, foreignAdmin, "invexp-admin@glou.test")
+
+	superClient := newPrefTestClient(t, addr, "ptown")
+	loginPrefClient(t, superClient, "invexp-super@harbor.app")
+
+	// Record baseline audit/feed counts after logins so exports stay strictly read-only.
 	var auditBefore, feedBefore int64
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditBefore); err != nil {
 		t.Fatal(err)
@@ -546,9 +558,6 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed`).Scan(&feedBefore); err != nil {
 		t.Fatal(err)
 	}
-
-	admin := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, admin, "invexp-admin@ptown.test")
 
 	postExport := func(client *prefTestClient, targetRoot string, body any) (int, http.Header, []byte) {
 		res := client.do(http.MethodPost, fmt.Sprintf("/api/v1/admin/inventory/%s/records/export", targetRoot), body)
@@ -942,22 +951,16 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 	}
 
 	// Non-admin resident returns 403.
-	customer := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, customer, "invexp-user@ptown.test")
 	if code, _, _ = postExport(customer, ptownRootID.String(), map[string]any{}); code != http.StatusForbidden {
 		t.Fatalf("customer export status = %d, want 403", code)
 	}
 
 	// Foreign town admin calling ptown returns 403.
-	foreignAdmin := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, foreignAdmin, "invexp-admin@glou.test")
 	if code, _, _ = postExport(foreignAdmin, ptownRootID.String(), map[string]any{}); code != http.StatusForbidden {
 		t.Fatalf("foreign admin export status = %d, want 403", code)
 	}
 
 	// Platform superuser with no ptown users row exports ptown root (200) and gets 404 on foreign root.
-	superClient := newPrefTestClient(t, addr, "ptown")
-	loginPrefClient(t, superClient, "invexp-super@harbor.app")
 	if code, _, body = postExport(superClient, ptownRootID.String(), map[string]any{"selectedIds": []string{u1.String()}}); code != http.StatusOK {
 		t.Fatalf("superuser export status = %d, body=%s", code, string(body))
 	}
