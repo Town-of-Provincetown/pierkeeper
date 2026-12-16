@@ -3,15 +3,17 @@ package api
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/sales"
 )
 
-// CreatePerson adds a person to the town with a phone number, an email, or both (admin). The
+// CreatePerson adds an individual (default) or an organization to the town (admin). The
 // route sits behind auth.RequireAdmin: an anonymous caller gets 401 and anyone who is not an
 // admin of this town gets 403. The town comes from the URL path (convention 4).
 func (s *Server) CreatePerson(ctx context.Context, req CreatePersonRequestObject) (CreatePersonResponseObject, error) {
@@ -24,8 +26,26 @@ func (s *Server) CreatePerson(ctx context.Context, req CreatePersonRequestObject
 		return CreatePerson400JSONResponse(ErrorResponse{Message: "Send the details of the person."}), nil
 	}
 	b := req.Body
+	kind := "individual"
+	if b.Kind != nil && strings.TrimSpace(string(*b.Kind)) != "" {
+		kind = strings.TrimSpace(string(*b.Kind))
+	}
+	switch kind {
+	case "individual":
+		return s.createIndividual(ctx, id, tid, b)
+	case "organization":
+		return s.createOrganization(ctx, id, tid, b)
+	default:
+		return CreatePerson400JSONResponse(ErrorResponse{
+			Message: "Choose individual or organization.",
+			Field:   fieldPtr("kind"),
+		}), nil
+	}
+}
+
+func (s *Server) createIndividual(ctx context.Context, id *auth.Identity, tid uuid.UUID, b *CreatePersonRequest) (CreatePersonResponseObject, error) {
 	in := auth.PersonInput{
-		DisplayName:         b.DisplayName,
+		DisplayName:         deref(b.DisplayName),
 		Email:               deref(b.Email),
 		Phone:               deref(b.Phone),
 		AllowDuplicatePhone: b.AllowDuplicatePhone != nil && *b.AllowDuplicatePhone,
@@ -43,8 +63,8 @@ func (s *Server) CreatePerson(ctx context.Context, req CreatePersonRequestObject
 		if pe.Status == 409 {
 			body := CreatePersonConflict{Message: pe.Message, Field: fieldPtr(pe.Field)}
 			if pe.ExistingID != uuid.Nil {
-				id := pe.ExistingID
-				body.ExistingPersonId = &id
+				eid := pe.ExistingID
+				body.ExistingPersonId = &eid
 			}
 			return CreatePerson409JSONResponse(body), nil
 		}
@@ -57,13 +77,138 @@ func (s *Server) CreatePerson(ctx context.Context, req CreatePersonRequestObject
 		return nil, err
 	}
 	name := res.DisplayName
+	person := AdminUser{
+		Id: res.ID, Email: res.Email, Phone: strPtrIfSet(res.Phone), Role: res.Role, Status: res.Status,
+		DisplayName: &name, EmailVerified: res.EmailVerified,
+	}
 	return CreatePerson200JSONResponse(CreatePersonResult{
+		RecordKind:      CreatePersonResultRecordKindIndividual,
 		ExistingAccount: res.ExistingAccount,
-		Person: AdminUser{
-			Id: res.ID, Email: res.Email, Phone: strPtrIfSet(res.Phone), Role: res.Role, Status: res.Status,
-			DisplayName: &name, EmailVerified: res.EmailVerified,
-		},
+		Person:          &person,
 	}), nil
+}
+
+func (s *Server) createOrganization(ctx context.Context, id *auth.Identity, tid uuid.UUID, b *CreatePersonRequest) (CreatePersonResponseObject, error) {
+	in := auth.OrganizationInput{
+		LegalName:           deref(b.LegalName),
+		LocalDisplayName:    deref(b.LocalDisplayName),
+		State:               deref(b.State),
+		RegistrationNumber:  deref(b.RegistrationNumber),
+		Phone:               deref(b.Phone),
+		Email:               deref(b.Email),
+		ContactEmail:        deref(b.ContactEmail),
+		AccountAllowed:      b.AccountAllowed != nil && *b.AccountAllowed,
+		AccountLimitCents:   b.AccountLimitCents,
+		SendSetPasswordLink: b.SendSetPasswordLink != nil && *b.SendSetPasswordLink,
+		AllowDuplicateName:  b.AllowDuplicateName != nil && *b.AllowDuplicateName,
+	}
+	if b.OrganizationId != nil {
+		oid := uuid.UUID(*b.OrganizationId)
+		in.OrganizationID = &oid
+	}
+	if b.EntityKind != nil {
+		in.EntityKind = string(*b.EntityKind)
+	}
+	if b.MailingAddress != nil {
+		in.MailingAddress = &auth.OrganizationAddress{
+			Street:  deref(b.MailingAddress.Street),
+			Street2: deref(b.MailingAddress.Street2),
+			City:    deref(b.MailingAddress.City),
+			State:   deref(b.MailingAddress.State),
+			Zip:     deref(b.MailingAddress.Zip),
+		}
+	}
+
+	res, err := s.auth.CreateOrganization(ctx, id, tid, in)
+	if oe, ok := errors.AsType[*auth.OrganizationError](err); ok {
+		switch oe.Status {
+		case 404:
+			return CreatePerson404JSONResponse(ErrorResponse{Message: oe.Message, Field: fieldPtr(oe.Field)}), nil
+		case 409:
+			body := CreatePersonConflict{Message: oe.Message, Field: fieldPtr(oe.Field)}
+			if oe.ExistingID != uuid.Nil {
+				eid := openapi_types.UUID(oe.ExistingID)
+				body.ExistingId = &eid
+			}
+			if len(oe.Candidates) > 0 {
+				cands := toAPILookupItems(oe.Candidates)
+				body.Candidates = &cands
+			}
+			return CreatePerson409JSONResponse(body), nil
+		default:
+			return CreatePerson400JSONResponse(ErrorResponse{Message: oe.Message, Field: fieldPtr(oe.Field)}), nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	existingOrg := res.ExistingOrganization
+	org := OrganizationRecordSummary{
+		Id:                 openapi_types.UUID(res.ID),
+		OrganizationId:     openapi_types.UUID(res.OrganizationID),
+		LegalName:          res.LegalName,
+		LocalDisplayName:   res.LocalDisplayName,
+		EntityKind:         OrganizationEntityKind(res.EntityKind),
+		State:              res.State,
+		RegistrationNumber: res.RegistrationNumber,
+		Status:             OrganizationRecordSummaryStatus(res.Status),
+		AccountAllowed:     res.AccountAllowed,
+		AccountLimitCents:  res.AccountLimitCents,
+	}
+	return CreatePerson200JSONResponse(CreatePersonResult{
+		RecordKind:           CreatePersonResultRecordKindOrganization,
+		ExistingAccount:      false,
+		ExistingOrganization: &existingOrg,
+		Organization:         &org,
+	}), nil
+}
+
+// LookupGlobalOrganizations searches active global organizations across towns behind
+// auth.RequireAdmin. It returns only the 7 fields permitted by ADR #158 d2 (opt_b).
+func (s *Server) LookupGlobalOrganizations(ctx context.Context, req LookupGlobalOrganizationsRequestObject) (LookupGlobalOrganizationsResponseObject, error) {
+	tid, ok := adminTenant(ctx)
+	if !ok {
+		return nil, errNoTenant
+	}
+	items, err := s.auth.LookupGlobalOrganizations(ctx, tid, auth.OrganizationLookupInput{
+		Query:              deref(req.Params.Q),
+		State:              deref(req.Params.State),
+		RegistrationNumber: deref(req.Params.RegistrationNumber),
+		Limit:              req.Params.Limit,
+	})
+	if oe, ok := errors.AsType[*auth.OrganizationError](err); ok {
+		return LookupGlobalOrganizations400JSONResponse(ErrorResponse{
+			Message: oe.Message,
+			Field:   fieldPtr(oe.Field),
+		}), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return LookupGlobalOrganizations200JSONResponse(OrganizationLookupResponse{
+		Items: toAPILookupItems(items),
+	}), nil
+}
+
+func toAPILookupItems(rows []auth.OrganizationLookupItem) []OrganizationLookupItem {
+	out := make([]OrganizationLookupItem, 0, len(rows))
+	for _, r := range rows {
+		item := OrganizationLookupItem{
+			Id:                 openapi_types.UUID(r.ID),
+			LegalName:          r.LegalName,
+			State:              r.State,
+			EntityKind:         OrganizationEntityKind(r.EntityKind),
+			RegistrationNumber: r.RegistrationNumber,
+			AlreadyInThisTown:  r.AlreadyInThisTown,
+		}
+		if r.AlreadyInThisTown && r.LocalRecordID != nil {
+			recID := openapi_types.UUID(*r.LocalRecordID)
+			item.LocalRecordId = &recID
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // SetPersonContact adds an email to a person who has none, or changes the phone (admin). It

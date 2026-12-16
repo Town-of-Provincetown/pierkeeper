@@ -722,10 +722,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a person to the town with a phone number or an email
-         * @description A town admin adds a person with a name and a phone number, an email, or both. The call creates the account when the email is new, creates the record of the person in this town, sets the account settings, and writes the audit row and the Logbook row, all in one transaction. The person has no password and cannot sign in until an email is added and claimed. No text message is sent. An email that already has an account in another town is reused; its stored name and phone are never changed, and no data of another town comes back. An email that already has a record in this town answers 409 on the field email with the name of the person and existingPersonId, and changes nothing, not even the account settings. Another record in this town with the same phone answers 409 on the field phone, unless allowDuplicatePhone is true.
+         * Add an individual or organization record to the town
+         * @description A town admin adds an individual (default kind) or an organization to the town in one transaction. For an individual, the server finds or creates the global identity, creates the town record, saves account settings, and writes audit and Logbook rows. For an organization (kind=organization), the server links an existing global organization or creates a new one, creates the town record in organization_town_records, and writes audit and Logbook rows. Organization requests never create credentials, logins, or staff roles, and reject sendSetPasswordLink=true with 400.
          */
         post: operations["createPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search active global organizations across towns (#226)
+         * @description Searches active global organizations by normalized name, optional two-letter state code, or exact registration number inside WithTenantTx. Requires an active Admin grant or standing Superuser access in the current town. Returns only allowed public organization fields plus alreadyInThisTown and localRecordId for the caller's town. Never exposes contactEmail, phone, mailingAddress, other towns, or linked people. Returns an empty list when both q and registrationNumber are blank.
+         */
+        get: operations["lookupGlobalOrganizations"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7548,20 +7568,100 @@ export interface components {
             /** @description The kinds of second factor of the person (#635). Never a label or a secret. Empty when the person has none. */
             twoFactorKinds?: components["schemas"]["FactorKind"][];
         };
-        /** @description A phone number or an email is required. */
+        /**
+         * @description Allowed legal entity kind for a global organization.
+         * @enum {string}
+         */
+        OrganizationEntityKind: "corporation" | "llc" | "nonprofit" | "trust" | "municipal" | "other";
+        /** @description Safe cross-town organization lookup result (#158 d2: opt_b). Never includes contact fields, other towns, or linked people. */
+        OrganizationLookupItem: {
+            /**
+             * Format: uuid
+             * @description Global organization ID (organizations.id).
+             */
+            id: string;
+            legalName: string;
+            /** @description Two-letter uppercase jurisdiction code, or empty when unknown. */
+            state: string;
+            entityKind: components["schemas"]["OrganizationEntityKind"];
+            /** @description Jurisdiction registration number, or empty when unknown. */
+            registrationNumber: string;
+            /** @description True when this town already has an organization_town_records row for this organization. */
+            alreadyInThisTown: boolean;
+            /**
+             * Format: uuid
+             * @description This town's organization_town_records.id; populated only when alreadyInThisTown is true.
+             */
+            localRecordId?: string | null;
+        };
+        OrganizationLookupResponse: {
+            items: components["schemas"]["OrganizationLookupItem"][];
+        };
+        /** @description Town record returned when creating or linking an organization through POST /admin/people. */
+        OrganizationRecordSummary: {
+            /**
+             * Format: uuid
+             * @description Town record ID (organization_town_records.id). Never a users.id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Global organization ID (organizations.id).
+             */
+            organizationId: string;
+            legalName: string;
+            /** @description Town-specific display name override, or null when legalName is used. */
+            localDisplayName?: string | null;
+            entityKind: components["schemas"]["OrganizationEntityKind"];
+            /** @description Two-letter uppercase jurisdiction code, or empty when unknown. */
+            state: string;
+            /** @description Jurisdiction registration number, or empty when unknown. */
+            registrationNumber: string;
+            /** @enum {string} */
+            status: "active" | "deactivated";
+            accountAllowed: boolean;
+            accountLimitCents?: number | null;
+        };
+        /** @description Request body to create an individual (default kind) or organization town record. */
         CreatePersonRequest: {
-            displayName: string;
+            /**
+             * @description Record kind. Defaults to individual when omitted.
+             * @enum {string}
+             */
+            kind?: "individual" | "organization";
+            /** @description Full name for an individual record. Required when kind is individual. */
+            displayName?: string;
             /** @description As typed, for example 508-555-0142. The server stores E.164. */
             phone?: string;
+            /** @description Email address for an individual record. */
             email?: string;
             /** @description May buy on account. Default false. */
             accountAllowed?: boolean;
             /** @description Account limit in cents; null = no limit. Used only when accountAllowed is true. */
             accountLimitCents?: number | null;
-            /** @description Email a set-password link when an email is given. Default false. */
+            /** @description Email a set-password link when an individual email is given. Default false. Rejected with 400 for organizations. */
             sendSetPasswordLink?: boolean;
-            /** @description Add the person although another record in this town has the same phone. */
+            /** @description Add the individual although another record in this town has the same phone. */
             allowDuplicatePhone?: boolean;
+            /**
+             * Format: uuid
+             * @description Existing global organization ID selected from GET /admin/organizations/lookup (kind=organization).
+             */
+            organizationId?: string | null;
+            /** @description Legal name of the organization. Required for kind=organization unless organizationId is provided. */
+            legalName?: string;
+            /** @description Optional town-specific display name override for an organization. */
+            localDisplayName?: string | null;
+            /** @description Optional two-letter uppercase jurisdiction code for an organization, for example MA. */
+            state?: string;
+            /** @description Optional jurisdiction registration number for an organization. */
+            registrationNumber?: string;
+            entityKind?: components["schemas"]["OrganizationEntityKind"];
+            mailingAddress?: components["schemas"]["Address"];
+            /** @description Optional lowercased contact email for organization notices and invoices only. Never creates login credentials. */
+            contactEmail?: string;
+            /** @description Create a new global organization when state is empty and matching global names exist. */
+            allowDuplicateName?: boolean;
         };
         PersonContactInput: {
             /** @description Adds this email. Allowed only when the person has no email. */
@@ -7569,7 +7669,7 @@ export interface components {
             /** @description As typed, for example 508-555-0142. The server stores E.164. An empty string removes the phone. */
             phone?: string;
         };
-        /** @description A 409 from createPerson. It is an ErrorResponse that may carry the id of the record that already exists. */
+        /** @description A 409 from createPerson. It is an ErrorResponse that may carry the id of an existing record or safe duplicate organization candidates. */
         CreatePersonConflict: {
             /** @description human-readable, safe to show the user */
             message: string;
@@ -7577,14 +7677,29 @@ export interface components {
             field?: string;
             /**
              * Format: uuid
-             * @description the record in this town that already has this email; the person page is /admin/users/{id}
+             * @description the individual record in this town (users.id) that already has this email; the person page is /console/users/{id}
              */
             existingPersonId?: string;
+            /**
+             * Format: uuid
+             * @description the organization town record in this town (organization_town_records.id) that already exists; the organization page is /console/organizations/{id}. Never a users.id.
+             */
+            existingId?: string;
+            /** @description Safe cross-town lookup matches returned for empty-state duplicate warnings or registration number conflicts. */
+            candidates?: components["schemas"]["OrganizationLookupItem"][];
         };
         CreatePersonResult: {
-            person: components["schemas"]["AdminUser"];
-            /** @description The email already had an account in another town. The record in this town is new. */
+            /**
+             * @description Indicates whether this response contains an individual person or an organization town record.
+             * @enum {string}
+             */
+            recordKind: "individual" | "organization";
+            person?: components["schemas"]["AdminUser"];
+            organization?: components["schemas"]["OrganizationRecordSummary"];
+            /** @description For individual records: true when the email already had an account in another town. Always false for organizations. */
             existingAccount: boolean;
+            /** @description For organization records: true when an existing global organization was linked to this town. */
+            existingOrganization?: boolean;
         };
         CreateAdminRequest: {
             /** Format: email */
@@ -16003,7 +16118,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description the person */
+            /** @description the created or linked town record */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16035,7 +16150,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description the email already belongs to a customer in this town (existingPersonId names the record and nothing changes) */
+            /** @description the requested global organization does not exist or is deactivated */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the record already exists in this town */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16043,6 +16167,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreatePersonConflict"];
                 };
+            };
+        };
+    };
+    lookupGlobalOrganizations: {
+        parameters: {
+            query?: {
+                /** @description Organization name text matched against normalized_name. */
+                q?: string;
+                /** @description Optional two-letter uppercase jurisdiction code, for example MA. */
+                state?: string;
+                /** @description Optional exact jurisdiction registration number (case-insensitive). */
+                registrationNumber?: string;
+                /** @description Maximum number of matches to return (1 to 50, default 20). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description matching global organizations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationLookupResponse"];
+                };
+            };
+            /** @description invalid lookup query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -842,6 +842,26 @@ func TestActivityFeedE2E(t *testing.T) {
 	}
 	has("member.contact", "major", "staff", "Boss Admin changed the phone of Pat Phone")
 
+	// An organization added through POST /admin/people writes organization.created to the Logbook.
+	var orgCreated struct {
+		RecordKind   string `json:"recordKind"`
+		Organization struct {
+			Id string `json:"id"`
+		} `json:"organization"`
+	}
+	decode(t, admin.post("/api/v1/admin/people", obj(
+		"kind", "organization",
+		"legalName", "Menantic Marine Services LLC",
+		"state", "MA",
+		"entityKind", "llc",
+	)), &orgCreated)
+	if orgCreated.RecordKind != "organization" || orgCreated.Organization.Id == "" {
+		t.Fatalf("create org response: %+v", orgCreated)
+	}
+	check("organization created", newest("organization.created"), "major", "staff", "Boss Admin", boss,
+		"Menantic Marine Services LLC", "/console/organizations/"+orgCreated.Organization.Id,
+		"Boss Admin added the organization Menantic Marine Services LLC")
+
 	// Setup: finance settings, harbor, survey, inventory, vessel type, applicant fields.
 	if r := putJSON(admin, "/api/v1/admin/finance-settings", obj("convenienceFeeMode", "absorb", "convenienceFeePercentBp", 290, "convenienceFeeFixedCents", 30)); r.StatusCode != 200 {
 		t.Fatalf("finance settings: %d", r.StatusCode)

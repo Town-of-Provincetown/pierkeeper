@@ -535,6 +535,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/sales/bill-accounts", si.BillAccounts)
 			r.Get("/admin/people/directory", si.ListPeopleDirectory)
 			r.Post("/admin/people", si.CreatePerson)
+			r.Get("/admin/organizations/lookup", si.LookupGlobalOrganizations)
 			r.Put("/admin/users/{id}/contact", si.SetPersonContact)
 			r.Get("/admin/users/{id}/account", si.GetCustomerAccount)
 			r.Put("/admin/users/{id}/account", si.SetCustomerAccount)

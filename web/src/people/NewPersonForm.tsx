@@ -111,7 +111,7 @@ export default function NewPersonForm({
     );
     setBusy(false);
     const out = res.data;
-    if (!res.response.ok || !out) return;
+    if (!res.response.ok || !out || !out.person) return;
     const shown = out.person.displayName || name.trim();
     flash.success(
       out.existingAccount ? "This email already has an account. We added it to your town." : `Added ${shown}.`,
