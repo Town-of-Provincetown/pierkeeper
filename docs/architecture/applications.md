@@ -421,6 +421,16 @@ boater/HM availability reads. Schema landed across migrations 0026/0028; the leg
   ([table_preferences.go](../../backend/internal/api/table_preferences.go)). Existing unpaged endpoints
   `GET /admin/applications` and `GET /admin/permits` stay intact. Test: `AdminPermits.test.tsx` and
   `directory_permits_e2e_test.go`.
+  `POST /api/v1/admin/permits/directory/export` ([export_permits.go](../../backend/internal/api/export_permits.go),
+  [permits_export.sql](../../backend/queries/permits_export.sql)) streams matching or selected permits rows through
+  [`internal/csv.Serve`](../../backend/internal/csv/export.go) inside `WithTenantTx`. The export uses the same
+  unified identity, search, filter, view, and sort rules without pagination. When the caller sends `selectedIds`,
+  the query matches both `application_id` and `permit_id` on the unified set, so each linked record appears once
+  and bypasses the default `needs_action` view. The allowlist includes only the ten data columns (`record`,
+  `holder`, `type`, `stage`, `payment`, `term`, `location`, `vessel`, `season`, `rateClass`) and rejects `actions`
+  or unknown keys with `400`. `season` and `rateClass` stay blank until those schemas exist. The export never
+  writes audit or feed entries and excludes private application answers, notes, and raw ledger line charges.
+  Test: `export_permits_e2e_test.go`.
 - **The harbormaster's record page (`record/PermitRecord.tsx`).** One page for a record at every
   stage, reached at `/admin/applications/:id` AND at **`/admin/permits/:key`**, where
   `PermitRecord` resolves the key (permit number, else a UUID) through the same holder-or-admin
