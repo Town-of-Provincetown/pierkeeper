@@ -564,7 +564,27 @@ The service lives in [`backend/internal/documents/evidence.go`](../../backend/in
   - Ambiguous legacy uploads stay `unverified` until town staff reviews them instead of claiming validity automatically.
 - **Strict binary authorization:**
   - Creating or replacing evidence verifies source ownership or town authorization for `document_id` and `insurance_policy_id`.
-  - `DocumentReferencedInTenant` in [`backend/queries/documents.sql`](../../backend/queries/documents.sql) checks subject or staff authorization before serving document bytes.
+  - `DocumentReferencedInTenant` in [`backend/queries/documents.sql`](../../backend/queries/documents.sql) checks subject or staff authorization and requires `documents.removed_at IS NULL` on `evidence_records` branches before serving document bytes.
+
+### Combined evidence reads and verification API (issue #229)
+
+- **Combined projections:** `GET /documents/mine`, `GET /admin/users/{id}/documents`, and `GET /admin/vessels/{id}/documents` merge `#174` projections with `evidence_records` in one `WithTenantTx`.
+  Each `DocumentEvidenceItem` keeps one entry per document ID.
+  It adds optional `verificationState` (`checked` when an active linked row is checked, else `unverified`) and `evidence` (`EvidenceRecord[]`).
+  `DocumentEvidenceSource.kind` adds `evidence`, and each projection accepts optional `?includeSuperseded=true` for linked history.
+- **Typed evidence routes:** [`evidence_handlers.go`](../../backend/internal/api/evidence_handlers.go) exposes `/admin/evidence*` (`RequireAdmin`) and `/evidence*` (`RequireTenant` and `RequireAuth`).
+  These routes support list, create, read, check, partial `PATCH` metadata updates, and superseding replacements.
+  Policy-only evidence without a document file stays on `/admin/evidence` and `/evidence`.
+  Document projections never emit rows without a file.
+- **Atomic file locking and finalization:** Write paths lock referenced `documents` rows with `GetDocumentForUpdate` and reject missing, soft-deleted, empty, or unauthorized files.
+  Marking evidence `checked` calls `FinalizeDocuments` in the same `WithTenantTx` so the owner cannot soft-delete a verified file (`409`).
+  `POST /admin/evidence/{id}/check` and `POST /evidence/{id}/check` return `409` when a linked document or policy is no longer active.
+- **Audit, Logbook, and compliance separation:** Staff and assigned Servicer mutations write `admin_audit_log` (`evidence.create`, `evidence.check`, `evidence.update`, `evidence.replace`).
+  All mutations write `activity_feed` (`evidence.added`, `evidence.checked`, `evidence.updated`, `evidence.replaced`) inside `feed.Guard`.
+  Evidence verification never mutates `permits.status`, `permits.conditional`, or `permit_applications.status`.
+- **Issue `#210` backfill skipped:** Dynamic `#174` projections default unbacked legacy files to `unverified`.
+  `POST /admin/evidence` materializes an `evidence_records` row lazily when staff checks or corrects a legacy file or policy.
+  PierKeeper does not require a legacy backfill migration.
 
 ## Photo gallery scaling and file picker rules (issue #486)
 

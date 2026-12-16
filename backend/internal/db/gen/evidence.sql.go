@@ -13,12 +13,50 @@ import (
 )
 
 const getEvidenceRecord = `-- name: GetEvidenceRecord :one
-SELECT id, tenant_id, evidence_kind, subject_kind, subject_id, document_id, insurance_policy_id, issuer, effective_on, expires_on, notes, verification_state, checked_by_user_id, checked_by_identity_id, checked_at, submitted_by_user_id, submitted_by_identity_id, superseded_at, superseded_by_id, created_at, updated_at FROM evidence_records WHERE id = $1
+SELECT
+  er.id, er.tenant_id, er.evidence_kind, er.subject_kind, er.subject_id, er.document_id, er.insurance_policy_id, er.issuer, er.effective_on, er.expires_on, er.notes, er.verification_state, er.checked_by_user_id, er.checked_by_identity_id, er.checked_at, er.submitted_by_user_id, er.submitted_by_identity_id, er.superseded_at, er.superseded_by_id, er.created_at, er.updated_at,
+  COALESCE(NULLIF(ci.display_name, ''), COALESCE(cie.email, ''), '')::text AS checked_by_name,
+  COALESCE(NULLIF(si.display_name, ''), COALESCE(sie.email, ''), '')::text AS submitted_by_name,
+  ip.document_id AS policy_document_id
+FROM evidence_records er
+LEFT JOIN identities ci ON ci.id = er.checked_by_identity_id
+LEFT JOIN identity_emails cie ON cie.identity_id = ci.id AND cie.is_primary = true
+LEFT JOIN identities si ON si.id = er.submitted_by_identity_id
+LEFT JOIN identity_emails sie ON sie.identity_id = si.id AND sie.is_primary = true
+LEFT JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+WHERE er.id = $1
 `
 
-func (q *Queries) GetEvidenceRecord(ctx context.Context, id uuid.UUID) (EvidenceRecord, error) {
+type GetEvidenceRecordRow struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EvidenceKind          string             `json:"evidence_kind"`
+	SubjectKind           string             `json:"subject_kind"`
+	SubjectID             uuid.UUID          `json:"subject_id"`
+	DocumentID            pgtype.UUID        `json:"document_id"`
+	InsurancePolicyID     pgtype.UUID        `json:"insurance_policy_id"`
+	Issuer                string             `json:"issuer"`
+	EffectiveOn           pgtype.Date        `json:"effective_on"`
+	ExpiresOn             pgtype.Date        `json:"expires_on"`
+	Notes                 string             `json:"notes"`
+	VerificationState     string             `json:"verification_state"`
+	CheckedByUserID       pgtype.UUID        `json:"checked_by_user_id"`
+	CheckedByIdentityID   pgtype.UUID        `json:"checked_by_identity_id"`
+	CheckedAt             pgtype.Timestamptz `json:"checked_at"`
+	SubmittedByUserID     pgtype.UUID        `json:"submitted_by_user_id"`
+	SubmittedByIdentityID pgtype.UUID        `json:"submitted_by_identity_id"`
+	SupersededAt          pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID        pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CheckedByName         string             `json:"checked_by_name"`
+	SubmittedByName       string             `json:"submitted_by_name"`
+	PolicyDocumentID      pgtype.UUID        `json:"policy_document_id"`
+}
+
+func (q *Queries) GetEvidenceRecord(ctx context.Context, id uuid.UUID) (GetEvidenceRecordRow, error) {
 	row := q.db.QueryRow(ctx, getEvidenceRecord, id)
-	var i EvidenceRecord
+	var i GetEvidenceRecordRow
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
@@ -41,6 +79,9 @@ func (q *Queries) GetEvidenceRecord(ctx context.Context, id uuid.UUID) (Evidence
 		&i.SupersededByID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CheckedByName,
+		&i.SubmittedByName,
+		&i.PolicyDocumentID,
 	)
 	return i, err
 }
@@ -188,12 +229,22 @@ func (q *Queries) InsertEvidenceRecord(ctx context.Context, arg InsertEvidenceRe
 }
 
 const listEvidenceBySubject = `-- name: ListEvidenceBySubject :many
-SELECT id, tenant_id, evidence_kind, subject_kind, subject_id, document_id, insurance_policy_id, issuer, effective_on, expires_on, notes, verification_state, checked_by_user_id, checked_by_identity_id, checked_at, submitted_by_user_id, submitted_by_identity_id, superseded_at, superseded_by_id, created_at, updated_at FROM evidence_records
-WHERE subject_kind = $1
-  AND subject_id = $2
-  AND ($3::text IS NULL OR evidence_kind = $3)
-  AND ($4::boolean OR superseded_at IS NULL)
-ORDER BY created_at DESC, id DESC
+SELECT
+  er.id, er.tenant_id, er.evidence_kind, er.subject_kind, er.subject_id, er.document_id, er.insurance_policy_id, er.issuer, er.effective_on, er.expires_on, er.notes, er.verification_state, er.checked_by_user_id, er.checked_by_identity_id, er.checked_at, er.submitted_by_user_id, er.submitted_by_identity_id, er.superseded_at, er.superseded_by_id, er.created_at, er.updated_at,
+  COALESCE(NULLIF(ci.display_name, ''), COALESCE(cie.email, ''), '')::text AS checked_by_name,
+  COALESCE(NULLIF(si.display_name, ''), COALESCE(sie.email, ''), '')::text AS submitted_by_name,
+  ip.document_id AS policy_document_id
+FROM evidence_records er
+LEFT JOIN identities ci ON ci.id = er.checked_by_identity_id
+LEFT JOIN identity_emails cie ON cie.identity_id = ci.id AND cie.is_primary = true
+LEFT JOIN identities si ON si.id = er.submitted_by_identity_id
+LEFT JOIN identity_emails sie ON sie.identity_id = si.id AND sie.is_primary = true
+LEFT JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+WHERE er.subject_kind = $1
+  AND er.subject_id = $2
+  AND ($3::text IS NULL OR er.evidence_kind = $3)
+  AND ($4::boolean OR er.superseded_at IS NULL)
+ORDER BY er.created_at DESC, er.id DESC
 `
 
 type ListEvidenceBySubjectParams struct {
@@ -203,7 +254,34 @@ type ListEvidenceBySubjectParams struct {
 	IncludeSuperseded bool      `json:"include_superseded"`
 }
 
-func (q *Queries) ListEvidenceBySubject(ctx context.Context, arg ListEvidenceBySubjectParams) ([]EvidenceRecord, error) {
+type ListEvidenceBySubjectRow struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EvidenceKind          string             `json:"evidence_kind"`
+	SubjectKind           string             `json:"subject_kind"`
+	SubjectID             uuid.UUID          `json:"subject_id"`
+	DocumentID            pgtype.UUID        `json:"document_id"`
+	InsurancePolicyID     pgtype.UUID        `json:"insurance_policy_id"`
+	Issuer                string             `json:"issuer"`
+	EffectiveOn           pgtype.Date        `json:"effective_on"`
+	ExpiresOn             pgtype.Date        `json:"expires_on"`
+	Notes                 string             `json:"notes"`
+	VerificationState     string             `json:"verification_state"`
+	CheckedByUserID       pgtype.UUID        `json:"checked_by_user_id"`
+	CheckedByIdentityID   pgtype.UUID        `json:"checked_by_identity_id"`
+	CheckedAt             pgtype.Timestamptz `json:"checked_at"`
+	SubmittedByUserID     pgtype.UUID        `json:"submitted_by_user_id"`
+	SubmittedByIdentityID pgtype.UUID        `json:"submitted_by_identity_id"`
+	SupersededAt          pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID        pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CheckedByName         string             `json:"checked_by_name"`
+	SubmittedByName       string             `json:"submitted_by_name"`
+	PolicyDocumentID      pgtype.UUID        `json:"policy_document_id"`
+}
+
+func (q *Queries) ListEvidenceBySubject(ctx context.Context, arg ListEvidenceBySubjectParams) ([]ListEvidenceBySubjectRow, error) {
 	rows, err := q.db.Query(ctx, listEvidenceBySubject,
 		arg.SubjectKind,
 		arg.SubjectID,
@@ -214,9 +292,9 @@ func (q *Queries) ListEvidenceBySubject(ctx context.Context, arg ListEvidenceByS
 		return nil, err
 	}
 	defer rows.Close()
-	var items []EvidenceRecord
+	var items []ListEvidenceBySubjectRow
 	for rows.Next() {
-		var i EvidenceRecord
+		var i ListEvidenceBySubjectRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TenantID,
@@ -239,6 +317,343 @@ func (q *Queries) ListEvidenceBySubject(ctx context.Context, arg ListEvidenceByS
 			&i.SupersededByID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CheckedByName,
+			&i.SubmittedByName,
+			&i.PolicyDocumentID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEvidenceForAdminUser = `-- name: ListEvidenceForAdminUser :many
+SELECT
+  er.id, er.tenant_id, er.evidence_kind, er.subject_kind, er.subject_id, er.document_id, er.insurance_policy_id, er.issuer, er.effective_on, er.expires_on, er.notes, er.verification_state, er.checked_by_user_id, er.checked_by_identity_id, er.checked_at, er.submitted_by_user_id, er.submitted_by_identity_id, er.superseded_at, er.superseded_by_id, er.created_at, er.updated_at,
+  COALESCE(NULLIF(ci.display_name, ''), COALESCE(cie.email, ''), '')::text AS checked_by_name,
+  COALESCE(NULLIF(si.display_name, ''), COALESCE(sie.email, ''), '')::text AS submitted_by_name,
+  ip.document_id AS policy_document_id
+FROM evidence_records er
+LEFT JOIN identities ci ON ci.id = er.checked_by_identity_id
+LEFT JOIN identity_emails cie ON cie.identity_id = ci.id AND cie.is_primary = true
+LEFT JOIN identities si ON si.id = er.submitted_by_identity_id
+LEFT JOIN identity_emails sie ON sie.identity_id = si.id AND sie.is_primary = true
+LEFT JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+WHERE ($1::boolean OR er.superseded_at IS NULL)
+  AND (
+    (er.subject_kind = 'person' AND er.subject_id = $2)
+    OR (er.subject_kind = 'vessel' AND EXISTS (
+      SELECT 1 FROM vessels v
+      WHERE v.id = er.subject_id
+        AND v.identity_id = $3
+        AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+    ))
+    OR (er.subject_kind = 'application' AND EXISTS (
+      SELECT 1 FROM permit_applications pa
+      WHERE pa.id = er.subject_id AND pa.user_id = $2
+    ))
+    OR (er.subject_kind = 'permit' AND EXISTS (
+      SELECT 1 FROM permits pm
+      WHERE pm.id = er.subject_id AND pm.holder_user_id = $2
+    ))
+    OR (er.subject_kind = 'mooring' AND EXISTS (
+      SELECT 1 FROM moorings m
+      WHERE m.id = er.subject_id AND m.owner_user_id = $2
+    ))
+  )
+ORDER BY er.created_at DESC, er.id DESC
+`
+
+type ListEvidenceForAdminUserParams struct {
+	IncludeSuperseded bool        `json:"include_superseded"`
+	MemberID          uuid.UUID   `json:"member_id"`
+	IdentityID        pgtype.UUID `json:"identity_id"`
+}
+
+type ListEvidenceForAdminUserRow struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EvidenceKind          string             `json:"evidence_kind"`
+	SubjectKind           string             `json:"subject_kind"`
+	SubjectID             uuid.UUID          `json:"subject_id"`
+	DocumentID            pgtype.UUID        `json:"document_id"`
+	InsurancePolicyID     pgtype.UUID        `json:"insurance_policy_id"`
+	Issuer                string             `json:"issuer"`
+	EffectiveOn           pgtype.Date        `json:"effective_on"`
+	ExpiresOn             pgtype.Date        `json:"expires_on"`
+	Notes                 string             `json:"notes"`
+	VerificationState     string             `json:"verification_state"`
+	CheckedByUserID       pgtype.UUID        `json:"checked_by_user_id"`
+	CheckedByIdentityID   pgtype.UUID        `json:"checked_by_identity_id"`
+	CheckedAt             pgtype.Timestamptz `json:"checked_at"`
+	SubmittedByUserID     pgtype.UUID        `json:"submitted_by_user_id"`
+	SubmittedByIdentityID pgtype.UUID        `json:"submitted_by_identity_id"`
+	SupersededAt          pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID        pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CheckedByName         string             `json:"checked_by_name"`
+	SubmittedByName       string             `json:"submitted_by_name"`
+	PolicyDocumentID      pgtype.UUID        `json:"policy_document_id"`
+}
+
+func (q *Queries) ListEvidenceForAdminUser(ctx context.Context, arg ListEvidenceForAdminUserParams) ([]ListEvidenceForAdminUserRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceForAdminUser, arg.IncludeSuperseded, arg.MemberID, arg.IdentityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEvidenceForAdminUserRow
+	for rows.Next() {
+		var i ListEvidenceForAdminUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.EvidenceKind,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.DocumentID,
+			&i.InsurancePolicyID,
+			&i.Issuer,
+			&i.EffectiveOn,
+			&i.ExpiresOn,
+			&i.Notes,
+			&i.VerificationState,
+			&i.CheckedByUserID,
+			&i.CheckedByIdentityID,
+			&i.CheckedAt,
+			&i.SubmittedByUserID,
+			&i.SubmittedByIdentityID,
+			&i.SupersededAt,
+			&i.SupersededByID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CheckedByName,
+			&i.SubmittedByName,
+			&i.PolicyDocumentID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEvidenceForAdminVessel = `-- name: ListEvidenceForAdminVessel :many
+SELECT
+  er.id, er.tenant_id, er.evidence_kind, er.subject_kind, er.subject_id, er.document_id, er.insurance_policy_id, er.issuer, er.effective_on, er.expires_on, er.notes, er.verification_state, er.checked_by_user_id, er.checked_by_identity_id, er.checked_at, er.submitted_by_user_id, er.submitted_by_identity_id, er.superseded_at, er.superseded_by_id, er.created_at, er.updated_at,
+  COALESCE(NULLIF(ci.display_name, ''), COALESCE(cie.email, ''), '')::text AS checked_by_name,
+  COALESCE(NULLIF(si.display_name, ''), COALESCE(sie.email, ''), '')::text AS submitted_by_name,
+  ip.document_id AS policy_document_id
+FROM evidence_records er
+LEFT JOIN identities ci ON ci.id = er.checked_by_identity_id
+LEFT JOIN identity_emails cie ON cie.identity_id = ci.id AND cie.is_primary = true
+LEFT JOIN identities si ON si.id = er.submitted_by_identity_id
+LEFT JOIN identity_emails sie ON sie.identity_id = si.id AND sie.is_primary = true
+LEFT JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+WHERE ($1::boolean OR er.superseded_at IS NULL)
+  AND (
+    (er.subject_kind = 'vessel' AND er.subject_id = $2 AND EXISTS (
+      SELECT 1 FROM vessels v
+      WHERE v.id = $2
+        AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+    ))
+    OR (er.subject_kind = 'application' AND EXISTS (
+      SELECT 1 FROM permit_applications pa
+      WHERE pa.id = er.subject_id AND pa.vessel_id = $2
+    ))
+    OR (er.subject_kind = 'permit' AND EXISTS (
+      SELECT 1 FROM permits pm
+      JOIN permit_applications pa ON pa.id = pm.application_id
+      WHERE pm.id = er.subject_id AND pa.vessel_id = $2
+    ))
+  )
+ORDER BY er.created_at DESC, er.id DESC
+`
+
+type ListEvidenceForAdminVesselParams struct {
+	IncludeSuperseded bool      `json:"include_superseded"`
+	VesselID          uuid.UUID `json:"vessel_id"`
+}
+
+type ListEvidenceForAdminVesselRow struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EvidenceKind          string             `json:"evidence_kind"`
+	SubjectKind           string             `json:"subject_kind"`
+	SubjectID             uuid.UUID          `json:"subject_id"`
+	DocumentID            pgtype.UUID        `json:"document_id"`
+	InsurancePolicyID     pgtype.UUID        `json:"insurance_policy_id"`
+	Issuer                string             `json:"issuer"`
+	EffectiveOn           pgtype.Date        `json:"effective_on"`
+	ExpiresOn             pgtype.Date        `json:"expires_on"`
+	Notes                 string             `json:"notes"`
+	VerificationState     string             `json:"verification_state"`
+	CheckedByUserID       pgtype.UUID        `json:"checked_by_user_id"`
+	CheckedByIdentityID   pgtype.UUID        `json:"checked_by_identity_id"`
+	CheckedAt             pgtype.Timestamptz `json:"checked_at"`
+	SubmittedByUserID     pgtype.UUID        `json:"submitted_by_user_id"`
+	SubmittedByIdentityID pgtype.UUID        `json:"submitted_by_identity_id"`
+	SupersededAt          pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID        pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CheckedByName         string             `json:"checked_by_name"`
+	SubmittedByName       string             `json:"submitted_by_name"`
+	PolicyDocumentID      pgtype.UUID        `json:"policy_document_id"`
+}
+
+func (q *Queries) ListEvidenceForAdminVessel(ctx context.Context, arg ListEvidenceForAdminVesselParams) ([]ListEvidenceForAdminVesselRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceForAdminVessel, arg.IncludeSuperseded, arg.VesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEvidenceForAdminVesselRow
+	for rows.Next() {
+		var i ListEvidenceForAdminVesselRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.EvidenceKind,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.DocumentID,
+			&i.InsurancePolicyID,
+			&i.Issuer,
+			&i.EffectiveOn,
+			&i.ExpiresOn,
+			&i.Notes,
+			&i.VerificationState,
+			&i.CheckedByUserID,
+			&i.CheckedByIdentityID,
+			&i.CheckedAt,
+			&i.SubmittedByUserID,
+			&i.SubmittedByIdentityID,
+			&i.SupersededAt,
+			&i.SupersededByID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CheckedByName,
+			&i.SubmittedByName,
+			&i.PolicyDocumentID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMyEvidenceRecords = `-- name: ListMyEvidenceRecords :many
+SELECT
+  er.id, er.tenant_id, er.evidence_kind, er.subject_kind, er.subject_id, er.document_id, er.insurance_policy_id, er.issuer, er.effective_on, er.expires_on, er.notes, er.verification_state, er.checked_by_user_id, er.checked_by_identity_id, er.checked_at, er.submitted_by_user_id, er.submitted_by_identity_id, er.superseded_at, er.superseded_by_id, er.created_at, er.updated_at,
+  COALESCE(NULLIF(ci.display_name, ''), COALESCE(cie.email, ''), '')::text AS checked_by_name,
+  COALESCE(NULLIF(si.display_name, ''), COALESCE(sie.email, ''), '')::text AS submitted_by_name,
+  ip.document_id AS policy_document_id
+FROM evidence_records er
+LEFT JOIN identities ci ON ci.id = er.checked_by_identity_id
+LEFT JOIN identity_emails cie ON cie.identity_id = ci.id AND cie.is_primary = true
+LEFT JOIN identities si ON si.id = er.submitted_by_identity_id
+LEFT JOIN identity_emails sie ON sie.identity_id = si.id AND sie.is_primary = true
+LEFT JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+WHERE ($1::boolean OR er.superseded_at IS NULL)
+  AND (
+    (er.subject_kind = 'person' AND EXISTS (
+      SELECT 1 FROM users u WHERE u.id = er.subject_id AND u.identity_id = $2
+    ))
+    OR (er.subject_kind = 'vessel' AND EXISTS (
+      SELECT 1 FROM vessels v WHERE v.id = er.subject_id AND v.identity_id = $2 AND v.removed_at IS NULL
+    ))
+    OR (er.subject_kind = 'application' AND EXISTS (
+      SELECT 1 FROM permit_applications pa JOIN users u ON u.id = pa.user_id WHERE pa.id = er.subject_id AND u.identity_id = $2
+    ))
+    OR (er.subject_kind = 'permit' AND EXISTS (
+      SELECT 1 FROM permits pm JOIN users u ON u.id = pm.holder_user_id WHERE pm.id = er.subject_id AND u.identity_id = $2
+    ))
+    OR (er.subject_kind = 'mooring' AND EXISTS (
+      SELECT 1 FROM moorings m JOIN users u ON u.id = m.owner_user_id WHERE m.id = er.subject_id AND u.identity_id = $2
+    ))
+  )
+ORDER BY er.created_at DESC, er.id DESC
+`
+
+type ListMyEvidenceRecordsParams struct {
+	IncludeSuperseded bool      `json:"include_superseded"`
+	IdentityID        uuid.UUID `json:"identity_id"`
+}
+
+type ListMyEvidenceRecordsRow struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	EvidenceKind          string             `json:"evidence_kind"`
+	SubjectKind           string             `json:"subject_kind"`
+	SubjectID             uuid.UUID          `json:"subject_id"`
+	DocumentID            pgtype.UUID        `json:"document_id"`
+	InsurancePolicyID     pgtype.UUID        `json:"insurance_policy_id"`
+	Issuer                string             `json:"issuer"`
+	EffectiveOn           pgtype.Date        `json:"effective_on"`
+	ExpiresOn             pgtype.Date        `json:"expires_on"`
+	Notes                 string             `json:"notes"`
+	VerificationState     string             `json:"verification_state"`
+	CheckedByUserID       pgtype.UUID        `json:"checked_by_user_id"`
+	CheckedByIdentityID   pgtype.UUID        `json:"checked_by_identity_id"`
+	CheckedAt             pgtype.Timestamptz `json:"checked_at"`
+	SubmittedByUserID     pgtype.UUID        `json:"submitted_by_user_id"`
+	SubmittedByIdentityID pgtype.UUID        `json:"submitted_by_identity_id"`
+	SupersededAt          pgtype.Timestamptz `json:"superseded_at"`
+	SupersededByID        pgtype.UUID        `json:"superseded_by_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CheckedByName         string             `json:"checked_by_name"`
+	SubmittedByName       string             `json:"submitted_by_name"`
+	PolicyDocumentID      pgtype.UUID        `json:"policy_document_id"`
+}
+
+func (q *Queries) ListMyEvidenceRecords(ctx context.Context, arg ListMyEvidenceRecordsParams) ([]ListMyEvidenceRecordsRow, error) {
+	rows, err := q.db.Query(ctx, listMyEvidenceRecords, arg.IncludeSuperseded, arg.IdentityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMyEvidenceRecordsRow
+	for rows.Next() {
+		var i ListMyEvidenceRecordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.EvidenceKind,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.DocumentID,
+			&i.InsurancePolicyID,
+			&i.Issuer,
+			&i.EffectiveOn,
+			&i.ExpiresOn,
+			&i.Notes,
+			&i.VerificationState,
+			&i.CheckedByUserID,
+			&i.CheckedByIdentityID,
+			&i.CheckedAt,
+			&i.SubmittedByUserID,
+			&i.SubmittedByIdentityID,
+			&i.SupersededAt,
+			&i.SupersededByID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CheckedByName,
+			&i.SubmittedByName,
+			&i.PolicyDocumentID,
 		); err != nil {
 			return nil, err
 		}

@@ -105,6 +105,10 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   `ActivityRow`, `VesselHistory`, and `RecordHistory` share `SubjectPills`.
   `SubjectPills` shows authorized links outside the active scope and omits hidden records.
   Resident pages do not render the admin feed. The existing vessel conversation and timeline remain separate.
+- **Typed evidence events (issue #229):** [`backend/internal/documents/evidence.go`](../../backend/internal/documents/evidence.go) records four `major` kinds in category `vessels` inside `feed.Guard`: `evidence.added`, `evidence.checked`, `evidence.updated`, and `evidence.replaced`.
+  Each row populates the matching subject columns (`subject_user_id`, `vessel_id`, `mooring_id`, `application_id`, `permit_id`).
+  `activity_subject_tags` then shows evidence history in Person, Vessel, Mooring, and Permit Logbook views.
+  `TestActivityFeedE2E` and `evidence_e2e_test.go` verify all four kinds.
 - **Tests:** [`db/migrate_activity_feed_test.go`](../../backend/internal/db/migrate_activity_feed_test.go), [`db/migrate_0136_test.go`](../../backend/internal/db/migrate_0136_test.go), [`db/migrate_0164_test.go`](../../backend/internal/db/migrate_0164_test.go), [`feed/*_test.go`](../../backend/internal/feed/feed_test.go) (a bad row is dropped and the action commits), [`feed/mooring_tenure_scope_test.go`](../../backend/internal/feed/mooring_tenure_scope_test.go) (tenure-bounded mooring inheritance and privacy), `api/feed_multibyte_e2e_test.go` ("Élise Dupont" applies),
   `api/activity_feed_read_e2e_test.go` (filters, paging, out-of-order commit, > 500 burst, mooring tenure inheritance),
   `api/activity_feed_core_e2e_test.go`, `api/activity_feed_e2e_test.go` (the walk-through and
