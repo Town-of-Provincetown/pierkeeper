@@ -4,6 +4,7 @@ extension postgis
 extension postgis_raster
 function email_message_for_provider(text) md5=f022165d37b00097887fab4253c2d17d
 function enforce_admin_requires_email() md5=c5d9f09371b4af02a52d8caf24066b69
+function enforce_relationships_no_overlap() md5=e31065a1caa6e8b52b8913dc1a29907e
 function get_shared_incident_attachment_for_recipient(uuid,uuid,uuid) md5=65a7f390655b5fa3b2c35a6135b8e35e
 function get_shared_incident_report_for_recipient(uuid,uuid) md5=da16c75ec49bb18a8f9021da609f2671
 function identity_in_other_towns(uuid,uuid) md5=c208dc7a12433f2c91b40088ec3d98e6
@@ -108,6 +109,7 @@ grant harbor_app products DELETE,INSERT,SELECT,UPDATE
 grant harbor_app profile_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app public_waitlist_settings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app purchase_tokens DELETE,INSERT,SELECT,UPDATE
+grant harbor_app relationships DELETE,INSERT,SELECT,UPDATE
 grant harbor_app research_settings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app restricted_areas DELETE,INSERT,SELECT,UPDATE
 grant harbor_app sales DELETE,INSERT,SELECT,UPDATE
@@ -1323,19 +1325,23 @@ table insurance_policies column effective_date date
 table insurance_policies column expiry_date date
 table insurance_policies column hull_id text not null default ''::text
 table insurance_policies column id uuid not null default gen_random_uuid()
-table insurance_policies column identity_id uuid not null
+table insurance_policies column identity_id uuid
 table insurance_policies column insured_name text not null
 table insurance_policies column liability_limit_cents bigint
+table insurance_policies column owner_organization_id uuid
 table insurance_policies column policy_number text not null default ''::text
 table insurance_policies column provider text not null default ''::text
 table insurance_policies column removed_at timestamp with time zone
 table insurance_policies column updated_at timestamp with time zone not null default now()
 table insurance_policies column vessel_name text not null default ''::text
 table insurance_policies constraint insurance_policies_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL
+table insurance_policies constraint insurance_policies_holder_xor_check CHECK (identity_id IS NOT NULL AND owner_organization_id IS NULL OR identity_id IS NULL AND owner_organization_id IS NOT NULL)
 table insurance_policies constraint insurance_policies_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES identities(id)
+table insurance_policies constraint insurance_policies_owner_organization_id_fkey FOREIGN KEY (owner_organization_id) REFERENCES organizations(id) ON DELETE RESTRICT
 table insurance_policies constraint insurance_policies_pkey PRIMARY KEY (id)
 table insurance_policies index idx_insurance_policies_document CREATE INDEX idx_insurance_policies_document ON public.insurance_policies USING btree (document_id)
 table insurance_policies index idx_insurance_policies_identity CREATE INDEX idx_insurance_policies_identity ON public.insurance_policies USING btree (identity_id)
+table insurance_policies index idx_insurance_policies_owner_organization CREATE INDEX idx_insurance_policies_owner_organization ON public.insurance_policies USING btree (owner_organization_id) WHERE (owner_organization_id IS NOT NULL)
 table insurance_policies rls=false forced=true
 table inventory_nodes column active boolean not null default true
 table inventory_nodes column capacity integer default 1
@@ -2281,6 +2287,50 @@ table purchase_tokens constraint purchase_tokens_token_hash_key UNIQUE (token_ha
 table purchase_tokens index idx_purchase_tokens_invoice CREATE INDEX idx_purchase_tokens_invoice ON public.purchase_tokens USING btree (invoice_id)
 table purchase_tokens policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table purchase_tokens rls=true forced=true
+table relationships column context_kind text not null default ''::text
+table relationships column end_at timestamp with time zone
+table relationships column ended_by_identity_id uuid
+table relationships column ended_by_user_id uuid
+table relationships column ended_recorded_at timestamp with time zone
+table relationships column id uuid not null default gen_random_uuid()
+table relationships column notes text not null default ''::text
+table relationships column object_id uuid not null
+table relationships column object_kind text not null
+table relationships column recorded_at timestamp with time zone not null default now()
+table relationships column recorded_by_identity_id uuid
+table relationships column recorded_by_user_id uuid
+table relationships column role text not null
+table relationships column source_kind text not null default 'staff_entry'::text
+table relationships column source_ref text
+table relationships column start_at timestamp with time zone not null default now()
+table relationships column subject_id uuid not null
+table relationships column subject_kind text not null
+table relationships column tenant_id uuid not null
+table relationships column updated_at timestamp with time zone not null default now()
+table relationships constraint relationships_context_kind_check CHECK (context_kind = ANY (ARRAY[''::text, 'emergency'::text, 'household'::text, 'agent'::text, 'crew'::text, 'servicer'::text, 'captain'::text, 'billing'::text, 'other'::text]))
+table relationships constraint relationships_dates_check CHECK (end_at IS NULL OR end_at >= start_at)
+table relationships constraint relationships_ended_actor_check CHECK (ended_recorded_at IS NOT NULL OR ended_by_user_id IS NULL AND ended_by_identity_id IS NULL)
+table relationships constraint relationships_ended_audit_check CHECK (ended_recorded_at IS NULL OR end_at IS NOT NULL)
+table relationships constraint relationships_ended_by_identity_id_fkey FOREIGN KEY (ended_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table relationships constraint relationships_no_self_link_check CHECK (NOT (subject_kind = object_kind AND subject_id = object_id))
+table relationships constraint relationships_notes_length_check CHECK (char_length(notes) <= 500)
+table relationships constraint relationships_object_kind_check CHECK (object_kind = ANY (ARRAY['person'::text, 'organization'::text, 'vessel'::text, 'mooring'::text]))
+table relationships constraint relationships_pkey PRIMARY KEY (id)
+table relationships constraint relationships_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table relationships constraint relationships_role_check CHECK (role = ANY (ARRAY['manager'::text, 'associate'::text]))
+table relationships constraint relationships_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'application'::text, 'document_evidence'::text, 'import_migration'::text, 'self_service'::text]))
+table relationships constraint relationships_subject_kind_check CHECK (subject_kind = ANY (ARRAY['person'::text, 'organization'::text, 'vessel'::text, 'mooring'::text]))
+table relationships constraint relationships_tenant_id_ended_by_user_id_fkey FOREIGN KEY (tenant_id, ended_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (ended_by_user_id)
+table relationships constraint relationships_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table relationships constraint relationships_tenant_id_id_key UNIQUE (tenant_id, id)
+table relationships constraint relationships_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table relationships index idx_relationships_active_tuple CREATE UNIQUE INDEX idx_relationships_active_tuple ON public.relationships USING btree (tenant_id, subject_kind, subject_id, object_kind, object_id, role) WHERE (end_at IS NULL)
+table relationships index idx_relationships_object CREATE INDEX idx_relationships_object ON public.relationships USING btree (tenant_id, object_kind, object_id, end_at, start_at)
+table relationships index idx_relationships_subject CREATE INDEX idx_relationships_subject ON public.relationships USING btree (tenant_id, subject_kind, subject_id, end_at, start_at)
+table relationships index idx_relationships_tuple_window CREATE INDEX idx_relationships_tuple_window ON public.relationships USING btree (tenant_id, subject_kind, subject_id, object_kind, object_id, role, start_at, end_at)
+table relationships policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table relationships rls=true forced=true
+table relationships trigger relationships_no_overlap CREATE TRIGGER relationships_no_overlap BEFORE INSERT OR UPDATE OF tenant_id, subject_kind, subject_id, object_kind, object_id, role, start_at, end_at ON relationships FOR EACH ROW EXECUTE FUNCTION enforce_relationships_no_overlap()
 table research_settings column auto_approve_enabled boolean not null default false
 table research_settings column auto_approve_threshold numeric(4,3) not null default 0.900
 table research_settings column id integer not null default 1
@@ -2904,6 +2954,7 @@ table vessels column insurance_policy_id uuid
 table vessels column length_ft double precision not null
 table vessels column name text not null default ''::text
 table vessels column origin_tenant_id uuid not null
+table vessels column owner_organization_id uuid
 table vessels column removed_at timestamp with time zone
 table vessels column updated_at timestamp with time zone not null default now()
 table vessels column vessel_type_id uuid not null
@@ -2913,11 +2964,14 @@ table vessels constraint vessels_hero_photo_id_fkey FOREIGN KEY (hero_photo_id) 
 table vessels constraint vessels_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES identities(id)
 table vessels constraint vessels_insurance_policy_id_fkey FOREIGN KEY (insurance_policy_id) REFERENCES insurance_policies(id) ON DELETE SET NULL
 table vessels constraint vessels_length_ft_check CHECK (length_ft > 0::double precision)
+table vessels constraint vessels_owner_organization_id_fkey FOREIGN KEY (owner_organization_id) REFERENCES organizations(id) ON DELETE SET NULL
 table vessels constraint vessels_pkey PRIMARY KEY (id)
+table vessels constraint vessels_single_owner_holder_check CHECK (NOT (identity_id IS NOT NULL AND owner_organization_id IS NOT NULL))
 table vessels constraint vessels_tenant_id_fkey FOREIGN KEY (origin_tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
-table vessels constraint vessels_unknown_owner_no_insurance CHECK (identity_id IS NOT NULL OR insurance_policy_id IS NULL)
+table vessels constraint vessels_unknown_owner_no_insurance CHECK (identity_id IS NOT NULL OR owner_organization_id IS NOT NULL OR insurance_policy_id IS NULL)
 table vessels constraint vessels_vessel_type_id_fkey FOREIGN KEY (vessel_type_id) REFERENCES vessel_types(id)
 table vessels index idx_vessels_identity CREATE INDEX idx_vessels_identity ON public.vessels USING btree (identity_id)
+table vessels index idx_vessels_owner_organization CREATE INDEX idx_vessels_owner_organization ON public.vessels USING btree (owner_organization_id) WHERE (owner_organization_id IS NOT NULL)
 table vessels index idx_vessels_type CREATE INDEX idx_vessels_type ON public.vessels USING btree (vessel_type_id)
 table vessels rls=false forced=true
 table waterfront_structures column base_elevation_m double precision not null default 0

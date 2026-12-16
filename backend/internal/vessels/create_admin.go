@@ -46,7 +46,7 @@ func (s *Service) CreateForAdmin(ctx context.Context, tid uuid.UUID, memberID *u
 		}
 		if memberID != nil && in.InsurancePolicyID != nil {
 			// Staff can select only policies already visible here, never the customer's private fleet elsewhere.
-			visible, err := q.ListInsuranceUsedAtTenantForIdentity(ctx, owner)
+			visible, err := q.ListInsuranceUsedAtTenantForIdentity(ctx, pgUUID(owner))
 			if err != nil {
 				return err
 			}

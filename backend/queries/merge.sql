@@ -222,6 +222,9 @@ WHERE proposer_identity_id = $1 OR reviewer_identity_id = $1;
 -- name: MergeMoveResearchSettings :exec
 UPDATE research_settings SET updated_by_identity_id = $2 WHERE updated_by_identity_id = $1;
 
+-- name: MergeMoveOrganizationsCreatedByIdentity :exec
+UPDATE organizations SET created_by_identity_id = $2 WHERE created_by_identity_id = $1;
+
 -- name: MergeDeleteIdentityAuthTokens :exec
 DELETE FROM identity_auth_tokens WHERE identity_id = $1;
 
@@ -541,6 +544,46 @@ SET actor_user_id = CASE WHEN actor_user_id = $1 THEN $2 ELSE actor_user_id END,
     subject_user_id = CASE WHEN subject_user_id = $1 THEN $2 ELSE subject_user_id END
 WHERE actor_user_id = $1 OR subject_user_id = $1;
 
+-- name: MergeLockRelationshipsForUsers :many
+SELECT id, tenant_id, subject_kind, subject_id, object_kind, object_id,
+       role, context_kind, notes, start_at, end_at,
+       source_kind, source_ref, recorded_by_identity_id, recorded_by_user_id, recorded_at,
+       ended_by_identity_id, ended_by_user_id, ended_recorded_at, updated_at
+FROM relationships
+WHERE (subject_kind = 'person' AND subject_id IN (sqlc.arg(primary_user_id), sqlc.arg(secondary_user_id)))
+   OR (object_kind = 'person' AND object_id IN (sqlc.arg(primary_user_id), sqlc.arg(secondary_user_id)))
+ORDER BY id ASC
+FOR UPDATE;
+
+-- name: MergeDeleteRelationshipsByIDs :exec
+DELETE FROM relationships
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: MergeUpdateRelationshipAfterMerge :exec
+UPDATE relationships
+SET subject_id = sqlc.arg(subject_id),
+    object_id = sqlc.arg(object_id),
+    context_kind = sqlc.arg(context_kind),
+    notes = sqlc.arg(notes),
+    start_at = sqlc.arg(start_at),
+    end_at = sqlc.narg(end_at),
+    ended_by_identity_id = sqlc.narg(ended_by_identity_id),
+    ended_by_user_id = sqlc.narg(ended_by_user_id),
+    ended_recorded_at = sqlc.narg(ended_recorded_at),
+    updated_at = now()
+WHERE id = sqlc.arg(id);
+
+-- name: MergeMoveRelationshipsActorUsers :exec
+UPDATE relationships
+SET recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE recorded_by_user_id = $1 OR ended_by_user_id = $1;
+
+-- name: MergeMoveOrganizationTownRecordsCreatedByUser :exec
+UPDATE organization_town_records
+SET created_by_user_id = $2
+WHERE created_by_user_id = $1;
+
 -- name: MergeDeleteSecondaryTownUser :exec
 DELETE FROM users WHERE id = $1;
 
@@ -626,3 +669,14 @@ UPDATE vessel_messages SET author_identity_id = $2 WHERE author_identity_id = $1
 
 -- name: MergeMoveTenantIdentityRefsVesselTenderLinks :exec
 UPDATE vessel_tender_links SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsRelationships :exec
+UPDATE relationships
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsOrganizationTownRecords :exec
+UPDATE organization_town_records
+SET created_by_identity_id = $2
+WHERE created_by_identity_id = $1;

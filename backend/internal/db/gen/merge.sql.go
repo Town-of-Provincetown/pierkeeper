@@ -751,6 +751,16 @@ func (q *Queries) MergeDeleteOverlappingSecondaryPersonThreads(ctx context.Conte
 	return err
 }
 
+const mergeDeleteRelationshipsByIDs = `-- name: MergeDeleteRelationshipsByIDs :exec
+DELETE FROM relationships
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) MergeDeleteRelationshipsByIDs(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, mergeDeleteRelationshipsByIDs, ids)
+	return err
+}
+
 const mergeDeleteSecondaryTownUser = `-- name: MergeDeleteSecondaryTownUser :exec
 DELETE FROM users WHERE id = $1
 `
@@ -767,6 +777,64 @@ DELETE FROM tracker_email_opt_outs WHERE identity_id = $1
 func (q *Queries) MergeDeleteSecondaryTrackerEmailOptOut(ctx context.Context, identityID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, mergeDeleteSecondaryTrackerEmailOptOut, identityID)
 	return err
+}
+
+const mergeLockRelationshipsForUsers = `-- name: MergeLockRelationshipsForUsers :many
+SELECT id, tenant_id, subject_kind, subject_id, object_kind, object_id,
+       role, context_kind, notes, start_at, end_at,
+       source_kind, source_ref, recorded_by_identity_id, recorded_by_user_id, recorded_at,
+       ended_by_identity_id, ended_by_user_id, ended_recorded_at, updated_at
+FROM relationships
+WHERE (subject_kind = 'person' AND subject_id IN ($1, $2))
+   OR (object_kind = 'person' AND object_id IN ($1, $2))
+ORDER BY id ASC
+FOR UPDATE
+`
+
+type MergeLockRelationshipsForUsersParams struct {
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+}
+
+func (q *Queries) MergeLockRelationshipsForUsers(ctx context.Context, arg MergeLockRelationshipsForUsersParams) ([]Relationship, error) {
+	rows, err := q.db.Query(ctx, mergeLockRelationshipsForUsers, arg.PrimaryUserID, arg.SecondaryUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Relationship
+	for rows.Next() {
+		var i Relationship
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.ObjectKind,
+			&i.ObjectID,
+			&i.Role,
+			&i.ContextKind,
+			&i.Notes,
+			&i.StartAt,
+			&i.EndAt,
+			&i.SourceKind,
+			&i.SourceRef,
+			&i.RecordedByIdentityID,
+			&i.RecordedByUserID,
+			&i.RecordedAt,
+			&i.EndedByIdentityID,
+			&i.EndedByUserID,
+			&i.EndedRecordedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mergeMoveActivityFeedUsers = `-- name: MergeMoveActivityFeedUsers :exec
@@ -1084,8 +1152,8 @@ UPDATE insurance_policies SET identity_id = $2 WHERE identity_id = $1
 `
 
 type MergeMoveInsurancePoliciesParams struct {
-	IdentityID   uuid.UUID `json:"identity_id"`
-	IdentityID_2 uuid.UUID `json:"identity_id_2"`
+	IdentityID   pgtype.UUID `json:"identity_id"`
+	IdentityID_2 pgtype.UUID `json:"identity_id_2"`
 }
 
 func (q *Queries) MergeMoveInsurancePolicies(ctx context.Context, arg MergeMoveInsurancePoliciesParams) error {
@@ -1212,6 +1280,36 @@ type MergeMoveMooringsOwnerUserParams struct {
 
 func (q *Queries) MergeMoveMooringsOwnerUser(ctx context.Context, arg MergeMoveMooringsOwnerUserParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveMooringsOwnerUser, arg.OwnerUserID, arg.OwnerUserID_2)
+	return err
+}
+
+const mergeMoveOrganizationTownRecordsCreatedByUser = `-- name: MergeMoveOrganizationTownRecordsCreatedByUser :exec
+UPDATE organization_town_records
+SET created_by_user_id = $2
+WHERE created_by_user_id = $1
+`
+
+type MergeMoveOrganizationTownRecordsCreatedByUserParams struct {
+	CreatedByUserID   pgtype.UUID `json:"created_by_user_id"`
+	CreatedByUserID_2 pgtype.UUID `json:"created_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveOrganizationTownRecordsCreatedByUser(ctx context.Context, arg MergeMoveOrganizationTownRecordsCreatedByUserParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveOrganizationTownRecordsCreatedByUser, arg.CreatedByUserID, arg.CreatedByUserID_2)
+	return err
+}
+
+const mergeMoveOrganizationsCreatedByIdentity = `-- name: MergeMoveOrganizationsCreatedByIdentity :exec
+UPDATE organizations SET created_by_identity_id = $2 WHERE created_by_identity_id = $1
+`
+
+type MergeMoveOrganizationsCreatedByIdentityParams struct {
+	CreatedByIdentityID   pgtype.UUID `json:"created_by_identity_id"`
+	CreatedByIdentityID_2 pgtype.UUID `json:"created_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveOrganizationsCreatedByIdentity(ctx context.Context, arg MergeMoveOrganizationsCreatedByIdentityParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveOrganizationsCreatedByIdentity, arg.CreatedByIdentityID, arg.CreatedByIdentityID_2)
 	return err
 }
 
@@ -1433,6 +1531,23 @@ func (q *Queries) MergeMovePurchaseTokensUser(ctx context.Context, arg MergeMove
 	return err
 }
 
+const mergeMoveRelationshipsActorUsers = `-- name: MergeMoveRelationshipsActorUsers :exec
+UPDATE relationships
+SET recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE recorded_by_user_id = $1 OR ended_by_user_id = $1
+`
+
+type MergeMoveRelationshipsActorUsersParams struct {
+	RecordedByUserID   pgtype.UUID `json:"recorded_by_user_id"`
+	RecordedByUserID_2 pgtype.UUID `json:"recorded_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveRelationshipsActorUsers(ctx context.Context, arg MergeMoveRelationshipsActorUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveRelationshipsActorUsers, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
 const mergeMoveResearchSettings = `-- name: MergeMoveResearchSettings :exec
 UPDATE research_settings SET updated_by_identity_id = $2 WHERE updated_by_identity_id = $1
 `
@@ -1641,6 +1756,22 @@ func (q *Queries) MergeMoveTenantIdentityRefsMooringPositionChecks(ctx context.C
 	return err
 }
 
+const mergeMoveTenantIdentityRefsOrganizationTownRecords = `-- name: MergeMoveTenantIdentityRefsOrganizationTownRecords :exec
+UPDATE organization_town_records
+SET created_by_identity_id = $2
+WHERE created_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsOrganizationTownRecordsParams struct {
+	CreatedByIdentityID   pgtype.UUID `json:"created_by_identity_id"`
+	CreatedByIdentityID_2 pgtype.UUID `json:"created_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsOrganizationTownRecords(ctx context.Context, arg MergeMoveTenantIdentityRefsOrganizationTownRecordsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsOrganizationTownRecords, arg.CreatedByIdentityID, arg.CreatedByIdentityID_2)
+	return err
+}
+
 const mergeMoveTenantIdentityRefsPatonCheckPhotos = `-- name: MergeMoveTenantIdentityRefsPatonCheckPhotos :exec
 UPDATE paton_check_photos SET uploader_identity_id = $2 WHERE uploader_identity_id = $1
 `
@@ -1739,6 +1870,23 @@ type MergeMoveTenantIdentityRefsPersonMessagesParams struct {
 
 func (q *Queries) MergeMoveTenantIdentityRefsPersonMessages(ctx context.Context, arg MergeMoveTenantIdentityRefsPersonMessagesParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsPersonMessages, arg.AuthorIdentityID, arg.AuthorIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsRelationships = `-- name: MergeMoveTenantIdentityRefsRelationships :exec
+UPDATE relationships
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsRelationshipsParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsRelationships(ctx context.Context, arg MergeMoveTenantIdentityRefsRelationshipsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsRelationships, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
 	return err
 }
 
@@ -2106,6 +2254,50 @@ type MergeUpdateOverlappingPersonThreadsParams struct {
 
 func (q *Queries) MergeUpdateOverlappingPersonThreads(ctx context.Context, arg MergeUpdateOverlappingPersonThreadsParams) error {
 	_, err := q.db.Exec(ctx, mergeUpdateOverlappingPersonThreads, arg.PrimaryUserID, arg.SecondaryUserID)
+	return err
+}
+
+const mergeUpdateRelationshipAfterMerge = `-- name: MergeUpdateRelationshipAfterMerge :exec
+UPDATE relationships
+SET subject_id = $1,
+    object_id = $2,
+    context_kind = $3,
+    notes = $4,
+    start_at = $5,
+    end_at = $6,
+    ended_by_identity_id = $7,
+    ended_by_user_id = $8,
+    ended_recorded_at = $9,
+    updated_at = now()
+WHERE id = $10
+`
+
+type MergeUpdateRelationshipAfterMergeParams struct {
+	SubjectID         uuid.UUID          `json:"subject_id"`
+	ObjectID          uuid.UUID          `json:"object_id"`
+	ContextKind       string             `json:"context_kind"`
+	Notes             string             `json:"notes"`
+	StartAt           pgtype.Timestamptz `json:"start_at"`
+	EndAt             pgtype.Timestamptz `json:"end_at"`
+	EndedByIdentityID pgtype.UUID        `json:"ended_by_identity_id"`
+	EndedByUserID     pgtype.UUID        `json:"ended_by_user_id"`
+	EndedRecordedAt   pgtype.Timestamptz `json:"ended_recorded_at"`
+	ID                uuid.UUID          `json:"id"`
+}
+
+func (q *Queries) MergeUpdateRelationshipAfterMerge(ctx context.Context, arg MergeUpdateRelationshipAfterMergeParams) error {
+	_, err := q.db.Exec(ctx, mergeUpdateRelationshipAfterMerge,
+		arg.SubjectID,
+		arg.ObjectID,
+		arg.ContextKind,
+		arg.Notes,
+		arg.StartAt,
+		arg.EndAt,
+		arg.EndedByIdentityID,
+		arg.EndedByUserID,
+		arg.EndedRecordedAt,
+		arg.ID,
+	)
 	return err
 }
 

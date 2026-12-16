@@ -844,10 +844,10 @@ func validateEvidenceSources(
 			return ErrNotFound
 		}
 		if isAdmin {
-			if subjectOwnerIdentityID == nil || pol.IdentityID != *subjectOwnerIdentityID {
+			if subjectOwnerIdentityID == nil || !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != *subjectOwnerIdentityID {
 				return ErrNotOwner
 			}
-		} else if pol.IdentityID != actor.IdentityID {
+		} else if !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != actor.IdentityID {
 			return ErrNotOwner
 		}
 	}

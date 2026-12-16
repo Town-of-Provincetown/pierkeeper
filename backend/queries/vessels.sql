@@ -118,7 +118,7 @@ WHERE v.identity_id = sqlc.arg(identity_id) AND v.id IN (
 ORDER BY v.created_at DESC;
 
 -- name: GetVessel :one
-SELECT v.id, v.identity_id, v.origin_tenant_id, v.vessel_type_id, v.vessel_type_name, v.name, v.length_ft,
+SELECT v.id, v.identity_id, v.owner_organization_id, v.origin_tenant_id, v.vessel_type_id, v.vessel_type_name, v.name, v.length_ft,
        v.commercial, v.insurance_policy_id, v.field_values, v.created_at, v.hero_photo_id, v.removed_at,
        COALESCE(ie.email, '')::text AS owner_email, COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name
 FROM vessels v
@@ -185,7 +185,7 @@ WHERE ip.identity_id = sqlc.arg(identity_id) AND v.id IN (
 ORDER BY ip.created_at DESC;
 
 -- name: GetInsurancePolicy :one
-SELECT id, identity_id, insured_name, provider, policy_number, effective_date, expiry_date,
+SELECT id, identity_id, owner_organization_id, insured_name, provider, policy_number, effective_date, expiry_date,
        document_id, liability_limit_cents, vessel_name, hull_id, agent_name, agent_phone, agent_email,
        removed_at
 FROM insurance_policies WHERE id = $1;

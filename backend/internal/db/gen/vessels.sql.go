@@ -181,7 +181,7 @@ RETURNING id
 `
 
 type CreateInsurancePolicyParams struct {
-	IdentityID          uuid.UUID   `json:"identity_id"`
+	IdentityID          pgtype.UUID `json:"identity_id"`
 	InsuredName         string      `json:"insured_name"`
 	Provider            string      `json:"provider"`
 	PolicyNumber        string      `json:"policy_number"`
@@ -261,8 +261,8 @@ WHERE id = $1 AND identity_id = $2 AND removed_at IS NULL
 `
 
 type DeleteInsurancePolicyParams struct {
-	ID         uuid.UUID `json:"id"`
-	IdentityID uuid.UUID `json:"identity_id"`
+	ID         uuid.UUID   `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
 }
 
 func (q *Queries) DeleteInsurancePolicy(ctx context.Context, arg DeleteInsurancePolicyParams) (int64, error) {
@@ -295,7 +295,7 @@ func (q *Queries) DeleteVesselTypeFields(ctx context.Context, vesselTypeID uuid.
 }
 
 const getInsurancePolicy = `-- name: GetInsurancePolicy :one
-SELECT id, identity_id, insured_name, provider, policy_number, effective_date, expiry_date,
+SELECT id, identity_id, owner_organization_id, insured_name, provider, policy_number, effective_date, expiry_date,
        document_id, liability_limit_cents, vessel_name, hull_id, agent_name, agent_phone, agent_email,
        removed_at
 FROM insurance_policies WHERE id = $1
@@ -303,7 +303,8 @@ FROM insurance_policies WHERE id = $1
 
 type GetInsurancePolicyRow struct {
 	ID                  uuid.UUID          `json:"id"`
-	IdentityID          uuid.UUID          `json:"identity_id"`
+	IdentityID          pgtype.UUID        `json:"identity_id"`
+	OwnerOrganizationID pgtype.UUID        `json:"owner_organization_id"`
 	InsuredName         string             `json:"insured_name"`
 	Provider            string             `json:"provider"`
 	PolicyNumber        string             `json:"policy_number"`
@@ -325,6 +326,7 @@ func (q *Queries) GetInsurancePolicy(ctx context.Context, id uuid.UUID) (GetInsu
 	err := row.Scan(
 		&i.ID,
 		&i.IdentityID,
+		&i.OwnerOrganizationID,
 		&i.InsuredName,
 		&i.Provider,
 		&i.PolicyNumber,
@@ -343,7 +345,7 @@ func (q *Queries) GetInsurancePolicy(ctx context.Context, id uuid.UUID) (GetInsu
 }
 
 const getVessel = `-- name: GetVessel :one
-SELECT v.id, v.identity_id, v.origin_tenant_id, v.vessel_type_id, v.vessel_type_name, v.name, v.length_ft,
+SELECT v.id, v.identity_id, v.owner_organization_id, v.origin_tenant_id, v.vessel_type_id, v.vessel_type_name, v.name, v.length_ft,
        v.commercial, v.insurance_policy_id, v.field_values, v.created_at, v.hero_photo_id, v.removed_at,
        COALESCE(ie.email, '')::text AS owner_email, COALESCE(NULLIF(i.display_name, ''), i.phone) AS owner_name
 FROM vessels v
@@ -353,21 +355,22 @@ WHERE v.id = $1
 `
 
 type GetVesselRow struct {
-	ID                uuid.UUID          `json:"id"`
-	IdentityID        pgtype.UUID        `json:"identity_id"`
-	OriginTenantID    uuid.UUID          `json:"origin_tenant_id"`
-	VesselTypeID      uuid.UUID          `json:"vessel_type_id"`
-	VesselTypeName    string             `json:"vessel_type_name"`
-	Name              string             `json:"name"`
-	LengthFt          float64            `json:"length_ft"`
-	Commercial        bool               `json:"commercial"`
-	InsurancePolicyID pgtype.UUID        `json:"insurance_policy_id"`
-	FieldValues       []byte             `json:"field_values"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	HeroPhotoID       pgtype.UUID        `json:"hero_photo_id"`
-	RemovedAt         pgtype.Timestamptz `json:"removed_at"`
-	OwnerEmail        string             `json:"owner_email"`
-	OwnerName         *string            `json:"owner_name"`
+	ID                  uuid.UUID          `json:"id"`
+	IdentityID          pgtype.UUID        `json:"identity_id"`
+	OwnerOrganizationID pgtype.UUID        `json:"owner_organization_id"`
+	OriginTenantID      uuid.UUID          `json:"origin_tenant_id"`
+	VesselTypeID        uuid.UUID          `json:"vessel_type_id"`
+	VesselTypeName      string             `json:"vessel_type_name"`
+	Name                string             `json:"name"`
+	LengthFt            float64            `json:"length_ft"`
+	Commercial          bool               `json:"commercial"`
+	InsurancePolicyID   pgtype.UUID        `json:"insurance_policy_id"`
+	FieldValues         []byte             `json:"field_values"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	HeroPhotoID         pgtype.UUID        `json:"hero_photo_id"`
+	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
+	OwnerEmail          string             `json:"owner_email"`
+	OwnerName           *string            `json:"owner_name"`
 }
 
 func (q *Queries) GetVessel(ctx context.Context, id uuid.UUID) (GetVesselRow, error) {
@@ -376,6 +379,7 @@ func (q *Queries) GetVessel(ctx context.Context, id uuid.UUID) (GetVesselRow, er
 	err := row.Scan(
 		&i.ID,
 		&i.IdentityID,
+		&i.OwnerOrganizationID,
 		&i.OriginTenantID,
 		&i.VesselTypeID,
 		&i.VesselTypeName,
@@ -762,7 +766,7 @@ type ListArchivedInsuranceByIdentityRow struct {
 	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
 }
 
-func (q *Queries) ListArchivedInsuranceByIdentity(ctx context.Context, identityID uuid.UUID) ([]ListArchivedInsuranceByIdentityRow, error) {
+func (q *Queries) ListArchivedInsuranceByIdentity(ctx context.Context, identityID pgtype.UUID) ([]ListArchivedInsuranceByIdentityRow, error) {
 	rows, err := q.db.Query(ctx, listArchivedInsuranceByIdentity, identityID)
 	if err != nil {
 		return nil, err
@@ -925,7 +929,7 @@ type ListInsuranceByIdentityRow struct {
 	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
 }
 
-func (q *Queries) ListInsuranceByIdentity(ctx context.Context, identityID uuid.UUID) ([]ListInsuranceByIdentityRow, error) {
+func (q *Queries) ListInsuranceByIdentity(ctx context.Context, identityID pgtype.UUID) ([]ListInsuranceByIdentityRow, error) {
 	rows, err := q.db.Query(ctx, listInsuranceByIdentity, identityID)
 	if err != nil {
 		return nil, err
@@ -993,7 +997,7 @@ type ListInsuranceUsedAtTenantForIdentityRow struct {
 
 // HM view of one user's insurance = the identity's policies LINKED to a vessel used at this
 // tenant (same usage root). Run inside WithTenantTx.
-func (q *Queries) ListInsuranceUsedAtTenantForIdentity(ctx context.Context, identityID uuid.UUID) ([]ListInsuranceUsedAtTenantForIdentityRow, error) {
+func (q *Queries) ListInsuranceUsedAtTenantForIdentity(ctx context.Context, identityID pgtype.UUID) ([]ListInsuranceUsedAtTenantForIdentityRow, error) {
 	rows, err := q.db.Query(ctx, listInsuranceUsedAtTenantForIdentity, identityID)
 	if err != nil {
 		return nil, err
@@ -1671,8 +1675,8 @@ RETURNING id, insured_name, provider, policy_number, effective_date, expiry_date
 `
 
 type RestoreInsurancePolicyParams struct {
-	ID         uuid.UUID `json:"id"`
-	IdentityID uuid.UUID `json:"identity_id"`
+	ID         uuid.UUID   `json:"id"`
+	IdentityID pgtype.UUID `json:"identity_id"`
 }
 
 type RestoreInsurancePolicyRow struct {
@@ -1782,7 +1786,7 @@ type UpdateInsurancePolicyParams struct {
 	AgentPhone          string      `json:"agent_phone"`
 	AgentEmail          string      `json:"agent_email"`
 	ID                  uuid.UUID   `json:"id"`
-	IdentityID          uuid.UUID   `json:"identity_id"`
+	IdentityID          pgtype.UUID `json:"identity_id"`
 }
 
 func (q *Queries) UpdateInsurancePolicy(ctx context.Context, arg UpdateInsurancePolicyParams) (int64, error) {
