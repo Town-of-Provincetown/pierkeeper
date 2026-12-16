@@ -12,6 +12,119 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelMooringPhotoDraft = `-- name: CancelMooringPhotoDraft :one
+UPDATE mooring_photo_drafts
+SET cancelled_at = COALESCE(cancelled_at, now()),
+    expires_at = LEAST(expires_at, now() + interval '10 minutes')
+WHERE id = $1
+  AND uploader_identity_id = $2
+  AND committed_at IS NULL
+RETURNING id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at
+`
+
+type CancelMooringPhotoDraftParams struct {
+	ID                 uuid.UUID `json:"id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+}
+
+func (q *Queries) CancelMooringPhotoDraft(ctx context.Context, arg CancelMooringPhotoDraftParams) (MooringPhotoDraft, error) {
+	row := q.db.QueryRow(ctx, cancelMooringPhotoDraft, arg.ID, arg.UploaderIdentityID)
+	var i MooringPhotoDraft
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.MooringID,
+		&i.UploaderIdentityID,
+		&i.UploaderUserID,
+		&i.Source,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentHash,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.ReadyAt,
+		&i.CancelledAt,
+		&i.CommittedAt,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const commitMooringPhotoDraft = `-- name: CommitMooringPhotoDraft :execrows
+UPDATE mooring_photo_drafts
+SET committed_at = now()
+WHERE id = $1
+  AND uploader_identity_id = $2
+  AND ready_at IS NOT NULL
+  AND cancelled_at IS NULL
+  AND committed_at IS NULL
+  AND expires_at > now()
+`
+
+type CommitMooringPhotoDraftParams struct {
+	ID                 uuid.UUID `json:"id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+}
+
+func (q *Queries) CommitMooringPhotoDraft(ctx context.Context, arg CommitMooringPhotoDraftParams) (int64, error) {
+	result, err := q.db.Exec(ctx, commitMooringPhotoDraft, arg.ID, arg.UploaderIdentityID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countMooringPhotoDraftsForUploader = `-- name: CountMooringPhotoDraftsForUploader :one
+SELECT count(*) FROM mooring_photo_drafts
+WHERE uploader_identity_id = $1
+  AND committed_at IS NULL
+  AND expires_at > now()
+`
+
+func (q *Queries) CountMooringPhotoDraftsForUploader(ctx context.Context, uploaderIdentityID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMooringPhotoDraftsForUploader, uploaderIdentityID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countMooringPhotos = `-- name: CountMooringPhotos :one
+SELECT count(*)
+FROM mooring_photos
+WHERE mooring_id = $1
+  AND removed_at IS NULL
+`
+
+func (q *Queries) CountMooringPhotos(ctx context.Context, mooringID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMooringPhotos, mooringID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteExpiredMooringPhotoDraft = `-- name: DeleteExpiredMooringPhotoDraft :execrows
+DELETE FROM mooring_photo_drafts
+WHERE id = $1
+  AND committed_at IS NULL
+  AND expires_at <= $2::timestamptz
+`
+
+type DeleteExpiredMooringPhotoDraftParams struct {
+	ID     uuid.UUID          `json:"id"`
+	Cutoff pgtype.Timestamptz `json:"cutoff"`
+}
+
+func (q *Queries) DeleteExpiredMooringPhotoDraft(ctx context.Context, arg DeleteExpiredMooringPhotoDraftParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredMooringPhotoDraft, arg.ID, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getMooringForThread = `-- name: GetMooringForThread :one
 
 SELECT id, label, status, physical_state, removed_at, owner_user_id
@@ -40,6 +153,212 @@ func (q *Queries) GetMooringForThread(ctx context.Context, id uuid.UUID) (GetMoo
 		&i.RemovedAt,
 		&i.OwnerUserID,
 	)
+	return i, err
+}
+
+const getMooringMessageByIdempotencyKey = `-- name: GetMooringMessageByIdempotencyKey :one
+SELECT id, thread_id, author_role, author_user_id, author_identity_id, author_name,
+       body, asks_reply, email_requested, email_status, created_at
+FROM mooring_messages
+WHERE thread_id = $1
+  AND author_role = $2
+  AND idempotency_key = $3
+`
+
+type GetMooringMessageByIdempotencyKeyParams struct {
+	ThreadID       uuid.UUID `json:"thread_id"`
+	AuthorRole     string    `json:"author_role"`
+	IdempotencyKey *string   `json:"idempotency_key"`
+}
+
+type GetMooringMessageByIdempotencyKeyRow struct {
+	ID               uuid.UUID          `json:"id"`
+	ThreadID         uuid.UUID          `json:"thread_id"`
+	AuthorRole       string             `json:"author_role"`
+	AuthorUserID     pgtype.UUID        `json:"author_user_id"`
+	AuthorIdentityID pgtype.UUID        `json:"author_identity_id"`
+	AuthorName       string             `json:"author_name"`
+	Body             string             `json:"body"`
+	AsksReply        bool               `json:"asks_reply"`
+	EmailRequested   *bool              `json:"email_requested"`
+	EmailStatus      *string            `json:"email_status"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) GetMooringMessageByIdempotencyKey(ctx context.Context, arg GetMooringMessageByIdempotencyKeyParams) (GetMooringMessageByIdempotencyKeyRow, error) {
+	row := q.db.QueryRow(ctx, getMooringMessageByIdempotencyKey, arg.ThreadID, arg.AuthorRole, arg.IdempotencyKey)
+	var i GetMooringMessageByIdempotencyKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.ThreadID,
+		&i.AuthorRole,
+		&i.AuthorUserID,
+		&i.AuthorIdentityID,
+		&i.AuthorName,
+		&i.Body,
+		&i.AsksReply,
+		&i.EmailRequested,
+		&i.EmailStatus,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getMooringMessagePhotoForAdmin = `-- name: GetMooringMessagePhotoForAdmin :one
+SELECT p.id, p.mooring_id, p.kind, p.storage_key, p.thumb_storage_key, p.content_type
+FROM mooring_photos p
+WHERE p.id = $1
+  AND p.mooring_id = $2
+  AND p.removed_at IS NULL
+`
+
+type GetMooringMessagePhotoForAdminParams struct {
+	ID        uuid.UUID `json:"id"`
+	MooringID uuid.UUID `json:"mooring_id"`
+}
+
+type GetMooringMessagePhotoForAdminRow struct {
+	ID              uuid.UUID `json:"id"`
+	MooringID       uuid.UUID `json:"mooring_id"`
+	Kind            string    `json:"kind"`
+	StorageKey      string    `json:"storage_key"`
+	ThumbStorageKey string    `json:"thumb_storage_key"`
+	ContentType     string    `json:"content_type"`
+}
+
+func (q *Queries) GetMooringMessagePhotoForAdmin(ctx context.Context, arg GetMooringMessagePhotoForAdminParams) (GetMooringMessagePhotoForAdminRow, error) {
+	row := q.db.QueryRow(ctx, getMooringMessagePhotoForAdmin, arg.ID, arg.MooringID)
+	var i GetMooringMessagePhotoForAdminRow
+	err := row.Scan(
+		&i.ID,
+		&i.MooringID,
+		&i.Kind,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentType,
+	)
+	return i, err
+}
+
+const getMooringMessagePhotoForHolder = `-- name: GetMooringMessagePhotoForHolder :one
+SELECT p.id, p.mooring_id, p.kind, p.storage_key, p.thumb_storage_key, p.content_type
+FROM mooring_photos p
+WHERE p.id = $1
+  AND p.mooring_id = $2
+  AND p.removed_at IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM mooring_message_photos mp
+    JOIN mooring_messages m ON m.id = mp.message_id
+    JOIN mooring_threads th ON th.id = m.thread_id
+    WHERE mp.photo_id = p.id
+      AND th.mooring_id = $2
+      AND th.holder_user_id = $3
+  )
+`
+
+type GetMooringMessagePhotoForHolderParams struct {
+	ID           uuid.UUID `json:"id"`
+	MooringID    uuid.UUID `json:"mooring_id"`
+	HolderUserID uuid.UUID `json:"holder_user_id"`
+}
+
+type GetMooringMessagePhotoForHolderRow struct {
+	ID              uuid.UUID `json:"id"`
+	MooringID       uuid.UUID `json:"mooring_id"`
+	Kind            string    `json:"kind"`
+	StorageKey      string    `json:"storage_key"`
+	ThumbStorageKey string    `json:"thumb_storage_key"`
+	ContentType     string    `json:"content_type"`
+}
+
+func (q *Queries) GetMooringMessagePhotoForHolder(ctx context.Context, arg GetMooringMessagePhotoForHolderParams) (GetMooringMessagePhotoForHolderRow, error) {
+	row := q.db.QueryRow(ctx, getMooringMessagePhotoForHolder, arg.ID, arg.MooringID, arg.HolderUserID)
+	var i GetMooringMessagePhotoForHolderRow
+	err := row.Scan(
+		&i.ID,
+		&i.MooringID,
+		&i.Kind,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentType,
+	)
+	return i, err
+}
+
+const getMooringPhotoDraftForUploader = `-- name: GetMooringPhotoDraftForUploader :one
+
+SELECT id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at FROM mooring_photo_drafts
+WHERE id = $1
+  AND mooring_id = $2
+  AND uploader_identity_id = $3
+  AND source = $4
+`
+
+type GetMooringPhotoDraftForUploaderParams struct {
+	ID                 uuid.UUID `json:"id"`
+	MooringID          uuid.UUID `json:"mooring_id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+	Source             string    `json:"source"`
+}
+
+// ── Private mooring photo drafts (migration 0178) ────────────────────────────
+func (q *Queries) GetMooringPhotoDraftForUploader(ctx context.Context, arg GetMooringPhotoDraftForUploaderParams) (MooringPhotoDraft, error) {
+	row := q.db.QueryRow(ctx, getMooringPhotoDraftForUploader,
+		arg.ID,
+		arg.MooringID,
+		arg.UploaderIdentityID,
+		arg.Source,
+	)
+	var i MooringPhotoDraft
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.MooringID,
+		&i.UploaderIdentityID,
+		&i.UploaderUserID,
+		&i.Source,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentHash,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.ReadyAt,
+		&i.CancelledAt,
+		&i.CommittedAt,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getMooringPhotoForEmail = `-- name: GetMooringPhotoForEmail :one
+SELECT p.storage_key, p.content_type
+FROM mooring_photos p
+JOIN mooring_message_photos mp ON mp.photo_id = p.id
+WHERE p.id = $1
+  AND p.mooring_id = $2
+  AND p.removed_at IS NULL
+  AND mp.message_id = $3
+`
+
+type GetMooringPhotoForEmailParams struct {
+	ID        uuid.UUID `json:"id"`
+	MooringID uuid.UUID `json:"mooring_id"`
+	MessageID uuid.UUID `json:"message_id"`
+}
+
+type GetMooringPhotoForEmailRow struct {
+	StorageKey  string `json:"storage_key"`
+	ContentType string `json:"content_type"`
+}
+
+func (q *Queries) GetMooringPhotoForEmail(ctx context.Context, arg GetMooringPhotoForEmailParams) (GetMooringPhotoForEmailRow, error) {
+	row := q.db.QueryRow(ctx, getMooringPhotoForEmail, arg.ID, arg.MooringID, arg.MessageID)
+	var i GetMooringPhotoForEmailRow
+	err := row.Scan(&i.StorageKey, &i.ContentType)
 	return i, err
 }
 
@@ -165,11 +484,13 @@ func (q *Queries) GetPersonThreadRead(ctx context.Context, arg GetPersonThreadRe
 
 const insertMooringMessage = `-- name: InsertMooringMessage :one
 INSERT INTO mooring_messages (
-    tenant_id, thread_id, author_role, author_user_id, author_identity_id, author_name, body, asks_reply
+    tenant_id, thread_id, author_role, author_user_id, author_identity_id,
+    author_name, body, asks_reply, email_requested, email_status, idempotency_key
 )
 VALUES (
     $1, $2, $3, $4,
-    $5, $6, $7, $8
+    $5, $6, $7, $8,
+    $9, $10, $11
 )
 RETURNING id, created_at
 `
@@ -183,6 +504,9 @@ type InsertMooringMessageParams struct {
 	AuthorName       string      `json:"author_name"`
 	Body             string      `json:"body"`
 	AsksReply        bool        `json:"asks_reply"`
+	EmailRequested   *bool       `json:"email_requested"`
+	EmailStatus      *string     `json:"email_status"`
+	IdempotencyKey   *string     `json:"idempotency_key"`
 }
 
 type InsertMooringMessageRow struct {
@@ -200,10 +524,62 @@ func (q *Queries) InsertMooringMessage(ctx context.Context, arg InsertMooringMes
 		arg.AuthorName,
 		arg.Body,
 		arg.AsksReply,
+		arg.EmailRequested,
+		arg.EmailStatus,
+		arg.IdempotencyKey,
 	)
 	var i InsertMooringMessageRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
+}
+
+const insertMooringMessagePhoto = `-- name: InsertMooringMessagePhoto :exec
+INSERT INTO mooring_message_photos (tenant_id, message_id, photo_id, position)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertMooringMessagePhotoParams struct {
+	TenantID  uuid.UUID `json:"tenant_id"`
+	MessageID uuid.UUID `json:"message_id"`
+	PhotoID   uuid.UUID `json:"photo_id"`
+	Position  int32     `json:"position"`
+}
+
+func (q *Queries) InsertMooringMessagePhoto(ctx context.Context, arg InsertMooringMessagePhotoParams) error {
+	_, err := q.db.Exec(ctx, insertMooringMessagePhoto,
+		arg.TenantID,
+		arg.MessageID,
+		arg.PhotoID,
+		arg.Position,
+	)
+	return err
+}
+
+const insertMooringPhotoDraftCancellation = `-- name: InsertMooringPhotoDraftCancellation :exec
+INSERT INTO mooring_photo_drafts (
+    id, tenant_id, mooring_id, uploader_identity_id, source, cancelled_at, expires_at
+)
+VALUES ($1, $2, $3, $4, $5, now(), now() + interval '10 minutes')
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertMooringPhotoDraftCancellationParams struct {
+	ID                 uuid.UUID `json:"id"`
+	TenantID           uuid.UUID `json:"tenant_id"`
+	MooringID          uuid.UUID `json:"mooring_id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+	Source             string    `json:"source"`
+}
+
+func (q *Queries) InsertMooringPhotoDraftCancellation(ctx context.Context, arg InsertMooringPhotoDraftCancellationParams) error {
+	_, err := q.db.Exec(ctx, insertMooringPhotoDraftCancellation,
+		arg.ID,
+		arg.TenantID,
+		arg.MooringID,
+		arg.UploaderIdentityID,
+		arg.Source,
+	)
+	return err
 }
 
 const insertPersonMessage = `-- name: InsertPersonMessage :one
@@ -344,6 +720,253 @@ func (q *Queries) ListAllMooringMessagesForAdmin(ctx context.Context, mooringID 
 	return items, nil
 }
 
+const listExpiredMooringPhotoDrafts = `-- name: ListExpiredMooringPhotoDrafts :many
+SELECT id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at FROM mooring_photo_drafts
+WHERE committed_at IS NULL
+  AND expires_at <= $1::timestamptz
+ORDER BY expires_at
+LIMIT 100
+FOR UPDATE SKIP LOCKED
+`
+
+func (q *Queries) ListExpiredMooringPhotoDrafts(ctx context.Context, cutoff pgtype.Timestamptz) ([]MooringPhotoDraft, error) {
+	rows, err := q.db.Query(ctx, listExpiredMooringPhotoDrafts, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MooringPhotoDraft
+	for rows.Next() {
+		var i MooringPhotoDraft
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.MooringID,
+			&i.UploaderIdentityID,
+			&i.UploaderUserID,
+			&i.Source,
+			&i.StorageKey,
+			&i.ThumbStorageKey,
+			&i.ContentHash,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.ReadyAt,
+			&i.CancelledAt,
+			&i.CommittedAt,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMooringMessagePhotosByMessageID = `-- name: ListMooringMessagePhotosByMessageID :many
+SELECT mp.position,
+       p.id, p.mooring_id, p.kind, p.storage_key, p.thumb_storage_key,
+       p.content_type, p.size_bytes, p.width, p.height, p.caption, p.created_at,
+       COALESCE(NULLIF(ui.display_name, ''), ui_e.email, ui.phone, '')::text AS uploaded_by_name
+FROM mooring_message_photos mp
+JOIN mooring_photos p ON p.id = mp.photo_id
+LEFT JOIN users u ON u.id = p.uploader_user_id
+LEFT JOIN identities ui ON ui.id = COALESCE(p.uploader_identity_id, u.identity_id)
+LEFT JOIN identity_emails ui_e ON ui_e.identity_id = ui.id AND ui_e.is_primary
+WHERE mp.message_id = $1
+  AND p.removed_at IS NULL
+ORDER BY mp.position, mp.photo_id
+`
+
+type ListMooringMessagePhotosByMessageIDRow struct {
+	Position        int32              `json:"position"`
+	ID              uuid.UUID          `json:"id"`
+	MooringID       uuid.UUID          `json:"mooring_id"`
+	Kind            string             `json:"kind"`
+	StorageKey      string             `json:"storage_key"`
+	ThumbStorageKey string             `json:"thumb_storage_key"`
+	ContentType     string             `json:"content_type"`
+	SizeBytes       int64              `json:"size_bytes"`
+	Width           int32              `json:"width"`
+	Height          int32              `json:"height"`
+	Caption         string             `json:"caption"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UploadedByName  string             `json:"uploaded_by_name"`
+}
+
+func (q *Queries) ListMooringMessagePhotosByMessageID(ctx context.Context, messageID uuid.UUID) ([]ListMooringMessagePhotosByMessageIDRow, error) {
+	rows, err := q.db.Query(ctx, listMooringMessagePhotosByMessageID, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMooringMessagePhotosByMessageIDRow
+	for rows.Next() {
+		var i ListMooringMessagePhotosByMessageIDRow
+		if err := rows.Scan(
+			&i.Position,
+			&i.ID,
+			&i.MooringID,
+			&i.Kind,
+			&i.StorageKey,
+			&i.ThumbStorageKey,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.Caption,
+			&i.CreatedAt,
+			&i.UploadedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMooringPhotosByIDsForMessage = `-- name: ListMooringPhotosByIDsForMessage :many
+SELECT p.id, p.mooring_id, p.kind, p.storage_key, p.thumb_storage_key,
+       p.content_type, p.size_bytes, p.width, p.height, p.caption, p.created_at,
+       COALESCE(NULLIF(ui.display_name, ''), ui_e.email, ui.phone, '')::text AS uploaded_by_name
+FROM mooring_photos p
+LEFT JOIN users u ON u.id = p.uploader_user_id
+LEFT JOIN identities ui ON ui.id = COALESCE(p.uploader_identity_id, u.identity_id)
+LEFT JOIN identity_emails ui_e ON ui_e.identity_id = ui.id AND ui_e.is_primary
+WHERE p.mooring_id = $1
+  AND p.id = ANY($2::uuid[])
+  AND p.removed_at IS NULL
+`
+
+type ListMooringPhotosByIDsForMessageParams struct {
+	MooringID uuid.UUID   `json:"mooring_id"`
+	Ids       []uuid.UUID `json:"ids"`
+}
+
+type ListMooringPhotosByIDsForMessageRow struct {
+	ID              uuid.UUID          `json:"id"`
+	MooringID       uuid.UUID          `json:"mooring_id"`
+	Kind            string             `json:"kind"`
+	StorageKey      string             `json:"storage_key"`
+	ThumbStorageKey string             `json:"thumb_storage_key"`
+	ContentType     string             `json:"content_type"`
+	SizeBytes       int64              `json:"size_bytes"`
+	Width           int32              `json:"width"`
+	Height          int32              `json:"height"`
+	Caption         string             `json:"caption"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UploadedByName  string             `json:"uploaded_by_name"`
+}
+
+func (q *Queries) ListMooringPhotosByIDsForMessage(ctx context.Context, arg ListMooringPhotosByIDsForMessageParams) ([]ListMooringPhotosByIDsForMessageRow, error) {
+	rows, err := q.db.Query(ctx, listMooringPhotosByIDsForMessage, arg.MooringID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMooringPhotosByIDsForMessageRow
+	for rows.Next() {
+		var i ListMooringPhotosByIDsForMessageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MooringID,
+			&i.Kind,
+			&i.StorageKey,
+			&i.ThumbStorageKey,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.Caption,
+			&i.CreatedAt,
+			&i.UploadedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMooringThreadMessagePhotos = `-- name: ListMooringThreadMessagePhotos :many
+SELECT mp.message_id, mp.position,
+       p.id, p.mooring_id, p.kind, p.storage_key, p.thumb_storage_key,
+       p.content_type, p.size_bytes, p.width, p.height, p.caption, p.created_at,
+       COALESCE(NULLIF(ui.display_name, ''), ui_e.email, ui.phone, '')::text AS uploaded_by_name
+FROM mooring_message_photos mp
+JOIN mooring_messages m ON m.id = mp.message_id
+JOIN mooring_photos p ON p.id = mp.photo_id
+LEFT JOIN users u ON u.id = p.uploader_user_id
+LEFT JOIN identities ui ON ui.id = COALESCE(p.uploader_identity_id, u.identity_id)
+LEFT JOIN identity_emails ui_e ON ui_e.identity_id = ui.id AND ui_e.is_primary
+WHERE m.thread_id = $1
+  AND p.removed_at IS NULL
+ORDER BY mp.message_id, mp.position, mp.photo_id
+`
+
+type ListMooringThreadMessagePhotosRow struct {
+	MessageID       uuid.UUID          `json:"message_id"`
+	Position        int32              `json:"position"`
+	ID              uuid.UUID          `json:"id"`
+	MooringID       uuid.UUID          `json:"mooring_id"`
+	Kind            string             `json:"kind"`
+	StorageKey      string             `json:"storage_key"`
+	ThumbStorageKey string             `json:"thumb_storage_key"`
+	ContentType     string             `json:"content_type"`
+	SizeBytes       int64              `json:"size_bytes"`
+	Width           int32              `json:"width"`
+	Height          int32              `json:"height"`
+	Caption         string             `json:"caption"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UploadedByName  string             `json:"uploaded_by_name"`
+}
+
+func (q *Queries) ListMooringThreadMessagePhotos(ctx context.Context, threadID uuid.UUID) ([]ListMooringThreadMessagePhotosRow, error) {
+	rows, err := q.db.Query(ctx, listMooringThreadMessagePhotos, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMooringThreadMessagePhotosRow
+	for rows.Next() {
+		var i ListMooringThreadMessagePhotosRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.Position,
+			&i.ID,
+			&i.MooringID,
+			&i.Kind,
+			&i.StorageKey,
+			&i.ThumbStorageKey,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.Caption,
+			&i.CreatedAt,
+			&i.UploadedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMooringThreadMessages = `-- name: ListMooringThreadMessages :many
 SELECT id, author_role, author_user_id, author_identity_id, author_name, body, asks_reply,
        email_requested, email_status, created_at
@@ -460,6 +1083,8 @@ func (q *Queries) ListMooringThreadMessagesForHolder(ctx context.Context, arg Li
 const listMooringThreadsByMooring = `-- name: ListMooringThreadsByMooring :many
 SELECT th.id, th.tenant_id, th.mooring_id, th.holder_user_id, th.awaiting_holder,
        th.last_message_at, th.created_at,
+       u.status AS holder_user_status,
+       COALESCE(i.status, '')::text AS holder_identity_status,
        COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS holder_name,
        COALESCE(ie.email, '')::text AS holder_email
 FROM mooring_threads th
@@ -471,15 +1096,17 @@ ORDER BY th.last_message_at DESC, th.created_at DESC, th.id
 `
 
 type ListMooringThreadsByMooringRow struct {
-	ID             uuid.UUID          `json:"id"`
-	TenantID       uuid.UUID          `json:"tenant_id"`
-	MooringID      uuid.UUID          `json:"mooring_id"`
-	HolderUserID   uuid.UUID          `json:"holder_user_id"`
-	AwaitingHolder bool               `json:"awaiting_holder"`
-	LastMessageAt  pgtype.Timestamptz `json:"last_message_at"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	HolderName     string             `json:"holder_name"`
-	HolderEmail    string             `json:"holder_email"`
+	ID                   uuid.UUID          `json:"id"`
+	TenantID             uuid.UUID          `json:"tenant_id"`
+	MooringID            uuid.UUID          `json:"mooring_id"`
+	HolderUserID         uuid.UUID          `json:"holder_user_id"`
+	AwaitingHolder       bool               `json:"awaiting_holder"`
+	LastMessageAt        pgtype.Timestamptz `json:"last_message_at"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	HolderUserStatus     string             `json:"holder_user_status"`
+	HolderIdentityStatus string             `json:"holder_identity_status"`
+	HolderName           string             `json:"holder_name"`
+	HolderEmail          string             `json:"holder_email"`
 }
 
 func (q *Queries) ListMooringThreadsByMooring(ctx context.Context, mooringID uuid.UUID) ([]ListMooringThreadsByMooringRow, error) {
@@ -499,6 +1126,8 @@ func (q *Queries) ListMooringThreadsByMooring(ctx context.Context, mooringID uui
 			&i.AwaitingHolder,
 			&i.LastMessageAt,
 			&i.CreatedAt,
+			&i.HolderUserStatus,
+			&i.HolderIdentityStatus,
 			&i.HolderName,
 			&i.HolderEmail,
 		); err != nil {
@@ -564,6 +1193,148 @@ func (q *Queries) ListPersonThreadMessages(ctx context.Context, threadID uuid.UU
 	return items, nil
 }
 
+const lockMooringMessageWriter = `-- name: LockMooringMessageWriter :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// ── Mooring message photos, email delivery, and idempotency (migration 0178) ─
+func (q *Queries) LockMooringMessageWriter(ctx context.Context, lockKey string) error {
+	_, err := q.db.Exec(ctx, lockMooringMessageWriter, lockKey)
+	return err
+}
+
+const lockMooringPhotoDraftForUploader = `-- name: LockMooringPhotoDraftForUploader :one
+SELECT id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at FROM mooring_photo_drafts
+WHERE id = $1
+  AND mooring_id = $2
+  AND uploader_identity_id = $3
+  AND source = $4
+FOR UPDATE
+`
+
+type LockMooringPhotoDraftForUploaderParams struct {
+	ID                 uuid.UUID `json:"id"`
+	MooringID          uuid.UUID `json:"mooring_id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+	Source             string    `json:"source"`
+}
+
+func (q *Queries) LockMooringPhotoDraftForUploader(ctx context.Context, arg LockMooringPhotoDraftForUploaderParams) (MooringPhotoDraft, error) {
+	row := q.db.QueryRow(ctx, lockMooringPhotoDraftForUploader,
+		arg.ID,
+		arg.MooringID,
+		arg.UploaderIdentityID,
+		arg.Source,
+	)
+	var i MooringPhotoDraft
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.MooringID,
+		&i.UploaderIdentityID,
+		&i.UploaderUserID,
+		&i.Source,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentHash,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.ReadyAt,
+		&i.CancelledAt,
+		&i.CommittedAt,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockMooringPhotoDraftsToPromote = `-- name: LockMooringPhotoDraftsToPromote :many
+SELECT id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at FROM mooring_photo_drafts
+WHERE id = ANY($1::uuid[])
+  AND mooring_id = $2
+  AND uploader_identity_id = $3
+  AND source = $4
+ORDER BY id
+FOR UPDATE
+`
+
+type LockMooringPhotoDraftsToPromoteParams struct {
+	Ids                []uuid.UUID `json:"ids"`
+	MooringID          uuid.UUID   `json:"mooring_id"`
+	UploaderIdentityID uuid.UUID   `json:"uploader_identity_id"`
+	Source             string      `json:"source"`
+}
+
+func (q *Queries) LockMooringPhotoDraftsToPromote(ctx context.Context, arg LockMooringPhotoDraftsToPromoteParams) ([]MooringPhotoDraft, error) {
+	rows, err := q.db.Query(ctx, lockMooringPhotoDraftsToPromote,
+		arg.Ids,
+		arg.MooringID,
+		arg.UploaderIdentityID,
+		arg.Source,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MooringPhotoDraft
+	for rows.Next() {
+		var i MooringPhotoDraft
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.MooringID,
+			&i.UploaderIdentityID,
+			&i.UploaderUserID,
+			&i.Source,
+			&i.StorageKey,
+			&i.ThumbStorageKey,
+			&i.ContentHash,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.ReadyAt,
+			&i.CancelledAt,
+			&i.CommittedAt,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markMooringPhotoDraftReady = `-- name: MarkMooringPhotoDraftReady :execrows
+UPDATE mooring_photo_drafts
+SET ready_at = now()
+WHERE id = $1
+  AND uploader_identity_id = $2
+  AND cancelled_at IS NULL
+  AND committed_at IS NULL
+  AND expires_at > now()
+`
+
+type MarkMooringPhotoDraftReadyParams struct {
+	ID                 uuid.UUID `json:"id"`
+	UploaderIdentityID uuid.UUID `json:"uploader_identity_id"`
+}
+
+func (q *Queries) MarkMooringPhotoDraftReady(ctx context.Context, arg MarkMooringPhotoDraftReadyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markMooringPhotoDraftReady, arg.ID, arg.UploaderIdentityID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markMooringThreadRead = `-- name: MarkMooringThreadRead :exec
 INSERT INTO mooring_message_reads (tenant_id, user_id, thread_id, read_at)
 VALUES ($1, $2, $3, now())
@@ -595,6 +1366,95 @@ type MarkPersonThreadReadParams struct {
 
 func (q *Queries) MarkPersonThreadRead(ctx context.Context, arg MarkPersonThreadReadParams) error {
 	_, err := q.db.Exec(ctx, markPersonThreadRead, arg.TenantID, arg.UserID, arg.ThreadID)
+	return err
+}
+
+const reserveMooringPhotoDraft = `-- name: ReserveMooringPhotoDraft :one
+INSERT INTO mooring_photo_drafts (
+    id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source,
+    storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height
+)
+VALUES (
+    $1, $2, $3, $4,
+    $5, $6,
+    $7, $8, $9,
+    $10, $11, $12, $13
+)
+ON CONFLICT (id) DO NOTHING
+RETURNING id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source, storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at, cancelled_at, committed_at, expires_at, created_at
+`
+
+type ReserveMooringPhotoDraftParams struct {
+	ID                 uuid.UUID   `json:"id"`
+	TenantID           uuid.UUID   `json:"tenant_id"`
+	MooringID          uuid.UUID   `json:"mooring_id"`
+	UploaderIdentityID uuid.UUID   `json:"uploader_identity_id"`
+	UploaderUserID     pgtype.UUID `json:"uploader_user_id"`
+	Source             string      `json:"source"`
+	StorageKey         string      `json:"storage_key"`
+	ThumbStorageKey    string      `json:"thumb_storage_key"`
+	ContentHash        string      `json:"content_hash"`
+	ContentType        string      `json:"content_type"`
+	SizeBytes          int64       `json:"size_bytes"`
+	Width              int32       `json:"width"`
+	Height             int32       `json:"height"`
+}
+
+func (q *Queries) ReserveMooringPhotoDraft(ctx context.Context, arg ReserveMooringPhotoDraftParams) (MooringPhotoDraft, error) {
+	row := q.db.QueryRow(ctx, reserveMooringPhotoDraft,
+		arg.ID,
+		arg.TenantID,
+		arg.MooringID,
+		arg.UploaderIdentityID,
+		arg.UploaderUserID,
+		arg.Source,
+		arg.StorageKey,
+		arg.ThumbStorageKey,
+		arg.ContentHash,
+		arg.ContentType,
+		arg.SizeBytes,
+		arg.Width,
+		arg.Height,
+	)
+	var i MooringPhotoDraft
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.MooringID,
+		&i.UploaderIdentityID,
+		&i.UploaderUserID,
+		&i.Source,
+		&i.StorageKey,
+		&i.ThumbStorageKey,
+		&i.ContentHash,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.ReadyAt,
+		&i.CancelledAt,
+		&i.CommittedAt,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const setMooringMessageEmailResult = `-- name: SetMooringMessageEmailResult :exec
+UPDATE mooring_messages
+SET email_status = $1
+WHERE id = $2
+  AND email_requested IS TRUE
+  AND email_status = 'pending'
+`
+
+type SetMooringMessageEmailResultParams struct {
+	EmailStatus *string   `json:"email_status"`
+	ID          uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetMooringMessageEmailResult(ctx context.Context, arg SetMooringMessageEmailResultParams) error {
+	_, err := q.db.Exec(ctx, setMooringMessageEmailResult, arg.EmailStatus, arg.ID)
 	return err
 }
 

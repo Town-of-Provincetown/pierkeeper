@@ -848,3 +848,130 @@ func TestRunMergeSteps(t *testing.T) {
 		t.Fatalf("error path: err=%v ran=%v", err, ran)
 	}
 }
+
+func TestMerge_MooringPhotoDraftsAndOverlappingIdempotency(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newMergeFixture(t)
+
+	pIdent, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "mprimary@x.test", "correcthorse1", "Same Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sIdent, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "msecondary@x.test", "correcthorse1", "Same Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var pUserID, sUserID uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO users (tenant_id, identity_id, email, role, status)
+		VALUES ($1, $2, 'mprimary@x.test', 'user', 'active') RETURNING id`, f.tenantA, pIdent.IdentityID).Scan(&pUserID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO users (tenant_id, identity_id, email, role, status)
+		VALUES ($1, $2, 'msecondary@x.test', 'user', 'active') RETURNING id`, f.tenantA, sIdent.IdentityID).Scan(&sUserID); err != nil {
+		t.Fatal(err)
+	}
+
+	var mooringID, pThreadID, sThreadID, pMsgID, sCollideMsgID, sKeepMsgID, photoID uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO moorings (tenant_id, label, geom, status, owner_user_id)
+		VALUES ($1, 'M-MERGE', ST_SetSRID(ST_MakePoint(-70.16, 42.03), 4326), 'assigned', $2)
+		RETURNING id`, f.tenantA, pUserID).Scan(&mooringID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_threads (tenant_id, mooring_id, holder_user_id)
+		VALUES ($1, $2, $3) RETURNING id`, f.tenantA, mooringID, pUserID).Scan(&pThreadID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_threads (tenant_id, mooring_id, holder_user_id)
+		VALUES ($1, $2, $3) RETURNING id`, f.tenantA, mooringID, sUserID).Scan(&sThreadID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_messages (tenant_id, thread_id, author_role, author_user_id, author_identity_id, author_name, body, idempotency_key)
+		VALUES ($1, $2, 'holder', $3, $4, 'Same Name', 'Primary msg', 'shared-key')
+		RETURNING id`, f.tenantA, pThreadID, pUserID, pIdent.IdentityID).Scan(&pMsgID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_messages (tenant_id, thread_id, author_role, author_user_id, author_identity_id, author_name, body, idempotency_key)
+		VALUES ($1, $2, 'holder', $3, $4, 'Same Name', 'Secondary colliding msg', 'shared-key')
+		RETURNING id`, f.tenantA, sThreadID, sUserID, sIdent.IdentityID).Scan(&sCollideMsgID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_messages (tenant_id, thread_id, author_role, author_user_id, author_identity_id, author_name, body, idempotency_key)
+		VALUES ($1, $2, 'holder', $3, $4, 'Same Name', 'Secondary unique msg', 'unique-sec-key')
+		RETURNING id`, f.tenantA, sThreadID, sUserID, sIdent.IdentityID).Scan(&sKeepMsgID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_photos (tenant_id, mooring_id, kind, uploader_identity_id, uploader_user_id, storage_key, thumb_storage_key, content_type, size_bytes, width, height)
+		VALUES ($1, $2, 'message', $3, $4, 'mooring-photo-drafts/a/msg-photo', 'mooring-photo-drafts/a/msg-photo.thumb.jpg', 'image/jpeg', 120, 16, 16)
+		RETURNING id`, f.tenantA, mooringID, sIdent.IdentityID, sUserID).Scan(&photoID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO mooring_message_photos (tenant_id, message_id, photo_id, position)
+		VALUES ($1, $2, $3, 0)`, f.tenantA, sCollideMsgID, photoID); err != nil {
+		t.Fatal(err)
+	}
+	draftID := uuid.New()
+	draftKey := "mooring-photo-drafts/" + f.tenantA.String() + "/" + sIdent.IdentityID.String() + "/" + draftID.String() + "/obj1"
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO mooring_photo_drafts (
+			id, tenant_id, mooring_id, uploader_identity_id, uploader_user_id, source,
+			storage_key, thumb_storage_key, content_hash, content_type, size_bytes, width, height, ready_at
+		)
+		VALUES ($1, $2, $3, $4, $5, 'holder', $6, $7, $8, 'image/jpeg', 120, 16, 16, now())`,
+		draftID, f.tenantA, mooringID, sIdent.IdentityID, sUserID,
+		draftKey, draftKey+".thumb.jpg", strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := f.svc.StartMerge(ctx, pIdent.IdentityID, &f.tenantA, "msecondary@x.test", "email")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ver, err := f.svc.VerifyMerge(ctx, pIdent.IdentityID, st.ChallengeToken, extractMergeCode(f.mailer.last().TextBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.ExecuteMerge(ctx, pIdent.IdentityID, ver.MergeToken, nil); err != nil {
+		t.Fatalf("execute merge with mooring photo drafts and colliding idempotency key: %v", err)
+	}
+
+	// Verify mooring_photo_drafts reassigned both uploader_identity_id and uploader_user_id.
+	var gotDraftIdent, gotDraftUser uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT uploader_identity_id, uploader_user_id FROM mooring_photo_drafts WHERE id = $1`, draftID).Scan(&gotDraftIdent, &gotDraftUser); err != nil {
+		t.Fatalf("read merged mooring_photo_draft: %v", err)
+	}
+	if gotDraftIdent != pIdent.IdentityID || gotDraftUser != pUserID {
+		t.Fatalf("mooring_photo_drafts not reassigned: ident=%v want=%v user=%v want=%v", gotDraftIdent, pIdent.IdentityID, gotDraftUser, pUserID)
+	}
+
+	// Verify all 3 messages live on primary thread, colliding key cleared, non-colliding key kept, and photo link intact.
+	var msgCount, linkedPhotos int
+	if err := f.superPool.QueryRow(ctx, `SELECT count(*) FROM mooring_messages WHERE thread_id = $1`, pThreadID).Scan(&msgCount); err != nil || msgCount != 3 {
+		t.Fatalf("expected 3 messages in primary thread, got %d err=%v", msgCount, err)
+	}
+	var pKey, sCollideKey, sKeepKey *string
+	if err := f.superPool.QueryRow(ctx, `SELECT idempotency_key FROM mooring_messages WHERE id = $1`, pMsgID).Scan(&pKey); err != nil || pKey == nil || *pKey != "shared-key" {
+		t.Fatalf("primary message key mismatch: %v err=%v", pKey, err)
+	}
+	if err := f.superPool.QueryRow(ctx, `SELECT idempotency_key FROM mooring_messages WHERE id = $1`, sCollideMsgID).Scan(&sCollideKey); err != nil || sCollideKey != nil {
+		t.Fatalf("colliding secondary key should be NULL, got %v err=%v", sCollideKey, err)
+	}
+	if err := f.superPool.QueryRow(ctx, `SELECT idempotency_key FROM mooring_messages WHERE id = $1`, sKeepMsgID).Scan(&sKeepKey); err != nil || sKeepKey == nil || *sKeepKey != "unique-sec-key" {
+		t.Fatalf("non-colliding secondary key should remain intact, got %v err=%v", sKeepKey, err)
+	}
+	if err := f.superPool.QueryRow(ctx, `SELECT count(*) FROM mooring_message_photos WHERE message_id = $1 AND photo_id = $2`, sCollideMsgID, photoID).Scan(&linkedPhotos); err != nil || linkedPhotos != 1 {
+		t.Fatalf("mooring_message_photos link lost on merge: count=%d err=%v", linkedPhotos, err)
+	}
+}
+

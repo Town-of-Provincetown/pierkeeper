@@ -1154,6 +1154,20 @@ func (q *Queries) MergeMoveMooringMessagesAuthorUser(ctx context.Context, arg Me
 	return err
 }
 
+const mergeMoveMooringPhotoDraftsUploaderUser = `-- name: MergeMoveMooringPhotoDraftsUploaderUser :exec
+UPDATE mooring_photo_drafts SET uploader_user_id = $2 WHERE uploader_user_id = $1
+`
+
+type MergeMoveMooringPhotoDraftsUploaderUserParams struct {
+	UploaderUserID   pgtype.UUID `json:"uploader_user_id"`
+	UploaderUserID_2 pgtype.UUID `json:"uploader_user_id_2"`
+}
+
+func (q *Queries) MergeMoveMooringPhotoDraftsUploaderUser(ctx context.Context, arg MergeMoveMooringPhotoDraftsUploaderUserParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringPhotoDraftsUploaderUser, arg.UploaderUserID, arg.UploaderUserID_2)
+	return err
+}
+
 const mergeMoveMooringPhotosUploaderUser = `-- name: MergeMoveMooringPhotosUploaderUser :exec
 UPDATE mooring_photos SET uploader_user_id = $2 WHERE uploader_user_id = $1
 `
@@ -1217,7 +1231,16 @@ func (q *Queries) MergeMoveMooringsOwnerUser(ctx context.Context, arg MergeMoveM
 
 const mergeMoveOverlappingMooringMessages = `-- name: MergeMoveOverlappingMooringMessages :exec
 UPDATE mooring_messages mm
-SET thread_id = p.id
+SET thread_id = p.id,
+    idempotency_key = CASE
+        WHEN mm.idempotency_key IS NOT NULL AND EXISTS (
+            SELECT 1 FROM mooring_messages existing
+            WHERE existing.thread_id = p.id
+              AND existing.author_role = mm.author_role
+              AND existing.idempotency_key = mm.idempotency_key
+        ) THEN NULL
+        ELSE mm.idempotency_key
+    END
 FROM mooring_threads p
 JOIN mooring_threads s ON s.tenant_id = p.tenant_id AND s.mooring_id = p.mooring_id
 WHERE p.holder_user_id = $1
@@ -1607,6 +1630,20 @@ type MergeMoveTenantIdentityRefsMooringMessagesParams struct {
 
 func (q *Queries) MergeMoveTenantIdentityRefsMooringMessages(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringMessagesParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringMessages, arg.AuthorIdentityID, arg.AuthorIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsMooringPhotoDrafts = `-- name: MergeMoveTenantIdentityRefsMooringPhotoDrafts :exec
+UPDATE mooring_photo_drafts SET uploader_identity_id = $2 WHERE uploader_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringPhotoDraftsParams struct {
+	UploaderIdentityID   uuid.UUID `json:"uploader_identity_id"`
+	UploaderIdentityID_2 uuid.UUID `json:"uploader_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsMooringPhotoDrafts(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringPhotoDraftsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringPhotoDrafts, arg.UploaderIdentityID, arg.UploaderIdentityID_2)
 	return err
 }
 

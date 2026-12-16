@@ -365,7 +365,16 @@ WHERE user_id = sqlc.arg(secondary_user_id);
 
 -- name: MergeMoveOverlappingMooringMessages :exec
 UPDATE mooring_messages mm
-SET thread_id = p.id
+SET thread_id = p.id,
+    idempotency_key = CASE
+        WHEN mm.idempotency_key IS NOT NULL AND EXISTS (
+            SELECT 1 FROM mooring_messages existing
+            WHERE existing.thread_id = p.id
+              AND existing.author_role = mm.author_role
+              AND existing.idempotency_key = mm.idempotency_key
+        ) THEN NULL
+        ELSE mm.idempotency_key
+    END
 FROM mooring_threads p
 JOIN mooring_threads s ON s.tenant_id = p.tenant_id AND s.mooring_id = p.mooring_id
 WHERE p.holder_user_id = sqlc.arg(primary_user_id)
@@ -496,6 +505,9 @@ UPDATE mooring_messages SET author_user_id = $2 WHERE author_user_id = $1;
 -- name: MergeMoveMooringPhotosUploaderUser :exec
 UPDATE mooring_photos SET uploader_user_id = $2 WHERE uploader_user_id = $1;
 
+-- name: MergeMoveMooringPhotoDraftsUploaderUser :exec
+UPDATE mooring_photo_drafts SET uploader_user_id = $2 WHERE uploader_user_id = $1;
+
 -- name: MergeMovePersonMessagesAuthorUser :exec
 UPDATE person_messages SET author_user_id = $2 WHERE author_user_id = $1;
 
@@ -587,6 +599,9 @@ UPDATE mooring_messages SET author_identity_id = $2 WHERE author_identity_id = $
 
 -- name: MergeMoveTenantIdentityRefsMooringPhotos :exec
 UPDATE mooring_photos SET uploader_identity_id = $2 WHERE uploader_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsMooringPhotoDrafts :exec
+UPDATE mooring_photo_drafts SET uploader_identity_id = $2 WHERE uploader_identity_id = $1;
 
 -- name: MergeMoveTenantIdentityRefsMooringPositionChecks :exec
 UPDATE mooring_position_checks

@@ -201,6 +201,26 @@ replies with text and photos. Each vessel has ONE timeline that both sides see.
 
 - **Tests:** [`db/migrate_0136_test.go`](../../backend/internal/db/migrate_0136_test.go), [`messaging/threads_test.go`](../../backend/internal/messaging/threads_test.go).
 
+### Mooring message photos and email delivery tracking ([#245](https://github.com/Town-of-Provincetown/pierkeeper/issues/245), migration `0178`)
+
+- **Tables and constraints (migration `0178`, [`threads.sql`](../../backend/queries/threads.sql), [`mooring_photo_drafts.go`](../../backend/internal/messaging/mooring_photo_drafts.go)):**
+  - `mooring_photos.kind` now accepts `'inspection'`, `'hardware'`, and `'message'`. Gallery queries in [`inspections.sql`](../../backend/queries/inspections.sql) return only `'inspection'` and `'hardware'` photos.
+  - `mooring_message_photos` links `mooring_messages` and `mooring_photos` with tenant-scoped composite foreign keys, `position` order, and forced row-level security.
+  - `mooring_photo_drafts` stores private, uploader-bound drafts (`source` in `'holder'` or `'staff'`, `mooring-photo-drafts/%` keys, forced row-level security). Account merge in [`merge.go`](../../backend/internal/auth/merge.go) reassigns both `uploader_user_id` and `uploader_identity_id`.
+  - `mooring_messages.idempotency_key` carries a partial unique index on `(tenant_id, thread_id, author_role, idempotency_key)` where the key is not null.
+- **Photo linking and draft promotion ([`threads.go`](../../backend/internal/messaging/threads.go)):**
+  - `SendMooringMessageFromStaffWithOptions` accepts up to 50 combined photos and drafts, plus photo-only messages. Existing `PhotoIDs` must belong to the same mooring, stay active (`removed_at IS NULL`), and have kind `'inspection'` or `'hardware'`.
+  - The server promotes private drafts into `mooring_photos` (`kind = 'message'`) only inside the send transaction. A failed send rolls back and keeps each draft private and uncommitted.
+  - `GetMooringMessagePhotoForHolder` serves only active photos linked to a message in that holder's own thread. A mooring handoff never exposes earlier private photos to the next holder.
+  - Thread reads hide any message that has no body text and zero active photos. `SweepAllMooringPhotoDrafts` runs every 10 minutes in [`main.go`](../../backend/cmd/server/main.go) to remove expired uncommitted drafts.
+- **Email delivery, inline images, and retries:**
+  - Staff messages record `email_requested` and `email_status` (`NULL` for in-app only, `'unavailable'` when email cannot send, or `'pending'` then `'sent'`, `'failed'`, or `'unavailable'`).
+  - Off-request delivery uses `email.Render` and sends up to 5 inline CID photos (`p1` to `p5`). It records `kind = 'mooring_message'` in `email_messages` and uses an untracked claim link when the holder has no password.
+  - At send time, the server rechecks the mooring, thread holder, active email, and active photos. A handoff never sends Holder A's private message to Holder B.
+  - Holder replies alert active town admins through `email.Render` with a link to `/console/moorings/{id}`. Activity feed entries for mooring messages run inside `feed.Guard` and link to `/console/moorings/{id}`.
+  - Retried sends and replies with the same `IdempotencyKey` return the original message. They create no duplicate rows, draft promotions, audit logs, feed entries, or emails.
+- **Tests:** [`db/migrate_0178_test.go`](../../backend/internal/db/migrate_0178_test.go), [`messaging/mooring_photos_email_test.go`](../../backend/internal/messaging/mooring_photos_email_test.go), [`auth/merge_test.go`](../../backend/internal/auth/merge_test.go).
+
 ### Resident-to-office thread (`#30`)
 
 - **Endpoints:**
