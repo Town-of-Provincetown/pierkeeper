@@ -6,7 +6,7 @@ generate:
   strict-server: true
 # Multipart streams use the shared hand-mounted upload handler, as other file uploads do.
 output-options:
-  exclude-operation-ids: [uploadAdminCustomerDocument, stageVesselPhotoDraft, stageAdminVesselPhotoDraft, listTowns, listAdminTownsGeoJSON]
+  exclude-operation-ids: [uploadAdminCustomerDocument, stageVesselPhotoDraft, stageAdminVesselPhotoDraft, listTowns, listAdminTownsGeoJSON, exportAreasDirectoryCsv]
   # Keep the JSON of the API as it was before oapi-codegen 2.9.0. Since 2.9.0, a nullable
   # optional field has no omitempty, so the answer sends `"field": null` where it left the field
   # out. This template gives omitempty to every optional field again, as 2.8.2 did. All 1985
