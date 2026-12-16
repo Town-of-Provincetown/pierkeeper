@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "smoke": "playwright test"
+    "smoke": "playwright test",
+    "gh151:responsive": "node scripts/run-gh151-responsive.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
