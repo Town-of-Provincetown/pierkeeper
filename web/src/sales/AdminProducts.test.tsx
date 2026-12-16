@@ -119,7 +119,7 @@ describe("Products", () => {
     await user.selectOptions(within(form).getByRole("combobox", { name: "Sell online" }), "members");
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ onlineSale: "members", glCodeId: "gl-ice", active: true });
-    expect(within(form).getByRole("status")).toHaveTextContent("Saved ✓");
+    await waitFor(() => expect(within(form).getByRole("status")).toHaveTextContent("Saved ✓"));
 
     // Empty name shows inline error, blocks save, and keeps panel open on Done.
     const nameInput = within(form).getByLabelText("Name");
@@ -134,7 +134,7 @@ describe("Products", () => {
     expect(within(form).getByRole("status")).toHaveTextContent("Changes waiting to be saved");
     await waitFor(() => expect(bodies).toHaveLength(2), { timeout: 2000 });
     expect(bodies[1]).toMatchObject({ name: "Crushed Ice" });
-    expect(within(form).getByRole("status")).toHaveTextContent("Saved ✓");
+    await waitFor(() => expect(within(form).getByRole("status")).toHaveTextContent("Saved ✓"));
 
     // Editing price and clicking Done flushes and closes the panel.
     const price = within(form).getByLabelText("Price");
