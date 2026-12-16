@@ -173,6 +173,7 @@ Read the file for an area before you change that area.
 | `docs/process/issues.md` | What an issue holds (feature, bug report, Plan) and how to split work |
 | `docs/process/design-handoff.md` | The design folder: `README.md`, `mockup.html`, `screens/` |
 | `docs/process/git-and-release.md` | Branches, promotion, hotfix, rollback, CI, and deployment checks |
+| `docs/process/operations-runbook.md` | Recovery verification, multi-replica readiness audit, owners, and availability decisions |
 | `docs/architecture/ownership.md` | Who owns PierKeeper, who builds it, and the words to use and to avoid |
 | `docs/architecture/overview.md` | The full source tree and the tenancy mechanics |
 | `docs/architecture/conventions.md` | Each convention in full, with its reasons |

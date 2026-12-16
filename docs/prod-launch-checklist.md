@@ -470,6 +470,18 @@ Use Stripe's test bank details: routing `110000000`. Each test is on its own inv
       `https://pierkeeper.com/api/v1/health` and
       `https://staging.pierkeeper.com/api/v1/health`, every 5 minutes, alert on any
       non-200. The in-process monitor cannot report its own crash.
+- [ ] Run `/bin/bash scripts/monitoring-check_test.sh` locally to verify read-only probes and
+      loopback-only alert hysteresis against a local mock server
+      ([`scripts/monitoring-check_test.sh`](../scripts/monitoring-check_test.sh)).
+- [ ] Run `/bin/bash scripts/monitoring-check.sh --mode probe --url https://staging.pierkeeper.com`
+      and `/bin/bash scripts/monitoring-check.sh --mode probe --url https://pierkeeper.com`
+      after deploy to verify HTTP `200`, `.status == "ok"`, `.database == true`, and
+      `.postgis == true` ([`scripts/monitoring-check.sh`](../scripts/monitoring-check.sh)).
+- [ ] Review all monitoring gaps, recovery verification gaps, and open responder decisions in
+      [`docs/architecture/observability.md`](architecture/observability.md#monitoring-coverage-across-all-domains-issue-773)
+      and [`docs/process/operations-runbook.md`](process/operations-runbook.md)
+      before onboarding another town (continuous backups stay deferred in
+      [`Town-of-Provincetown/pierkeeper#9`](https://github.com/Town-of-Provincetown/pierkeeper/issues/9)).
 
 ## E8. Automated checks, review environments and smoke tests (one-time setup)
 

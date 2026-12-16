@@ -1,9 +1,128 @@
 # Production rollback
 
-The development workflow rechecks the current production SHA against Railway and live application, database and PostGIS health before promotion. It sets the production-hold tag before advancing. The release stays failed and Actions reports the incident even if recovery succeeds.
+PierKeeper is open source software owned by the Town of Provincetown ([docs/architecture/ownership.md](../architecture/ownership.md)).
+This runbook describes automatic production rollback, database compatibility gates, decisions for manual database restore, and post-rollback reconciliation.
 
-For a failed release still current on both GitHub and Railway, unchanged backend and workflow trees permit a forward recovery commit of the verified source. Railway's /migrate runs in rollback mode. It checks the live migration version, dirty flag, full ledger and schema and exits without writes. A mismatch stops deployment. Changes to backend code or migrations need manual compatibility review. Never reverse migrations here.
+## How automatic production rollback works
 
-After investigating, reconcile production into development including any recovery commit. Restore backend/cmd/migrate/release-mode to release with a trailing newline for normal operation. Verify the live release and health, review the hold target and delete only that production-hold tag to resume. If Railway stayed on an earlier revision after a failed build, first reconcile production to a healthy verified revision.
+Before promotion, [`release_production`](../../scripts/rollback.sh) checks the `production` branch tip against the Railway deployment SHA and `/api/v1/health`.
+It creates `refs/tags/production-hold` on the candidate commit before it advances `production`.
+If the candidate passes `/api/v1/health`, the workflow deletes `refs/tags/production-hold`.
 
-Run bash scripts/rollback_test.sh and the Go TestRollbackCompatibility test with disposable PostGIS.
+If the candidate fails `/api/v1/health`, the workflow calls [`recover_production`](../../scripts/rollback.sh).
+Even when recovery succeeds, `release_production` exits non-zero so GitHub Actions marks the run failed and keeps `refs/tags/production-hold` locked.
+
+## Compatibility rules
+
+Automatic rollback runs only when both Git and database checks allow it.
+
+### Source check (`compatible_source`)
+
+The function [`compatible_source`](../../scripts/rollback.sh) enforces two rules between the previous commit and the failed commit:
+
+1. `git diff --quiet "$previous" "$failed" -- backend .github/workflows` must report zero changes.
+2. `git show "$previous:backend/cmd/migrate/release-mode"` must equal `release`.
+
+If either rule fails, `recover_production` prints `Database compatibility unknown. Production held for review.` and stops.
+In that state, `production` remains on the failed commit and `refs/tags/production-hold` stays locked.
+
+### Database gate (`db.CheckRollback`)
+
+When `compatible_source` passes, [`recovery_tree`](../../scripts/rollback.sh) writes a new commit on top of the failed commit.
+That commit keeps the tree of the previous verified commit, except [`backend/cmd/migrate/release-mode`](../../backend/cmd/migrate/release-mode) changes to `rollback\n`.
+
+On Railway, [`backend/cmd/migrate/main.go`](../../backend/cmd/migrate/main.go) embeds `release-mode` at build time.
+When the embedded value is `rollback\n`, `/migrate` calls [`db.CheckRollback`](../../backend/internal/db/rollback.go) and exits without writing to the database.
+It applies zero migrations, skips town imports, skips preview seeding, and skips `harbor_app` password rotation.
+
+`db.CheckRollback` stops the deployment unless all five conditions are true:
+
+1. `schema_migrations.dirty` is `false`.
+2. `schema_migrations.version` equals the newest embedded migration version.
+3. The row count in `schema_migration_ledger` equals the count of embedded up migrations.
+4. `refuseSkipped` confirms that every embedded migration at or below `version` appears in `schema_migration_ledger`.
+5. `checkSchema` confirms that the live `public` schema matches [`backend/internal/db/schema.sql`](../../backend/internal/db/schema.sql).
+
+PierKeeper never reverses database migrations automatically during a release.
+
+## Decision table: application rollback vs. database restore
+
+Use this table to choose between an application rollback, a forward fix, and a database restore.
+
+| Incident condition | Automatic rollback result | Required operator action |
+|---|---|---|
+| Web or UI regression (`backend/` and `.github/workflows/` unchanged) | `recover_production` restores the previous tree with `release-mode` set to `rollback\n` | Verify `/api/v1/health`, then run post-rollback reconciliation |
+| Backend code defect with an expand-only migration | `compatible_source` refuses automatic rollback | Ship a forward fix on `development` or review compatibility before restoring older code |
+| Breaking migration, dropped column, or schema drift (`checkSchema` fails) | `compatible_source` and `db.CheckRollback` refuse rollback | Restore the database from backup or deploy a forward repair migration |
+| Failed migration (`schema_migrations.dirty` is `true`) | `db.CheckRollback` and `RunMigrations` stop deployment | Inspect the partial migration, repair or restore the database, then deploy |
+| Data corruption or accidental row deletion | Application rollback does not restore lost rows | Restore the database and matching object storage from backup |
+
+### Expand-and-contract migrations for overlapping versions
+
+When a schema change must support both the previous release and the next release, use the expand-and-contract pattern:
+
+1. **Expand:** Add new nullable columns, tables, or indexes in a migration while existing code continues to run.
+2. **Migrate:** Deploy application code that reads and writes the expanded schema.
+3. **Contract:** Remove deprecated columns or constraints in a later release after the new code proves stable.
+
+Avoid destructive column drops in the same release as application behavior changes.
+
+## Post-rollback reconciliation
+
+After `recover_production` or a failed promotion leaves `refs/tags/production-hold` in place, follow these steps:
+
+1. Inspect the failed GitHub Actions logs, Railway deploy logs, and Sentry events.
+2. Record the commit SHA of `refs/tags/production-hold` and the current `production` tip.
+3. Fetch `origin/production` into your local repository.
+4. Merge `origin/production` into `development` so `production` stays an ancestor of `development`.
+5. Set [`backend/cmd/migrate/release-mode`](../../backend/cmd/migrate/release-mode) back to `release` with a trailing newline.
+6. Commit the fix for the incident on `development` and run the local test suite.
+7. Push the commit to `development` and verify that staging passes `/api/v1/health`.
+8. Review the target of `refs/tags/production-hold`, then delete only `refs/tags/production-hold` from `origin`.
+9. Watch **Promote Alpha** advance `production` and verify `https://pierkeeper.com/api/v1/health`.
+
+If Railway stayed on an earlier revision, first reconcile `production` to a verified healthy revision.
+Then delete `refs/tags/production-hold`.
+
+## Local rehearsal and verification commands
+
+Run these commands under `/bin/bash` to verify rollback logic without touching live GitHub, Railway, or production hosts:
+
+- Full local rehearsal across all four scenarios (`healthy`, `unhealthy`, `incompatible`, `hold-release`):
+  ```bash
+  /bin/bash scripts/rollback-rehearsal.sh --scenario all
+  ```
+- Rehearsal test suite plus existing rollback and promotion regression tests:
+  ```bash
+  /bin/bash scripts/rollback-rehearsal_test.sh
+  ```
+- Individual existing release script tests:
+  ```bash
+  /bin/bash scripts/rollback_test.sh
+  /bin/bash scripts/promote-alpha_test.sh
+  ```
+- Go database rollback gate test (requires Docker or `HARBOR_TEST_DATABASE_URL` with PostGIS):
+  ```bash
+  (cd backend && go test ./internal/db -run TestRollbackCompatibility -count=1)
+  ```
+
+## Verified locally vs. verification gaps
+
+| Item | Current status | Notes |
+|---|---|---|
+| Healthy release clears `production-hold` | Verified locally | Tested by [`scripts/rollback-rehearsal.sh`](../../scripts/rollback-rehearsal.sh) with a local remote and loopback mock |
+| Unhealthy compatible release creates `rollback\n` recovery commit | Verified locally | Tested for `release-mode=rollback`, `recovery-pending/*` cleanup, and retained hold tag |
+| Incompatible `backend/` change refuses automatic rollback | Verified locally | Tested for `compatible_source` refusal and locked `production-hold` |
+| Hold tag blocks next release until reconciliation | Verified locally | Tested by `hold-release` scenario in [`scripts/rollback-rehearsal.sh`](../../scripts/rollback-rehearsal.sh) |
+| Live Railway `/migrate` pre-deploy run in `rollback\n` mode | Verification gap | Not executed on live Railway infrastructure during `#773` |
+| Go `TestRollbackCompatibility` against PostGIS | Verification gap | Requires a live PostGIS container (`docker` unavailable in the local test environment) |
+| Live Town controller `recover` dispatch | Verification gap | Mocked locally; requires the live GitHub App in [Town-of-Provincetown/.github](https://github.com/Town-of-Provincetown/.github/tree/production/release) |
+
+## Open operational decisions
+
+The Release Owner and the Town of Provincetown must confirm these operational policies before town onboarding:
+
+1. **Restore approval owner:** Name who approves a manual database restore vs. a forward repair commit when `compatible_source` refuses rollback.
+2. **Hold escalation SLA:** Set the maximum time `refs/tags/production-hold` may stay locked before formal escalation.
+3. **Database restore targets:** Confirm target RPO and RTO for breaking-migration restores (continuous WAL archiving in `#9` remains deferred).
+4. **Soak window for contract migrations:** Set the minimum production soak period before dropping deprecated columns in Phase 3 migrations.

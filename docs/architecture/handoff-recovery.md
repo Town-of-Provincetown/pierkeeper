@@ -34,8 +34,14 @@ Keep legacy webhook domains until replacement delivery succeeds. Reconcile DNS, 
 
 ## Continuous recovery
 
-Run `scripts/recovery-drill.sh` to test a synthetic dump and a named recovery point in an isolated container.
+Run `scripts/recovery-drill.sh` to test a synthetic dump and a named recovery point in an isolated Docker container.
 This drill uses no hosted data. It does not enable backups.
+Run `scripts/recovery-verify.sh` locally to test recovery rehearsals without hosted data.
+- `--mode synthetic-mock` checks synthetic `harbor_app` RLS metadata, restores three distinct synthetic objects by SHA-256, and checks rehearsal thresholds (`900s` RTO and `3600s` RPO pending Town approval).
+- `--mode postgis-drill` requires Docker, runs `scripts/recovery-drill.sh` with synthetic container RLS queries, and marks unmeasured transaction lag and upload retrieval as unverified or skipped.
+- `--mode auto` runs `postgis-drill` when Docker is available and falls back to `synthetic-mock` when Docker is unavailable.
+See [the operations and recovery runbook](../process/operations-runbook.md) for owner roles, multi-replica blockers, and availability decisions.
+Continuous `pgBackRest` WAL archiving ([issue #9](https://github.com/Town-of-Provincetown/pierkeeper/issues/9)) stays deferred and is not provisioned in [issue #773](https://github.com/Town-of-Provincetown/pierkeeper/issues/773).
 
 Keep volume snapshots. Do not enable Railway recovery that replaces PostGIS.
 Test pgBackRest in a matching PostGIS image on a disposable clone first.

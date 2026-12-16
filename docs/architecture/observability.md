@@ -164,3 +164,81 @@ crash, a deploy that never starts, or a Railway edge outage. Set up UptimeRobot 
 non-200, and the same for `https://staging.pierkeeper.com/api/v1/health`. Third-party
 console noise — e.g. Chrome Privacy-Sandbox `Permissions-Policy` warnings from Stripe's
 iframes — is NOT ours and needs no action.)*
+
+## External health verification (`scripts/monitoring-check.sh`)
+
+The Town of Provincetown owns the PierKeeper software ([`docs/architecture/ownership.md`](ownership.md)).
+The in-process monitor (`alerts.Monitor`) cannot report its own crash or a Railway edge outage.
+Use [`scripts/monitoring-check.sh`](../../scripts/monitoring-check.sh) to check `/api/v1/health` from outside the server process.
+
+The script supports two modes:
+
+- `--mode probe`: Permits remote read-only health checks against `<base_url>/api/v1/health`. It requires HTTP `200`, `.status == "ok"`, `.database == true`, and `.postgis == true`, records `latency_ms`, and reports the failing component (`network`, `http_status`, `database`, or `postgis`).
+- `--mode verify-alerts`: Sends consecutive probes to a loopback target and checks alert hysteresis and recovery.
+  It emits one alert payload after `--threshold` consecutive failures and one recovery payload only when a healthy response returns (HTTP `200`, `.status == "ok"`, `.database == true`, and `.postgis == true`).
+  To prevent alert floods, `--mode verify-alerts` restricts both `--url` and `--alert-url` to loopback hosts (`127.0.0.1`, `localhost`, `::1`, and `[::1]`).
+  For local testing under issue `#773`, use only local loopback mock servers.
+
+Run these commands under `/bin/bash` to verify the script locally:
+
+```bash
+/bin/bash scripts/monitoring-check.sh --help
+/bin/bash scripts/monitoring-check_test.sh
+```
+
+Run this command to probe a live health endpoint in read-only mode:
+
+```bash
+/bin/bash scripts/monitoring-check.sh --mode probe --url https://staging.pierkeeper.com --report-file /tmp/pierkeeper-probe.md
+```
+
+Run this command to test alert hysteresis locally with dry-run output:
+
+```bash
+/bin/bash scripts/monitoring-check.sh --mode verify-alerts --url http://127.0.0.1:8080 --dry-run --threshold 3 --max-probes 7
+```
+
+Each generated report omits credentials, tokens, email addresses, and personal data.
+
+## Monitoring coverage across all domains (Issue #773)
+
+This table maps each domain from [`Town-of-Provincetown/pierkeeper#773`](https://github.com/Town-of-Provincetown/pierkeeper/issues/773) to its current signals and gaps:
+
+| Domain | Current signal | Gap or manual step |
+|---|---|---|
+| Website availability | `GET /api/v1/health` and [`scripts/monitoring-check.sh`](../../scripts/monitoring-check.sh) | Configure an external uptime monitor for production and staging. |
+| API and database/PostGIS health | `db.Store.CheckHealth` (`SELECT 1`, `SELECT postgis_version()`) and `alerts.Monitor` | `alerts.Monitor` stops if the `web` process crashes. |
+| Response times | Sentry request traces (10 percent in production) and `latency_ms` in probes | Add an alert rule for latency if the Town sets an SLO threshold. |
+| Errors | `logRefusals`, `internal/errorreport`, `web/src/lib/sentry.ts`, and `alerts.Spike` | Verify delivery to `ALERT_EMAILS` and Sentry rules in production. |
+| Failed background jobs | `slog.ErrorContext` in `ingest.Worker`, `messaging.Worker`, and scheduled sweeps | Add alerts for stuck `ingest_jobs` rows and failed `messages` rows. |
+| Storage | `slog.ErrorContext` on `internal/storage` (`s3Store` or `fsStore`) failures | Add an active probe for bucket reads and writes. |
+| Payment processing | `slog.ErrorContext` in Stripe webhooks and `financesvc.SweepBankFailures` | Review Stripe Dashboard webhook logs; add alerts for silent webhook drops. |
+| Backups | Railway volume snapshots for `harbor-db` (6d daily, 27d weekly, 89d monthly) | Railway sends no backup alerts; continuous WAL archiving stays deferred in [`Town-of-Provincetown/pierkeeper#9`](https://github.com/Town-of-Provincetown/pierkeeper/issues/9). |
+
+## Verified locally vs. verification gaps
+
+Local tests verify these behaviors against an ephemeral loopback mock server in [`scripts/monitoring-check_test.sh`](../../scripts/monitoring-check_test.sh):
+
+- Healthy `200`, database-down `503`, PostGIS-down `503`, and unreachable-port failure detection.
+- Alert hysteresis (`2` failures, `1` success, `3` failures, `1` recovery) and failure when recovery does not arrive.
+- Loopback guard rejection of live domains in `--url` and `--alert-url` before any network request.
+- Secret redaction in JSON and Markdown reports.
+
+These checks require live staging, live production, or Town action:
+
+- External uptime checks against `https://pierkeeper.com/api/v1/health` and `https://staging.pierkeeper.com/api/v1/health`.
+- Postmark delivery to `ALERT_EMAILS` on production and staging (`EMAIL_ALLOWLIST` applies on staging).
+- Live Sentry alert rules for `pierkeeper-server` and `pierkeeper-frontend` in organization `menantic-aviation` (or a Sentry organization owned by the Town).
+
+## Open operational decisions
+
+The Town of Provincetown and the release owner must decide these items before onboarding another town:
+
+| Decision | Options | Status |
+|---|---|---|
+| External uptime provider | `UptimeRobot` or `Better Stack` | Open |
+| External check cadence | Every `1` minute or every `5` minutes | Open |
+| Primary and backup responders | Named addresses in `ALERT_EMAILS` and Sentry project members | Open |
+| Escalation SLA | Target time to acknowledge an outage (for example, 15 or 30 minutes) | Open |
+| Searchable log sink | Keep Railway deploy logs only, or ship logs to a searchable sink | Open |
+| Uptime SLO target | Monthly availability target (for example, `99.9` percent or `99.95` percent) | Open |
