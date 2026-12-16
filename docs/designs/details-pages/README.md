@@ -45,6 +45,20 @@ The pictures were rendered at 1 device pixel per CSS pixel, then reduced to 256 
 | `screens/areas-index-desktop.png` | 1440 | List | The Mooring fields and areas index as a list. |
 | `screens/areas-index-map-desktop.png` | 1440 | Map | The same areas on the harbor map. |
 
+### Inline tackle edit and bulk inspections ([#251](https://github.com/Town-of-Provincetown/pierkeeper/issues/251), [#255](https://github.com/Town-of-Provincetown/pierkeeper/issues/255))
+
+Interactive Tideline mockups live at [`tackle-edit-mockup.html`](./tackle-edit-mockup.html) and [`bulk-inspections-mockup.html`](./bulk-inspections-mockup.html).
+
+| File | Width | State | What it shows |
+|---|---|---|---|
+| [`screens/tackle-edit-desktop.png`](./screens/tackle-edit-desktop.png) | 1440 | Edit | Mooring Details `TackleBox` inline edit mode with water-column schematic, `SaveStatus`, placement, ownership, and report link. |
+| [`screens/tackle-edit-phone.png`](./screens/tackle-edit-phone.png) | 390 | Edit | Single-column phone Mooring Details with `TackleBox` inline edit sections and 44 px touch targets. |
+| [`screens/tackle-error-desktop.png`](./screens/tackle-error-desktop.png) | 1440 | Error | Inline field errors, `SaveStatus` retry preserving unsaved draft values, and unavailable report notice. |
+| [`screens/bulk-inspections-desktop.png`](./screens/bulk-inspections-desktop.png) | 1440 | Review | Bulk mooring inspections review screen with shared defaults, editable mooring table, and inline exclusions. |
+| [`screens/bulk-inspections-partial-desktop.png`](./screens/bulk-inspections-partial-desktop.png) | 1440 | Partial success | Persistent partial-save notice locking completed rows and retaining only failed rows with inline fixes for retry. |
+| [`screens/bulk-inspections-phone.png`](./screens/bulk-inspections-phone.png) | 390 | Review | Usable single-column phone review form with stacked mooring cards and a note on hidden selection controls. |
+| [`screens/bulk-inspections-denied-desktop.png`](./screens/bulk-inspections-denied-desktop.png) | 1440 | Denied (403) | Isolated Depth 2 Task `Access denied` screen with no Console chrome or Admin links. |
+
 ## Main design decisions
 
 These are the canvas's "Decisions to review" notes.
@@ -102,20 +116,26 @@ These are the canvas's "Decisions to review" notes.
 
 ## Not designed yet
 
-The pattern gives a default layout for these pages, but the canvas does not draw them:
+Completed Tideline design handoffs now cover these previously undesigned screens and flows:
 
-- Permit and license (marked "next"), and Organization (marked "next").
-- Rack slot, slip and dock box; Waitlist entry; Mooring field and other areas (marked "later").
+- Permit and license ([#241](https://github.com/Town-of-Provincetown/pierkeeper/issues/241)): [`docs/designs/permit-details/README.md`](../permit-details/README.md).
+- Organization details and creation ([#242](https://github.com/Town-of-Provincetown/pierkeeper/issues/242), [#475](https://github.com/Town-of-Provincetown/pierkeeper/issues/475)): [`docs/designs/organization-details/README.md`](../organization-details/README.md).
+- Document evidence add, check, and correction flows ([#243](https://github.com/Town-of-Provincetown/pierkeeper/issues/243)): [`docs/designs/documents-evidence/README.md`](../documents-evidence/README.md).
+- Rack slot, slip, and dock box ([#221](https://github.com/Town-of-Provincetown/pierkeeper/issues/221)): [`docs/designs/place-details/README.md`](../place-details/README.md).
+- Waitlist entry ([#222](https://github.com/Town-of-Provincetown/pierkeeper/issues/222)): [`docs/designs/waitlist-entry-details/README.md`](../waitlist-entry-details/README.md).
+- Mooring field and other areas ([#223](https://github.com/Town-of-Provincetown/pierkeeper/issues/223)): [`docs/designs/area-details/README.md`](../area-details/README.md).
+- Mooring inline tackle edit ([#251](https://github.com/Town-of-Provincetown/pierkeeper/issues/251)), inspection summary reuse ([#597](https://github.com/Town-of-Provincetown/pierkeeper/issues/597)), and bulk mooring inspections ([#255](https://github.com/Town-of-Provincetown/pierkeeper/issues/255)): documented below.
+- Settled bulk CSV export ([#248](https://github.com/Town-of-Provincetown/pierkeeper/issues/248)), selected invoices ([#239](https://github.com/Town-of-Provincetown/pierkeeper/issues/239)), bulk messages ([#215](https://github.com/Town-of-Provincetown/pierkeeper/issues/215)), and grouped insurance requests ([#477](https://github.com/Town-of-Provincetown/pierkeeper/issues/477)): documented below.
 
-The canvas shows these as buttons, but does not design them:
+These controls and views remain undesigned:
 
-- The edit forms: Edit on each box, + Add a vessel, + Add a document.
-- Send an invitation, Offer to the next person, Log inspection and Record a payment.
-- Dragging a box, and the keyboard menu (Move up, Move down, Move to the other column).
-- The photo viewer, and "Show earlier entries".
-- What Message and Export do after staff select rows, and the filter menus.
-- The resident's own view of these pages. Only the harbormaster's view is drawn.
-- A phone index for any kind except People.
+- Inline Add and End forms for `Related people`, vessel edit forms, and `+ Add a vessel`.
+- Waitlist `Ask to renew` ([#478](https://github.com/Town-of-Provincetown/pierkeeper/issues/478)), which stays unavailable until authoritative `I40` seasonal renewal data exists.
+- `Send an invitation`, `Offer to the next person`, and `Record a payment`.
+- The photo viewer, `"Show earlier entries"`, and custom filter menus beyond current directory filters.
+- Phone index layouts for kinds other than `People`, and resident views not covered by sibling Tideline handoffs.
+
+Tideline `DetailsLayout` retired `Arrange boxes` drag and keyboard box-move menus.
 
 ## Data in the mockups
 
@@ -136,6 +156,7 @@ Phone numbers use 555, and emails use example.com.
 - Dec 09, 2026: added the bounded index data source matrix and bulk action contracts from issue [`#160`](https://github.com/arelplane/harbormaster/issues/160).
 - Dec 10, 2026: documented Mooring Details inspection status, inline `Log inspection` and `Correct inspection` `FormShell` layout, and `Logbook` history rules from issue [`#481`](https://github.com/arelplane/harbormaster/issues/481).
 - Dec 10, 2026: documented the inline mooring position-check form layout and map overlay rules for issue [`#480`](https://github.com/arelplane/harbormaster/issues/480).
+- Dec 16, 2026: added Tideline mockups and 7 PNG screens for `TackleBox` inline editing ([#251](https://github.com/Town-of-Provincetown/pierkeeper/issues/251), [#597](https://github.com/Town-of-Provincetown/pierkeeper/issues/597)) and `I33` bulk inspections ([#255](https://github.com/Town-of-Provincetown/pierkeeper/issues/255)). Documented settled bulk layouts ([#248](https://github.com/Town-of-Provincetown/pierkeeper/issues/248), [#239](https://github.com/Town-of-Provincetown/pierkeeper/issues/239), [#215](https://github.com/Town-of-Provincetown/pierkeeper/issues/215), [#477](https://github.com/Town-of-Provincetown/pierkeeper/issues/477)) and updated `Not designed yet`.
 
 ## Physical evidence rules for the mooring page (issue #195)
 
@@ -165,6 +186,61 @@ Under Tideline `DetailsLayout` (`docs/design-system/brief.md`), `MooringPage` (`
 4. **Inline `PositionCheckForm` (`FormShell`):** clicking the Chart magenta (`#C8197C`) **Record position check** button opens a Depth 2 Task frosted panel (`.tideline-glass-task`) inside the card flow. `FormShell` accepts `embedded` so the tree never nests a `<form>` inside another `<form>`.
 5. **Fields and draft preservation:** **Observed latitude**, **Observed longitude**, and optional **GPS accuracy (m)** use `Geist Mono` (`.tideline-mono`). A blank accuracy input submits `accuracyM: null`. Server `ErrorResponse { message, field }` errors and request failures render inline and preserve all typed draft values.
 6. **Separate map overlay and refresh:** `HarborMap` (`size="panel"`) keeps `moorings.geom` unchanged and renders the selected observation in a separate `observed-position-*` layer controlled by **Show observed point on map** and per-row **Inspect on map** buttons. Saving a check collapses the form and refreshes `FactsBox`, `HarborMap`, and `Logbook` (`mooring.position_checked` with `.tideline-tabular` distance in the Authority's unit). All interactive controls meet the `44 px` (`min-h-11`) dock touch target.
+
+## TackleBox inline edit layout on Mooring Details ([#251](https://github.com/Town-of-Provincetown/pierkeeper/issues/251))
+
+Interactive mockup: [`tackle-edit-mockup.html`](./tackle-edit-mockup.html) (`?viewport=desktop|phone&state=edit|view|error|denied&chrome=0`). Screens: [`tackle-edit-desktop.png`](./screens/tackle-edit-desktop.png), [`tackle-edit-phone.png`](./screens/tackle-edit-phone.png), and [`tackle-error-desktop.png`](./screens/tackle-error-desktop.png).
+
+1. **Placement in `DetailsLayout`:** `TackleBox` sits in Column A (`A2`, below `Mooring details`) on `1440 px` desktop. On `390 px` phones, it stacks in one column with `44 px` touch targets.
+2. **Water-column schematic:** `TackleBox` draws a clean SVG diagram (`buoy → pennant → top chain → swivel → bottom chain → anchor`) labeled `Not to scale`. The diagram uses Tideline colors (`#D2E4EB`, `#F6F9F9`, `#E8EAE4`, `#0D1B1E`, `#3F5157`, `#D9E0E0`). A matching text summary lists every component from surface to seabed. Absent measurements display `Unknown` and never default to `0`.
+3. **Inline autosave edit sections:** Clicking `Edit` opens inline `FormShell`-safe sections with zero nested `<form>` elements. Inputs save through `useAutosave` and show `SaveStatus` (`Changes waiting to be saved`, `Saving…`, `Saved ✓`, or error with `Retry`). Clicking `Done` closes editing, and the panel uses no `Save` button.
+4. **Gear specifications:** Inputs record explicit units for anchor type and weight (`lb`/`kg`) and buoy markings. Separate groups record bottom chain, top chain, pennant material and dimensions, and swivel details.
+5. **Placement actions:** The placement section shows the current mooring and optional start date (blank saves as `Unknown`). Inline `Move to another mooring` and `Remove tackle` panels accept optional dates. Both actions keep mooring identity and history intact.
+6. **Ownership separation:** The ownership section supports `Person`, `Organization`, `Town`, or `Unknown`, with optional effective dates. An inline notice states that permit expiry never transfers tackle ownership.
+7. **Authorized report link and error recovery:** Authorized Admins see the linked gear or inspection report download. Denied or unavailable files show an inline hatched alert. Validation failures map `ErrorResponse { message, field }` inline, keep unsaved draft values, and offer `Retry`.
+8. **Access isolation:** `Customer` and `Visitor` viewers never see Admin edit controls. Unauthorized callers receive an isolated `403` Depth 2 Task guard screen without Console chrome.
+9. **Inspection summary reuse ([#597](https://github.com/Town-of-Provincetown/pierkeeper/issues/597)):** `TackleBox` reuses the shared `inspectionSummary` state and [`#481`](https://github.com/Town-of-Provincetown/pierkeeper/issues/481) `StateGlyph` mapping. States map cleanly (`Current` → `held`, `Needs work` → `asked_for`, `Failed` or `Overdue` → `lapses_soon`, `Uninspected` → `open`) with a `.tideline-tabular` due date. `Log inspection` stays in existing controls, and logging or correcting refreshes `FactsBox` and `TackleBox` together.
+
+## Bulk mooring inspections review layout ([#255](https://github.com/Town-of-Provincetown/pierkeeper/issues/255), `I33`)
+
+Interactive mockup: [`bulk-inspections-mockup.html`](./bulk-inspections-mockup.html) (`?viewport=desktop|phone&state=review|partial|denied&chrome=0`). Screens: [`bulk-inspections-desktop.png`](./screens/bulk-inspections-desktop.png), [`bulk-inspections-partial-desktop.png`](./screens/bulk-inspections-partial-desktop.png), [`bulk-inspections-phone.png`](./screens/bulk-inspections-phone.png), and [`bulk-inspections-denied-desktop.png`](./screens/bulk-inspections-denied-desktop.png).
+
+1. **Mandatory two-step review:** Selecting moorings on desktop and clicking `Log inspections` opens this review screen. Clicking the bulk action never writes inspection records immediately.
+2. **Inline exclusions:** Selected `Removed` or unauthorized moorings appear in an inline exclusion list before the form. The screen never drops rows silently and never reveals records from another town.
+3. **Top shared defaults:** An embedded `FormShell` panel (zero nested `<form>`) reuses exact [`InspectionForm`](../../../web/src/moorings/InspectionForm.tsx) fields. Fields cover `Inspection date`, `Result` (`Pass`, `Needs work`, `Fail`), `Inspector name`, `Notes`, and `Inspection report (optional)`. Unedited rows inherit changes live, and `Apply defaults to N rows` resets every row to the shared defaults.
+4. **Editable per-mooring review:** Desktop (`1440 px`) displays an editable review table without horizontal clipping. Phone (`390 px`) displays stacked editable mooring cards. Staff can override any field per mooring or click `Remove` to drop a row before saving.
+5. **Confirm and cancel footer:** One Chart magenta (`#C8197C`) primary button states the exact save count (`Log 4 inspections`). Secondary `Cancel` writes nothing and restores Moorings selection and URL filters.
+6. **Partial-success retry:** After a partial save, a persistent `Notice` shows saved and failed counts (`Saved 3 inspections · 2 need attention`). Completed rows lock out of retry. The table retains only failed rows with edited inputs, inline errors, and inline fixes (`Clear report`, `Remove row`). Primary `Retry N inspections` never resubmits saved rows.
+7. **Phone usability and `403` isolation:** Moorings table checkboxes and the bulk selection bar stay hidden at `390 px`. An open review form stays usable with `44 px` touch targets. Unauthorized callers see an isolated `403` Depth 2 Task guard screen without Console chrome or Admin links. The guard shows `StateGlyph(lapses_soon, "403 · Permission required")`, `"Access denied"`, and `"← Back to harbor chart"`.
+
+## Settled bulk dialog and review layouts ([#248](https://github.com/Town-of-Provincetown/pierkeeper/issues/248), [#239](https://github.com/Town-of-Provincetown/pierkeeper/issues/239), [#215](https://github.com/Town-of-Provincetown/pierkeeper/issues/215), [#477](https://github.com/Town-of-Provincetown/pierkeeper/issues/477))
+
+### Export CSV column-options dialog ([#248](https://github.com/Town-of-Provincetown/pierkeeper/issues/248))
+
+- **Shared `Dialog` and visible columns:** Both header `Export CSV` (`IndexPage.exportAction`) and selection bar `Export` (`bulkActions`) open the shared Tideline [`Dialog`](../../../web/src/ui/Dialog.tsx). The dialog prefills currently visible allowed [`SortableTable`](../../../web/src/ui/SortableTable.tsx) columns in their display order.
+- **UI-only column stripping:** The adapter strips non-exportable `actions` columns on `People`, `Permits and licenses`, and `Areas` before rendering export checkboxes. Staff must keep at least one column selected.
+- **Composite ID normalization:** Before posting `selectedIds`, `Areas` strips `<kind>:` prefixes (`mooring_field:<uuid>`, `restricted_area:<uuid>`). `Permits and licenses` strips `"permit-"` prefixes, and `Inventory` passes the active `rootId`.
+- **Scope, busy guard, and recovery:** Header `Export CSV` exports all matching filtered rows (`filters`, beyond 25 per page). Selection bar `Export` exports only `selectedIds`. A `busy` guard blocks duplicate downloads while streaming. Failures map `ErrorResponse { message, field }` inline with `Retry` while preserving chosen columns, URL filters, and row selection. Both controls stay hidden at `390 px`.
+
+### Selected invoices review screen ([#239](https://github.com/Town-of-Provincetown/pierkeeper/issues/239), `I29`)
+
+- **Dedicated review route:** Desktop `Send invoices` on `People` and `Permits and licenses` navigates to `/<slug>/console/invoices/send-selected` instead of opening a modal.
+- **Permit row mapping:** On `Permits and licenses`, the adapter maps selected rows to granted `permitId` values (never raw `item.key`). It surfaces ungranted applications as excluded.
+- **Preview counts and options:** The screen calls `/admin/invoices/send-selected/preview` and displays eligible count, unique recipients, and total balance. It lists exclusions for `missing email`, `zero balance`, `voided`, and `recently emailed`. Staff can enter an optional `note` (`2000` characters max), adjust `skipSentWithinDays` (default `7`), or toggle `overrideResendWindow`.
+- **Stale invalidation, cancel, and retry:** Changing selection, `skipSentWithinDays`, or `overrideResendWindow` invalidates the preview and disables confirmation until reload. Preview and `Cancel` send zero emails, and `Cancel` restores selection and URL filters. After confirm, results show `sent`, `skipped`, `failed`, `notEmailed`, `excludedZeroBalance`, and `excludedVoided`. Retry resends only failures.
+
+### Bulk message selection prefill and exclusions ([#215](https://github.com/Town-of-Provincetown/pierkeeper/issues/215))
+
+- **Desktop trigger across all seven directories:** `bulkActions` (`Message`, `Message owners`, `Message holders`, `Message holders in these areas`), gated by `messages.send`, open `/<slug>/console/messages/new`. Selection bar controls stay hidden at `390 px`.
+- **Prefilled selection and exclusions:** Navigation carries record kind and selected IDs in router or session state so `Cancel` restores selection and URL filters. The composer shows a prefilled selection banner with recipient count, sample names, and exclusions (unknown holders, blocked accounts, missing contacts).
+- **Channel rules and full revalidation:** Unclaimed contacts with email stay eligible for email only (never in-app). `SMS` follows server configuration ([#70](https://github.com/Town-of-Provincetown/pierkeeper/issues/70)). Confirming submits the full selection `Audience` to `SendBroadcast` so the server revalidates all recipients instead of the preview sample. Send failures preserve draft subject and body for retry. The review screen supports both `1440 px` and `390 px` widths.
+
+### Grouped vessel insurance requests preview ([#477](https://github.com/Town-of-Provincetown/pierkeeper/issues/477), `I32`)
+
+- **Desktop trigger and exclusions:** `Ask for insurance` on `Vessels` (gated by `messages.send`, hidden at `390 px`) opens the reviewed broadcast screen. The server resolves vessels through town usage and `Manager` links. It excludes removed vessels, exempt vessel types, unknown-owner vessels, and missing contacts, and shows exclusion counts inline.
+- **Per-`Manager` grouped preview card:** The review screen shows a grouped preview card per responsible `Manager`. Each `Manager` receives one private personalized email listing only their own selected eligible vessels. One recipient never sees another owner's vessels or contact details.
+- **Cancel, safe retry, and widths:** `Cancel` sends nothing and restores Vessels selection. Retry tracks sent deliveries so already-notified recipients never receive duplicate emails. The review layout supports both `1440 px` and `390 px` widths.
+- **Waitlist renewal availability ([#478](https://github.com/Town-of-Provincetown/pierkeeper/issues/478)):** `Ask to renew` on `Waitlists` stays unavailable until an authoritative `I40` seasonal waitlist renewal schema exists. The application never infers waitlist renewal from charges, update timestamps, or permit renewals.
 
 ## Bounded index data sources and bulk action contracts ([`#160`](https://github.com/arelplane/harbormaster/issues/160), `GH151-I00`)
 

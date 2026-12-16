@@ -54,10 +54,16 @@ Open `docs/designs/person-details/mockup.html` in any browser to test interactiv
 
 ## 5. Not designed yet
 
-- Organization details view (`#242`).
-- Edit forms for vessels, related people, and documents.
+Completed sibling Tideline handoffs now cover these items:
+
+- Organization details and creation ([#242](https://github.com/Town-of-Provincetown/pierkeeper/issues/242), [#475](https://github.com/Town-of-Provincetown/pierkeeper/issues/475)): [`docs/designs/organization-details/README.md`](../organization-details/README.md).
+- Document evidence verification, add, check, and correction flows ([#243](https://github.com/Town-of-Provincetown/pierkeeper/issues/243)): [`docs/designs/documents-evidence/README.md`](../documents-evidence/README.md).
+
+These controls remain undesigned:
+
+- Vessel edit forms and inline Add or End forms for related people.
 - Payment entry dialog (`Record a payment`) and photo upload dialog (`Add photo`).
-- Configured SMS channel behavior (`#70`).
+- Configured SMS channel behavior ([#70](https://github.com/Town-of-Provincetown/pierkeeper/issues/70)).
 
 ## 6. Data in the mockups
 
@@ -70,3 +76,4 @@ All records in `mockup.html` and `screens/` are synthetic sample data:
 ## 7. Changes
 
 - Dec 8, 2026: created Tideline Person Details design handoff (`mockup.html`, `README.md`, and 8 PNGs in `screens/`) for `#462`.
+- Dec 16, 2026: linked completed Tideline handoffs for organizations ([#242](https://github.com/Town-of-Provincetown/pierkeeper/issues/242), [#475](https://github.com/Town-of-Provincetown/pierkeeper/issues/475)) and document evidence ([#243](https://github.com/Town-of-Provincetown/pierkeeper/issues/243)) in `Not designed yet`.

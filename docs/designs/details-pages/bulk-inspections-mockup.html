@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Bulk Mooring Inspections Review · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.90);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.12);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: rgba(251, 252, 251, 0.96);
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: rgba(237, 240, 239, 0.96);
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: var(--tl-paper);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: var(--tl-fog);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-size: inherit;
+      text-align: left;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .tl-input, .tl-select, .tl-textarea {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background-color: var(--tl-paper);
+      color: var(--tl-abyss);
+      font-size: 13px;
+      padding: 6px 9px;
+      min-height: 36px;
+    }
+
+    .tl-textarea {
+      resize: vertical;
+      min-height: 58px;
+    }
+
+    .tl-input-error {
+      border-color: var(--tl-magenta);
+      background-color: #FBF0F6;
+    }
+
+    .tl-input:focus-visible, .tl-select:focus-visible, .tl-textarea:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 1px;
+    }
+
+    /* 390 px Dock-first 44 px minimum touch targets */
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm,
+    .is-phone .tl-touch,
+    .is-phone .tl-input,
+    .is-phone .tl-select {
+      min-height: 44px;
+    }
+
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .is-phone .tl-btn-icon,
+    .is-phone .phone-sticky-bar .tl-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      padding: 4px 0;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    /* Header & Cards */
+    .review-header-card {
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .is-phone .review-header-card {
+      padding: 16px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .is-phone .card-box {
+      padding: 14px;
+    }
+
+    .defaults-panel {
+      border-radius: 14px;
+      border-left: 3px solid var(--tl-slate);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .is-phone .defaults-panel {
+      padding: 14px;
+    }
+
+    /* Pills & Notices */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-open {
+      background: var(--tl-paper);
+      border-color: var(--tl-border-strong);
+      color: var(--tl-slate);
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+      font-weight: 600;
+    }
+
+    .source-tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 1px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .source-tag-edited {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+    }
+
+    .notice-box {
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .notice-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .notice-action {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-magenta);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    /* Shared Defaults Grid */
+    .defaults-grid-top {
+      display: grid;
+      grid-template-columns: 165px 155px minmax(0, 1fr);
+      gap: 12px 14px;
+    }
+
+    .defaults-grid-bottom {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 12px 14px;
+    }
+
+    .is-phone .defaults-grid-top,
+    .is-phone .defaults-grid-bottom {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 11px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .form-field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-abyss);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--tl-muted);
+      margin: 0;
+    }
+
+    .form-error {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-magenta-hover);
+      margin: 0;
+    }
+
+    .file-chip-box {
+      border-radius: 8px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 8px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 58px;
+    }
+
+    .defaults-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 1px solid var(--tl-line);
+      padding-top: 11px;
+    }
+
+    .is-phone .defaults-footer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .defaults-footer .tl-btn {
+      width: 100%;
+    }
+
+    /* Exclusion List */
+    .exclusion-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .exclusion-item {
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    /* Saved Confirmations Strip (Partial Success) */
+    .saved-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .saved-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-deep);
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--tl-abyss);
+    }
+
+    /* Desktop Editable Review Table (fits cleanly within 1056px) */
+    .review-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .review-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12.5px;
+    }
+
+    .review-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--tl-muted);
+      padding: 8px 8px 10px;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+    }
+
+    .review-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--tl-line);
+      vertical-align: top;
+    }
+
+    .review-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .review-table tr.row-error td {
+      background: #FBF0F6;
+    }
+
+    .row-inline-alert {
+      margin-top: 7px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .result-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Phone Editable Cards */
+    .review-card-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .review-card-item {
+      border-radius: 12px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .review-card-item.row-error {
+      border-color: #EBC3DA;
+      background: #FBF0F6;
+    }
+
+    .review-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--tl-line);
+      padding-bottom: 9px;
+    }
+
+    /* Sticky / Bottom Action Footer */
+    .action-footer-bar {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .is-phone .action-footer-bar {
+      padding: 14px;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .is-phone .action-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .action-row .tl-btn {
+      width: 100%;
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qState = params.get("state");
+      var qChrome = params.get("chrome");
+
+      var validStates = ["review", "partial", "denied"];
+      var initState = validStates.indexOf(qState) >= 0 ? qState : "review";
+
+      function esc(val) {
+        return String(val == null ? "" : val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function buildDefaults() {
+        return {
+          inspectedAt: "2026-12-16",
+          result: "pass",
+          inspectorName: "Flyer's Mooring Service",
+          notes: "Annual dive check completed. Chain, shackle, and pennant inspected.",
+          reportName: "field-b-dive-batch-2026-12.pdf",
+          reportSize: "840 KB"
+        };
+      }
+
+      function buildReviewRows() {
+        return [
+          {
+            id: "m-114",
+            code: "M-114",
+            field: "Field B",
+            holder: "Maria Costa",
+            inspectedAt: "2026-12-16",
+            result: "pass",
+            inspectorName: "Flyer's Mooring Service",
+            notes: "Annual dive check completed. Chain, shackle, and pennant inspected.",
+            reportName: "field-b-dive-batch-2026-12.pdf",
+            overridden: false,
+            error: "",
+            errorKind: ""
+          },
+          {
+            id: "m-115",
+            code: "M-115",
+            field: "Field B",
+            holder: "Robert Silva",
+            inspectedAt: "2026-12-16",
+            result: "pass",
+            inspectorName: "Flyer's Mooring Service",
+            notes: "Annual dive check completed. Chain, shackle, and pennant inspected.",
+            reportName: "field-b-dive-batch-2026-12.pdf",
+            overridden: false,
+            error: "",
+            errorKind: ""
+          },
+          {
+            id: "m-118",
+            code: "M-118",
+            field: "Field B",
+            holder: "Elena Vance",
+            inspectedAt: "2026-12-16",
+            result: "needs_work",
+            inspectorName: "Flyer's Mooring Service",
+            notes: "Top chain link worn near swivel. Replace before May.",
+            reportName: "M118-chain-wear.pdf",
+            overridden: true,
+            error: "",
+            errorKind: ""
+          },
+          {
+            id: "m-121",
+            code: "M-121",
+            field: "Field B",
+            holder: "Sam Okafor",
+            inspectedAt: "2026-12-15",
+            result: "fail",
+            inspectorName: "Outer Cape Dive Co.",
+            notes: "Pennant chafed through outer jacket. Haul before use.",
+            reportName: "",
+            overridden: true,
+            error: "",
+            errorKind: ""
+          }
+        ];
+      }
+
+      function buildPartialFailedRows() {
+        return [
+          {
+            id: "m-121",
+            code: "M-121",
+            field: "Field B",
+            holder: "Sam Okafor",
+            inspectedAt: "2026-12-15",
+            result: "fail",
+            inspectorName: "Outer Cape Dive Co.",
+            notes: "Pennant chafed through outer jacket. Haul before use.",
+            reportName: "M121-private-dive.pdf",
+            overridden: true,
+            error: "Report file access denied. Choose an authorized report or clear the file to retry.",
+            errorKind: "report_denied"
+          },
+          {
+            id: "m-124",
+            code: "M-124",
+            field: "Field B",
+            holder: "Pat Lindqvist",
+            inspectedAt: "2026-12-16",
+            result: "pass",
+            inspectorName: "Flyer's Mooring Service",
+            notes: "Chain and shackle verified on winter haul.",
+            reportName: "field-b-dive-batch-2026-12.pdf",
+            overridden: true,
+            error: "Mooring M-124 was archived before save. Remove this row from the retry batch.",
+            errorKind: "archived"
+          }
+        ];
+      }
+
+      function buildSavedSummary() {
+        return [
+          { code: "M-114", holder: "Maria Costa", result: "Pass", glyph: "held" },
+          { code: "M-115", holder: "Robert Silva", result: "Pass", glyph: "held" },
+          { code: "M-118", holder: "Elena Vance", result: "Needs work", glyph: "asked_for" }
+        ];
+      }
+
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        mode: initState,
+        hideChrome: qChrome === "0",
+        defaults: buildDefaults(),
+        rows: initState === "partial" ? buildPartialFailedRows() : buildReviewRows(),
+        savedRows: initState === "partial" ? buildSavedSummary() : [],
+        exclusions: [
+          {
+            code: "M-129",
+            field: "Field B",
+            glyph: "open",
+            pill: "Excluded · Removed",
+            reason: "Archived moorings cannot receive new inspections."
+          },
+          {
+            code: "M-204",
+            field: "Outer Harbor",
+            glyph: "lapses_soon",
+            pill: "Excluded · Not assigned",
+            reason: "Your account cannot log inspections for this mooring."
+          }
+        ],
+        statusBanner: "",
+        defaultsAppliedNote: ""
+      };
+
+      function resultGlyph(result) {
+        if (result === "pass") return "held";
+        if (result === "needs_work") return "asked_for";
+        return "lapses_soon";
+      }
+
+      function resultLabel(result) {
+        if (result === "pass") return "Pass";
+        if (result === "needs_work") return "Needs work";
+        return "Fail";
+      }
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad-bulk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad-bulk)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="held" data-shape="dot" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="open" data-shape="open-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="asked_for" data-shape="halo-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="offered" data-shape="thick-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="in_grace" data-shape="half-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="lapses_soon" data-shape="ringed-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        function btn(act, val, label, active) {
+          return '<button type="button" data-action="' + act + '" data-val="' + val + '" class="tl-focus ' + (active ? "active" : "") + '">' + esc(label) + '</button>';
+        }
+        return '<div class="proto-toolbar" role="region" aria-label="Mockup controls"><div class="proto-toolbar-inner">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          btn("set-viewport", "desktop", "Desktop (1440 px)", state.viewport === "desktop") +
+          btn("set-viewport", "phone", "Phone (390 px)", state.viewport === "phone") +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">State</span><div class="proto-seg">' +
+          btn("set-state", "review", "Review batch", state.mode === "review") +
+          btn("set-state", "partial", "Partial success & retry", state.mode === "partial") +
+          btn("set-state", "denied", "Denied (403)", state.mode === "denied") +
+          '</div></div>' +
+          '</div></div>';
+      }
+
+      function renderConsoleSidebar() {
+        function navItem(label, active, badge) {
+          return '<li><button type="button" class="sidebar-item tl-focus' + (active ? ' active' : '') + '">' +
+            '<span>' + esc(label) + '</span>' +
+            (badge ? '<span class="sidebar-badge tideline-tabular">' + badge + '</span>' : '') +
+          '</button></li>';
+        }
+        return '<aside class="console-sidebar" aria-label="Console navigation">' +
+          '<div><h2 class="sidebar-heading">Helm Station</h2><ul class="sidebar-list">' +
+            navItem("Logbook", false) +
+            navItem("Review Applications", false, "2") +
+            navItem("Messages", false, "1") +
+            navItem("Issue a permit", false) +
+            navItem("Sell", false) +
+          '</ul></div>' +
+          '<div><h2 class="sidebar-heading">Manifest</h2><ul class="sidebar-list">' +
+            navItem("People", false) +
+            navItem("Vessels", false) +
+            navItem("Moorings", true) +
+            navItem("Areas", false) +
+            navItem("Waitlists", false) +
+            navItem("Permits & applications", false) +
+            navItem("Accounting", false) +
+          '</ul></div>' +
+          '<div><h2 class="sidebar-heading">Engine Room</h2><ul class="sidebar-list">' +
+            navItem("Harbor settings", false) +
+            navItem("Finances", false) +
+            navItem("Permits", false) +
+            navItem("Applicant fields", false) +
+          '</ul></div>' +
+        '</aside>';
+      }
+
+      function renderReviewHeader() {
+        var isPartial = state.mode === "partial";
+        var readyCount = state.rows.length;
+        var excludedCount = state.exclusions.length;
+
+        var pills = isPartial
+          ? '<span class="state-pill tideline-tabular">' + renderGlyphSvg("held", 14) + '<span>' + state.savedRows.length + ' saved</span></span>' +
+            '<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("asked_for", 14) + '<span>' + readyCount + ' need attention</span></span>'
+          : '<span class="state-pill tideline-tabular">' + renderGlyphSvg("held", 14) + '<span>' + readyCount + ' ready to save</span></span>' +
+            '<span class="state-pill state-pill-action tideline-tabular">' + renderGlyphSvg("lapses_soon", 14) + '<span>' + excludedCount + ' excluded</span></span>' +
+            '<span class="state-pill state-pill-open tideline-tabular">' + renderGlyphSvg("open", 14) + '<span>0 written yet</span></span>';
+
+        return '<header class="review-header-card" aria-label="Bulk inspection batch summary">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px">' +
+            '<div>' +
+              '<h1 class="facts-h1">' + (isPartial ? "Retry failed mooring inspections" : "Review bulk mooring inspections") + '</h1>' +
+              '<div style="font-size:13px;color:' + C.slate + ';margin-top:2px">Selected from Moorings · Active filter: Field B</div>' +
+            '</div>' +
+            '<div class="pill-row">' + pills + '</div>' +
+          '</div>' +
+          '<p style="margin:0;font-size:12.5px;color:' + C.slate + '">' +
+            (isPartial
+              ? "Already saved moorings updated Moorings counts and Logbook history. Retrying submits only the failed rows below."
+              : "Set shared defaults at the top or edit individual moorings below. Nothing saves until you confirm.") +
+          '</p>' +
+        '</header>';
+      }
+
+      function renderPhoneSelectionNotice() {
+        if (state.viewport !== "phone") return "";
+        return '<div class="notice-box notice-info" role="note">' +
+          '<strong style="font-size:12.5px">Open review form on phone</strong>' +
+          '<span style="font-size:12px;color:' + C.slate + '">Moorings table selection checkboxes and the bulk selection bar stay hidden on phones. An open review form stays usable here.</span>' +
+        '</div>';
+      }
+
+      function renderPartialNotice() {
+        if (state.mode !== "partial") return "";
+        var savedChips = state.savedRows.map(function (s) {
+          return '<span class="saved-chip">' +
+            renderGlyphSvg(s.glyph || "held", 14) +
+            '<strong class="tideline-mono">' + esc(s.code) + '</strong>' +
+            '<span>' + esc(s.result) + ' · Saved ✓</span>' +
+          '</span>';
+        }).join("");
+
+        return '<div class="notice-box tideline-hatch-magenta" role="status" aria-live="polite">' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              renderGlyphSvg("asked_for", 14) +
+              '<strong style="font-size:14px;color:' + C.abyss + '" class="tideline-tabular">Saved ' + state.savedRows.length + ' inspections · ' + state.rows.length + ' need attention</strong>' +
+            '</div>' +
+            '<span class="state-pill">Saved rows locked</span>' +
+          '</div>' +
+          '<p style="margin:0;font-size:12.5px;color:' + C.abyss + '">Only the failed moorings remain editable below with your inputs kept. Saved moorings will not resubmit on retry.</p>' +
+          '<div class="saved-strip" aria-label="Completed inspections">' + savedChips + '</div>' +
+        '</div>';
+      }
+
+      function renderExclusionsCard() {
+        if (state.mode === "partial" || !state.exclusions.length) return "";
+        return '<section class="card-section" aria-labelledby="exclusions-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="exclusions-heading" class="card-heading">Excluded from batch · <span class="tideline-tabular">' + state.exclusions.length + '</span></h2>' +
+            '<span style="font-size:12px;color:' + C.muted + '">Shown inline · never dropped silently</span>' +
+          '</div>' +
+          '<ul class="exclusion-list">' +
+            state.exclusions.map(function (ex) {
+              var cls = ex.glyph === "lapses_soon" ? "tideline-hatch-magenta" : "tideline-hatch-neutral";
+              var pillCls = ex.glyph === "lapses_soon" ? "state-pill state-pill-action" : "state-pill state-pill-open";
+              return '<li class="exclusion-item ' + cls + '">' +
+                '<div style="min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px">' +
+                  '<strong class="tideline-mono" style="color:' + C.abyss + '">' + esc(ex.code) + '</strong>' +
+                  '<span style="font-size:12px;color:' + C.slate + '">' + esc(ex.field) + '</span>' +
+                  '<span style="font-size:12.5px;color:' + C.abyss + '">' + esc(ex.reason) + '</span>' +
+                '</div>' +
+                '<span class="' + pillCls + '">' + renderGlyphSvg(ex.glyph, 14) + '<span>' + esc(ex.pill) + '</span></span>' +
+              '</li>';
+            }).join("") +
+          '</ul>' +
+        '</section>';
+      }
+
+      function renderSharedDefaultsCard() {
+        if (state.mode === "partial") return "";
+        var inheriting = state.rows.filter(function (r) { return !r.overridden; }).length;
+        var edited = state.rows.length - inheriting;
+
+        return '<section class="card-section" aria-labelledby="shared-defaults-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="shared-defaults-heading" class="card-heading">Shared defaults</h2>' +
+            '<span style="font-size:12px;color:' + C.slate + '" class="tideline-tabular">' + inheriting + ' inheriting defaults · ' + edited + ' edited</span>' +
+          '</div>' +
+          '<div class="defaults-panel tideline-glass-task" role="group" aria-label="Shared inspection defaults">' +
+            '<div class="defaults-grid-top">' +
+              '<div class="form-field">' +
+                '<label for="def-date">Inspection date</label>' +
+                '<input id="def-date" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(state.defaults.inspectedAt) + '" data-default="inspectedAt" />' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="def-result">Result</label>' +
+                '<select id="def-result" class="tl-select tl-focus" data-default="result">' +
+                  '<option value="pass"' + (state.defaults.result === "pass" ? " selected" : "") + '>Pass</option>' +
+                  '<option value="needs_work"' + (state.defaults.result === "needs_work" ? " selected" : "") + '>Needs work</option>' +
+                  '<option value="fail"' + (state.defaults.result === "fail" ? " selected" : "") + '>Fail</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="def-inspector">Inspector name</label>' +
+                '<input id="def-inspector" type="text" class="tl-input tl-focus" value="' + esc(state.defaults.inspectorName) + '" placeholder="Diver or inspector name" data-default="inspectorName" />' +
+              '</div>' +
+            '</div>' +
+            '<div class="defaults-grid-bottom">' +
+              '<div class="form-field">' +
+                '<label for="def-notes">Notes</label>' +
+                '<textarea id="def-notes" rows="2" class="tl-textarea tl-focus" placeholder="Condition details, chain wear, or follow-up notes" data-default="notes">' + esc(state.defaults.notes) + '</textarea>' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label>Inspection report (optional)</label>' +
+                '<div class="file-chip-box">' +
+                  (state.defaults.reportName
+                    ? '<div style="min-width:0;flex:1">' +
+                        '<div style="font-size:12.5px;font-weight:600;color:' + C.abyss + '" class="wrap-anywhere">' + esc(state.defaults.reportName) + '</div>' +
+                        '<div style="font-size:11.5px;color:' + C.muted + '" class="tideline-tabular">PDF · ' + esc(state.defaults.reportSize) + ' · Authorized</div>' +
+                      '</div>' +
+                      '<div class="action-row">' +
+                        '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="replace-default-report">Replace</button>' +
+                        '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-default-report">Clear</button>' +
+                      '</div>'
+                    : '<span style="font-size:12px;color:' + C.muted + '">No shared report attached.</span>' +
+                      '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="attach-default-report">Choose file</button>') +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="defaults-footer">' +
+              '<span style="font-size:12px;color:' + C.slate + '">' +
+                (state.defaultsAppliedNote ? esc(state.defaultsAppliedNote) : "Unedited rows update live when you change a default.") +
+              '</span>' +
+              '<div class="action-row">' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="apply-defaults-all">Apply defaults to ' + state.rows.length + ' rows</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</section>';
+      }
+
+      function renderDesktopReviewTable() {
+        if (!state.rows.length) {
+          return '<div class="card-box" style="text-align:center;padding:24px;color:' + C.slate + '">No moorings remain in this batch. Return to Moorings to select records.</div>';
+        }
+
+        var rowsHtml = state.rows.map(function (r, idx) {
+          var isErr = Boolean(r.error);
+          var badge = r.overridden
+            ? '<span class="source-tag source-tag-edited">Edited</span>'
+            : '<span class="source-tag">Defaults</span>';
+
+          var errorInline = isErr
+            ? '<tr><td colspan="7" style="padding:0 8px 12px;background:#FBF0F6;border-bottom:1px solid var(--tl-line)">' +
+                '<div class="row-inline-alert tideline-hatch-magenta" role="alert">' +
+                  '<div style="display:flex;align-items:center;gap:7px;min-width:0">' +
+                    renderGlyphSvg("lapses_soon", 14) +
+                    '<strong class="tideline-mono" style="color:' + C.abyss + '">' + esc(r.code) + '</strong>' +
+                    '<span style="color:' + C.abyss + '">' + esc(r.error) + '</span>' +
+                  '</div>' +
+                  '<div class="action-row">' +
+                    (r.errorKind === "report_denied"
+                      ? '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-row-report" data-id="' + r.id + '">Clear report</button>'
+                      : '') +
+                    (r.errorKind === "archived"
+                      ? '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="remove-row" data-id="' + r.id + '">Remove row</button>'
+                      : '') +
+                  '</div>' +
+                '</div>' +
+              '</td></tr>'
+            : '';
+
+          return '<tr class="' + (isErr ? 'row-error' : '') + '">' +
+            '<td>' +
+              '<div style="display:flex;flex-direction:column;gap:3px">' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                  '<strong class="tideline-mono" style="font-size:13px">' + esc(r.code) + '</strong>' +
+                  badge +
+                '</div>' +
+                '<span style="font-size:11.5px;color:' + C.slate + '" class="wrap-anywhere">' + esc(r.holder) + '</span>' +
+                '<span style="font-size:11px;color:' + C.muted + '">' + esc(r.field) + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td>' +
+              '<input type="date" aria-label="Inspection date for ' + esc(r.code) + '" class="tl-input tideline-tabular tl-focus" value="' + esc(r.inspectedAt) + '" data-row-id="' + r.id + '" data-row-field="inspectedAt" />' +
+            '</td>' +
+            '<td>' +
+              '<div class="result-select-wrap">' +
+                renderGlyphSvg(resultGlyph(r.result), 14) +
+                '<select aria-label="Result for ' + esc(r.code) + '" class="tl-select tl-focus" data-row-id="' + r.id + '" data-row-field="result">' +
+                  '<option value="pass"' + (r.result === "pass" ? " selected" : "") + '>Pass</option>' +
+                  '<option value="needs_work"' + (r.result === "needs_work" ? " selected" : "") + '>Needs work</option>' +
+                  '<option value="fail"' + (r.result === "fail" ? " selected" : "") + '>Fail</option>' +
+                '</select>' +
+              '</div>' +
+            '</td>' +
+            '<td>' +
+              '<input type="text" aria-label="Inspector name for ' + esc(r.code) + '" class="tl-input tl-focus" value="' + esc(r.inspectorName) + '" data-row-id="' + r.id + '" data-row-field="inspectorName" />' +
+            '</td>' +
+            '<td>' +
+              '<input type="text" aria-label="Notes for ' + esc(r.code) + '" class="tl-input tl-focus" value="' + esc(r.notes) + '" placeholder="Optional notes" data-row-id="' + r.id + '" data-row-field="notes" />' +
+            '</td>' +
+            '<td>' +
+              (r.reportName
+                ? '<div style="display:flex;flex-direction:column;gap:4px">' +
+                    '<span style="font-size:11.5px;font-weight:500;color:' + (r.errorKind === "report_denied" ? C.magentaHover : C.abyss) + '" class="wrap-anywhere">' + esc(r.reportName) + '</span>' +
+                    '<button type="button" class="tl-link tl-focus" style="font-size:11.5px" data-action="clear-row-report" data-id="' + r.id + '">Clear</button>' +
+                  '</div>'
+                : '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="attach-row-report" data-id="' + r.id + '">Attach</button>') +
+            '</td>' +
+            '<td style="text-align:right">' +
+              '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" aria-label="Remove ' + esc(r.code) + ' from batch" data-action="remove-row" data-id="' + r.id + '">Remove</button>' +
+            '</td>' +
+          '</tr>' + errorInline;
+        }).join("");
+
+        return '<div class="card-box" style="padding:12px 14px">' +
+          '<div class="review-table-wrap">' +
+            '<table class="review-table" aria-label="Per-mooring inspection review">' +
+              '<colgroup>' +
+                '<col style="width:136px" />' +
+                '<col style="width:146px" />' +
+                '<col style="width:162px" />' +
+                '<col style="width:170px" />' +
+                '<col style="width:204px" />' +
+                '<col style="width:144px" />' +
+                '<col style="width:86px" />' +
+              '</colgroup>' +
+              '<thead><tr>' +
+                '<th>Mooring</th>' +
+                '<th>Inspection date</th>' +
+                '<th>Result</th>' +
+                '<th>Inspector name</th>' +
+                '<th>Notes</th>' +
+                '<th>Report</th>' +
+                '<th style="text-align:right">Batch</th>' +
+              '</tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderPhoneReviewCards() {
+        if (!state.rows.length) {
+          return '<div class="card-box" style="text-align:center;padding:20px;color:' + C.slate + '">No moorings remain in this batch. Return to Moorings to select records.</div>';
+        }
+
+        return '<ul class="review-card-list" aria-label="Per-mooring inspection review">' +
+          state.rows.map(function (r) {
+            var isErr = Boolean(r.error);
+            var badge = r.overridden
+              ? '<span class="source-tag source-tag-edited">Edited</span>'
+              : '<span class="source-tag">Defaults</span>';
+
+            return '<li class="review-card-item' + (isErr ? ' row-error' : '') + '">' +
+              '<div class="review-card-head">' +
+                '<div style="min-width:0">' +
+                  '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                    '<strong class="tideline-mono" style="font-size:14.5px">' + esc(r.code) + '</strong>' +
+                    badge +
+                    '<span class="state-pill">' + renderGlyphSvg(resultGlyph(r.result), 14) + '<span>' + esc(resultLabel(r.result)) + '</span></span>' +
+                  '</div>' +
+                  '<div style="font-size:12px;color:' + C.slate + ';margin-top:2px">' + esc(r.holder) + ' · ' + esc(r.field) + '</div>' +
+                '</div>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" aria-label="Remove ' + esc(r.code) + ' from batch" data-action="remove-row" data-id="' + r.id + '">Remove</button>' +
+              '</div>' +
+              (isErr
+                ? '<div class="row-inline-alert tideline-hatch-magenta" role="alert">' +
+                    '<span style="color:' + C.abyss + '">' + esc(r.error) + '</span>' +
+                    (r.errorKind === "report_denied"
+                      ? '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-row-report" data-id="' + r.id + '">Clear report</button>'
+                      : '') +
+                  '</div>'
+                : '') +
+              '<div class="form-field">' +
+                '<label for="ph-date-' + r.id + '">Inspection date</label>' +
+                '<input id="ph-date-' + r.id + '" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(r.inspectedAt) + '" data-row-id="' + r.id + '" data-row-field="inspectedAt" />' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="ph-res-' + r.id + '">Result</label>' +
+                '<select id="ph-res-' + r.id + '" class="tl-select tl-focus" data-row-id="' + r.id + '" data-row-field="result">' +
+                  '<option value="pass"' + (r.result === "pass" ? " selected" : "") + '>Pass</option>' +
+                  '<option value="needs_work"' + (r.result === "needs_work" ? " selected" : "") + '>Needs work</option>' +
+                  '<option value="fail"' + (r.result === "fail" ? " selected" : "") + '>Fail</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="ph-insp-' + r.id + '">Inspector name</label>' +
+                '<input id="ph-insp-' + r.id + '" type="text" class="tl-input tl-focus" value="' + esc(r.inspectorName) + '" data-row-id="' + r.id + '" data-row-field="inspectorName" />' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="ph-notes-' + r.id + '">Notes</label>' +
+                '<textarea id="ph-notes-' + r.id + '" rows="2" class="tl-textarea tl-focus" placeholder="Optional notes" data-row-id="' + r.id + '" data-row-field="notes">' + esc(r.notes) + '</textarea>' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label>Inspection report (optional)</label>' +
+                (r.reportName
+                  ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--tl-line);border-radius:8px;padding:8px 10px;background:var(--tl-deep)">' +
+                      '<span style="font-size:12px;font-weight:500" class="wrap-anywhere">' + esc(r.reportName) + '</span>' +
+                      '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-row-report" data-id="' + r.id + '">Clear</button>' +
+                    '</div>'
+                  : '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="attach-row-report" data-id="' + r.id + '">Attach report</button>') +
+              '</div>' +
+            '</li>';
+          }).join("") +
+        '</ul>';
+      }
+
+      function renderActionFooter() {
+        var count = state.rows.length;
+        var noun = count === 1 ? "inspection" : "inspections";
+        var isPartial = state.mode === "partial";
+        var ctaLabel = isPartial
+          ? ("Retry " + count + " " + noun)
+          : ("Log " + count + " " + noun);
+
+        return '<div class="action-footer-bar" role="region" aria-label="Confirm bulk inspection save">' +
+          '<div style="font-size:12.5px;color:' + C.slate + '" class="tideline-tabular">' +
+            (isPartial
+              ? "Retrying submits only the " + count + " failed " + (count === 1 ? "row" : "rows") + ". Saved rows are never resubmitted."
+              : count + " ready · " + state.exclusions.length + " excluded · Cancel writes nothing and restores your Moorings selection.") +
+          '</div>' +
+          '<div class="action-row">' +
+            '<button type="button" class="tl-btn tl-btn-secondary tl-focus" data-action="cancel-batch">' + (isPartial ? "Return to Moorings" : "Cancel") + '</button>' +
+            '<button type="button" class="tl-btn tl-btn-primary tl-focus" data-action="submit-batch"' + (count === 0 ? ' disabled' : '') + '>' + esc(ctaLabel) + '</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderDeniedView() {
+        var card = '<div style="max-width:740px;margin:24px auto 0;display:flex;flex-direction:column;gap:14px">' +
+          '<a href="#chart" class="tl-link tl-focus" data-action="noop-chart">← Back to harbor chart</a>' +
+          '<div class="card-box" style="padding:22px 24px;display:flex;flex-direction:column;gap:12px">' +
+            '<div><span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span><span class="tideline-mono">403</span> · Permission required</span></span></div>' +
+            '<h1 class="facts-h1">Access denied</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Logging bulk mooring inspections requires Provincetown Harbor Admin or assigned mooring servicer permission. Return to the harbor chart to view public harbor information.</p>' +
+            '<div class="action-row" style="padding-top:4px">' +
+              '<button type="button" class="tl-btn tl-btn-primary tl-focus" data-action="noop-chart">← Back to harbor chart</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+        var footer = '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">Visitor or unauthorized Customer (<span class="tideline-mono">403</span>)</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            '<span class="cap-chip">public harbor chart only</span>' +
+            '<span class="cap-chip">no bulk inspection access</span>' +
+          '</div>' +
+        '</footer>';
+
+        if (state.viewport === "phone") {
+          return '<div class="phone-frame-outer is-phone' + (state.hideChrome ? ' chromeless' : '') + '">' +
+            '<div class="phone-device">' +
+              '<div class="phone-sticky-bar">' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">← Chart</button>' +
+                '<strong style="font-size:13.5px">Provincetown Harbor</strong>' +
+                '<span style="width:44px"></span>' +
+              '</div>' +
+              '<div class="phone-content">' + card + '</div>' +
+              footer +
+            '</div></div>';
+        }
+
+        return '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="task-veil tideline-veil-task">' +
+            '<div class="task-sheet tideline-glass-task">' +
+              '<header class="resident-header">' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  renderPierKeeperMark() +
+                  '<strong style="font-size:14px">Provincetown Harbor</strong>' +
+                  '<span style="color:' + C.line + '">|</span>' +
+                  '<span style="font-size:12.5px;color:' + C.slate + '">Harbor chart</span>' +
+                '</div>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">Back to harbor chart</button>' +
+              '</header>' +
+              '<main class="main-pane" style="min-height:360px">' + card + '</main>' +
+              footer +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderMainContent() {
+        var statusNote = state.statusBanner
+          ? '<div class="notice-box notice-action" role="status" aria-live="polite" style="flex-direction:row;align-items:center;justify-content:space-between">' +
+              '<span style="font-size:13px;font-weight:500">' + esc(state.statusBanner) + '</span>' +
+              '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="dismiss-banner">×</button>' +
+            '</div>'
+          : '';
+
+        var sectionTitle = state.mode === "partial"
+          ? 'Failed rows retained for retry · <span class="tideline-tabular">' + state.rows.length + '</span>'
+          : 'Per-mooring review · <span class="tideline-tabular">' + state.rows.length + '</span> ready';
+
+        return statusNote +
+          renderReviewHeader() +
+          renderPhoneSelectionNotice() +
+          renderPartialNotice() +
+          renderExclusionsCard() +
+          '<div role="group" aria-label="Bulk mooring inspections form" style="display:flex;flex-direction:column;gap:18px">' +
+            renderSharedDefaultsCard() +
+            '<section class="card-section" aria-labelledby="review-rows-heading">' +
+              '<div class="card-header-row">' +
+                '<h2 id="review-rows-heading" class="card-heading">' + sectionTitle + '</h2>' +
+                '<span style="font-size:12px;color:' + C.muted + '">Edit any mooring or remove it before saving</span>' +
+              '</div>' +
+              (state.viewport === "phone" ? renderPhoneReviewCards() : renderDesktopReviewTable()) +
+            '</section>' +
+            renderActionFooter() +
+          '</div>';
+      }
+
+      function renderAdminShell() {
+        var footer = '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">Provincetown Admin</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            '<span class="cap-chip">log bulk inspections</span>' +
+            '<span class="cap-chip">per-mooring savepoints</span>' +
+            '<span class="cap-chip">audit &amp; Logbook logged</span>' +
+          '</div>' +
+        '</footer>';
+
+        if (state.viewport === "phone") {
+          return '<div class="phone-frame-outer is-phone' + (state.hideChrome ? ' chromeless' : '') + '">' +
+            '<div class="phone-device">' +
+              '<div class="phone-sticky-bar">' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="cancel-batch">← Moorings</button>' +
+                '<strong style="font-size:13.5px">Log inspections</strong>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="cancel-batch">Cancel</button>' +
+              '</div>' +
+              '<main class="phone-content">' + renderMainContent() + '</main>' +
+              footer +
+            '</div>' +
+          '</div>';
+        }
+
+        return '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil tideline-veil-desk">' +
+            '<div class="desk-pill-wrap">' +
+              '<div class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or × to return to chart</div>' +
+            '</div>' +
+            '<div class="desk-sheet tideline-glass-desk">' +
+              '<header class="console-header">' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  renderPierKeeperMark() +
+                  '<span style="width:9px;height:9px;border-radius:999px;background:var(--tl-town);display:inline-block" aria-hidden="true"></span>' +
+                  '<strong style="font-size:14px">Provincetown Harbor</strong>' +
+                  '<span style="border-radius:6px;background:var(--tl-abyss);color:var(--tl-paper);padding:2px 7px;font-size:10.5px;font-weight:700;letter-spacing:0.06em">CONSOLE</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-issue">+ Issue a permit</button>' +
+                  '<span style="font-size:12.5px;color:' + C.slate + '">Dana Reyes</span>' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-btn-icon tl-focus" aria-label="Return to chart" data-action="noop-chart">×</button>' +
+                '</div>' +
+              '</header>' +
+              '<div class="console-body">' +
+                renderConsoleSidebar() +
+                '<main class="main-pane">' +
+                  '<div class="main-pane-inner">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+                      '<button type="button" class="tl-link tl-focus" style="font-size:13px;color:' + C.slate + '" data-action="cancel-batch">← Back to Moorings (keeps selection and filters)</button>' +
+                    '</div>' +
+                    renderMainContent() +
+                  '</div>' +
+                '</main>' +
+              '</div>' +
+              footer +
+            '</div>' +
+          '</div>';
+      }
+
+      function render() {
+        var activeEl = document.activeElement;
+        var activeId = activeEl && activeEl.id ? activeEl.id : null;
+        var app = document.getElementById("app");
+        app.innerHTML = (state.hideChrome ? "" : renderToolbar()) +
+          (state.mode === "denied" ? renderDeniedView() : renderAdminShell());
+        if (activeId) {
+          var restored = document.getElementById(activeId);
+          if (restored) restored.focus();
+        }
+      }
+
+      function syncInheritedRows() {
+        state.rows.forEach(function (r) {
+          if (!r.overridden) {
+            r.inspectedAt = state.defaults.inspectedAt;
+            r.result = state.defaults.result;
+            r.inspectorName = state.defaults.inspectorName;
+            r.notes = state.defaults.notes;
+            r.reportName = state.defaults.reportName;
+          }
+        });
+      }
+
+      document.addEventListener("click", function (ev) {
+        var el = ev.target.closest("[data-action]");
+        if (!el) return;
+        var act = el.getAttribute("data-action");
+        var val = el.getAttribute("data-val");
+        var id = el.getAttribute("data-id");
+
+        if (act === "set-viewport") {
+          state.viewport = val;
+          render();
+          return;
+        }
+        if (act === "set-state") {
+          state.mode = val;
+          state.statusBanner = "";
+          state.defaultsAppliedNote = "";
+          if (val === "review") {
+            state.defaults = buildDefaults();
+            state.rows = buildReviewRows();
+            state.savedRows = [];
+          } else if (val === "partial") {
+            state.rows = buildPartialFailedRows();
+            state.savedRows = buildSavedSummary();
+          }
+          render();
+          return;
+        }
+        if (act === "apply-defaults-all") {
+          state.rows.forEach(function (r) {
+            r.inspectedAt = state.defaults.inspectedAt;
+            r.result = state.defaults.result;
+            r.inspectorName = state.defaults.inspectorName;
+            r.notes = state.defaults.notes;
+            r.reportName = state.defaults.reportName;
+            r.overridden = false;
+          });
+          state.defaultsAppliedNote = "Applied shared defaults to all " + state.rows.length + " rows.";
+          render();
+          return;
+        }
+        if (act === "clear-default-report") {
+          state.defaults.reportName = "";
+          state.defaults.reportSize = "";
+          syncInheritedRows();
+          render();
+          return;
+        }
+        if (act === "attach-default-report" || act === "replace-default-report") {
+          state.defaults.reportName = "field-b-dive-batch-2026-12-v2.pdf";
+          state.defaults.reportSize = "912 KB";
+          syncInheritedRows();
+          render();
+          return;
+        }
+        if (act === "clear-row-report") {
+          state.rows.forEach(function (r) {
+            if (r.id === id) {
+              r.reportName = "";
+              r.overridden = true;
+              if (r.errorKind === "report_denied") {
+                r.error = "";
+                r.errorKind = "";
+              }
+            }
+          });
+          render();
+          return;
+        }
+        if (act === "attach-row-report") {
+          state.rows.forEach(function (r) {
+            if (r.id === id) {
+              r.reportName = r.code + "-inspection-2026.pdf";
+              r.overridden = true;
+            }
+          });
+          render();
+          return;
+        }
+        if (act === "remove-row") {
+          state.rows = state.rows.filter(function (r) { return r.id !== id; });
+          render();
+          return;
+        }
+        if (act === "cancel-batch") {
+          state.statusBanner = "Cancelled without saving. Moorings selection and Field B filter stay intact.";
+          render();
+          return;
+        }
+        if (act === "submit-batch") {
+          if (state.mode === "review") {
+            state.mode = "partial";
+            state.savedRows = buildSavedSummary();
+            state.rows = buildPartialFailedRows();
+            state.statusBanner = "";
+          } else {
+            var remaining = [];
+            state.rows.forEach(function (r) {
+              if (r.errorKind === "report_denied" || r.errorKind === "archived") {
+                remaining.push(r);
+              } else {
+                state.savedRows.push({ code: r.code, holder: r.holder, result: resultLabel(r.result), glyph: resultGlyph(r.result) });
+              }
+            });
+            state.rows = remaining;
+            if (!remaining.length) {
+              state.statusBanner = "Saved all remaining inspections (" + state.savedRows.length + " total). No saved row submitted twice.";
+            } else {
+              state.statusBanner = "Retried failed rows only. Fix the remaining " + remaining.length + " row error before retrying.";
+            }
+          }
+          render();
+          return;
+        }
+        if (act === "dismiss-banner") {
+          state.statusBanner = "";
+          render();
+          return;
+        }
+        if (act && act.indexOf("noop-") === 0) {
+          ev.preventDefault();
+        }
+      });
+
+      document.addEventListener("input", function (ev) {
+        var defField = ev.target.getAttribute("data-default");
+        if (defField) {
+          state.defaults[defField] = ev.target.value;
+          syncInheritedRows();
+          return;
+        }
+        var rowId = ev.target.getAttribute("data-row-id");
+        var rowField = ev.target.getAttribute("data-row-field");
+        if (rowId && rowField) {
+          state.rows.forEach(function (r) {
+            if (r.id === rowId) {
+              r[rowField] = ev.target.value;
+              r.overridden = true;
+            }
+          });
+        }
+      });
+
+      document.addEventListener("change", function (ev) {
+        var defField = ev.target.getAttribute("data-default");
+        if (defField) {
+          state.defaults[defField] = ev.target.value;
+          syncInheritedRows();
+          render();
+          return;
+        }
+        var rowId = ev.target.getAttribute("data-row-id");
+        var rowField = ev.target.getAttribute("data-row-field");
+        if (rowId && rowField) {
+          state.rows.forEach(function (r) {
+            if (r.id === rowId) {
+              r[rowField] = ev.target.value;
+              r.overridden = true;
+            }
+          });
+          render();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
