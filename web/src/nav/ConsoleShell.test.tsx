@@ -15,8 +15,9 @@ import { renderWithProviders, screen, waitFor, within } from "../test/renderWith
 import { defaultMe, loggedOutMeHandler, server } from "../test/server";
 import { resetTownCache } from "../tenant/townCache";
 import Harbor from "../pages/Harbor";
+import { GitHubSyncStatus } from "../tracker/GitHubPanel";
 import { AppLayout } from "./AppLayout";
-import { parseConsoleDetailRoute } from "./consoleState";
+import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 import { resolveSnapTarget } from "./ConsoleGrip";
 
 const HARBOR_DATA: MapData = {
@@ -94,6 +95,38 @@ function mountConsoleApp(route = "/") {
             <RequireAdmin>
               <main>
                 <h1>Mooring M-114</h1>
+                <ClearRecordProbe />
+              </main>
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/console/issue"
+          element={
+            <RequireAdmin>
+              <main>
+                <h1>Issue a permit</h1>
+              </main>
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/console/tracker"
+          element={
+            <RequireAdmin>
+              <main>
+                <h1>Tracker</h1>
+                <GitHubSyncStatus
+                  status={{
+                    configured: true,
+                    repo: "Town-of-Provincetown/pierkeeper",
+                    lastSyncedAt: "2026-12-15T12:00:00Z",
+                    issuesSynced: 10,
+                    prsSynced: 2,
+                    webhookConfigured: true,
+                  }}
+                  onSynced={() => {}}
+                />
               </main>
             </RequireAdmin>
           }
@@ -101,6 +134,15 @@ function mountConsoleApp(route = "/") {
       </Route>
     </Routes>,
     { route },
+  );
+}
+
+function ClearRecordProbe() {
+  const { selectRecord } = useConsole();
+  return (
+    <button type="button" onClick={() => selectRecord(null)}>
+      Clear active record
+    </button>
   );
 }
 
@@ -273,12 +315,14 @@ describe("Console V2 shell in town context", () => {
     expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Mooring M-114" })).toBeInTheDocument();
 
-    // Switch to Left side and check responsive drawer sizing classes.
+    // Switch to Left side and check static CSS position hooks.
     await user.click(screen.getByRole("button", { name: "Console position" }));
     await user.click(screen.getByRole("button", { name: "Left side" }));
     expect(shell).toHaveAttribute("data-console-position", "left");
     const panel = container.querySelector('[data-console-panel="true"]') as HTMLElement;
-    expect(panel).toHaveClass("w-[72vw]", "max-w-[300px]", "md:w-[33.333%]");
+    expect(panel).toHaveAttribute("data-console-panel-position", "left");
+    const gripAnchor = container.querySelector('[data-console-grip-anchor="true"]') as HTMLElement;
+    expect(gripAnchor).toHaveAttribute("data-console-grip-position", "left");
 
     // Retract via Home key on grip -> Retracted shows selection actions for m-114.
     const grip = screen.getByRole("button", { name: "Console" });
@@ -454,12 +498,234 @@ describe("Console V2 shell in town context", () => {
 
     const indexCss = readFileSync(resolve(import.meta.dirname, "../index.css"), "utf8");
     const tidelineCss = readFileSync(resolve(import.meta.dirname, "../tideline/tideline.css"), "utf8");
+    const appLayoutTsx = readFileSync(resolve(import.meta.dirname, "./AppLayout.tsx"), "utf8");
+    const consoleGripTsx = readFileSync(resolve(import.meta.dirname, "./ConsoleGrip.tsx"), "utf8");
+
+    // Static CSS must define all 5 panel, grip-anchor, and preview-ghost positions without Tailwind v4 ${} interpolation.
+    expect(appLayoutTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
+    expect(consoleGripTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
+    expect(indexCss).toContain("--console-top-offset: calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px));");
+    for (const pos of ["visor", "half", "full", "left"]) {
+      expect(indexCss).toContain(`[data-console-panel="true"][data-console-panel-position="${pos}"]`);
+    }
+    for (const pos of ["retracted", "visor", "half", "full", "left"]) {
+      expect(indexCss).toContain(`[data-console-grip-anchor="true"][data-console-grip-position="${pos}"]`);
+      expect(indexCss).toContain(`[data-console-preview-ghost="true"][data-console-preview-position="${pos}"]`);
+    }
+    expect(indexCss).toContain("@media print");
+
+    // Desktop & mobile clearances for .depth-readout, Harbor Apply Box, and Full down hiding.
+    expect(indexCss).toContain("[data-console-shell=\"true\"] .depth-readout {\n    top: 7.25rem;");
+    expect(indexCss).toContain("[data-console-position=\"visor\"] .depth-readout {\n    top: calc(25% + 2.25rem);");
+    expect(indexCss).toContain("[data-console-position=\"half\"] .depth-readout {\n    top: calc(50% + 2.25rem);");
+    expect(indexCss).toContain("[data-console-position=\"left\"] .depth-readout");
+    expect(indexCss).toContain("--tw-translate-x: 0px;");
+    expect(indexCss).toContain("max-width: calc(100vw - 12rem);");
+    expect(indexCss).toContain("[data-console-position=\"left\"] .depth-readout {\n    display: none;");
+    expect(indexCss).toContain('[data-console-shell="true"] [data-harbor-apply-box="true"] {\n    bottom: 11rem;');
     expect(indexCss).toContain('[data-console-full="true"]');
     expect(indexCss).toContain(".pk-recenter-ctrl");
     expect(indexCss).toContain('[data-console-shell="true"] [data-harbor-apply-box="true"]');
     expect(tidelineCss).toContain('[data-console-shell="true"]');
     expect(tidelineCss).toContain("@media (prefers-reduced-transparency: reduce)");
     expect(tidelineCss).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("does not swallow the next tap, click, or Enter after a drag without trailing click, and survives setPointerCapture errors", async () => {
+    const { container, user } = mountConsoleApp("/console/moorings/m-114");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+
+    // Simulate synthetic pointer event throwing NotFoundError on setPointerCapture.
+    grip.setPointerCapture = vi.fn(() => {
+      throw new DOMException("No active pointer", "NotFoundError");
+    });
+    grip.releasePointerCapture = vi.fn(() => {
+      throw new DOMException("No active pointer", "NotFoundError");
+    });
+
+    fireEvent.keyDown(grip, { key: "Home" });
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+
+    // Touch drag to Half down without a trailing click event.
+    fireEvent.pointerDown(grip, { pointerId: 10, pointerType: "touch", clientX: 720, clientY: 80 });
+    fireEvent.pointerMove(grip, { pointerId: 10, pointerType: "touch", clientX: 720, clientY: 450 });
+    expect(shell).toHaveAttribute("data-console-preview", "half");
+    fireEvent.pointerUp(grip, { pointerId: 10, pointerType: "touch", clientX: 720, clientY: 450 });
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Trailing same-tick synthetic click is suppressed without undoing snap.
+    fireEvent.click(grip);
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Drag again to Visor without ANY trailing click, then tap/click immediately after timer tick.
+    fireEvent.pointerDown(grip, { pointerId: 11, pointerType: "touch", clientX: 720, clientY: 450 });
+    fireEvent.pointerMove(grip, { pointerId: 11, pointerType: "touch", clientX: 720, clientY: 220 });
+    fireEvent.pointerUp(grip, { pointerId: 11, pointerType: "touch", clientX: 720, clientY: 220 });
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await user.click(grip);
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+
+    // Drag to Half down without trailing click, then press Enter immediately without waiting.
+    fireEvent.pointerDown(grip, { pointerId: 12, pointerType: "touch", clientX: 720, clientY: 80 });
+    fireEvent.pointerMove(grip, { pointerId: 12, pointerType: "touch", clientX: 720, clientY: 450 });
+    fireEvent.pointerUp(grip, { pointerId: 12, pointerType: "touch", clientX: 720, clientY: 450 });
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    grip.focus();
+    await user.keyboard("{Enter}");
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+  });
+
+  it("supports ArrowRight from Left side, Console positions keyboard navigation, outside click close, and focus restoration", async () => {
+    const { container, user } = mountConsoleApp("/console/moorings/m-114");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+    const posBtn = screen.getByRole("button", { name: "Console position" });
+
+    // ArrowLeft -> Left side, then ArrowRight -> Half down.
+    grip.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(shell).toHaveAttribute("data-console-position", "left");
+    await user.keyboard("{ArrowRight}");
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Open Console positions menu and exercise ArrowDown, ArrowUp, End, Home, and outside click.
+    await user.click(posBtn);
+    const region = screen.getByRole("region", { name: "Console positions" });
+    const retractedBtn = within(region).getByRole("button", { name: "Retracted" });
+    const visorBtn = within(region).getByRole("button", { name: "Visor" });
+    const leftBtn = within(region).getByRole("button", { name: "Left side" });
+    retractedBtn.focus();
+    fireEvent.keyDown(region, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(visorBtn);
+    fireEvent.keyDown(region, { key: "End" });
+    expect(document.activeElement).toBe(leftBtn);
+    fireEvent.keyDown(region, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(within(region).getByRole("button", { name: "Full down" }));
+    fireEvent.keyDown(region, { key: "Home" });
+    expect(document.activeElement).toBe(retractedBtn);
+
+    // Outside click closes menu cleanly.
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
+
+    // Selecting a position from the popover via keyboard restores focus to Console grip (not body).
+    await user.click(posBtn);
+    const openRegion = screen.getByRole("region", { name: "Console positions" });
+    const targetVisor = within(openRegion).getByRole("button", { name: "Visor" });
+    targetVisor.focus();
+    await user.keyboard("{Enter}");
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(grip));
+  });
+
+  it("enforces Esc precedence for AccountMenu, BaseMap menu, GitHubSyncStatus, and modal Dialog over ConsoleGrip", async () => {
+    const { container, user, unmount } = mountConsoleApp("/console/permits");
+    await screen.findByRole("heading", { name: "Permits queue" });
+    await waitFor(() => expect(mapMock.maps).toHaveLength(1));
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // 1. AccountMenu open -> Escape closes AccountMenu only and restores focus to AccountMenu button.
+    const accountBtn = screen.getByRole("button", { name: /Test Admin/i });
+    await user.click(accountBtn);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(shell).toHaveAttribute("data-console-position", "half");
+    expect(document.activeElement).toBe(accountBtn);
+
+    // 2. BaseMap menu open -> Escape closes BaseMap menu only without retracting Console.
+    const map = mapMock.last();
+    const baseToggle = map.controls
+      .map((c) => c.element?.querySelector<HTMLButtonElement>("button.map-basemap-toggle"))
+      .find((b): b is HTMLButtonElement => b != null)!;
+    const baseMenu = baseToggle.parentElement!.parentElement!.querySelector(".map-basemap-menu") as HTMLElement;
+    fireEvent.click(baseToggle);
+    expect(baseMenu.hidden).toBe(false);
+    fireEvent.keyDown(baseMenu, { key: "Escape", bubbles: true });
+    expect(baseMenu.hidden).toBe(true);
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // 3. Console positions popover open AND FeedbackDialog modal open -> Escape closes FeedbackDialog first.
+    await user.click(screen.getByRole("button", { name: "Console position" }));
+    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Feedback" }));
+    expect(await screen.findByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send feedback" })).toBeNull());
+    expect(shell).toHaveAttribute("data-console-position", "half");
+    unmount();
+
+    // 4. GitHubSyncStatus popover open -> Escape closes popover only without retracting Console.
+    const trackerView = mountConsoleApp("/console/tracker");
+    await screen.findByRole("heading", { name: "Tracker" });
+    const trackerShell = trackerView.container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const syncBtn = screen.getByRole("button", { name: /GitHub sync:/ });
+    await trackerView.user.click(syncBtn);
+    expect(screen.getByRole("dialog", { name: "GitHub sync" })).toBeInTheDocument();
+    await trackerView.user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "GitHub sync" })).toBeNull();
+    expect(trackerShell).toHaveAttribute("data-console-position", "half");
+    expect(document.activeElement).toBe(syncBtn);
+  });
+
+  it("transitions Visor -> Half down on + Issue a permit and selectRecord(null), and prevents 390 px pill overflow", async () => {
+    setViewport(390, 844);
+    server.use(
+      http.get("*/api/v1/tenant", () =>
+        HttpResponse.json({
+          id: "t-1",
+          slug: "provincetown",
+          name: "Provincetown Harbor",
+          theme: { primaryColor: "#0369a1", logoUrl: "https://cdn.example.com/logo.png" },
+        }),
+      ),
+    );
+    const { container, user, unmount } = mountConsoleApp("/console/moorings/MOORING-2026-LONGLABEL");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+
+    // Retracted shows selection actions for long label with overflow-hidden truncation.
+    grip.focus();
+    await user.keyboard("{Home}");
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+    const actions = container.querySelector('[data-console-selection-actions="true"]') as HTMLElement;
+    expect(actions).toHaveClass("overflow-hidden");
+    expect(within(actions).getByText("MOORING-2026-LONGLABEL")).toHaveClass("truncate", "max-w-16");
+
+    // Open to Visor, then clear selection via selectRecord(null) -> immediately transitions to Half down.
+    await user.click(within(actions).getByRole("button", { name: "Open" }));
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+    await user.click(screen.getByRole("button", { name: "Clear active record" }));
+    expect(shell).toHaveAttribute("data-console-position", "half");
+    unmount();
+
+    // Detail route at desktop in Visor, clicking + Issue a permit in ConsoleTopPill -> Half down.
+    setViewport(1440, 900);
+    const issueTest = mountConsoleApp("/console/moorings/m-114");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const issueShell = issueTest.container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    await issueTest.user.click(screen.getByRole("button", { name: "Console position" }));
+    await issueTest.user.click(
+      within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Visor" }),
+    );
+    expect(issueShell).toHaveAttribute("data-console-position", "visor");
+    const issueLink = within(screen.getByRole("navigation", { name: "Admin" })).getByRole("link", {
+      name: "+ Issue a permit",
+    });
+    await issueTest.user.click(issueLink);
+    expect(await screen.findByRole("heading", { name: "Issue a permit" })).toBeInTheDocument();
+    expect(issueShell).toHaveAttribute("data-console-position", "half");
   });
 
   it("parses console detail routes and drag snap targets deterministically", () => {

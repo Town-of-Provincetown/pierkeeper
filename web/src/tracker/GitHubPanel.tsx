@@ -52,11 +52,19 @@ export function GitHubSyncStatus({ status, onSynced }: { status: TrackerGitHubSt
   const [syncing, setSyncing] = useState(false);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        buttonRef.current?.focus({ preventScroll: true });
+      }
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
@@ -87,7 +95,7 @@ export function GitHubSyncStatus({ status, onSynced }: { status: TrackerGitHubSt
 
   return (
     <div ref={ref} className="tideline-type relative">
-      <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}
+      <button ref={buttonRef} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}
         aria-label={`GitHub sync: ${word}`}
         className={`inline-flex items-center gap-2 rounded-full border bg-tideline-paper px-3 py-1.5 text-sm font-medium hover:bg-tideline-fog ${needsYou ? "border-tideline-magenta text-tideline-magenta" : "border-tideline-line text-tideline-slate"}`}>
         <SyncGlyph state={syncing ? "synced" : state} />

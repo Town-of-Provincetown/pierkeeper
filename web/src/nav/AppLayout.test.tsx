@@ -331,6 +331,12 @@ describe("admin area", () => {
     const chartLayer = container.querySelector('[data-console-chart-layer="1"]') as HTMLElement;
     expect(chartLayer).toBeInTheDocument();
     expect(chartLayer).toHaveClass("fixed", "inset-x-0", "bottom-0", "z-0", "print:hidden");
+    expect(chartLayer.className).toContain("--env-banner-h");
+    expect(chartLayer.className).toContain("--impersonation-bar-h");
+
+    const pill = container.querySelector('[data-console-pill="true"]') as HTMLElement;
+    expect(pill.className).toContain("--env-banner-h");
+    expect(pill.className).toContain("--impersonation-bar-h");
 
     const sheet = container.querySelector('[data-sheet-card="1"]');
     expect(sheet).toHaveClass(
@@ -340,8 +346,8 @@ describe("admin area", () => {
     );
     expect(sheet).not.toHaveClass("max-w-6xl");
     expect(sheet).not.toHaveClass("max-h-[820px]");
-    expect(sheet?.className).toContain("--env-banner-h");
-    expect(sheet?.className).toContain("--impersonation-bar-h");
+    expect(sheet).toHaveAttribute("data-console-panel", "true");
+    expect(sheet).toHaveAttribute("data-console-panel-position", "half");
     expect(container.firstElementChild).toHaveClass("tideline-surface", "tideline-type");
 
     const menu = screen.getByRole("complementary", { name: "Admin pages" });

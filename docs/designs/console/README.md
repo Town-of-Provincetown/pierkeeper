@@ -1,11 +1,11 @@
 # Console shell (Depth 3 Desk)
 
-- **Date:** Dec 9, 2026
-- **Status:** Implementation brief for issue #349 (D1/D2 confirmed). Replaces legacy blue `AdminBar` and white `AdminSidebar` in `web/src/nav/`.
+- **Date:** Dec 15, 2026
+- **Status:** Console V2 M1 shell active for issue #834. Updates the Dec 9 V1 Desk brief (#349).
 - **Input:** `docs/designs/tideline/`, `docs/design-system/brief.md` (sections 3 and 4).
 - **Design system:** `docs/design-system/` and `web/src/tideline/`.
 
-This brief defines the Depth 3 hovering Console shell in production navigation (`web/src/nav/AppLayout.tsx`, `web/src/nav/AdminNav.tsx`, `web/src/nav/AdminNav.css`, `web/src/nav/AdminMenu.tsx`).
+This brief defines the Depth 3 Console V2 shell in `web/src/nav/AppLayout.tsx`, `ConsoleTopPill.tsx`, `ConsoleGrip.tsx`, `consoleState.tsx`, and `AdminNav.tsx`.
 
 ## 1. The screens
 
@@ -27,32 +27,34 @@ This brief defines the Depth 3 hovering Console shell in production navigation (
 
 ## 2. Layout and depth
 
-Depth 3 (`Desk`) places the Console in a hovering sheet over a static frosted chart:
+Console V2 keeps one live `MapFrame` full-viewport chart mounted underneath `/` and `/console/*` for Admins and Superusers:
 
-1. The outer wrapper sets `.tideline-surface` (`#EDF0EF` Fog ground, `#0D1B1E` Abyss ink) and `.tideline-type` (Geist `13.5px`, `1.45` line height), renders `ImpersonationBar` above when active, and offsets the shell by `--env-banner-h` and `--impersonation-bar-h`.
-2. `ChartBackdrop` renders the full-bleed nautical chart (`#F6F9F9` Deep ground) below `--env-banner-h` and `--impersonation-bar-h` (`print:hidden`).
-3. `.tideline-veil-desk` (`45%` Paper veil, `14px` blur, `0.85` saturation) frosts the chart behind the sheet.
-4. A `.tideline-glass-desk` sheet (`rounded-2xl`, `border-t-[3px] border-t-tideline-abyss`) fills the available viewport width and height inside the clickable frosted margin, holding `AdminBar`, `AdminSidebar`, and the `<Outlet />` scroll pane (`bg-tideline-fog/60`), clearing print layout for CG-2554.
+1. The outer shell sets `.tideline-surface` (`#EDF0EF` ground, `#0D1B1E` ink) and `.tideline-type` (`Geist` `13.5px`).
+2. `ImpersonationBar` renders at the top when active, and `--console-top-offset` subtracts `--env-banner-h` and `--impersonation-bar-h`.
+3. `ConsoleTopPill` (`data-console-pill="true"`, `.tideline-glass-place`) stays anchored at the top across all five positions.
+4. `ConsoleGrip` (`data-console-grip="true"`) snaps the `.tideline-glass-desk` panel between `Retracted`, `Visor`, `Half down`, `Full down`, and `Left side`.
+5. `Full down` (`data-console-full="true"`) adds a soft fog scrim over the live chart and hides interactive chart controls.
+6. The `<Outlet />` pane scrolls inside the `.tideline-glass-desk` sheet and clears print chrome for CG-2554. (V1 `#349` previously used static `ChartBackdrop`, `.tideline-veil-desk`, and `AdminBar`.)
 
 ## 3. Main design decisions
 
-1. **One hovering Console shell (#349, D1):** Use the Depth 3 hovering Console sheet instead of the legacy ocean-blue `AdminBar` and white `AdminSidebar`.
-2. **Three ways back to the chart:** Clicking the frosted chart margin outside the sheet, clicking `×` (`Return to chart`), or pressing `Esc` navigates back to `"/"` (the harbor chart in a town, or the Region chart at the root). Open modal dialogs (`[role="dialog"][aria-modal="true"]`), open `NotificationBell` popovers, and open phone drawers close on `Esc` before dismissing the Console.
+1. **One Console V2 shell (#834, updating #349):** Keep the Depth 3 `.tideline-glass-desk` sheet over the live `MapFrame` chart.
+2. **Five positions and `Esc` precedence:** Click the **Console** grip, drag with live preview, use the **Console position** menu, or press `Esc`. `Esc` closes open modal dialogs, `AccountMenu`, `BaseMap`, `GitHubSyncStatus`, `NotificationBell`, and **Console position** menus before retracting the Console.
 3. **Tideline palette and type:** Use Abyss (`#0D1B1E`), Slate (`#3F5157`), Muted (`#5F7075`), Paper (`#FBFCFB`), Fog (`#EDF0EF`), Line (`#D9E0E0`), Geist (`.tideline-type`), and Chart magenta (`#C8197C`, hover `#A8146A`) for primary actions (`+ Issue a permit`, `Save order`, focus rings).
 4. **Keep existing navigation groups and permissions:** Preserve `Helm Station`, `Manifest`, and `Engine Room` for town admins and `Platform`, `Compliance`, and `Tracker` for superusers across both town and root Consoles (`#421`), along with `sales.record` gating, `NotificationBell`, `AdminMenu` autosaved ordering, and `--env-banner-h` + `--impersonation-bar-h` offsets.
-5. **Phone drawer at 390 px:** Below `md`, `AdminBar` toggles `AdminSidebar` as an overlay drawer inside the sheet with a tap-outside scrim. Navigating closes the drawer automatically.
+5. **Phone drawer at 390 px:** Below `md`, `ConsoleTopPill` toggles `AdminSidebar` as an opaque `Paper` drawer in `Half down` and `Full down`. Navigating closes the drawer.
 6. **Authorities pages in Tideline (#547):** `/console/authorities`, `/console/authorities/compare`, `/console/authorities/:slug`, and `/console/authorities/:slug/research` wrap `PageShell` in `.tideline-surface.tideline-type` with `Paper` (`#FBFCFB`) cards, `Deep` (`#F6F9F9`) table headers and suggestion rails, `Line` (`#D9E0E0`) hairlines, `Abyss` (`#0D1B1E`) ink, `Geist Mono` for slugs, GEOIDs, source domains, and audit payloads, `tideline-tabular` for rates and dates, `StateGlyph` badges for active/research/source states, and Chart magenta (`#C8197C`) strictly for primary actions (`Activate`, `Activate Authority`, `Confirm activation`, bulk `Approve`, `Approve field`, `Publish fact`, `Save`, `Link`, `Give access`, `Add me as admin`) and action-needed states (`Needs review`, `Source changed`, `Approve field first`, `Pending logo`).
 7. **Phased page rollout (D2):** Console shell (`#349`) and Authorities (`#547`) are on Tideline. Accounts (`#418`) and Compliance (`#548`) follow next. Tracker pages (`#314`) already follow Tideline.
 
 ## 4. Tweaks
 
-- **Authority vs. root context:** Town routes show `{tenant.name}` and town action links (`+ Issue a permit`, `+ Sell a Product`, `NotificationBell`). Root routes show `PierKeeper` and superuser groups (`Platform`, `Compliance`, `Tracker`).
-- **Environment and impersonation bar offsets:** When `--env-banner-h` or `--impersonation-bar-h` is non-zero, the backdrop, veil, and sheet height subtract both variables.
+- **Authority vs. root context:** Town routes show `{tenant.name}` and town actions (`+ Issue a permit`, `+ Sell a Product`, `NotificationBell`). Root routes show `PierKeeper` and superuser groups (`Platform`, `Compliance`, `Tracker`).
+- **Environment and impersonation bar offsets:** When `--env-banner-h` or `--impersonation-bar-h` is non-zero, the chart layer, pill, grip, and panel subtract both variables.
 
 ## 5. Fits with
 
 - `docs/design-system/brief.md`: follows Depth 3 Desk materials, Chart magenta primary actions, and Geist typography.
-- `docs/design-system/README.md`: updated in the same change to replace the legacy ocean-blue `AdminBar` description with the Tideline Console shell.
+- `docs/design-system/README.md`: updated in the same change to describe the Console V2 shell over the live chart.
 
 ## 6. Not designed yet
 
@@ -98,7 +100,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
-- Dec 15, 2026: added the 5-position Console V2 shell (`ConsoleTopPill`, `ConsoleGrip`, `consoleState.tsx`) over the persistent `MapFrame` live chart and added the `Recenter` map control for issue #834.
+- Dec 15, 2026: added the 5-position Console V2 shell (`ConsoleTopPill`, `ConsoleGrip`, `consoleState.tsx`) over `MapFrame` and added `Recenter` for issue #834.
 - Dec 9, 2026: added 18 Compliance desktop and phone screenshots and Compliance design rules for issue #548.
 - Dec 9, 2026: added Tideline Authorities screens (`/console/authorities`, `/console/authorities/compare`, `/console/authorities/:slug`, and `/console/authorities/:slug/research`) at 1440 px and 390 px for issue #547.
 - Dec 9, 2026: promoted the `console-navigation` Depth 3 hovering Console shell into `docs/designs/console/` with 5 screenshots for issue #349.

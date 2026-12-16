@@ -239,6 +239,7 @@ export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, f
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -247,7 +248,12 @@ export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, f
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        toggleRef.current?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -260,6 +266,7 @@ export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, f
   return (
     <div ref={ref} className="relative">
       <button
+        ref={toggleRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}

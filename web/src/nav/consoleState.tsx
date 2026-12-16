@@ -282,7 +282,13 @@ export function ConsoleProvider({
   );
 
   const selectRecord = useCallback((record: SelectedConsoleRecord | null) => {
+    selectedRecordRef.current = record;
     setSelectedRecord(record);
+    if (record === null && isDetailOnlyPosition(positionRef.current)) {
+      pendingPositionRef.current = null;
+      positionRef.current = "half";
+      setPosition("half");
+    }
   }, []);
 
   const openFromChart = useCallback(

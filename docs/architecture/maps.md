@@ -61,8 +61,8 @@ turns features on with props and never adds a source, a layer, a marker or a con
   in `map/mapInput.ts`), and raises spot polygons (`0.3 m` via `setHarbor3D`). Clicking **2D** resets the map to `0°` pitch and `0°` bearing and disables
   orbit and pitch rotation, and flattens spot polygons to `0 m`. Switching base maps or toggling layers keeps the active pitch and bearing.
   **`recenter.ts`** — `addRecenterControl` mounts a **Recenter** button (`data-map-recenter="true"`) on interactive maps.
-  The button resets 3D tilt (`view3d.reset()`) and moves the camera back to the active `startView` (`bearing: 0`, `pitch: 0`).
-  It omits the move on `thumb` maps and uses `0` ms duration when `prefers-reduced-motion` is set.
+  The button resets 3D tilt (`view3d.reset()`) and eases the camera to the active `startView` (`bearing: 0`, `pitch: 0`).
+  It omits the button on `thumb` maps. It uses `0` ms duration when `prefers-reduced-motion` is set.
   `ready` turns
   true on `style.load`, NOT `load`: `load` waits for every first basemap tile, and one stalled
   tile (OpenStreetMap throttling) kept the harbor from ever drawing. It also calls `map.resize()`
@@ -847,8 +847,8 @@ turns features on with props and never adds a source, a layer, a marker or a con
 
 - **Search endpoint (`GET /api/v1/chart/search`).** Searches named harbors and visible moorings across all active Authorities inside `store.WithTenantTx`. The query excludes `expired`, `removed`, and `derelict` moorings, omits mooring status when `ownership_visibility` is `fully_hidden`, never returns owner or vessel details, and caps each result list at 8 rows.
 - **Chart search bar (`web/src/tideline/ChartSearch.tsx`).** Filters towns locally and queries `/api/v1/chart/search` after a 150 ms pause. Picking a harbor or mooring in the current town flies the map or opens the mooring popup; picking a place in another town switches to `/<slug>/?lng=...&lat=...` or `/<slug>/?mooring=<id>&lng=...&lat=...` through `MapFrame`.
-- **Bottom-right chart controls.** `MapFrame` passes `controlsPosition="bottom-right"` to `HarborMap`. `web/src/index.css` stacks zoom, `Recenter`, `3D`, base map, and attribution in that corner, opens the base map menu upward, shifts `FeedbackButton` and `FullDepthLegend` left (`right: 3.5rem`), and hides interactive controls when `data-map-locked="true"` or `data-console-full="true"`.
-- **Persistent Console chart host (`issue #834`).** `FrameStore` (`frameStore.ts`) adds `attachHost`, `setHostOptions`, `getEffectiveOptions`, and `controlsHidden`. `useFrameHost` (`useFrameMap.ts`) keeps the map mounted in `AppLayout` across `/` and `/console/*` for Admins and Superusers without `map.resize()`, `jumpTo()`, or `fitBounds()`.
+- **Bottom-right chart controls.** `MapFrame` passes `controlsPosition="bottom-right"` to `HarborMap`. `web/src/index.css` stacks zoom, `Recenter`, `3D`, base map, and attribution in that corner. It opens the base map menu upward. It shifts `FeedbackButton` and `FullDepthLegend` left (`right: 3.5rem`). It hides interactive controls when `data-map-locked="true"` or `data-console-full="true"`.
+- **Persistent Console chart host (`issue #834`).** `FrameStore` (`frameStore.ts`) adds `attachHost`, `setHostOptions`, `getEffectiveOptions`, and `controlsHidden`. `useFrameHost` (`useFrameMap.ts`) keeps the map mounted in `AppLayout` across `/` and `/console/*` for Admins and Superusers. Console moves never call `map.resize()`, `jumpTo()`, or `fitBounds()`.
 
 ### Mooring inspections, position checks, depth source, and photos (issues #195, #230, #231)
 

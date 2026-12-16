@@ -554,9 +554,18 @@ export function addBaseMapSelector(map: Map, opts?: { defaultBase?: "chart" | "o
     };
   }
   // The keyboard: the arrows move in the menu, Escape closes it.
+  toggle.onkeydown = (ev) => {
+    if (ev.key === "Escape" && isOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setOpen(false);
+    }
+  };
   menu.onkeydown = (ev) => {
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
       setOpen(false);
       toggle.focus();
     } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {

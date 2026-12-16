@@ -26,21 +26,12 @@ import { ChartBackdrop } from "../tideline/ChartBackdrop";
 import { AdminSidebar } from "./AdminNav";
 import { ConsoleGrip } from "./ConsoleGrip";
 import { ConsoleTopPill } from "./ConsoleTopPill";
-import { canAccessConsole, ConsoleProvider, useConsole, type ConsolePosition } from "./consoleState";
+import { canAccessConsole, ConsoleProvider, useConsole } from "./consoleState";
 import { ImpersonationBar } from "./ImpersonationBar";
 import { ResidentBar } from "./ResidentBar";
 import { navAreaForPath, type NavArea } from "./navLinks";
 
 const NEW_ENGLAND: StartView = { center: [-70.9, 43.2], zoom: 6 };
-
-const TOP_OFFSET = "(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))";
-
-const PANEL_GEOMETRY: Record<Exclude<ConsolePosition, "retracted">, string> = {
-  visor: `inset-x-3 top-[calc(${TOP_OFFSET}+4.25rem)] h-[calc((100dvh-${TOP_OFFSET})*0.25-4.25rem)] min-h-[120px] rounded-b-2xl`,
-  half: `inset-x-2 sm:inset-x-3 top-[calc(${TOP_OFFSET}+4.25rem)] h-[calc((100dvh-${TOP_OFFSET})*0.5-4.25rem)] min-h-[240px] rounded-b-2xl`,
-  full: `inset-x-0 top-[calc(${TOP_OFFSET}+4.5rem)] bottom-0 rounded-none sm:rounded-t-2xl`,
-  left: `left-2 sm:left-3 top-[calc(${TOP_OFFSET}+4.5rem)] bottom-3 w-[72vw] max-w-[300px] md:w-[33.333%] md:max-w-none rounded-2xl`,
-};
 
 // Customer routes that open as a Depth 2 Glass Task sheet over the live/frosted chart (#347).
 export function isCustomerSheetPath(pathname: string): boolean {
@@ -361,7 +352,8 @@ function AppLayoutShell({
               ref={panelRef}
               data-sheet-card="1"
               data-console-panel="true"
-              className={`tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:h-auto print:min-h-0 print:w-full print:rounded-none print:border-0 print:bg-transparent print:shadow-none ${PANEL_GEOMETRY[position]}`}
+              data-console-panel-position={position}
+              className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:h-auto print:min-h-0 print:w-full print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
             >
               <div className="relative flex min-h-0 flex-1">
                 {(position === "half" || position === "full") && (
