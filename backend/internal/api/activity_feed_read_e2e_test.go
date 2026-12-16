@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 )
@@ -542,5 +545,294 @@ func TestActivityFeedMooringAndPermitScopesE2E(t *testing.T) {
 	}
 	if crossC := counts(url.Values{"permit": {otherPermit.String()}}); crossC["permits"] != 0 {
 		t.Fatalf("cross-tenant permit counts returned %v", crossC)
+	}
+}
+
+// TestActivityFeedMooringTenureInheritedE2E tests mooring Logbook inheritance over HTTP for #244.
+// It checks tenure bounds across a handoff, private office threads, search, paging, counts,
+// live polling with backdated rows, auth errors, and tenant isolation.
+func TestActivityFeedMooringTenureInheritedE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	const ptown = "ptown"
+	ctx := context.Background()
+
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+
+	// Register Holder A and Holder B in ptown.
+	registerMember := func(email string) (*client, uuid.UUID) {
+		t.Helper()
+		c := e.client(t, ptown)
+		c.ensureCSRF()
+		if r := c.post("/api/v1/auth/register", obj("email", email, "password", "supersecret12")); r.StatusCode != 200 && r.StatusCode != 201 {
+			t.Fatalf("register %s: %d", email, r.StatusCode)
+		}
+		e.giveRecord(t, email)
+		var uid uuid.UUID
+		if err := e.superPool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, e.tenantID, email).Scan(&uid); err != nil {
+			t.Fatalf("lookup %s: %v", email, err)
+		}
+		return c, uid
+	}
+	_, holderAID := registerMember("tenure-a@ptown.test")
+	holderBClient, holderBID := registerMember("tenure-b@ptown.test")
+
+	// Seed mooring M1 in ptown and a second tenant with its own admin for cross-tenant checks.
+	var mooringM1, otherTenant uuid.UUID
+	if err := e.superPool.QueryRow(ctx, `INSERT INTO moorings (tenant_id, geom, status, owner_user_id, label)
+		VALUES ($1, ST_SetSRID(ST_MakePoint(-70.181, 42.051), 4326), 'assigned', $2, 'M-244') RETURNING id`, e.tenantID, holderBID).Scan(&mooringM1); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.superPool.QueryRow(ctx, `INSERT INTO tenants (slug, name) VALUES ('glouc-tenure', 'Gloucester') RETURNING id`).Scan(&otherTenant); err != nil {
+		t.Fatal(err)
+	}
+	otherHash, err := auth.Hash("otheradmin123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.superPool.Exec(ctx, `WITH i AS (
+			INSERT INTO identities (password_hash, display_name, is_platform_admin, status)
+			VALUES ($1, 'Glouc Admin', false, 'active') RETURNING id
+		), ie AS (
+			INSERT INTO identity_emails (identity_id, email, is_primary, verified_at)
+			SELECT id, 'boss@glouc-tenure.test', true, now() FROM i
+		)
+		INSERT INTO users (tenant_id, identity_id, email, role, status)
+		SELECT $2, id, 'boss@glouc-tenure.test', 'admin', 'active' FROM i`, otherHash, otherTenant); err != nil {
+		t.Fatal(err)
+	}
+	otherAdmin := e.client(t, "glouc-tenure")
+	otherAdmin.ensureCSRF()
+	if r := otherAdmin.post("/api/v1/auth/login", obj("email", "boss@glouc-tenure.test", "password", "otheradmin123")); r.StatusCode != 200 {
+		t.Fatalf("other admin login: %d", r.StatusCode)
+	}
+
+	// Seed tenures on M1: Holder A [t0, t1] -> gap (t1, t2) -> Holder B [t2, +inf).
+	t0 := time.Now().UTC().Truncate(time.Second).Add(-72 * time.Hour)
+	t1 := t0.Add(24 * time.Hour)
+	t2 := t0.Add(48 * time.Hour)
+	pgT := func(v time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: v, Valid: true} }
+	endReason := "released"
+	if err := e.store.WithTenantTx(ctx, e.tenantID, func(q *gen.Queries) error {
+		if _, err := q.CreateMooringTenure(ctx, gen.CreateMooringTenureParams{
+			TenantID: e.tenantID, MooringID: mooringM1, HolderUserID: holderAID,
+			StartedAt: pgT(t0), EndedAt: pgT(t1), RecordedAt: pgT(t0), EndedRecordedAt: pgT(t1),
+			SourceKind: "grant", EndReason: &endReason,
+		}); err != nil {
+			return err
+		}
+		_, err := q.CreateMooringTenure(ctx, gen.CreateMooringTenureParams{
+			TenantID: e.tenantID, MooringID: mooringM1, HolderUserID: holderBID,
+			StartedAt: pgT(t2), RecordedAt: pgT(t2), SourceKind: "grant",
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Clear setup sign-in/register feed rows before seeding scenario rows.
+	if _, err := e.superPool.Exec(ctx, `DELETE FROM activity_feed WHERE tenant_id = $1`, e.tenantID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Exercise real private office thread endpoints for both Holder A and Holder B.
+	r := admin.post("/api/v1/admin/users/"+holderAID.String()+"/thread/messages", obj("body", "Private office note for Holder A", "asksReply", true))
+	if r.StatusCode != 201 {
+		t.Fatalf("admin office message to A: %d", r.StatusCode)
+	}
+	r.Body.Close()
+	e.mail.settle()
+	// Backdate Holder A's real office message + tracked email into [t0, t1] to verify exclusion even during tenure.
+	if _, err := e.superPool.Exec(ctx, `UPDATE activity_feed SET occurred_at = $1 WHERE tenant_id = $2 AND subject_user_id = $3`,
+		t0.Add(6*time.Hour), e.tenantID, holderAID); err != nil {
+		t.Fatal(err)
+	}
+	r = holderBClient.post("/api/v1/me/office-thread/messages", obj("body", "Private office message from Holder B"))
+	if r.StatusCode != 201 {
+		t.Fatalf("holder B office message: %d", r.StatusCode)
+	}
+	r.Body.Close()
+	e.mail.settle()
+
+	rec := func(ev feed.Event) {
+		t.Helper()
+		if err := e.store.WithTenantTx(ctx, e.tenantID, func(q *gen.Queries) error {
+			return feed.Record(ctx, q, e.tenantID, ev)
+		}); err != nil {
+			t.Fatalf("record %s: %v", ev.Kind, err)
+		}
+	}
+	at := func(v time.Time) *time.Time { return &v }
+
+	rec(feed.Event{
+		Kind: "payment.received", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t0.Add(-time.Second)),
+		Summary: "EXCLUDED Holder A pre-tenure TENURE-TOKEN",
+	})
+	rec(feed.Event{
+		Kind: "payment.received", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t0),
+		Summary: "Holder A payment at T0 TENURE-TOKEN",
+	})
+	rec(feed.Event{
+		Kind: "invoice.created", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t1),
+		Summary: "Holder A invoice at T1",
+	})
+	rec(feed.Event{
+		Kind: "payment.received", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t1.Add(time.Second)),
+		Summary: "EXCLUDED Holder A in gap TENURE-TOKEN",
+	})
+	rec(feed.Event{
+		Kind: "mooring.inspection_recorded", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		MooringID: &mooringM1, OccurredAt: at(t1.Add(6 * time.Hour)),
+		Summary: "Direct inspection in gap",
+	})
+	rec(feed.Event{
+		Kind: "payment.received", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderBID, OccurredAt: at(t2.Add(-time.Second)),
+		Summary: "EXCLUDED Holder B pre-tenure",
+	})
+	rec(feed.Event{
+		Kind: "invoice.created", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderBID, OccurredAt: at(t2),
+		Summary: "Holder B invoice at T2",
+	})
+
+	read := func(c *client, v url.Values) feedPage {
+		t.Helper()
+		resp := c.get("/api/v1/admin/activity?" + v.Encode())
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			t.Fatalf("activity %s: %d", v.Encode(), resp.StatusCode)
+		}
+		var p feedPage
+		decode(t, resp, &p)
+		return p
+	}
+	readCounts := func(c *client, v url.Values) map[string]int {
+		t.Helper()
+		resp := c.get("/api/v1/admin/activity/counts?" + v.Encode())
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			t.Fatalf("counts %s: %d", v.Encode(), resp.StatusCode)
+		}
+		var body struct {
+			Counts map[string]int `json:"counts"`
+		}
+		decode(t, resp, &body)
+		return body.Counts
+	}
+	summaries := func(p feedPage) []string {
+		out := make([]string, len(p.Items))
+		for i, it := range p.Items {
+			out[i] = it.Summary
+		}
+		return out
+	}
+
+	// 1. Full mooring read excludes private office messages and out-of-tenure events.
+	full := read(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}})
+	wantFull := []string{
+		"Holder B invoice at T2",
+		"Direct inspection in gap",
+		"Holder A invoice at T1",
+		"Holder A payment at T0 TENURE-TOKEN",
+	}
+	if got := summaries(full); !slices.Equal(got, wantFull) {
+		t.Fatalf("mooring list = %v\nwant         = %v", got, wantFull)
+	}
+
+	// 2. Counts parity.
+	mc := readCounts(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}})
+	if mc["payments"] != 3 || mc["setup"] != 1 || mc["messages"] != 0 || mc["email"] != 0 {
+		t.Fatalf("mooring counts = %v, want payments=3 setup=1 messages=0 email=0", mc)
+	}
+
+	// 3. Search q parity (list + counts) excludes out-of-tenure matches with the same token.
+	qPage := read(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}, "q": {"TENURE-TOKEN"}})
+	if got := summaries(qPage); !slices.Equal(got, []string{"Holder A payment at T0 TENURE-TOKEN"}) {
+		t.Fatalf("search q list = %v", got)
+	}
+	qc := readCounts(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}, "q": {"TENURE-TOKEN"}})
+	if qc["payments"] != 1 || qc["setup"] != 0 {
+		t.Fatalf("search q counts = %v", qc)
+	}
+
+	// 4. Paging with before walks all 4 rows cleanly without duplicates.
+	p1 := read(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}, "limit": {"2"}})
+	if got := summaries(p1); !slices.Equal(got, wantFull[:2]) || p1.NextBefore == nil {
+		t.Fatalf("page 1 = %v (next=%v)", got, p1.NextBefore)
+	}
+	p2 := read(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}, "limit": {"2"}, "before": {fmt.Sprint(*p1.NextBefore)}})
+	if got := summaries(p2); !slices.Equal(got, wantFull[2:]) || p2.NextBefore != nil {
+		t.Fatalf("page 2 = %v (next=%v)", got, p2.NextBefore)
+	}
+
+	// 5. Live polling (since + sinceKey) picks up backdated in-tenure + direct rows and excludes out-of-tenure.
+	mark := full.LatestRecordedAt
+	rec(feed.Event{
+		Kind: "sale.recorded", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t0.Add(time.Hour)),
+		Summary: "Backdated in-tenure sale",
+	})
+	rec(feed.Event{
+		Kind: "sale.recorded", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		SubjectUserID: &holderAID, OccurredAt: at(t1.Add(2 * time.Hour)),
+		Summary: "EXCLUDED backdated out-of-tenure sale",
+	})
+	rec(feed.Event{
+		Kind: "mooring.position_checked", ActorKind: feed.ActorStaff, ActorUserID: &e.ownerID,
+		MooringID: &mooringM1, OccurredAt: at(t1.Add(3 * time.Hour)),
+		Summary: "Backdated direct position check",
+	})
+	live := read(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}, "since": {mark.Format(time.RFC3339Nano)}})
+	if got := summaries(live); !slices.Equal(got, []string{"Backdated in-tenure sale", "Backdated direct position check"}) {
+		t.Fatalf("live since = %v", got)
+	}
+	sinceKey := feed.FormatSinceKey(live.Items[0].RecordedAt, live.Items[0].ID)
+	liveNext := read(admin, url.Values{
+		"mooring":  {mooringM1.String()},
+		"minor":    {"true"},
+		"since":    {mark.Format(time.RFC3339Nano)},
+		"sinceKey": {sinceKey},
+	})
+	if got := summaries(liveNext); !slices.Equal(got, []string{"Backdated direct position check"}) {
+		t.Fatalf("live sinceKey = %v", got)
+	}
+	mcAfter := readCounts(admin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}})
+	if mcAfter["payments"] != 3 || mcAfter["sales"] != 1 || mcAfter["setup"] != 2 || mcAfter["messages"] != 0 {
+		t.Fatalf("counts after live inserts = %v", mcAfter)
+	}
+
+	// 6. Auth (401 unauthenticated, 403 resident) and cross-tenant isolation (0 rows, 0 counts).
+	anon := e.client(t, ptown)
+	for _, path := range []string{
+		"/api/v1/admin/activity?mooring=" + mooringM1.String(),
+		"/api/v1/admin/activity/counts?mooring=" + mooringM1.String(),
+	} {
+		resp := anon.get(path)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("anon %s = %d, want 401", path, resp.StatusCode)
+		}
+		resp = holderBClient.get(path)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("resident %s = %d, want 403", path, resp.StatusCode)
+		}
+	}
+	if cross := read(otherAdmin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}}); len(cross.Items) != 0 {
+		t.Fatalf("other tenant admin leaked %d rows", len(cross.Items))
+	}
+	crossCounts := readCounts(otherAdmin, url.Values{"mooring": {mooringM1.String()}, "minor": {"true"}})
+	for cat, n := range crossCounts {
+		if n != 0 {
+			t.Fatalf("other tenant admin counts leaked %s=%d", cat, n)
+		}
 	}
 }

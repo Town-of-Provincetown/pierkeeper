@@ -80,7 +80,8 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
 - **Reading.** `GET /admin/activity` (`RequireAdmin`; apex 404): `since` + `sinceKey` (the live
   window, ordered by `(recorded_at, id)`, pages of 500, `nextSinceKey` = `"<recorded_at>|<id>"`
   while more rows remain), `before` (paging; with `order=oldest` it continues forward),
-  `from`/`to`, `person` (actor, subject, or `person` tag), `vessel`, `mooring`, `permit`,
+  `from`/`to`, `person` (actor, subject, or `person` tag), `vessel`, `mooring` (direct rows,
+  `mooring` tags, and tenure-bounded holder rows), `permit`,
   `categories`, `q` (≤ 100, ILIKE with `% _ \` escaped), `minor`, `order`, `limit` (1–200) →
   `ActivityFeed {items, latestRecordedAt, nextBefore?, nextSinceKey?}` where each `ActivityItem`
   also exposes `mooringId` and tagged `subjects`. `latestRecordedAt` is the DATABASE clock at
@@ -104,8 +105,8 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   `ActivityRow`, `VesselHistory`, and `RecordHistory` share `SubjectPills`.
   `SubjectPills` shows authorized links outside the active scope and omits hidden records.
   Resident pages do not render the admin feed. The existing vessel conversation and timeline remain separate.
-- **Tests:** [`db/migrate_activity_feed_test.go`](../../backend/internal/db/migrate_activity_feed_test.go), [`db/migrate_0136_test.go`](../../backend/internal/db/migrate_0136_test.go), [`db/migrate_0164_test.go`](../../backend/internal/db/migrate_0164_test.go), [`feed/*_test.go`](../../backend/internal/feed/feed_test.go) (a bad row is dropped and the action commits), `api/feed_multibyte_e2e_test.go` ("Élise Dupont" applies),
-  `api/activity_feed_read_e2e_test.go` (filters, paging, out-of-order commit, > 500 burst),
+- **Tests:** [`db/migrate_activity_feed_test.go`](../../backend/internal/db/migrate_activity_feed_test.go), [`db/migrate_0136_test.go`](../../backend/internal/db/migrate_0136_test.go), [`db/migrate_0164_test.go`](../../backend/internal/db/migrate_0164_test.go), [`feed/*_test.go`](../../backend/internal/feed/feed_test.go) (a bad row is dropped and the action commits), [`feed/mooring_tenure_scope_test.go`](../../backend/internal/feed/mooring_tenure_scope_test.go) (tenure-bounded mooring inheritance and privacy), `api/feed_multibyte_e2e_test.go` ("Élise Dupont" applies),
+  `api/activity_feed_read_e2e_test.go` (filters, paging, out-of-order commit, > 500 burst, mooring tenure inheritance),
   `api/activity_feed_core_e2e_test.go`, `api/activity_feed_e2e_test.go` (the walk-through and
   the coverage test: every kind in `feed.Kinds` must be written by a test or be listed in
   `notCovered` with a reason — today only `system.survey_ingest`, which needs GDAL and a
@@ -122,7 +123,10 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
 - **Link provenance:** The server sets every subject link from authoritative records inside the action's transaction ([`FeedApplication`](../../backend/queries/activity.sql), [`FeedPermit`](../../backend/queries/activity.sql), [`FeedMooring`](../../backend/queries/activity.sql), [`FeedInvoice`](../../backend/queries/activity.sql)).
 - **Client tags versus inherited links:** Write paths never accept raw client subject tags. Inherited links (such as a permit's `vessel_id` and `mooring_id`) copy onto the row at write time, so later edits do not erase history.
 - **Duplicate prevention:** `activity_subject_tags` enforces `UNIQUE (activity_id, subject_kind, subject_id)` and deduplicates tags on write (`ON CONFLICT DO NOTHING`), so one `activity_feed` row links to multiple subjects without duplicating the event row.
-- **Read filters (`#194`):** `Filter.Person` matches `actor_user_id`, `subject_user_id`, or `person` tags in `activity_subject_tags`. `Filter.Vessel`, `Filter.Mooring`, and `Filter.Permit` match direct foreign keys (`vessel_id`, `mooring_id`, `permit_id`) and `activity_subject_tags` without returning duplicate rows. `Service.List` batch-loads `Page.Subjects` (`ListSubjectTagsByIDs`) inside the same `WithTenantTx` read. `ActivityItem` exposes `mooringId` and `subjects` (`kind`, `id`, `link`).
+- **Read filters (`#194`, `#244`):** `Filter.Person` matches `actor_user_id`, `subject_user_id`, or `person` tags in `activity_subject_tags`. `Filter.Vessel` and `Filter.Permit` match direct foreign keys (`vessel_id`, `permit_id`) and `activity_subject_tags` without returning duplicate rows. `Service.List` batch-loads `Page.Subjects` (`ListSubjectTagsByIDs`) inside the same `WithTenantTx` read. `ActivityItem` exposes `mooringId` and `subjects` (`kind`, `id`, `link`).
+- **Mooring inheritance (`#244`):** `Filter.Mooring` always includes direct `mooring_id` rows and explicit `mooring` tags for any date, including unoccupied gaps. Inherited holder rows join to `mooring_tenure_history` on inclusive `occurred_at` bounds: from `COALESCE(started_at, recorded_at)` to `COALESCE(ended_at, ended_recorded_at)`. Active tenures (`ended_recorded_at IS NULL`) stay open at the end. When `started_at` is `NULL`, the query uses `recorded_at` and never invents an earlier start date.
+- **Inherited privacy and scope guards:** Inherited mooring reads exclude `messages`, `setup`, and `system` rows. They also exclude rows for personal staff preferences (`person.navigation_updated`, `person.table_preferences_updated`, `person.table_preferences_reset`). For `email` rows, inherited reads exclude conversation notifications (`person_message`, `vessel_message`, `hm_message`, `info_requested`, `mooring_message`). Inherited reads also exclude rows linked to another mooring, permit, application, or vessel.
+- **Query parity:** [`ListActivityNewest`](../../backend/queries/activity.sql), [`ListActivityOldest`](../../backend/queries/activity.sql), [`ListActivitySince`](../../backend/queries/activity.sql), and [`CountActivityByCategory`](../../backend/queries/activity.sql) share the same `EXISTS` predicate and return no duplicate rows. Live polling keeps the `(recorded_at, id)` cursor, so backdated in-tenure rows still arrive live.
 
 ### Temporal history and date boundaries
 
@@ -132,7 +136,7 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
 - **Unknown dates:** Events without a supplied `occurred_at` default to `now()`. Backfills keep source timestamps or `recorded_at` and never invent an earlier event date.
 - **Backdated inspections:** A backdated inspection sets `occurred_at` to the inspection date and leaves `recorded_at` at `clock_timestamp()`. Date filters place the row on the inspection date, and live polling still receives it.
 - **Removed vessels:** Removing a vessel sets `vessels.removed_at` and leaves all `activity_feed` rows (`vessel_id` and `vessel_name`) visible to town staff.
-- **Mooring handoffs:** When a mooring moves from Holder A to Holder B, physical history rows on `activity_feed` (`mooring_id`) remain visible to town staff.
+- **Mooring handoffs:** When a mooring moves from Holder A to Holder B, direct physical rows (`mooring_id`) remain visible to town staff. Each holder's inherited Logbook events appear only during that holder's tenure dates. Handoffs never expose private conversations from `person_threads`, `vessel_threads`, `application_messages`, or other moorings.
 
 ### Staff-only security
 
