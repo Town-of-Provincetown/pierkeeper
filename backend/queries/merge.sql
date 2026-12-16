@@ -626,3 +626,44 @@ UPDATE vessel_messages SET author_identity_id = $2 WHERE author_identity_id = $1
 
 -- name: MergeMoveTenantIdentityRefsVesselTenderLinks :exec
 UPDATE vessel_tender_links SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1;
+
+-- Mooring tackle (0179): reassign users(id) FKs before deleting the secondary town user.
+
+-- name: MergeMoveMooringTackleItemsUser :exec
+UPDATE mooring_tackle_items SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1;
+
+-- name: MergeMoveMooringTackleRevisionsUser :exec
+UPDATE mooring_tackle_revisions SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1;
+
+-- name: MergeMoveMooringTacklePlacementsUsers :exec
+UPDATE mooring_tackle_placements
+SET recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE recorded_by_user_id = $1 OR ended_by_user_id = $1;
+
+-- name: MergeMoveMooringTackleOwnershipsUsers :exec
+UPDATE mooring_tackle_ownerships
+SET owner_user_id = CASE WHEN owner_user_id = $1 THEN $2 ELSE owner_user_id END,
+    recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE owner_user_id = $1 OR recorded_by_user_id = $1 OR ended_by_user_id = $1;
+
+-- Mooring tackle (0179): reassign RLS-forced *_identity_id columns in town T.
+
+-- name: MergeMoveTenantIdentityRefsMooringTackleItems :exec
+UPDATE mooring_tackle_items SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsMooringTackleRevisions :exec
+UPDATE mooring_tackle_revisions SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsMooringTacklePlacements :exec
+UPDATE mooring_tackle_placements
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsMooringTackleOwnerships :exec
+UPDATE mooring_tackle_ownerships
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1;

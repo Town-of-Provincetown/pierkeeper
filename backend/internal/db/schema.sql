@@ -82,6 +82,11 @@ grant harbor_app mooring_message_reads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_messages DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_photos DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_position_checks DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tackle_idempotency_keys DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tackle_items DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tackle_ownerships DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tackle_placements DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_tackle_revisions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_tenure_history DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_threads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app moorings DELETE,INSERT,SELECT,UPDATE
@@ -1633,6 +1638,282 @@ table mooring_position_checks index idx_mooring_position_checks_geom CREATE INDE
 table mooring_position_checks index idx_mooring_position_checks_mooring CREATE INDEX idx_mooring_position_checks_mooring ON public.mooring_position_checks USING btree (tenant_id, mooring_id, observed_at DESC, created_at DESC)
 table mooring_position_checks policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table mooring_position_checks rls=true forced=true
+table mooring_tackle_idempotency_keys column created_at timestamp with time zone not null default now()
+table mooring_tackle_idempotency_keys column id uuid not null default gen_random_uuid()
+table mooring_tackle_idempotency_keys column idempotency_key text not null
+table mooring_tackle_idempotency_keys column mooring_id uuid
+table mooring_tackle_idempotency_keys column operation text not null
+table mooring_tackle_idempotency_keys column request_hash text not null
+table mooring_tackle_idempotency_keys column result_version integer not null
+table mooring_tackle_idempotency_keys column tackle_item_id uuid not null
+table mooring_tackle_idempotency_keys column tenant_id uuid not null
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_idempotency_key_check CHECK (length(TRIM(BOTH FROM idempotency_key)) > 0 AND char_length(idempotency_key) <= 128)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_operation_check CHECK (operation = ANY (ARRAY['upsert_specs'::text, 'place'::text, 'move'::text, 'remove'::text, 'transfer_ownership'::text]))
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_pkey PRIMARY KEY (id)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_request_hash_check CHECK (length(request_hash) = 64)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_result_version_check CHECK (result_version >= 1)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_tenant_id_idempotency_key_key UNIQUE (tenant_id, idempotency_key)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_tenant_id_mooring_id_fkey FOREIGN KEY (tenant_id, mooring_id) REFERENCES moorings(tenant_id, id) ON DELETE SET NULL (mooring_id)
+table mooring_tackle_idempotency_keys constraint mooring_tackle_idempotency_keys_tenant_id_tackle_item_id_fkey FOREIGN KEY (tenant_id, tackle_item_id) REFERENCES mooring_tackle_items(tenant_id, id) ON DELETE CASCADE
+table mooring_tackle_idempotency_keys policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tackle_idempotency_keys rls=true forced=true
+table mooring_tackle_items column anchor_type text
+table mooring_tackle_items column anchor_weight double precision
+table mooring_tackle_items column anchor_weight_unit text
+table mooring_tackle_items column bottom_chain_length double precision
+table mooring_tackle_items column bottom_chain_length_unit text
+table mooring_tackle_items column bottom_chain_size double precision
+table mooring_tackle_items column bottom_chain_size_unit text
+table mooring_tackle_items column buoy_color text
+table mooring_tackle_items column buoy_size double precision
+table mooring_tackle_items column buoy_size_unit text
+table mooring_tackle_items column buoy_type text
+table mooring_tackle_items column created_at timestamp with time zone not null default now()
+table mooring_tackle_items column effective_at timestamp with time zone
+table mooring_tackle_items column id uuid not null default gen_random_uuid()
+table mooring_tackle_items column notes text not null default ''::text
+table mooring_tackle_items column pennant_length double precision
+table mooring_tackle_items column pennant_length_unit text
+table mooring_tackle_items column pennant_material text
+table mooring_tackle_items column pennant_size double precision
+table mooring_tackle_items column pennant_size_unit text
+table mooring_tackle_items column recorded_at timestamp with time zone not null default now()
+table mooring_tackle_items column recorded_by_identity_id uuid
+table mooring_tackle_items column recorded_by_user_id uuid
+table mooring_tackle_items column report_document_id uuid
+table mooring_tackle_items column swivel_size double precision
+table mooring_tackle_items column swivel_size_unit text
+table mooring_tackle_items column swivel_spec text
+table mooring_tackle_items column tenant_id uuid not null
+table mooring_tackle_items column top_chain_length double precision
+table mooring_tackle_items column top_chain_length_unit text
+table mooring_tackle_items column top_chain_size double precision
+table mooring_tackle_items column top_chain_size_unit text
+table mooring_tackle_items column updated_at timestamp with time zone not null default now()
+table mooring_tackle_items column version integer not null default 1
+table mooring_tackle_items constraint mooring_tackle_items_anchor_type_check CHECK (anchor_type IS NULL OR length(TRIM(BOTH FROM anchor_type)) > 0 AND char_length(anchor_type) <= 120)
+table mooring_tackle_items constraint mooring_tackle_items_anchor_weight_check CHECK (anchor_weight IS NULL OR anchor_weight > 0::double precision AND anchor_weight < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_anchor_weight_unit_check CHECK (anchor_weight_unit IS NULL OR (anchor_weight_unit = ANY (ARRAY['lb'::text, 'kg'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_anchor_weight_unit_pair_check CHECK ((anchor_weight IS NULL) = (anchor_weight_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_length_check CHECK (bottom_chain_length IS NULL OR bottom_chain_length > 0::double precision AND bottom_chain_length < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_length_unit_check CHECK (bottom_chain_length_unit IS NULL OR (bottom_chain_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_length_unit_pair_check CHECK ((bottom_chain_length IS NULL) = (bottom_chain_length_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_size_check CHECK (bottom_chain_size IS NULL OR bottom_chain_size > 0::double precision AND bottom_chain_size < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_size_unit_check CHECK (bottom_chain_size_unit IS NULL OR (bottom_chain_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_bottom_chain_size_unit_pair_check CHECK ((bottom_chain_size IS NULL) = (bottom_chain_size_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_buoy_color_check CHECK (buoy_color IS NULL OR length(TRIM(BOTH FROM buoy_color)) > 0 AND char_length(buoy_color) <= 120)
+table mooring_tackle_items constraint mooring_tackle_items_buoy_size_check CHECK (buoy_size IS NULL OR buoy_size > 0::double precision AND buoy_size < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_buoy_size_unit_check CHECK (buoy_size_unit IS NULL OR (buoy_size_unit = ANY (ARRAY['in'::text, 'cm'::text, 'ft'::text, 'm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_buoy_size_unit_pair_check CHECK ((buoy_size IS NULL) = (buoy_size_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_buoy_type_check CHECK (buoy_type IS NULL OR length(TRIM(BOTH FROM buoy_type)) > 0 AND char_length(buoy_type) <= 120)
+table mooring_tackle_items constraint mooring_tackle_items_notes_check CHECK (char_length(notes) <= 4000)
+table mooring_tackle_items constraint mooring_tackle_items_pennant_length_check CHECK (pennant_length IS NULL OR pennant_length > 0::double precision AND pennant_length < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_pennant_length_unit_check CHECK (pennant_length_unit IS NULL OR (pennant_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_pennant_length_unit_pair_check CHECK ((pennant_length IS NULL) = (pennant_length_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_pennant_material_check CHECK (pennant_material IS NULL OR length(TRIM(BOTH FROM pennant_material)) > 0 AND char_length(pennant_material) <= 120)
+table mooring_tackle_items constraint mooring_tackle_items_pennant_size_check CHECK (pennant_size IS NULL OR pennant_size > 0::double precision AND pennant_size < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_pennant_size_unit_check CHECK (pennant_size_unit IS NULL OR (pennant_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_pennant_size_unit_pair_check CHECK ((pennant_size IS NULL) = (pennant_size_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_pkey PRIMARY KEY (id)
+table mooring_tackle_items constraint mooring_tackle_items_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_items constraint mooring_tackle_items_report_document_id_fkey FOREIGN KEY (report_document_id) REFERENCES documents(id) ON DELETE RESTRICT
+table mooring_tackle_items constraint mooring_tackle_items_swivel_size_check CHECK (swivel_size IS NULL OR swivel_size > 0::double precision AND swivel_size < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_swivel_size_unit_check CHECK (swivel_size_unit IS NULL OR (swivel_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_swivel_size_unit_pair_check CHECK ((swivel_size IS NULL) = (swivel_size_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_swivel_spec_check CHECK (swivel_spec IS NULL OR length(TRIM(BOTH FROM swivel_spec)) > 0 AND char_length(swivel_spec) <= 120)
+table mooring_tackle_items constraint mooring_tackle_items_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tackle_items constraint mooring_tackle_items_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_tackle_items constraint mooring_tackle_items_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_length_check CHECK (top_chain_length IS NULL OR top_chain_length > 0::double precision AND top_chain_length < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_length_unit_check CHECK (top_chain_length_unit IS NULL OR (top_chain_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_length_unit_pair_check CHECK ((top_chain_length IS NULL) = (top_chain_length_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_size_check CHECK (top_chain_size IS NULL OR top_chain_size > 0::double precision AND top_chain_size < 'Infinity'::double precision)
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_size_unit_check CHECK (top_chain_size_unit IS NULL OR (top_chain_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_items constraint mooring_tackle_items_top_chain_size_unit_pair_check CHECK ((top_chain_size IS NULL) = (top_chain_size_unit IS NULL))
+table mooring_tackle_items constraint mooring_tackle_items_version_check CHECK (version >= 1)
+table mooring_tackle_items index idx_mooring_tackle_items_report_doc CREATE INDEX idx_mooring_tackle_items_report_doc ON public.mooring_tackle_items USING btree (tenant_id, report_document_id) WHERE (report_document_id IS NOT NULL)
+table mooring_tackle_items policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tackle_items rls=true forced=true
+table mooring_tackle_ownerships column created_at timestamp with time zone not null default now()
+table mooring_tackle_ownerships column end_reason text
+table mooring_tackle_ownerships column ended_at timestamp with time zone
+table mooring_tackle_ownerships column ended_by_identity_id uuid
+table mooring_tackle_ownerships column ended_by_user_id uuid
+table mooring_tackle_ownerships column ended_recorded_at timestamp with time zone
+table mooring_tackle_ownerships column id uuid not null default gen_random_uuid()
+table mooring_tackle_ownerships column notes text not null default ''::text
+table mooring_tackle_ownerships column owner_kind text not null
+table mooring_tackle_ownerships column owner_organization_record_id uuid
+table mooring_tackle_ownerships column owner_user_id uuid
+table mooring_tackle_ownerships column recorded_at timestamp with time zone not null default now()
+table mooring_tackle_ownerships column recorded_by_identity_id uuid
+table mooring_tackle_ownerships column recorded_by_user_id uuid
+table mooring_tackle_ownerships column report_document_id uuid
+table mooring_tackle_ownerships column source_kind text not null default 'staff_entry'::text
+table mooring_tackle_ownerships column source_ref text
+table mooring_tackle_ownerships column started_at timestamp with time zone
+table mooring_tackle_ownerships column tackle_item_id uuid not null
+table mooring_tackle_ownerships column tenant_id uuid not null
+table mooring_tackle_ownerships column updated_at timestamp with time zone not null default now()
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_date_order_check CHECK (started_at IS NULL OR ended_at IS NULL OR ended_at >= started_at)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_end_reason_check CHECK (end_reason IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_end_reason_values_check CHECK (end_reason IS NULL OR (end_reason = ANY (ARRAY['sold'::text, 'transferred'::text, 'abandoned'::text, 'removed'::text, 'municipal_takeover'::text, 'correction'::text, 'unknown'::text])))
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_ended_actor_check CHECK (ended_recorded_at IS NOT NULL OR ended_by_user_id IS NULL AND ended_by_identity_id IS NULL)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_ended_by_identity_id_fkey FOREIGN KEY (ended_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_ended_check CHECK (ended_at IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_notes_check CHECK (char_length(notes) <= 4000)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_owner_kind_check CHECK (owner_kind = ANY (ARRAY['unknown'::text, 'person'::text, 'organization'::text, 'municipal'::text]))
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_owner_target_check CHECK (owner_kind = 'person'::text AND owner_user_id IS NOT NULL AND owner_organization_record_id IS NULL OR owner_kind = 'organization'::text AND owner_user_id IS NULL AND owner_organization_record_id IS NOT NULL OR (owner_kind = ANY (ARRAY['unknown'::text, 'municipal'::text])) AND owner_user_id IS NULL AND owner_organization_record_id IS NULL)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_pkey PRIMARY KEY (id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_recorded_order_check CHECK (ended_recorded_at IS NULL OR ended_recorded_at >= recorded_at)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_report_document_id_fkey FOREIGN KEY (report_document_id) REFERENCES documents(id) ON DELETE RESTRICT
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'bill_of_sale'::text, 'application'::text, 'document_evidence'::text, 'import_migration'::text, 'unknown'::text]))
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_source_ref_check CHECK (source_ref IS NULL OR length(TRIM(BOTH FROM source_ref)) > 0 AND char_length(source_ref) <= 240)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_ended_by_user_id_fkey FOREIGN KEY (tenant_id, ended_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (ended_by_user_id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_owner_organization_rec_fkey FOREIGN KEY (tenant_id, owner_organization_record_id) REFERENCES organization_town_records(tenant_id, id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_owner_user_id_fkey FOREIGN KEY (tenant_id, owner_user_id) REFERENCES users(tenant_id, id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table mooring_tackle_ownerships constraint mooring_tackle_ownerships_tenant_id_tackle_item_id_fkey FOREIGN KEY (tenant_id, tackle_item_id) REFERENCES mooring_tackle_items(tenant_id, id) ON DELETE CASCADE
+table mooring_tackle_ownerships index idx_mooring_tackle_ownerships_active_item CREATE UNIQUE INDEX idx_mooring_tackle_ownerships_active_item ON public.mooring_tackle_ownerships USING btree (tenant_id, tackle_item_id) WHERE (ended_recorded_at IS NULL)
+table mooring_tackle_ownerships index idx_mooring_tackle_ownerships_item CREATE INDEX idx_mooring_tackle_ownerships_item ON public.mooring_tackle_ownerships USING btree (tenant_id, tackle_item_id, ended_recorded_at, started_at DESC, recorded_at DESC)
+table mooring_tackle_ownerships index idx_mooring_tackle_ownerships_owner_org CREATE INDEX idx_mooring_tackle_ownerships_owner_org ON public.mooring_tackle_ownerships USING btree (tenant_id, owner_organization_record_id) WHERE (owner_organization_record_id IS NOT NULL)
+table mooring_tackle_ownerships index idx_mooring_tackle_ownerships_owner_user CREATE INDEX idx_mooring_tackle_ownerships_owner_user ON public.mooring_tackle_ownerships USING btree (tenant_id, owner_user_id) WHERE (owner_user_id IS NOT NULL)
+table mooring_tackle_ownerships index idx_mooring_tackle_ownerships_report_doc CREATE INDEX idx_mooring_tackle_ownerships_report_doc ON public.mooring_tackle_ownerships USING btree (tenant_id, report_document_id) WHERE (report_document_id IS NOT NULL)
+table mooring_tackle_ownerships policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tackle_ownerships rls=true forced=true
+table mooring_tackle_placements column created_at timestamp with time zone not null default now()
+table mooring_tackle_placements column end_reason text
+table mooring_tackle_placements column ended_at timestamp with time zone
+table mooring_tackle_placements column ended_by_identity_id uuid
+table mooring_tackle_placements column ended_by_user_id uuid
+table mooring_tackle_placements column ended_recorded_at timestamp with time zone
+table mooring_tackle_placements column id uuid not null default gen_random_uuid()
+table mooring_tackle_placements column mooring_id uuid not null
+table mooring_tackle_placements column notes text not null default ''::text
+table mooring_tackle_placements column recorded_at timestamp with time zone not null default now()
+table mooring_tackle_placements column recorded_by_identity_id uuid
+table mooring_tackle_placements column recorded_by_user_id uuid
+table mooring_tackle_placements column report_document_id uuid
+table mooring_tackle_placements column source_kind text not null default 'staff_entry'::text
+table mooring_tackle_placements column source_ref text
+table mooring_tackle_placements column started_at timestamp with time zone
+table mooring_tackle_placements column tackle_item_id uuid not null
+table mooring_tackle_placements column tenant_id uuid not null
+table mooring_tackle_placements column updated_at timestamp with time zone not null default now()
+table mooring_tackle_placements constraint mooring_tackle_placements_date_order_check CHECK (started_at IS NULL OR ended_at IS NULL OR ended_at >= started_at)
+table mooring_tackle_placements constraint mooring_tackle_placements_end_reason_check CHECK (end_reason IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tackle_placements constraint mooring_tackle_placements_end_reason_values_check CHECK (end_reason IS NULL OR (end_reason = ANY (ARRAY['moved'::text, 'removed'::text, 'replaced'::text, 'damaged'::text, 'correction'::text, 'unknown'::text])))
+table mooring_tackle_placements constraint mooring_tackle_placements_ended_actor_check CHECK (ended_recorded_at IS NOT NULL OR ended_by_user_id IS NULL AND ended_by_identity_id IS NULL)
+table mooring_tackle_placements constraint mooring_tackle_placements_ended_by_identity_id_fkey FOREIGN KEY (ended_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_placements constraint mooring_tackle_placements_ended_check CHECK (ended_at IS NULL OR ended_recorded_at IS NOT NULL)
+table mooring_tackle_placements constraint mooring_tackle_placements_notes_check CHECK (char_length(notes) <= 4000)
+table mooring_tackle_placements constraint mooring_tackle_placements_pkey PRIMARY KEY (id)
+table mooring_tackle_placements constraint mooring_tackle_placements_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_placements constraint mooring_tackle_placements_recorded_order_check CHECK (ended_recorded_at IS NULL OR ended_recorded_at >= recorded_at)
+table mooring_tackle_placements constraint mooring_tackle_placements_report_document_id_fkey FOREIGN KEY (report_document_id) REFERENCES documents(id) ON DELETE RESTRICT
+table mooring_tackle_placements constraint mooring_tackle_placements_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'inspection'::text, 'servicer_report'::text, 'document_evidence'::text, 'import_migration'::text, 'unknown'::text]))
+table mooring_tackle_placements constraint mooring_tackle_placements_source_ref_check CHECK (source_ref IS NULL OR length(TRIM(BOTH FROM source_ref)) > 0 AND char_length(source_ref) <= 240)
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_ended_by_user_id_fkey FOREIGN KEY (tenant_id, ended_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (ended_by_user_id)
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_mooring_id_fkey FOREIGN KEY (tenant_id, mooring_id) REFERENCES moorings(tenant_id, id) ON DELETE CASCADE
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table mooring_tackle_placements constraint mooring_tackle_placements_tenant_id_tackle_item_id_fkey FOREIGN KEY (tenant_id, tackle_item_id) REFERENCES mooring_tackle_items(tenant_id, id) ON DELETE CASCADE
+table mooring_tackle_placements index idx_mooring_tackle_placements_active_item CREATE UNIQUE INDEX idx_mooring_tackle_placements_active_item ON public.mooring_tackle_placements USING btree (tenant_id, tackle_item_id) WHERE (ended_recorded_at IS NULL)
+table mooring_tackle_placements index idx_mooring_tackle_placements_active_mooring CREATE UNIQUE INDEX idx_mooring_tackle_placements_active_mooring ON public.mooring_tackle_placements USING btree (tenant_id, mooring_id) WHERE (ended_recorded_at IS NULL)
+table mooring_tackle_placements index idx_mooring_tackle_placements_item CREATE INDEX idx_mooring_tackle_placements_item ON public.mooring_tackle_placements USING btree (tenant_id, tackle_item_id, ended_recorded_at, started_at DESC, recorded_at DESC)
+table mooring_tackle_placements index idx_mooring_tackle_placements_mooring CREATE INDEX idx_mooring_tackle_placements_mooring ON public.mooring_tackle_placements USING btree (tenant_id, mooring_id, ended_recorded_at, started_at DESC, recorded_at DESC)
+table mooring_tackle_placements index idx_mooring_tackle_placements_report_doc CREATE INDEX idx_mooring_tackle_placements_report_doc ON public.mooring_tackle_placements USING btree (tenant_id, report_document_id) WHERE (report_document_id IS NOT NULL)
+table mooring_tackle_placements policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tackle_placements rls=true forced=true
+table mooring_tackle_revisions column anchor_type text
+table mooring_tackle_revisions column anchor_weight double precision
+table mooring_tackle_revisions column anchor_weight_unit text
+table mooring_tackle_revisions column bottom_chain_length double precision
+table mooring_tackle_revisions column bottom_chain_length_unit text
+table mooring_tackle_revisions column bottom_chain_size double precision
+table mooring_tackle_revisions column bottom_chain_size_unit text
+table mooring_tackle_revisions column buoy_color text
+table mooring_tackle_revisions column buoy_size double precision
+table mooring_tackle_revisions column buoy_size_unit text
+table mooring_tackle_revisions column buoy_type text
+table mooring_tackle_revisions column created_at timestamp with time zone not null default now()
+table mooring_tackle_revisions column effective_at timestamp with time zone
+table mooring_tackle_revisions column id uuid not null default gen_random_uuid()
+table mooring_tackle_revisions column notes text not null default ''::text
+table mooring_tackle_revisions column pennant_length double precision
+table mooring_tackle_revisions column pennant_length_unit text
+table mooring_tackle_revisions column pennant_material text
+table mooring_tackle_revisions column pennant_size double precision
+table mooring_tackle_revisions column pennant_size_unit text
+table mooring_tackle_revisions column recorded_at timestamp with time zone not null default now()
+table mooring_tackle_revisions column recorded_by_identity_id uuid
+table mooring_tackle_revisions column recorded_by_user_id uuid
+table mooring_tackle_revisions column report_document_id uuid
+table mooring_tackle_revisions column source_kind text not null default 'staff_entry'::text
+table mooring_tackle_revisions column source_ref text
+table mooring_tackle_revisions column swivel_size double precision
+table mooring_tackle_revisions column swivel_size_unit text
+table mooring_tackle_revisions column swivel_spec text
+table mooring_tackle_revisions column tackle_item_id uuid not null
+table mooring_tackle_revisions column tenant_id uuid not null
+table mooring_tackle_revisions column top_chain_length double precision
+table mooring_tackle_revisions column top_chain_length_unit text
+table mooring_tackle_revisions column top_chain_size double precision
+table mooring_tackle_revisions column top_chain_size_unit text
+table mooring_tackle_revisions column version integer not null
+table mooring_tackle_revisions constraint mooring_tackle_revisions_anchor_type_check CHECK (anchor_type IS NULL OR length(TRIM(BOTH FROM anchor_type)) > 0 AND char_length(anchor_type) <= 120)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_anchor_weight_check CHECK (anchor_weight IS NULL OR anchor_weight > 0::double precision AND anchor_weight < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_anchor_weight_unit_check CHECK (anchor_weight_unit IS NULL OR (anchor_weight_unit = ANY (ARRAY['lb'::text, 'kg'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_anchor_weight_unit_pair_check CHECK ((anchor_weight IS NULL) = (anchor_weight_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_length_check CHECK (bottom_chain_length IS NULL OR bottom_chain_length > 0::double precision AND bottom_chain_length < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_length_unit_check CHECK (bottom_chain_length_unit IS NULL OR (bottom_chain_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_length_unit_pair_check CHECK ((bottom_chain_length IS NULL) = (bottom_chain_length_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_size_check CHECK (bottom_chain_size IS NULL OR bottom_chain_size > 0::double precision AND bottom_chain_size < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_size_unit_check CHECK (bottom_chain_size_unit IS NULL OR (bottom_chain_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_bottom_chain_size_unit_pair_check CHECK ((bottom_chain_size IS NULL) = (bottom_chain_size_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_buoy_color_check CHECK (buoy_color IS NULL OR length(TRIM(BOTH FROM buoy_color)) > 0 AND char_length(buoy_color) <= 120)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_buoy_size_check CHECK (buoy_size IS NULL OR buoy_size > 0::double precision AND buoy_size < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_buoy_size_unit_check CHECK (buoy_size_unit IS NULL OR (buoy_size_unit = ANY (ARRAY['in'::text, 'cm'::text, 'ft'::text, 'm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_buoy_size_unit_pair_check CHECK ((buoy_size IS NULL) = (buoy_size_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_buoy_type_check CHECK (buoy_type IS NULL OR length(TRIM(BOTH FROM buoy_type)) > 0 AND char_length(buoy_type) <= 120)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_notes_check CHECK (char_length(notes) <= 4000)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_length_check CHECK (pennant_length IS NULL OR pennant_length > 0::double precision AND pennant_length < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_length_unit_check CHECK (pennant_length_unit IS NULL OR (pennant_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_length_unit_pair_check CHECK ((pennant_length IS NULL) = (pennant_length_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_material_check CHECK (pennant_material IS NULL OR length(TRIM(BOTH FROM pennant_material)) > 0 AND char_length(pennant_material) <= 120)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_size_check CHECK (pennant_size IS NULL OR pennant_size > 0::double precision AND pennant_size < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_size_unit_check CHECK (pennant_size_unit IS NULL OR (pennant_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pennant_size_unit_pair_check CHECK ((pennant_size IS NULL) = (pennant_size_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_pkey PRIMARY KEY (id)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_recorded_by_identity_id_fkey FOREIGN KEY (recorded_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
+table mooring_tackle_revisions constraint mooring_tackle_revisions_report_document_id_fkey FOREIGN KEY (report_document_id) REFERENCES documents(id) ON DELETE RESTRICT
+table mooring_tackle_revisions constraint mooring_tackle_revisions_source_kind_check CHECK (source_kind = ANY (ARRAY['staff_entry'::text, 'inspection'::text, 'servicer_report'::text, 'document_evidence'::text, 'import_migration'::text, 'unknown'::text]))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_source_ref_check CHECK (source_ref IS NULL OR length(TRIM(BOTH FROM source_ref)) > 0 AND char_length(source_ref) <= 240)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_swivel_size_check CHECK (swivel_size IS NULL OR swivel_size > 0::double precision AND swivel_size < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_swivel_size_unit_check CHECK (swivel_size_unit IS NULL OR (swivel_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_swivel_size_unit_pair_check CHECK ((swivel_size IS NULL) = (swivel_size_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_swivel_spec_check CHECK (swivel_spec IS NULL OR length(TRIM(BOTH FROM swivel_spec)) > 0 AND char_length(swivel_spec) <= 120)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_tackle_revisions constraint mooring_tackle_revisions_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_tenant_id_recorded_by_user_id_fkey FOREIGN KEY (tenant_id, recorded_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (recorded_by_user_id)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_tenant_id_tackle_item_id_fkey FOREIGN KEY (tenant_id, tackle_item_id) REFERENCES mooring_tackle_items(tenant_id, id) ON DELETE CASCADE
+table mooring_tackle_revisions constraint mooring_tackle_revisions_tenant_id_tackle_item_id_version_key UNIQUE (tenant_id, tackle_item_id, version)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_length_check CHECK (top_chain_length IS NULL OR top_chain_length > 0::double precision AND top_chain_length < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_length_unit_check CHECK (top_chain_length_unit IS NULL OR (top_chain_length_unit = ANY (ARRAY['ft'::text, 'm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_length_unit_pair_check CHECK ((top_chain_length IS NULL) = (top_chain_length_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_size_check CHECK (top_chain_size IS NULL OR top_chain_size > 0::double precision AND top_chain_size < 'Infinity'::double precision)
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_size_unit_check CHECK (top_chain_size_unit IS NULL OR (top_chain_size_unit = ANY (ARRAY['in'::text, 'mm'::text])))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_top_chain_size_unit_pair_check CHECK ((top_chain_size IS NULL) = (top_chain_size_unit IS NULL))
+table mooring_tackle_revisions constraint mooring_tackle_revisions_version_check CHECK (version >= 1)
+table mooring_tackle_revisions index idx_mooring_tackle_revisions_item CREATE INDEX idx_mooring_tackle_revisions_item ON public.mooring_tackle_revisions USING btree (tenant_id, tackle_item_id, version DESC, recorded_at DESC)
+table mooring_tackle_revisions index idx_mooring_tackle_revisions_report_doc CREATE INDEX idx_mooring_tackle_revisions_report_doc ON public.mooring_tackle_revisions USING btree (tenant_id, report_document_id) WHERE (report_document_id IS NOT NULL)
+table mooring_tackle_revisions policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_tackle_revisions rls=true forced=true
 table mooring_tenure_history column application_id uuid
 table mooring_tenure_history column created_at timestamp with time zone not null default now()
 table mooring_tenure_history column end_reason text

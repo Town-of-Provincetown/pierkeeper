@@ -70,9 +70,12 @@ Pages: `/console/harbor` (map) · `/console/inventory/:slug` · `/inventory/:slu
 **Item** — a physical object kept at a Location with its own life, first mooring tackle. The
 Location stays when the Item is removed.
 **Actual:** `moorings` separates physical state (`physical_state`: `unknown`, `planned`,
-`set_in_service`, `out_of_water`, `damaged`, `derelict`, `removed`) from permit tenure (`status`),
-stores hybrid attributes (`use_class`, `season`, `rated_capacity_ft`, `transient_use`,
-`field_values jsonb`), and leaves tackle ownership with the former permit holder when a permit ends.
+`set_in_service`, `out_of_water`, `damaged`, `derelict`, `removed`) from permit tenure (`status`)
+and stores hybrid attributes (`use_class`, `season`, `rated_capacity_ft`, `transient_use`,
+`field_values jsonb`). Migration `0179` (`#207`) adds town-scoped tackle storage separate from
+permit tenure. It stores items, specification revisions with explicit units, placement intervals,
+and ownership intervals across `mooring_tackle_*` tables. The tackle API (`#227`) and the
+`TackleBox` card (`#251`) remain open.
 
 ### Agreements
 
