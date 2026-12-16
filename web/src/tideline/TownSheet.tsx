@@ -643,6 +643,7 @@ export function TownSheet({
       ref={sectionRef}
       role="region"
       aria-label={displayTitle}
+      data-town-sheet="true"
       className={[
         "tideline-glass-place tideline-type pointer-events-auto absolute inset-x-3 bottom-3 z-20 flex max-h-[58dvh] flex-col rounded-2xl shadow-lg md:inset-x-auto md:top-20 md:left-3 md:right-auto md:bottom-auto md:max-h-[calc(100%-9.75rem)] md:w-96",
         className,

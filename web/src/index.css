@@ -136,6 +136,18 @@
   color: #fff;
 }
 
+/* The Recenter control (map/recenter.ts): matches MapLibre's 29px square control buttons. */
+.maplibregl-ctrl-group button.pk-recenter-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+}
+
+.maplibregl-ctrl-group button.pk-recenter-btn:not(:disabled):hover {
+  background-color: #f1f5f9;
+}
+
 /* The map's control corner sits just above the page's map overlays (z-10: the side box and the
    legends), so an opened Base map menu or Map layers panel on a phone is never drawn behind the
    side box. It stays under the admin drawer (z-20) and the bar's menus (z-30, z-40). */
@@ -149,13 +161,47 @@
   right: 0.125rem;
 }
 
+@media (max-width: 767px) {
+  [data-console-shell="true"] .maplibregl-ctrl-top-right {
+    top: 7.25rem;
+  }
+}
+
+[data-console-position="visor"] .maplibregl-ctrl-top-right {
+  top: calc(25% + 0.5rem);
+}
+
+[data-console-position="half"] .maplibregl-ctrl-top-right {
+  top: calc(50% + 0.5rem);
+}
+
+@media (max-width: 767px) {
+  [data-console-position="half"] .maplibregl-ctrl-top-right {
+    display: none;
+  }
+}
+
 @media (min-width: 768px) {
   [data-floating-bar="true"] .depth-readout {
     top: 5rem;
   }
+
+  [data-console-position="visor"] .depth-readout {
+    top: calc(25% + 0.75rem);
+  }
+
+  [data-console-position="half"] .depth-readout {
+    top: calc(50% + 0.75rem);
+  }
+
+  [data-console-position="left"] .depth-readout {
+    top: 5rem;
+    left: calc(33.333% + 1.5rem);
+    transform: none;
+  }
 }
 
-/* Stack chart zoom, 3D, base map, and attribution cleanly in the bottom-right corner. */
+/* Stack chart zoom, Recenter, 3D, base map, and attribution cleanly in the bottom-right corner. */
 [data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right {
   display: flex;
   flex-direction: column;
@@ -172,16 +218,20 @@
   order: 1;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-3d-ctrl {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-recenter-ctrl {
   order: 2;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-3d-ctrl {
   order: 3;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap {
   order: 4;
+}
+
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  order: 5;
 }
 
 [data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap-menu {
@@ -193,14 +243,31 @@
   right: 3.5rem;
 }
 
-[data-floating-bar="true"] [data-feedback-button="true"] {
+[data-floating-bar="true"] [data-feedback-button="true"],
+[data-console-shell="true"] [data-feedback-button="true"] {
   right: 3.5rem;
 }
 
-/* The one map behind the landing page (HarborMap `locked`): nobody can use it, so its controls
-   (zoom buttons, base map selector, layer panel) do not show. The attribution stays: the
-   OpenStreetMap license requires it. */
+/* Keep public Harbor card, chart alerts, and TownSheet clear of ConsoleGrip below the floating pill. */
+[data-console-shell="true"] [data-harbor-apply-box="true"],
+[data-console-shell="true"] [data-chart-alert="true"] {
+  top: 7.25rem;
+}
+
+@media (min-width: 768px) {
+  [data-console-shell="true"] [data-town-sheet="true"] {
+    top: 7.25rem;
+    max-height: calc(100% - 11.75rem);
+  }
+}
+
+/* The one map behind the landing page (HarborMap `locked`) and the chart behind Full down Console:
+   hide interactive controls until the chart is exposed again. Keep attribution visible. */
 [data-map-locked="true"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left),
-[data-map-locked="true"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib) {
+[data-map-locked="true"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib),
+[data-console-full="true"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, .depth-readout, [data-corner-legend], [data-chart-controls="true"]),
+[data-console-full="true"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib),
+[data-console-full="true"] [data-feedback-button="true"] {
   display: none;
+  pointer-events: none;
 }

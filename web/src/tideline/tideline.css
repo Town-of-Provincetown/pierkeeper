@@ -123,6 +123,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tideline-surface,
   .tideline-surface *,
+  [data-console-shell="true"],
+  [data-console-shell="true"] *,
   .tideline-glass-place,
   .tideline-glass-task,
   .tideline-veil-task,

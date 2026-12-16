@@ -352,6 +352,7 @@ function MapFrame({ options, town, attached, towns, onStyleReady }: { options: F
       selectedTown={o.selectedTown}
       onSelectTown={o.onSelectTown}
       flyTo={o.flyTo}
+      controlsHidden={o.controlsHidden}
       onStyleReady={onStyleReady}
       onPick={o.onPick}
       pin={o.pin}

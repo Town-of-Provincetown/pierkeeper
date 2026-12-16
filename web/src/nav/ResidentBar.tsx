@@ -226,7 +226,7 @@ export function ResidentBar({ floating = false, onCloseToChart }: { floating?: b
 }
 
 // AccountMenu shows the signed-in person's account pages and Sign out action.
-function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, floating = false, onSignOut }: {
+export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, floating = false, compactName = false, onSignOut }: {
   name: string;
   email: string;
   photoUrl: string | null;
@@ -234,6 +234,7 @@ function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, floating
   links: NavItem[];
   inboxCount: number;
   floating?: boolean;
+  compactName?: boolean;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -263,24 +264,25 @@ function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, floating
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
+        data-floating={floating ? "true" : undefined}
         className="flex max-w-48 items-center gap-2 rounded-full px-2 py-1 text-sm font-medium text-[#0D1B1E] hover:bg-[#0D1B1E]/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] xl:max-w-[16rem]"
       >
         <PersonAvatar name={name} photoUrl={photoUrl} brand={brand} size="sm" />
-        <span className="truncate">{name}</span>
+        <span className={compactName ? "sr-only sm:not-sr-only sm:truncate" : "truncate"}>{name}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       {open && (
-        <div className="absolute right-0 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-          <div className="truncate px-3 py-2 text-xs text-slate-400">{email}</div>
+        <div className="absolute right-0 z-40 mt-1 w-56 rounded-xl border border-tideline-line bg-tideline-paper py-1 text-tideline-abyss shadow-lg">
+          <div className="truncate px-3 py-2 text-xs text-tideline-muted">{email}</div>
           {links.map((l) => (
-            <Link key={l.to} to={l.to} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+            <Link key={l.to} to={l.to} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-tideline-abyss hover:bg-tideline-fog">
               {l.label}
               {l.badge === "inbox" && <CountBadge count={inboxCount} label="unread conversations" />}
             </Link>
           ))}
-          <button type="button" onClick={onSignOut} className="block w-full border-t border-slate-100 px-3 py-1.5 text-left text-sm text-slate-500 hover:bg-slate-50">
+          <button type="button" onClick={onSignOut} className="block w-full border-t border-tideline-line px-3 py-1.5 text-left text-sm text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss">
             Sign out
           </button>
         </div>

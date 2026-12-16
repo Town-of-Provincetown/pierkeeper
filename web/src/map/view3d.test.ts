@@ -126,4 +126,29 @@ describe("view3d", () => {
     expect(map.controls[0].position).toBe("bottom-right");
     expect(map.controls[0].element?.className).toContain("pk-3d-ctrl");
   });
+
+  it("resets 3D state cleanly via reset() without firing an extra easeTo", () => {
+    const map = makeMap();
+    const onChange = vi.fn();
+    const handle = addView3DToggle(map as unknown as maplibregl.Map, onChange);
+    const btn = map.controls[0].element!.querySelector("button")!;
+
+    // Calling reset() while already 2D is a no-op.
+    handle.reset();
+    expect(onChange).not.toHaveBeenCalled();
+
+    btn.click();
+    expect(handle.is3D()).toBe(true);
+    const easeCount = map.eases.length;
+
+    handle.reset();
+    expect(handle.is3D()).toBe(false);
+    expect(btn.textContent).toBe("3D");
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    expect(map.dragRotate.enabled).toBe(false);
+    expect(map.touchPitch.enabled).toBe(false);
+    expect(map.touchZoomRotate.disableRotation).toHaveBeenCalledTimes(1);
+    expect(map.eases).toHaveLength(easeCount);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
 });

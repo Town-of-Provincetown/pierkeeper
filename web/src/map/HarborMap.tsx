@@ -133,6 +133,8 @@ export type HarborMapProps = {
   observedPosition?: ObservedPositionOverlay | null;
   // Optional return URL attached to admin mooring Details links from popup cards (#253).
   mooringReturnTo?: string | null;
+  // Hide interactive chart overlays while Full down Console covers the chart.
+  controlsHidden?: boolean;
 };
 
 // HarborMap draws EVERY map in the app (docs/superpowers/specs/2026-10-23-one-harbor-map-design.md).
@@ -171,6 +173,7 @@ export function HarborMap(props: HarborMapProps) {
 
   // Where it starts (read once: the map is created once).
   const start = harbor ? (data ? startView(data.settings, focus) : null) : (props.start ?? startView(null, focus));
+  const recenterTarget = harbor ? (data ? startView(data.settings) : null) : (props.start ?? startView(null, null));
   const unit = depthUnitOf(data?.settings.depthUnit);
 
   // The callbacks, read by the map's handlers.
@@ -189,6 +192,7 @@ export function HarborMap(props: HarborMapProps) {
     baseStyle: props.baseStyle,
     controlsPosition: props.controlsPosition,
     depthUnit: unit,
+    recenterTarget,
   });
   const is3DRef = useRef(is3D);
   is3DRef.current = is3D;
@@ -266,10 +270,11 @@ export function HarborMap(props: HarborMapProps) {
       .addTo(map);
   }, [mapRef, ready, harbor, data, openMooring, admin, props.mooringReturnTo]);
 
+  const controlsHidden = props.controlsHidden === true;
   const { depthOn } = useLayerPanel({ mapRef, ready, enabled: harbor && !thumb && (!oneMap || !!oneMap.current), data, brand, admin, startOpen: size === "full", prefix: curPrefix });
   const hasDepth = harbor && !thumb && data?.settings.hasDepthSurvey === true;
   const { depthM, probe } = useDepthProbe({ mapRef, ready, enabled: hasDepth });
-  const showPointerCoords = harbor && !thumb && !locked && (!oneMap || !!oneMap.current);
+  const showPointerCoords = harbor && !thumb && !locked && !controlsHidden && (!oneMap || !!oneMap.current);
   const { coords, copyStatus } = usePointerCoords({
     mapRef,
     containerRef,
@@ -603,7 +608,7 @@ export function HarborMap(props: HarborMapProps) {
     propsRef.current.onReady?.(map);
   }, [mapRef, ready]);
 
-  const showReadout = hasDepth || (showPointerCoords && (coords !== null || copyStatus !== null));
+  const showReadout = !controlsHidden && (hasDepth || (showPointerCoords && (coords !== null || copyStatus !== null)));
   const overlays = (
     <>
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} />
@@ -617,7 +622,7 @@ export function HarborMap(props: HarborMapProps) {
           copyStatus={showPointerCoords ? copyStatus : null}
         />
       )}
-      {hasDepth && depthOn && <DepthLegend range={data?.settings.depthRange ?? null} unit={unit} compact={size !== "full"} />}
+      {!controlsHidden && hasDepth && depthOn && <DepthLegend range={data?.settings.depthRange ?? null} unit={unit} compact={size !== "full"} />}
       {children}
     </>
   );
@@ -628,6 +633,7 @@ export function HarborMap(props: HarborMapProps) {
         role="region"
         aria-label={label}
         data-map-locked={locked ? "true" : undefined}
+        data-controls-hidden={controlsHidden ? "true" : undefined}
         data-controls-position={props.controlsPosition}
         style={{ position: "absolute", inset: 0, pointerEvents: locked ? "none" : undefined }}
       >

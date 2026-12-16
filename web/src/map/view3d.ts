@@ -11,6 +11,7 @@ const DURATION_MS = 450;
 export type View3DToggle = {
   control: maplibregl.IControl;
   is3D: () => boolean;
+  reset: () => void;
   remove: () => void;
 };
 
@@ -74,6 +75,15 @@ export function addView3DToggle(
   return {
     control,
     is3D: () => state,
+    reset: () => {
+      if (!state) return;
+      state = false;
+      syncButton(false);
+      map.dragRotate.disable();
+      map.touchPitch.disable();
+      map.touchZoomRotate.disableRotation?.();
+      onChange?.(false);
+    },
     remove: () => {
       if (removed) return;
       removed = true;

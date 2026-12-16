@@ -1674,11 +1674,12 @@ describe("HarborMap 3D view toggle", () => {
     expect(height()).toBe(0);
   });
 
-  it("defaults controls to top-right and moves zoom, 3D, and base map to bottom-right when requested", () => {
+  it("defaults controls to top-right and moves zoom, recenter, 3D, and base map to bottom-right when requested", () => {
     const startView = { center: [-70.2, 42.05] as [number, number], zoom: 12 };
     const first = render(<HarborMap size="full" layers="none" brand="#0f172a" start={startView} />);
     const defaultMap = mapMock.last();
     expect(defaultMap.controls.find((c) => c.control instanceof FakeNavigationControl)?.position).toBe("top-right");
+    expect(defaultMap.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("top-right");
     expect(defaultMap.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("top-right");
     expect(defaultMap.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("top-right");
     expect(document.querySelector("[data-controls-position]")).toBeNull();
@@ -1696,10 +1697,68 @@ describe("HarborMap 3D view toggle", () => {
     );
     const chartMap = mapMock.last();
     expect(chartMap.controls.find((c) => c.control instanceof FakeNavigationControl)?.position).toBe("bottom-right");
+    expect(chartMap.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.control instanceof FakeAttributionControl)?.position).toBe("bottom-right");
     expect(document.querySelector('[data-controls-position="bottom-right"]')).toBeInTheDocument();
+  });
+
+  it("recenters to the authority StartView (ignoring focus) while resetting 3D, and omits Recenter on thumb maps", () => {
+    const thumb = render(<HarborMap size="thumb" data={noSurvey} brand="#0f172a" />);
+    expect(mapMock.last().controls.find((c) => c.element?.querySelector('[data-map-recenter="true"]'))).toBeUndefined();
+    thumb.unmount();
+
+    mapMock.reset();
+    const withCenter: MapData = {
+      ...noSurvey,
+      settings: { ...noSurvey.settings, centerLng: -70.1845, centerLat: 42.0584, defaultZoom: 13 },
+    };
+    render(
+      <HarborMap
+        size="full"
+        data={withCenter}
+        focus={{ lng: -70.19, lat: 42.06 }}
+        brand="#0f172a"
+      />,
+    );
+    const map = mapMock.last();
+    const btn3d = view3DButton()!;
+    const recenterBtn = controlEls()
+      .map((el) => el.querySelector<HTMLButtonElement>('button[data-map-recenter="true"]'))
+      .find((b): b is HTMLButtonElement => b != null)!;
+
+    expect(recenterBtn).toHaveAttribute("aria-label", "Recenter map");
+    fireEvent.click(btn3d);
+    expect(btn3d).toHaveAttribute("aria-pressed", "true");
+
+    act(() => {
+      map.jumpTo({ center: [-70.5, 42.4], zoom: 16, bearing: 25 });
+    });
+    fireEvent.click(recenterBtn);
+
+    expect(btn3d).toHaveAttribute("aria-pressed", "false");
+    expect(btn3d.textContent).toBe("3D");
+    expect(map.getPitch()).toBe(0);
+    expect(map.getBearing()).toBe(0);
+    expect(map.eases.at(-1)).toMatchObject({
+      center: [-70.1845, 42.0584],
+      zoom: 13,
+      bearing: 0,
+      pitch: 0,
+    });
+  });
+
+  it("hides DepthReadout and DepthLegend when controlsHidden is true and restores them when false", () => {
+    const { rerender } = render(<HarborMap size="full" data={withSurvey()} brand="#0f172a" controlsHidden />);
+    expect(document.querySelector('[data-controls-hidden="true"]')).toBeInTheDocument();
+    expect(document.querySelector(".depth-readout")).toBeNull();
+    expect(document.querySelector("[data-corner-legend]")).toBeNull();
+
+    rerender(<HarborMap size="full" data={withSurvey()} brand="#0f172a" controlsHidden={false} />);
+    expect(document.querySelector('[data-controls-hidden="true"]')).toBeNull();
+    expect(document.querySelector(".depth-readout")).toBeInTheDocument();
+    expect(document.querySelector("[data-corner-legend]")).toBeInTheDocument();
   });
 });
 

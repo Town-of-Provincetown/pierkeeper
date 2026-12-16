@@ -12,10 +12,11 @@ export function ChartControls({ failed = false, bottomLeftSlot }: ChartControlsP
   if (!failed && !bottomLeftSlot) return null;
 
   return (
-    <div className="tideline-type pointer-events-none absolute inset-0 z-10">
+    <div data-chart-controls="true" className="tideline-type pointer-events-none absolute inset-0 z-10">
       {failed && (
         <p
           role="alert"
+          data-chart-alert="true"
           className="tideline-glass-place pointer-events-auto absolute top-20 left-3 z-10 max-w-[calc(100vw-4.5rem)] rounded-2xl px-4 py-3 text-sm font-medium text-[#A8146A]"
         >
           Could not load the towns. Reload the page to try again.

@@ -98,6 +98,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
+- Dec 15, 2026: added the 5-position Console V2 shell (`ConsoleTopPill`, `ConsoleGrip`, `consoleState.tsx`) over the persistent `MapFrame` live chart and added the `Recenter` map control for issue #834.
 - Dec 9, 2026: added 18 Compliance desktop and phone screenshots and Compliance design rules for issue #548.
 - Dec 9, 2026: added Tideline Authorities screens (`/console/authorities`, `/console/authorities/compare`, `/console/authorities/:slug`, and `/console/authorities/:slug/research`) at 1440 px and 390 px for issue #547.
 - Dec 9, 2026: promoted the `console-navigation` Depth 3 hovering Console shell into `docs/designs/console/` with 5 screenshots for issue #349.

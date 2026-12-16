@@ -8,8 +8,9 @@ import { useFlash } from "../flash/FlashProvider";
 import { useMapData } from "../map/useMapData";
 import type { MapPick } from "../map/HarborMap";
 import { FOCUS_ZOOM } from "../map/startView";
-import { useFrameMap } from "../map/useFrameMap";
+import { useFrameMap, useHasPersistentHost } from "../map/useFrameMap";
 import { useFrameTowns, useRegisterChartSearch, useViewerMemberships } from "../map/MapFrame";
+import { useConsoleOpen } from "../nav/consoleState";
 import { contextHref, switchContext } from "../tenant/context";
 import type { ChartSearchHarbor, ChartSearchMooring } from "../tideline/ChartSearch";
 import { TownSheet } from "../tideline/TownSheet";
@@ -39,7 +40,11 @@ export default function Harbor() {
   const [search, setSearchParams] = useSearchParams();
   const lng = search.has("lng") ? Number(search.get("lng")) : NaN;
   const lat = search.has("lat") ? Number(search.get("lat")) : NaN;
-  const focus = Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { lng, lat } : null;
+  const validCoords = Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90;
+  const focus = useMemo(
+    () => (validCoords ? { lng, lat } : null),
+    [validCoords, lng, lat],
+  );
   const flash = useFlash();
   const { me, loading } = useAuth();
   const { data } = useMapData();
@@ -52,6 +57,7 @@ export default function Harbor() {
     const c = (f?.geometry as GeoJSON.Point | undefined)?.coordinates;
     return c ? { lng: c[0], lat: c[1] } : null;
   }, [data, mooringId]);
+  const frameFocus = useMemo(() => focus ?? mooringAt, [focus, mooringAt]);
   const brand = tenant?.theme.primaryColor ?? "#0f172a";
   const title = tenant?.name ?? "PierKeeper";
   const permitsDisabled = tenant?.features?.permits === false;
@@ -189,7 +195,7 @@ export default function Harbor() {
     identity: loading ? undefined : (me?.id ?? "anon"),
     brand,
     data: mapData,
-    focus: focus ?? mooringAt,
+    focus: frameFocus,
     openMooring: mooringAt ? mooringId : null,
     admin,
     selectedTown: selectedTownId,
@@ -205,15 +211,20 @@ export default function Harbor() {
       placing || permitsDisabled ? undefined : (nodeId, typeIds) => pickInventory(typeIds, { levelId: nodeId }),
     onInventoryUnitClick: placing || permitsDisabled ? undefined : onInventoryUnitClick,
   });
+  const hasHost = useHasPersistentHost();
+  const consoleOpen = useConsoleOpen();
 
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-      <div ref={slot} style={{ position: "absolute", inset: 0 }} />
+    <div className="pointer-events-none" style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      <div ref={slot} style={{ position: "absolute", inset: 0, pointerEvents: hasHost ? "none" : "auto" }} />
 
       {/* The apply box (minimizable). It scrolls on its own, so a long form never hides the map.
           On a phone it leaves 4.5rem on the right for the map controls (zoom, base map, layers). */}
-      {!selectedTown && (
-      <div className="absolute top-20 left-3 md:left-4 bottom-24 md:bottom-44 z-10 flex w-96 max-w-[calc(100vw-4.5rem)] flex-col pointer-events-none">
+      {!selectedTown && !consoleOpen && (
+      <div
+        data-harbor-apply-box="true"
+        className="absolute top-20 left-3 md:left-4 bottom-24 md:bottom-44 z-10 flex w-96 max-w-[calc(100vw-4.5rem)] flex-col pointer-events-none"
+      >
       <div className="pointer-events-auto flex max-h-full flex-col rounded-2xl bg-white/95 shadow-xl">
       <div className="p-5 pb-3">
         <div className="flex items-center gap-2">
@@ -287,7 +298,7 @@ export default function Harbor() {
       </div>
       )}
 
-      {selectedTown && (
+      {selectedTown && !consoleOpen && (
         <TownSheet
           town={selectedTown}
           harborData={harborData}
@@ -320,7 +331,11 @@ export default function Harbor() {
 
       {/* Legend — mooring status key (shape and color live once in featureStyles) + restricted areas.
           Visitor and admin maps show all mooring statuses, including expired, removed, and derelict. */}
-      <div className="hidden md:block absolute bottom-6 left-4 z-10 rounded-xl bg-white/90 shadow-sm px-4 py-3 text-xs text-slate-600 space-y-1">
+      {!consoleOpen && (
+      <div
+        data-harbor-legend="true"
+        className="pointer-events-auto hidden md:block absolute bottom-6 left-4 z-10 rounded-xl bg-white/90 shadow-sm px-4 py-3 text-xs text-slate-600 space-y-1"
+      >
         {MOORING_STATUS_OPTIONS.map((s) => {
           const marker = MOORING_STATUS_MARKERS[s];
           const sizePx = Math.round(marker.radius * 1.7);
@@ -343,6 +358,7 @@ export default function Harbor() {
         })}
         <div className="flex items-center"><span className="inline-flex w-4 justify-center mr-2 shrink-0"><span className="inline-block w-3 h-3" style={{ background: "#dc2626", opacity: 0.4 }} /></span>Restricted area</div>
       </div>
+      )}
     </div>
   );
 }

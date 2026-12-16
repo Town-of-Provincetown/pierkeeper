@@ -3,6 +3,10 @@ import { useRef } from "react";
 import { fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { Routes, Route } from "react-router";
+
+vi.mock("maplibre-gl", async () => (await import("../test/maplibreMock")).maplibreModule);
+
+import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server, defaultMe, loggedOutMeHandler } from "../test/server";
 import { AppLayout, useNavArea } from "./AppLayout";
@@ -43,6 +47,7 @@ function app(route: string) {
 
 beforeEach(() => {
   mounts = 0;
+  mapMock.reset();
   resetTownCache();
   server.use(http.get("*/api/v1/admin/applications/open-count", () => HttpResponse.json({ count: 3 })));
 });
@@ -224,13 +229,14 @@ describe("resident bar", () => {
     expect(within(bar).queryByRole("link", { name: /See your payments/ })).toBeNull();
   });
 
-  it("shows no Manage harbor, Platform admin, or Console link to town admins or superusers in the top bar", async () => {
+  it("shows the Console grip (and no Manage harbor or Platform admin links in the nav) to town admins and superusers on /", async () => {
     server.use(
       http.get("*/api/v1/auth/me", () => HttpResponse.json({ ...defaultMe, role: "admin", isPlatformAdmin: true, displayName: "Ada Admin" })),
     );
     const { user } = app("/");
     const bar = await screen.findByRole("navigation", { name: "Main" });
     expect(await within(bar).findByRole("button", { name: /Ada Admin/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Console" })).toHaveAttribute("data-console-grip", "true");
     expect(within(bar).queryByRole("link", { name: /Manage harbor/ })).toBeNull();
     expect(within(bar).queryByRole("link", { name: "Platform admin" })).toBeNull();
     await user.click(within(bar).getByRole("button", { name: /Ada Admin/ }));
@@ -238,7 +244,7 @@ describe("resident bar", () => {
     expect(within(bar).queryByRole("link", { name: /Manage/i })).toBeNull();
     expect(within(bar).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
 
-    // Also absent at the root for a superuser.
+    // Superuser at root also sees the Console grip without Platform admin links in Main nav.
     server.use(
       http.get("*/api/v1/auth/me", () => HttpResponse.json({ ...defaultMe, role: "", realm: "platform", isPlatformAdmin: true, displayName: "Ada Admin" })),
     );
@@ -248,6 +254,7 @@ describe("resident bar", () => {
     );
     const rootBar = (await screen.findAllByRole("navigation", { name: "Main" })).at(-1)!;
     await within(rootBar).findByRole("button", { name: /Ada Admin/ });
+    expect(screen.getAllByRole("button", { name: "Console" }).at(-1)).toHaveAttribute("data-console-grip", "true");
     expect(within(rootBar).queryByRole("link", { name: "Platform admin" })).toBeNull();
     expect(within(rootBar).queryByRole("link", { name: /Manage harbor/ })).toBeNull();
   });
@@ -308,26 +315,27 @@ describe("resident bar", () => {
 });
 
 describe("admin area", () => {
-  it("replaces the resident bar with the Tideline hovering Console sheet and admin menu", async () => {
+  it("renders the floating Tideline pill, Console grip, Half down sheet, live chart layer, and admin menu", async () => {
     const { container } = app("/console/users");
     const bar = await screen.findByRole("navigation", { name: "Admin" });
-    expect(within(bar).getByText("Console")).toBeInTheDocument();
-    expect(within(bar).getByRole("button", { name: "Return to chart" })).toBeInTheDocument();
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    expect(shell).toHaveAttribute("data-console-position", "half");
+    expect(shell).toHaveAttribute("data-floating-bar", "true");
+    expect(container.querySelector('[data-console-pill="true"]')).toHaveClass("tideline-glass-place");
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLElement;
+    expect(grip).toHaveTextContent("Console");
     expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
 
-    expect(screen.getByTestId("tideline-chart-backdrop")).toBeInTheDocument();
-    const backdropWrapper = container.querySelector('[data-chart-backdrop-wrapper="1"]') as HTMLElement;
-    expect(backdropWrapper).toHaveClass("z-0");
-    expect(backdropWrapper.style.backgroundColor).toBe("");
-    const veil = container.querySelector('[data-veil-backdrop="1"]');
+    expect(screen.queryByTestId("tideline-chart-backdrop")).not.toBeInTheDocument();
+    expect(container.querySelector('[data-veil-backdrop="1"]')).toBeNull();
+    const chartLayer = container.querySelector('[data-console-chart-layer="1"]') as HTMLElement;
+    expect(chartLayer).toBeInTheDocument();
+    expect(chartLayer).toHaveClass("fixed", "inset-x-0", "bottom-0", "z-0", "print:hidden");
+
     const sheet = container.querySelector('[data-sheet-card="1"]');
-    expect(veil).toHaveClass("tideline-veil-desk", "min-h-[calc(100vh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))]");
     expect(sheet).toHaveClass(
       "tideline-glass-desk",
       "tideline-console-sheet",
-      "w-full",
-      "min-h-[420px]",
-      "sm:min-h-[540px]",
       "print:h-auto",
     );
     expect(sheet).not.toHaveClass("max-w-6xl");
@@ -399,43 +407,72 @@ describe("admin area", () => {
     expect(work[0]).toBe("Logbook");
   });
 
-  it("clicking × Return to chart returns to the chart", async () => {
-    const { user } = app("/console/users");
-    await user.click(await screen.findByRole("button", { name: "Return to chart" }));
+  it("toggles Console via grip click and returns to / when clicking the brand link", async () => {
+    const { container, user } = app("/console/users");
+    const bar = await screen.findByRole("navigation", { name: "Admin" });
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLElement;
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+
+    await user.click(grip);
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+    expect(container.querySelector('[data-sheet-card="1"]')).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Admin pages" })).not.toBeInTheDocument();
+
+    await user.click(grip);
+    expect(shell).toHaveAttribute("data-console-position", "half");
+    expect(await screen.findByRole("heading", { name: "Users page" })).toBeInTheDocument();
+
+    await user.click(within(bar).getByRole("link", { name: /Provincetown Harbor/ }));
     expect(await screen.findByRole("heading", { name: "Map page" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Admin" })).not.toBeInTheDocument();
   });
 
-  it("clicking the frosted margin returns to the chart, while clicking inside the sheet stays in the Console", async () => {
+  it("keeps Half down Console open when clicking inside the sheet or on the exposed chart layer", async () => {
     const { container, user } = app("/console/users");
     await screen.findByRole("navigation", { name: "Admin" });
     const sheet = container.querySelector('[data-sheet-card="1"]') as HTMLElement;
-    const veil = container.querySelector('[data-veil-backdrop="1"]') as HTMLElement;
+    const chartLayer = container.querySelector('[data-console-chart-layer="1"]') as HTMLElement;
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
 
     await user.click(sheet);
     expect(screen.getByRole("heading", { name: "Users page" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "half");
 
-    await user.click(veil);
-    expect(await screen.findByRole("heading", { name: "Map page" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Admin" })).not.toBeInTheDocument();
+    await user.click(chartLayer);
+    expect(screen.getByRole("heading", { name: "Users page" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "half");
   });
 
-  it("pressing Esc returns to the chart, unless a modal dialog is open", async () => {
-    const { user } = app("/console/users");
+  it("pressing Esc closes modal dialog, then Console position menu, then retracts Console and restores grip focus", async () => {
+    const { container, user } = app("/console/users");
     await screen.findByRole("navigation", { name: "Admin" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
 
-    // Open Feedback modal dialog first and confirm Esc does not close Console behind it.
+    // Open Feedback modal dialog first and confirm Esc does not retract Console behind it.
     await user.click(await screen.findByRole("button", { name: "Feedback" }));
     expect(screen.getByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Admin" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // Pressing Esc again on the Console sheet returns to the chart.
+    // Open Console position popover menu and confirm Esc closes menu without retracting Console.
+    await user.click(screen.getByRole("button", { name: "Console position" }));
+    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(await screen.findByRole("heading", { name: "Map page" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Admin" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Console positions" })).not.toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Focus inside sheet and press Esc -> retracts Console and restores focus to grip.
+    const issueLink = within(screen.getByRole("complementary", { name: "Admin pages" })).getByRole("link", {
+      name: "Issue a permit",
+    });
+    issueLink.focus();
+    await user.keyboard("{Escape}");
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+    expect(container.querySelector('[data-sheet-card="1"]')).toBeNull();
+    expect(grip).toHaveFocus();
   });
 
   it("supports the 390 px phone drawer toggle, scrim dismissal, Esc drawer dismissal, and closes on navigation", async () => {
@@ -446,6 +483,8 @@ describe("admin area", () => {
       const bar = await screen.findByRole("navigation", { name: "Admin" });
       const menu = screen.getByRole("complementary", { name: "Admin pages" });
       expect(menu).toHaveClass("hidden");
+      expect(menu).toHaveClass("bg-tideline-paper");
+      expect(menu.className).not.toContain("backdrop-blur");
 
       const openBtn = within(bar).getByRole("button", { name: "Open admin menu" });
       expect(openBtn).toHaveAttribute("aria-expanded", "false");
@@ -453,10 +492,11 @@ describe("admin area", () => {
       expect(menu).toHaveClass("flex");
       expect(menu).not.toHaveClass("hidden");
 
-      // Esc closes the open phone drawer first without leaving the Console.
+      // Esc closes the open phone drawer first without leaving the Console and restores focus.
       await user.keyboard("{Escape}");
       expect(menu).toHaveClass("hidden");
       expect(screen.getByRole("navigation", { name: "Admin" })).toBeInTheDocument();
+      expect(openBtn).toHaveFocus();
 
       // Re-open and close via the drawer scrim.
       await user.click(within(bar).getByRole("button", { name: "Open admin menu" }));
@@ -494,7 +534,8 @@ describe("admin area", () => {
     const { container } = app("/console/users");
     expect(await screen.findByRole("region", { name: "Impersonation status" })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveStyle({ "--impersonation-bar-h": "2.75rem" });
-    expect(container.querySelector('[data-veil-backdrop="1"]')).toHaveClass("tideline-veil-desk");
+    expect(container.querySelector('[data-console-chart-layer="1"]')?.className).toContain("--impersonation-bar-h");
+    expect(container.querySelector('[data-console-pill="true"]')?.className).toContain("--impersonation-bar-h");
   });
 
   it("the URL alone decides the area: a shared record URL stays in the resident area for an admin", async () => {
@@ -1068,7 +1109,7 @@ describe("Authority Logo in ResidentBar and AdminBar", () => {
         const img = within(bar).getByRole("img", { name: "Provincetown Harbor logo" });
         expect(img).toHaveAttribute("src", approvedLogoUrl);
         expect(within(bar).getByText("Provincetown Harbor")).toBeInTheDocument();
-        expect(within(bar).getByText("Console")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Console" })).toHaveAttribute("data-console-grip", "true");
         expect(within(bar).getByRole("link", { name: "+ Issue a permit" })).toHaveClass("bg-tideline-magenta");
         view.unmount();
       }
@@ -1089,9 +1130,9 @@ describe("Authority Logo in ResidentBar and AdminBar", () => {
     );
     const fallbackView = app("/console/users");
     const fallbackBar = await screen.findByRole("navigation", { name: "Admin" });
-    expect(within(fallbackBar).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(fallbackBar).queryByRole("img", { name: "Provincetown Harbor logo" })).not.toBeInTheDocument();
     expect(within(fallbackBar).getByText("Provincetown Harbor")).toBeInTheDocument();
-    expect(within(fallbackBar).getByText("Console")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Console" })).toHaveAttribute("data-console-grip", "true");
     fallbackView.unmount();
   });
 

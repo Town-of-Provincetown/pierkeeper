@@ -341,9 +341,11 @@ describe("MapFrame chart options forwarding", () => {
     act(() => map.fire("click", { point: { x: 0, y: 0 }, lngLat: { lng: -70.2, lat: 42.05 } }));
     expect(onSelectTown).toHaveBeenCalledWith(towns.features[0]);
 
-    // MapFrame mounts zoom, 3D, and base map controls at bottom-right.
+    // MapFrame mounts zoom, recenter, 3D, and base map controls at bottom-right.
     expect(document.querySelector('[data-controls-position="bottom-right"]')).toBeInTheDocument();
     expect(map.controls.filter((c) => c.control instanceof FakeNavigationControl)[0]?.position).toBe("bottom-right");
+    expect(map.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("bottom-right");
+    expect(map.controls.find((c) => c.element?.querySelector('[data-map-recenter="true"]'))?.position).toBe("bottom-right");
     expect(map.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("bottom-right");
     expect(map.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("bottom-right");
   });

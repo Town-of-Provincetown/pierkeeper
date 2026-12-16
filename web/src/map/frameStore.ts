@@ -50,6 +50,8 @@ export type FrameMapOptions = {
   onSelectTown?: (feature: GeoJSON.Feature) => void;
   // Smooth camera transition triggered when seq changes.
   flyTo?: FlyToTarget | null;
+  // Hide interactive chart overlays while Full down Console covers the chart.
+  controlsHidden?: boolean;
   onPick?: (p: MapPick) => void;
   pin?: MapPin | null;
   onPinMove?: (lng: number, lat: number) => void;
@@ -63,7 +65,7 @@ export type FrameSnapshot = {
   // The town of that page (null at the root). After a town switch the frame renders once with
   // the new town and the options of the old page: it must not draw them as the new town's.
   town: string | null;
-  // A page holds the map slot: the map shows.
+  // A page or persistent layout host holds the map: the map shows.
   attached: boolean;
   // A page showed the map at least once: the frame creates the map, and keeps it.
   everShown: boolean;
@@ -72,16 +74,22 @@ export type FrameSnapshot = {
 };
 
 // FrameStore connects the pages with the one map. The map lives in `host`, a div that the
-// store moves: into the slot of the page that shows the big map, else into the hidden park. So
-// the map is never created again, and its DOM position is the position the page gives it (the
-// page panels sit over it as before). A page registers with a token; only the last token that
-// set options can clear them, so the registration of a page that leaves in the same commit as the
-// page that arrives does not clear the new options.
+// store moves: into the persistent Console host when active, else into the slot of the page that
+// shows the big map, else into the hidden park. So the map is never created again, and its DOM
+// size stays constant across / and /console/* transitions. A page registers with a token; only the
+// last token that set options can clear them, so the registration of a page that leaves in the
+// same commit as the page that arrives does not clear the new options.
 export class FrameStore {
   readonly host: HTMLElement;
   private park: HTMLElement | null = null;
   private slot: HTMLElement | null = null;
+  private persistentHost: HTMLElement | null = null;
   private token: symbol | null = null;
+  private hostToken: symbol | null = null;
+  private pageOptions: FrameMapOptions | null = null;
+  private pageTown: string | null = null;
+  private hostOptions: FrameMapOptions | null = null;
+  private hostTown: string | null = null;
   private snap: FrameSnapshot = { options: null, town: null, attached: false, everShown: false, mapReady: false };
   private listeners = new Set<() => void>();
 
@@ -98,48 +106,116 @@ export class FrameStore {
     };
   };
   getSnapshot = () => this.snap;
+  hasPersistentHost = () => this.persistentHost !== null;
 
   setPark = (el: HTMLElement | null) => {
     this.park = el;
     this.place();
   };
+
+  attachHost(el: HTMLElement | null) {
+    if (this.persistentHost === el) return;
+    this.persistentHost = el;
+    this.place();
+    this.update({ attached: Boolean(this.persistentHost || this.slot) });
+  }
+
   attach(slot: HTMLElement) {
     this.slot = slot;
     this.place();
-    this.update({ attached: true });
+    const attached = Boolean(this.persistentHost || this.slot);
+    if (this.snap.attached !== attached) this.update({ attached });
   }
+
   detach(slot: HTMLElement) {
     if (this.slot !== slot) return;
     this.slot = null;
     this.place();
-    this.update({ attached: false });
+    const attached = Boolean(this.persistentHost || this.slot);
+    if (this.snap.attached !== attached) this.update({ attached });
   }
+
   setMapReady() {
     if (!this.snap.mapReady) this.update({ mapReady: true });
   }
+
   // A page calls this after every render. Options equal to the last ones change nothing, so
   // a render of the page (a key in a form) does not render the map again.
   setOptions(token: symbol, options: FrameMapOptions, town: string | null) {
     this.token = token;
-    if (this.snap.options && this.snap.town === town && sameOptions(this.snap.options, options)) return;
-    this.update({ options, town });
+    if (this.pageTown === town && this.pageOptions && sameOptions(this.pageOptions, options)) return;
+    this.pageOptions = options;
+    this.pageTown = town;
+    const effective = this.computeEffective();
+    if (this.snap.town === effective.town && sameMaybeOptions(this.snap.options, effective.options)) return;
+    this.update({ options: effective.options, town: effective.town });
   }
+
   clearOptions(token: symbol) {
     if (this.token !== token) return;
     this.token = null;
-    this.update({ options: null, town: null });
+    this.pageOptions = null;
+    this.pageTown = null;
+    const effective = this.computeEffective();
+    if (this.snap.town === effective.town && sameMaybeOptions(this.snap.options, effective.options)) return;
+    this.update({ options: effective.options, town: effective.town });
+  }
+
+  setHostOptions(options: FrameMapOptions | null, town: string | null, token?: symbol) {
+    if (token !== undefined) {
+      if (options !== null) {
+        this.hostToken = token;
+      } else {
+        if (this.hostToken && this.hostToken !== token) return;
+        this.hostToken = null;
+      }
+    }
+    const nextTown = options ? town : null;
+    if (this.hostTown === nextTown && sameMaybeOptions(this.hostOptions, options)) return;
+    this.hostOptions = options;
+    this.hostTown = nextTown;
+    const effective = this.computeEffective();
+    if (this.snap.town === effective.town && sameMaybeOptions(this.snap.options, effective.options)) return;
+    this.update({ options: effective.options, town: effective.town });
+  }
+
+  getEffectiveOptions(): FrameMapOptions | null {
+    return this.computeEffective().options;
+  }
+
+  private computeEffective(): { options: FrameMapOptions | null; town: string | null } {
+    if (this.pageOptions) {
+      if (this.hostOptions?.controlsHidden !== undefined && this.pageOptions.controlsHidden === undefined) {
+        return {
+          options: { ...this.pageOptions, controlsHidden: this.hostOptions.controlsHidden },
+          town: this.pageTown,
+        };
+      }
+      return { options: this.pageOptions, town: this.pageTown };
+    }
+    if (this.hostOptions) {
+      return { options: this.hostOptions, town: this.hostTown };
+    }
+    return { options: null, town: null };
   }
 
   private place() {
-    const parent = this.slot ?? this.park;
+    const parent = this.persistentHost ?? this.slot ?? this.park;
     if (parent && this.host.parentNode !== parent) parent.appendChild(this.host);
   }
+
   private update(patch: Partial<FrameSnapshot>) {
     const next = { ...this.snap, ...patch };
     next.everShown = this.snap.everShown || (next.attached && next.options !== null);
     this.snap = next;
     for (const fn of this.listeners) fn();
   }
+}
+
+function sameMaybeOptions(a: FrameMapOptions | null, b: FrameMapOptions | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return sameOptions(a, b);
 }
 
 // sameOptions compares two sets of options: each value by identity, and the small value objects

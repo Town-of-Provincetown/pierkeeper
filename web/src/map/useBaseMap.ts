@@ -8,6 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { osmStyle, chartStyle, buildChartStyle, applyChartDepthUnit, ensurePmtilesProtocol, addBaseMapSelector } from "./basemap";
 import { buildGraticule } from "./graticule";
 import { addView3DToggle, MAX_PITCH } from "./view3d";
+import { addRecenterControl } from "./recenter";
 import type { StartView } from "./startView";
 import type { DepthUnit } from "../lib/depthUnits";
 
@@ -30,6 +31,7 @@ export function useBaseMap(opts: {
   baseStyle?: "chart" | "osm";
   controlsPosition?: "top-right" | "bottom-right";
   depthUnit?: DepthUnit;
+  recenterTarget?: StartView | null;
 }): { mapRef: RefObject<maplibregl.Map | null>; ready: boolean; is3D: boolean } {
   const {
     containerRef,
@@ -39,6 +41,7 @@ export function useBaseMap(opts: {
     baseStyle = "osm",
     controlsPosition = "top-right",
     depthUnit = "ft",
+    recenterTarget,
   } = opts;
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -46,6 +49,8 @@ export function useBaseMap(opts: {
   // Read once, when the map is created.
   const startRef = useRef(start);
   startRef.current = start;
+  const recenterTargetRef = useRef<StartView | null>(recenterTarget !== undefined ? recenterTarget : start);
+  recenterTargetRef.current = recenterTarget !== undefined ? recenterTarget : start;
   const depthUnitRef = useRef<DepthUnit>(depthUnit);
   depthUnitRef.current = depthUnit;
   const appliedUnitRef = useRef<DepthUnit>(depthUnit);
@@ -104,6 +109,13 @@ export function useBaseMap(opts: {
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), controlsPosition);
     }
     const view3d = interactive ? addView3DToggle(map, (next) => setIs3D(next), controlsPosition) : null;
+    const recenter = interactive
+      ? addRecenterControl(map, {
+          getTarget: () => recenterTargetRef.current,
+          onReset3D: () => view3d?.reset(),
+          position: controlsPosition,
+        })
+      : null;
     map.addControl(new maplibregl.AttributionControl({ compact }), "bottom-right");
     map.once("style.load", () => {
       // Measure the container again. A container that had no size when the map was made (the
@@ -122,6 +134,7 @@ export function useBaseMap(opts: {
     mapRef.current = map;
     return () => {
       if (isChart) map.off("moveend", updateGraticule);
+      recenter?.remove();
       view3d?.remove();
       map.remove();
       mapRef.current = null;
