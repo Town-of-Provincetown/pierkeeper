@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 const ROOT_TESTS = [
   "src/tenant/base.root.test.ts",
   "src/nav/AdminBar.root.test.tsx",
+  "src/nav/ConsoleShell.root.test.tsx",
   "src/compliance/*.test.tsx",
   "src/tracker/*.test.tsx",
   "src/pages/Municipalities.test.tsx",

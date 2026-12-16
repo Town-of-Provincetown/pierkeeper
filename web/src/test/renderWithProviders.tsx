@@ -6,6 +6,7 @@ import { FlashProvider } from "../flash/FlashProvider";
 import { TenantThemeProvider } from "../tenant/TenantThemeProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import { FrameMapProvider } from "../map/MapFrame";
+import { RecordDraftProvider } from "../nav/recordDraftStore";
 import { ContextSlugCtx } from "../tenant/context";
 
 export { screen, waitFor, within } from "@testing-library/react";
@@ -69,13 +70,15 @@ export function renderWithProviders(ui: ReactElement, opts: Options = {}) {
   const inner = (
     <FlashProvider>
       <FrameMapProvider>
-        <TenantThemeProvider slug={opts.apex ? null : undefined}>
-          <AuthProvider>
-            <MemoryRouter initialEntries={[entry]}>
-              {routed}
-            </MemoryRouter>
-          </AuthProvider>
-        </TenantThemeProvider>
+        <RecordDraftProvider>
+          <TenantThemeProvider slug={opts.apex ? null : undefined}>
+            <AuthProvider>
+              <MemoryRouter initialEntries={[entry]}>
+                {routed}
+              </MemoryRouter>
+            </AuthProvider>
+          </TenantThemeProvider>
+        </RecordDraftProvider>
       </FrameMapProvider>
     </FlashProvider>
   );

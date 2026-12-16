@@ -1639,7 +1639,7 @@ describe("PersonPage — password setup invitations (#169)", () => {
       route: `/console/users/${USER_ID}`,
       path: "/console/users/:id",
     });
-    expect(await screen.findByText("Person not found")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Person not found" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send an invitation" })).toBeNull();
   });
 

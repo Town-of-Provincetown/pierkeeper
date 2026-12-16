@@ -554,9 +554,18 @@ export function addBaseMapSelector(map: Map, opts?: { defaultBase?: "chart" | "o
     };
   }
   // The keyboard: the arrows move in the menu, Escape closes it.
+  toggle.onkeydown = (ev) => {
+    if (ev.key === "Escape" && isOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setOpen(false);
+    }
+  };
   menu.onkeydown = (ev) => {
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
       setOpen(false);
       toggle.focus();
     } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -567,15 +576,28 @@ export function addBaseMapSelector(map: Map, opts?: { defaultBase?: "chart" | "o
   const onOutside = (ev: Event) => {
     if (isOpen && !root.contains(ev.target as Node)) setOpen(false);
   };
+  const onDocKeyDown = (ev: KeyboardEvent) => {
+    if (!isOpen || ev.defaultPrevented || ev.key !== "Escape") return;
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const focusInside = root.contains(document.activeElement);
+    setOpen(false);
+    if (focusInside) toggle.focus();
+  };
   root.append(group, menu);
   map.addControl(
     {
       onAdd: () => {
         document.addEventListener("pointerdown", onOutside);
+        document.addEventListener("focusin", onOutside);
+        document.addEventListener("keydown", onDocKeyDown);
         return root;
       },
       onRemove: () => {
         document.removeEventListener("pointerdown", onOutside);
+        document.removeEventListener("focusin", onOutside);
+        document.removeEventListener("keydown", onDocKeyDown);
         root.remove();
       },
     },

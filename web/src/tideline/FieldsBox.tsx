@@ -22,6 +22,8 @@ import {
 import type { DocumentConfig } from "../ui/DocumentField";
 import { FormShell } from "../ui/FormShell";
 import { SaveStatus } from "../ui/SaveStatus";
+import { useOptionalRecordDraftStore, useRecordDraft } from "../nav/recordDraftStore";
+import { useContextSlug } from "../tenant/context";
 import { DetailsCard } from "./DetailsLayout";
 
 export type FieldsBoxFieldKind = FieldKind;
@@ -93,6 +95,8 @@ export interface FieldsBoxProps {
   idPrefix?: string;
   /** Record identifier used to reset draft state when switching records. */
   recordKey?: string | number;
+  /** Optional record-draft store key to persist unsaved form drafts across unmounts. */
+  draftKey?: string;
   /** Customer user id forwarded to DocumentField for admin uploads. */
   documentCustomerUserId?: string;
   /** Link builder for document download URLs. Defaults to apiPath(`/documents/${id}`). */
@@ -376,6 +380,7 @@ export function FieldsBox({
   embedded,
   idPrefix,
   recordKey,
+  draftKey,
   documentCustomerUserId,
   documentHref,
   autosaveDelayMs = 800,
@@ -388,6 +393,9 @@ export function FieldsBox({
   const effectiveIdPrefix = idPrefix ?? `fields-box-${reactId.replace(/:/g, "")}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const fe = useFormErrors();
+  const draftStore = useOptionalRecordDraftStore();
+  const contextSlug = useContextSlug();
+  const { draft: storedRecordDraft, setFieldDraft } = useRecordDraft(draftKey ?? null);
 
   const editable = Boolean(canEdit && !readOnly);
   const hasEditableFields = useMemo(
@@ -395,20 +403,36 @@ export function FieldsBox({
     [editable, fields],
   );
 
-  const [editing, setEditing] = useState(false);
+  const initialFieldsDraft =
+    draftKey &&
+    (storedRecordDraft?.mooringFields?.dirty || storedRecordDraft?.mooringFields?.editing)
+      ? storedRecordDraft.mooringFields
+      : undefined;
+
+  const [editing, setEditing] = useState(() => Boolean(initialFieldsDraft?.editing));
   const [docBusy, setDocBusy] = useState(false);
   const [committedValues, setCommittedValues] = useState<Record<string, unknown>>(() => ({
     ...values,
   }));
-  const [draft, setDraft] = useState<Record<string, unknown>>(() =>
-    coerceFieldValues(fields, values),
-  );
+  const [draft, setDraft] = useState<Record<string, unknown>>(() => {
+    const base = coerceFieldValues(fields, values);
+    if (!initialFieldsDraft?.dirty) return base;
+    const restored: Record<string, unknown> = { ...base };
+    for (const field of fields) {
+      if (field.key in initialFieldsDraft.values) {
+        restored[field.key] = initialFieldsDraft.values[field.key];
+      }
+    }
+    return restored;
+  });
   const draftRef = useRef<Record<string, unknown>>(draft);
   draftRef.current = draft;
-  const touchedBooleansRef = useRef<Set<string>>(new Set());
+  const touchedBooleansRef = useRef<Set<string>>(
+    new Set(initialFieldsDraft?.touchedBooleans ?? []),
+  );
   const pendingFocusKeyRef = useRef<string | null>(null);
   const signature = valueSignature(fields, values);
-  const prevSyncRef = useRef({ recordKey, signature });
+  const prevSyncRef = useRef({ recordKey, draftKey, signature });
   const clearAllErrorsRef = useRef(fe.clearAll);
   clearAllErrorsRef.current = fe.clearAll;
 
@@ -454,6 +478,9 @@ export function FieldsBox({
     );
     if (!onSave) {
       setCommittedValues((prev) => ({ ...prev, ...serialized }));
+      if (draftKey) {
+        setFieldDraft({ mooringFields: undefined });
+      }
       return { ok: true };
     }
     const rawResult = await onSave(serialized);
@@ -480,9 +507,12 @@ export function FieldsBox({
         delete nextCommitted[field.key];
       }
     }
+    if (draftKey) {
+      setFieldDraft({ mooringFields: undefined });
+    }
     setCommittedValues(nextCommitted);
     return { ok: true };
-  }, [committedValues, fe, fields, onSave]);
+  }, [committedValues, draftKey, fe, fields, onSave, setFieldDraft]);
 
   const autosave = useAutosave({
     save: performSave,
@@ -494,31 +524,73 @@ export function FieldsBox({
 
   useEffect(() => {
     const prev = prevSyncRef.current;
-    const recordChanged = prev.recordKey !== recordKey;
+    const recordChanged = prev.recordKey !== recordKey || prev.draftKey !== draftKey;
     const valuesChanged = prev.signature !== signature;
     if (!recordChanged && !valuesChanged) return;
-    prevSyncRef.current = { recordKey, signature };
+    prevSyncRef.current = { recordKey, draftKey, signature };
 
     setCommittedValues({ ...values });
+    const activeFieldsDraft = draftKey
+      ? draftStore?.getDraft(contextSlug, draftKey)?.mooringFields
+      : undefined;
+
+    if (recordChanged) {
+      resetAutosave();
+      clearAllErrorsRef.current();
+      pendingFocusKeyRef.current = null;
+      if (activeFieldsDraft && (activeFieldsDraft.dirty || activeFieldsDraft.editing)) {
+        const base = coerceFieldValues(fields, values);
+        const restored: Record<string, unknown> = { ...base };
+        if (activeFieldsDraft.dirty) {
+          for (const field of fields) {
+            if (field.key in activeFieldsDraft.values) {
+              restored[field.key] = activeFieldsDraft.values[field.key];
+            }
+          }
+        }
+        draftRef.current = restored;
+        setDraft(restored);
+        touchedBooleansRef.current = new Set(activeFieldsDraft.touchedBooleans ?? []);
+        setEditing(activeFieldsDraft.editing);
+        return;
+      }
+      const coerced = coerceFieldValues(fields, values);
+      draftRef.current = coerced;
+      setDraft(coerced);
+      touchedBooleansRef.current = new Set();
+      setEditing(false);
+      return;
+    }
+
+    if (activeFieldsDraft?.dirty) {
+      const base = coerceFieldValues(fields, values);
+      const merged: Record<string, unknown> = { ...base };
+      for (const field of fields) {
+        if (field.key in activeFieldsDraft.values) {
+          merged[field.key] = activeFieldsDraft.values[field.key];
+        }
+      }
+      draftRef.current = merged;
+      setDraft(merged);
+      touchedBooleansRef.current = new Set(activeFieldsDraft.touchedBooleans ?? []);
+      setEditing(activeFieldsDraft.editing);
+      return;
+    }
+
     const coerced = coerceFieldValues(fields, values);
     draftRef.current = coerced;
     setDraft(coerced);
     touchedBooleansRef.current = new Set();
     clearAllErrorsRef.current();
-    if (recordChanged) {
-      setEditing(false);
-      pendingFocusKeyRef.current = null;
-      resetAutosave();
-    }
-  }, [fields, recordKey, resetAutosave, signature, values]);
+  }, [contextSlug, draftKey, draftStore, fields, recordKey, resetAutosave, signature, values]);
 
   useEffect(() => {
-    if (!hasEditableFields && editing) {
+    if (status === "ready" && !hasEditableFields && editing) {
       setEditing(false);
       pendingFocusKeyRef.current = null;
       resetAutosave();
     }
-  }, [editing, hasEditableFields, resetAutosave]);
+  }, [editing, hasEditableFields, resetAutosave, status]);
 
   useEffect(() => {
     if (!editing || !pendingFocusKeyRef.current) return;
@@ -544,8 +616,18 @@ export function FieldsBox({
       touchedBooleansRef.current = new Set();
       pendingFocusKeyRef.current = focusFieldKey ?? null;
       setEditing(true);
+      if (draftKey) {
+        setFieldDraft({
+          mooringFields: {
+            editing: true,
+            values: coerced,
+            touchedBooleans: [],
+            dirty: false,
+          },
+        });
+      }
     },
-    [autosave, committedValues, fe, fields, hasEditableFields],
+    [autosave, committedValues, draftKey, fe, fields, hasEditableFields, setFieldDraft],
   );
 
   const handleDone = useCallback(async () => {
@@ -554,8 +636,11 @@ export function FieldsBox({
     if (ok) {
       setEditing(false);
       pendingFocusKeyRef.current = null;
+      if (draftKey) {
+        setFieldDraft({ mooringFields: undefined });
+      }
     }
-  }, [autosave, docBusy]);
+  }, [autosave, docBusy, draftKey, setFieldDraft]);
 
   const resolveDocumentHref = useCallback(
     (docId: string, field: FieldsBoxField) => {
@@ -756,6 +841,16 @@ export function FieldsBox({
                         const nextDraft = { ...draftRef.current, [field.key]: nextValue };
                         draftRef.current = nextDraft;
                         setDraft(nextDraft);
+                        if (draftKey) {
+                          setFieldDraft({
+                            mooringFields: {
+                              editing: true,
+                              values: nextDraft,
+                              touchedBooleans: Array.from(touchedBooleansRef.current),
+                              dirty: true,
+                            },
+                          });
+                        }
                         if (discrete) {
                           void autosave.saveNow();
                         } else {

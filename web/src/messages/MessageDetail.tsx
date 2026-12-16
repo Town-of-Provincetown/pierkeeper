@@ -38,12 +38,21 @@ export default function MessageDetail() {
     };
   }, [id]);
 
-  const back = { to: "/console/messages", label: "Messages" };
-  if (d === undefined) return <PageShell title="Message" backLink={back}><p className="text-sm text-slate-400">Loading…</p></PageShell>;
-  if (d === null) return <PageShell title="Message" backLink={back}><Card className="p-6 text-sm text-slate-500">This message was not found.</Card></PageShell>;
+  if (d === undefined) return <PageShell title="Message" breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: "Message",
+          loading: true,
+        }}><p className="text-sm text-slate-400">Loading…</p></PageShell>;
+  if (d === null) return <PageShell title="Message" breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: "Message not found",
+        }}><Card className="p-6 text-sm text-slate-500">This message was not found.</Card></PageShell>;
 
   return (
-    <PageShell title={d.subject} backLink={back} maxWidth="max-w-4xl">
+    <PageShell title={d.subject} breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: d.subject,
+        }} maxWidth="max-w-4xl">
       <div className="space-y-6">
           <DetailGrid>
             <DetailItem label="Sent">{formatMoment(d.createdAt)}</DetailItem>

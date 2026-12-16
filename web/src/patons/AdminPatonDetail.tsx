@@ -436,7 +436,11 @@ export default function AdminPatonDetail() {
       <PageShell
         title={p ? p.aidName : "Private aid to navigation"}
         subtitle={p?.waterway || undefined}
-        backLink={{ to: "/console/patons", label: "All PATONs" }}
+        breadcrumb={{
+          parent: { to: "/console/patons", label: "PATONs" },
+          current: p ? p.aidName : notFound ? "PATON not found" : "PATON",
+          loading: loading && !p,
+        }}
         maxWidth="max-w-4xl"
         actions={
           p && (

@@ -57,6 +57,18 @@ export function setMooringCircleOverlaps(
   upsertSource(map, srcId, mooringCircleFeatures(data, overlapIds));
 }
 
+// setSelectedMooring highlights the selected mooring with a Chart magenta halo on the chart.
+export function setSelectedMooring(
+  map: maplibregl.Map,
+  selectedId: string | null,
+  prefix: string = OWN_PREFIX,
+): void {
+  const id = layerId(prefix, "moorings-selected");
+  if (!map.getLayer(id)) return;
+  const target = selectedId ? String(selectedId) : "";
+  map.setFilter(id, ["==", ["get", "id"], target]);
+}
+
 export type ObservedPositionOverlay = {
   id: string;
   lng: number;
@@ -446,6 +458,7 @@ const OPACITY: Record<HarborLayerName, Record<string, number>> = {
   "permit-areas-line": { "line-opacity": 1 },
   "permit-areas-pt": { "circle-opacity": 1, "circle-stroke-opacity": 1 },
   "permit-areas-label": { "text-opacity": 1 },
+  "moorings-selected": { "circle-opacity": 0.24, "circle-stroke-opacity": 1 },
   "moorings-pt": { "circle-opacity": 1, "circle-stroke-opacity": 1 },
   "moorings-label": { "text-opacity": 1 },
   "mooring-circles-fill": { "fill-opacity": 0.08 },
@@ -543,6 +556,7 @@ export function demoteHarbor(map: maplibregl.Map, prefix: string): void {
   }
   applyInventoryFilters(map, [], [], prefix);
   applyPermitAreaFilters(map, [], prefix);
+  setSelectedMooring(map, null, prefix);
 }
 
 // addDepthRaster adds the server-rendered color-by-depth raster tile layer when the
@@ -780,6 +794,24 @@ function applyData(map: maplibregl.Map, data: MapData, brand: string, rasters: b
           "line-color": ["case", ["boolean", ["get", "overlap"], false], "#dc2626", brand],
           "line-opacity": f(0.25),
           "line-width": ["case", ["boolean", ["get", "overlap"], false], 2.5, 1],
+        },
+      },
+      id("moorings-pt"),
+    );
+  if (!map.getLayer(id("moorings-selected")))
+    add(
+      {
+        id: id("moorings-selected"),
+        type: "circle",
+        source: id("moorings"),
+        filter: ["==", ["get", "id"], ""],
+        paint: {
+          "circle-radius": 14,
+          "circle-color": "#C8197C",
+          "circle-stroke-color": "#C8197C",
+          "circle-stroke-width": 3,
+          "circle-opacity": f(0.24),
+          ...x("circle-stroke-opacity"),
         },
       },
       id("moorings-pt"),

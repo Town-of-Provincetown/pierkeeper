@@ -136,6 +136,18 @@
   color: #fff;
 }
 
+/* The Recenter control (map/recenter.ts): matches MapLibre's 29px square control buttons. */
+.maplibregl-ctrl-group button.pk-recenter-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+}
+
+.maplibregl-ctrl-group button.pk-recenter-btn:not(:disabled):hover {
+  background-color: #f1f5f9;
+}
+
 /* The map's control corner sits just above the page's map overlays (z-10: the side box and the
    legends), so an opened Base map menu or Map layers panel on a phone is never drawn behind the
    side box. It stays under the admin drawer (z-20) and the bar's menus (z-30, z-40). */
@@ -144,18 +156,74 @@
 }
 
 /* Keep top-right map controls ("Map layers") and desktop depth readout clear of the floating chart top bar. */
-[data-floating-bar="true"] .maplibregl-ctrl-top-right {
+[data-floating-bar="true"] [data-controls-position="bottom-right"] .maplibregl-ctrl-top-right,
+[data-console-shell="true"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
   top: 4.375rem;
   right: 0.125rem;
 }
 
-@media (min-width: 768px) {
-  [data-floating-bar="true"] .depth-readout {
-    top: 5rem;
+@media (max-width: 767px) {
+  [data-console-shell="true"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
+    top: 7.5rem;
   }
 }
 
-/* Stack chart zoom, 3D, base map, and attribution cleanly in the bottom-right corner. */
+[data-console-position="visor"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
+  top: calc(25% + 0.5rem);
+}
+
+[data-console-position="half"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
+  top: calc(50% + 0.5rem);
+}
+
+@media (max-width: 767px) {
+  [data-console-position="half"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
+    display: none;
+  }
+
+  /* Keep narrow-screen .depth-readout horizontally clear of FeedbackButton (right: 3.5rem) when wrapping. */
+  [data-floating-bar="true"] [data-controls-position="bottom-right"] .depth-readout,
+  [data-console-shell="true"] [data-console-chart-layer="1"] .depth-readout {
+    max-width: calc(100vw - 12rem);
+  }
+
+  /* Hide narrow-screen .depth-readout while the Left side drawer covers the left 72vw. */
+  [data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {
+    display: none;
+  }
+}
+
+/*
+  .depth-readout is position: absolute inside [data-console-chart-layer="1"], whose top already
+  applies --console-top-offset (calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px))).
+  Percentages and top offsets here align with ConsoleGrip across all banner heights.
+*/
+@media (min-width: 768px) {
+  [data-floating-bar="true"] [data-controls-position="bottom-right"] .depth-readout {
+    top: 5rem;
+  }
+
+  [data-console-shell="true"] [data-console-chart-layer="1"] .depth-readout {
+    top: 7.5rem;
+  }
+
+  [data-console-position="visor"] [data-console-chart-layer="1"] .depth-readout {
+    top: calc(25% + 2.25rem);
+  }
+
+  [data-console-position="half"] [data-console-chart-layer="1"] .depth-readout {
+    top: calc(50% + 2.25rem);
+  }
+
+  [data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {
+    top: 5rem;
+    left: calc(33.333% + 1.5rem);
+    --tw-translate-x: 0px;
+    transform: none;
+  }
+}
+
+/* Stack chart zoom, Recenter, 3D, base map, and attribution cleanly in the bottom-right corner. */
 [data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right {
   display: flex;
   flex-direction: column;
@@ -172,16 +240,20 @@
   order: 1;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-3d-ctrl {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-recenter-ctrl {
   order: 2;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .pk-3d-ctrl {
   order: 3;
 }
 
-[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap {
   order: 4;
+}
+
+[data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  order: 5;
 }
 
 [data-controls-position="bottom-right"] .maplibregl-ctrl-bottom-right .map-basemap-menu {
@@ -193,14 +265,260 @@
   right: 3.5rem;
 }
 
-[data-floating-bar="true"] [data-feedback-button="true"] {
+[data-floating-bar="true"] [data-feedback-button="true"],
+[data-console-shell="true"] [data-feedback-button="true"] {
   right: 3.5rem;
 }
 
-/* The one map behind the landing page (HarborMap `locked`): nobody can use it, so its controls
-   (zoom buttons, base map selector, layer panel) do not show. The attribution stays: the
-   OpenStreetMap license requires it. */
+/* Keep public Harbor card, chart alerts, and TownSheet clear of ConsoleGrip and mobile FeedbackButton. */
+[data-console-shell="true"] [data-harbor-apply-box="true"],
+[data-console-shell="true"] [data-chart-alert="true"] {
+  top: 7.5rem;
+}
+
+@media (max-width: 767px) {
+  [data-console-shell="true"] [data-harbor-apply-box="true"] {
+    bottom: 11rem;
+  }
+}
+
+@media (min-width: 768px) {
+  [data-console-shell="true"] [data-town-sheet="true"] {
+    top: 7.5rem;
+    max-height: calc(100% - 12rem);
+  }
+}
+
+/* Console V2 panel, grip anchor, and drag preview ghost geometry (#834).
+   Static rules guarantee Tailwind v4 emits every offset rule across breakpoints. */
+[data-console-shell="true"] {
+  --console-top-offset: calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px));
+}
+
+[data-console-panel="true"] {
+  position: fixed;
+  z-index: 20;
+}
+
+[data-console-panel="true"][data-console-panel-position="visor"] {
+  top: calc(var(--console-top-offset, 0px) + 4.25rem);
+  right: 0.75rem;
+  bottom: auto;
+  left: 0.75rem;
+  width: auto;
+  height: calc((100dvh - var(--console-top-offset, 0px)) * 0.25 - 4.25rem);
+  min-height: 120px;
+  border-radius: 0 0 1rem 1rem;
+}
+
+[data-console-panel="true"][data-console-panel-position="half"] {
+  top: calc(var(--console-top-offset, 0px) + 4.25rem);
+  right: 0.5rem;
+  bottom: auto;
+  left: 0.5rem;
+  width: auto;
+  height: calc((100dvh - var(--console-top-offset, 0px)) * 0.5 - 4.25rem);
+  min-height: 240px;
+  border-radius: 0 0 1rem 1rem;
+}
+
+[data-console-panel="true"][data-console-panel-position="full"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+}
+
+[data-console-panel="true"][data-console-panel-position="left"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: auto;
+  bottom: 0.75rem;
+  left: 0.5rem;
+  width: 72vw;
+  max-width: 300px;
+  height: auto;
+  border-radius: 1rem;
+}
+
+[data-console-grip-anchor="true"] {
+  position: fixed;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="retracted"] {
+  top: calc(var(--console-top-offset, 0px) + 4.375rem);
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="visor"] {
+  top: calc(var(--console-top-offset, 0px) + (100dvh - var(--console-top-offset, 0px)) * 0.25);
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="half"] {
+  top: calc(var(--console-top-offset, 0px) + (100dvh - var(--console-top-offset, 0px)) * 0.5);
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="full"] {
+  top: auto;
+  right: auto;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="left"] {
+  top: calc(var(--console-top-offset, 0px) + (100dvh - var(--console-top-offset, 0px)) * 0.5);
+  right: auto;
+  bottom: auto;
+  left: calc(min(72vw, 300px) + 0.5rem);
+  transform: translate(-50%, -50%);
+}
+
+[data-console-preview-ghost="true"] {
+  position: fixed;
+  z-index: 25;
+}
+
+[data-console-preview-ghost="true"][data-console-preview-position="retracted"] {
+  top: calc(var(--console-top-offset, 0px) + 0.75rem);
+  right: 0.75rem;
+  bottom: auto;
+  left: 0.75rem;
+  width: auto;
+  height: 3.5rem;
+  border-radius: 1rem;
+}
+
+[data-console-preview-ghost="true"][data-console-preview-position="visor"] {
+  top: calc(var(--console-top-offset, 0px) + 4.25rem);
+  right: 0.75rem;
+  bottom: auto;
+  left: 0.75rem;
+  width: auto;
+  height: calc((100dvh - var(--console-top-offset, 0px)) * 0.25 - 4.25rem);
+  min-height: 120px;
+  border-radius: 0 0 1rem 1rem;
+}
+
+[data-console-preview-ghost="true"][data-console-preview-position="half"] {
+  top: calc(var(--console-top-offset, 0px) + 4.25rem);
+  right: 0.5rem;
+  bottom: auto;
+  left: 0.5rem;
+  width: auto;
+  height: calc((100dvh - var(--console-top-offset, 0px)) * 0.5 - 4.25rem);
+  min-height: 240px;
+  border-radius: 0 0 1rem 1rem;
+}
+
+[data-console-preview-ghost="true"][data-console-preview-position="full"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+}
+
+[data-console-preview-ghost="true"][data-console-preview-position="left"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: auto;
+  bottom: 0.75rem;
+  left: 0.5rem;
+  width: 72vw;
+  max-width: 300px;
+  height: auto;
+  border-radius: 1rem;
+}
+
+@media (min-width: 640px) {
+  [data-console-panel="true"][data-console-panel-position="half"],
+  [data-console-preview-ghost="true"][data-console-preview-position="half"] {
+    right: 0.75rem;
+    left: 0.75rem;
+  }
+
+  [data-console-panel="true"][data-console-panel-position="full"],
+  [data-console-preview-ghost="true"][data-console-preview-position="full"] {
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  [data-console-panel="true"][data-console-panel-position="left"],
+  [data-console-preview-ghost="true"][data-console-preview-position="left"] {
+    left: 0.75rem;
+  }
+
+  [data-console-grip-anchor="true"][data-console-grip-position="left"] {
+    left: calc(min(72vw, 300px) + 0.75rem);
+  }
+}
+
+@media (min-width: 768px) {
+  [data-console-panel="true"][data-console-panel-position="left"],
+  [data-console-preview-ghost="true"][data-console-preview-position="left"] {
+    width: 33.333%;
+    max-width: none;
+  }
+
+  [data-console-grip-anchor="true"][data-console-grip-position="left"] {
+    left: calc(33.333% + 0.75rem);
+  }
+}
+
+@media print {
+  [data-console-panel="true"],
+  [data-console-panel="true"][data-console-panel-position] {
+    position: static;
+    display: block;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transition: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-console-grip-anchor="true"],
+  [data-console-preview-ghost="true"] {
+    display: none;
+  }
+}
+
+/* The one map behind the landing page (HarborMap `locked`) and the chart behind Full down Console:
+   hide interactive controls until the chart is exposed again. Keep attribution visible. */
 [data-map-locked="true"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left),
-[data-map-locked="true"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib) {
+[data-map-locked="true"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib),
+[data-console-full="true"] [data-console-chart-layer="1"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, .depth-readout, [data-corner-legend]),
+[data-console-full="true"] [data-console-chart-layer="1"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl:not(.maplibregl-ctrl-attrib),
+[data-console-full="true"] [data-chart-controls="true"],
+[data-console-full="true"] [data-feedback-button="true"] {
   display: none;
+  pointer-events: none;
 }

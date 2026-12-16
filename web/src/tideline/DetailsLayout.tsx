@@ -1,12 +1,20 @@
 import { useId, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { useOptionalConsole } from "../nav/consoleState";
+import { Breadcrumb, type BreadcrumbData } from "./Breadcrumb";
+
+export type DetailsLayoutMode = "full" | "visor" | "left";
 
 export interface DetailsLayoutProps {
   /** Optional sticky phone summary header rendered at the top of the main surface. */
   stickyHeader?: ReactNode;
-  /** Back link to the record index or account list. */
+  /** Legacy back link to the record index or account list (used on personal routes). */
   backLink?: { to: string; label: string };
-  /** Optional page-level actions aligned with the back link. */
+  /** Console V2 top-left breadcrumb (`<Index> › <Record>`). */
+  breadcrumb?: BreadcrumbData;
+  /** Override Console layout mode ("full" | "visor" | "left"); defaults from Console context on /console/* routes. */
+  layoutMode?: DetailsLayoutMode;
+  /** Optional page-level actions aligned with the breadcrumb. */
   actions?: ReactNode;
   /** Persistent state banner stack placed above FactsBox. */
   banner?: ReactNode;
@@ -24,11 +32,13 @@ export interface DetailsLayoutProps {
 }
 
 /**
- * Shared Tideline layout for Vessel and Mooring Details pages without Arrange boxes.
+ * Shared Tideline layout for record details pages, adapting to Console Visor, Left side, and full modes.
  */
 export function DetailsLayout({
   stickyHeader,
   backLink,
+  breadcrumb,
+  layoutMode,
   actions,
   banner,
   factsBox,
@@ -38,20 +48,46 @@ export function DetailsLayout({
   maxWidth = "max-w-7xl",
   className,
 }: DetailsLayoutProps) {
+  const consoleCtx = useOptionalConsole();
+  const { pathname } = useLocation();
+  const isConsoleRoute = pathname === "/console" || pathname.startsWith("/console/");
+  const effectiveMode: DetailsLayoutMode =
+    layoutMode ??
+    (consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "visor"
+      ? "visor"
+      : consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "left"
+        ? "left"
+        : "full");
+
+  const isVisor = effectiveMode === "visor";
+  const isLeft = effectiveMode === "left";
+
+  const mainPadding = isVisor
+    ? "p-3 sm:px-4 sm:py-3"
+    : isLeft
+      ? "p-3 sm:p-4"
+      : "p-4 sm:p-6";
+
+  const spaceY = isVisor ? "space-y-3" : isLeft ? "space-y-4" : "space-y-5";
+
   return (
     <main
+      data-details-layout={effectiveMode}
       className={[
-        "tideline-surface tideline-type min-h-full p-4 sm:p-6",
+        "tideline-surface tideline-type min-h-full",
+        mainPadding,
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
-      {stickyHeader}
-      <div className={`${maxWidth} mx-auto space-y-5`}>
-        {(backLink || actions) && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {backLink ? (
+      {!isVisor && stickyHeader}
+      <div className={`${maxWidth} mx-auto ${spaceY}`}>
+        {(breadcrumb || backLink || actions) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            {breadcrumb ? (
+              <Breadcrumb {...breadcrumb} />
+            ) : backLink ? (
               <nav aria-label="Breadcrumb">
                 <Link
                   to={backLink.to}
@@ -69,27 +105,31 @@ export function DetailsLayout({
           </div>
         )}
 
-        {banner}
+        {!isVisor && banner}
 
         <div className="w-full min-w-0" data-details-header="facts">
           {factsBox}
         </div>
 
-        {(left || right) && (
+        {!isVisor && (left || right) && (
           <div
-            data-details-grid="two-column"
-            className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            data-details-grid={isLeft ? "single-column" : "two-column"}
+            className={
+              isLeft
+                ? "grid min-w-0 grid-cols-1 items-start gap-4"
+                : "grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            }
           >
-            <div data-details-column="left" className="min-w-0 space-y-6">
+            <div data-details-column="left" className={isLeft ? "min-w-0 space-y-4" : "min-w-0 space-y-6"}>
               {left}
             </div>
-            <div data-details-column="right" className="min-w-0 space-y-6">
+            <div data-details-column="right" className={isLeft ? "min-w-0 space-y-4" : "min-w-0 space-y-6"}>
               {right}
             </div>
           </div>
         )}
 
-        {children}
+        {!isVisor && children}
       </div>
     </main>
   );

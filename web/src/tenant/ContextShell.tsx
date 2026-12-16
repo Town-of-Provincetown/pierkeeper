@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from
 import { BrowserRouter } from "react-router";
 import { FlashProvider } from "../flash/FlashProvider";
 import { FrameMapProvider } from "../map/MapFrame";
+import { RecordDraftProvider } from "../nav/recordDraftStore";
 import { ContextSlugCtx, currentSlug, registerShell, subscribeContext, syncContextFromLocation } from "./context";
 
 // ContextShell holds the context above the router (spec 2026-11-06, section 2). FlashProvider is
@@ -27,9 +28,11 @@ export function ContextShell({ children }: { children: ReactNode }) {
       <ContextSlugCtx value={slug}>
         {/* The one map lives here, above the router: a switch of town does not remount it. */}
         <FrameMapProvider>
-          <BrowserRouter key={slug ?? "root"} basename={slug ? `/${slug}` : "/"}>
-            {children}
-          </BrowserRouter>
+          <RecordDraftProvider>
+            <BrowserRouter key={slug ?? "root"} basename={slug ? `/${slug}` : "/"}>
+              {children}
+            </BrowserRouter>
+          </RecordDraftProvider>
         </FrameMapProvider>
       </ContextSlugCtx>
     </FlashProvider>

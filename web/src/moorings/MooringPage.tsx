@@ -41,6 +41,7 @@ import {
   type MooringInspection,
   type MooringInspectionSummary,
 } from "./InspectionForm";
+import { useRecordDraft } from "../nav/recordDraftStore";
 import {
   MooringLogbookHistory,
   inspectionSummaryDisplay,
@@ -135,6 +136,9 @@ export default function MooringPage() {
   const capabilities = useDetailsCapabilities();
   const { data: mapData, loading: mapLoading, refetch: refetchMap } = useMapData();
   const unit = depthUnitOf(mapData?.settings.depthUnit);
+  const { draft: mooringDraft, setPlacementDraft } = useRecordDraft(id ? `mooring:${id}` : null);
+  const latestMooringDraftRef = useRef(mooringDraft);
+  latestMooringDraftRef.current = mooringDraft;
 
   const [mooring, setMooring] = useState<Mooring | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
@@ -149,7 +153,11 @@ export default function MooringPage() {
   const [inspectionsStatus, setInspectionsStatus] = useState<"loading" | "ready" | "error">("loading");
   const [inspectionFormMode, setInspectionFormMode] = useState<
     { kind: "create" } | { kind: "correct"; inspection: MooringInspection } | null
-  >(null);
+  >(() =>
+    mooringDraft?.inspection?.open && mooringDraft.inspection.mode === "create"
+      ? { kind: "create" }
+      : null,
+  );
   const [positionChecks, setPositionChecks] = useState<PositionCheck[]>([]);
   const [checksState, setChecksState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [inspectedCheckId, setInspectedCheckId] = useState<string | null>(null);
@@ -292,7 +300,12 @@ export default function MooringPage() {
     setFeedRevision(0);
     setPhysicalStateDraft("unknown");
     physicalStateDraftRef.current = "unknown";
-    setInspectionFormMode(null);
+    const savedInspection = latestMooringDraftRef.current?.inspection;
+    setInspectionFormMode(
+      savedInspection?.open && savedInspection.mode === "create"
+        ? { kind: "create" }
+        : null,
+    );
     setShowCheckForm(false);
     setInspectedCheckId(null);
     setShowObservedOverlay(true);
@@ -303,6 +316,52 @@ export default function MooringPage() {
       ++loadVersion.current;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (inspectionsStatus !== "ready") return;
+    const saved = latestMooringDraftRef.current?.inspection;
+    if (!saved?.open || saved.mode !== "correct" || !saved.initialInspectionId) return;
+    const target = inspections.find((item) => item.id === saved.initialInspectionId);
+    if (target) {
+      setInspectionFormMode((prev) =>
+        prev?.kind === "correct" && prev.inspection.id === target.id
+          ? prev
+          : { kind: "correct", inspection: target },
+      );
+    }
+  }, [inspections, inspectionsStatus]);
+
+  const prevCommittedRef = useRef<{ id: string; revision: number }>({
+    id,
+    revision: mooringDraft?.committedRevision ?? 0,
+  });
+
+  useEffect(() => {
+    const rev = mooringDraft?.committedRevision ?? 0;
+    if (prevCommittedRef.current.id !== id) {
+      prevCommittedRef.current = { id, revision: rev };
+      return;
+    }
+    if (rev <= prevCommittedRef.current.revision) return;
+    prevCommittedRef.current = { id, revision: rev };
+    const committedGeom = mooringDraft?.committedGeom;
+    if (committedGeom) {
+      setMooring((prev) =>
+        prev
+          ? {
+              ...prev,
+              geom: {
+                type: committedGeom.type,
+                coordinates: [...committedGeom.coordinates],
+              },
+            }
+          : prev,
+      );
+    }
+    void load();
+    void refetchMap();
+    setFeedRevision((n) => n + 1);
+  }, [id, load, mooringDraft?.committedGeom, mooringDraft?.committedRevision, refetchMap]);
 
   useEffect(() => {
     setInspectionSummary(null);
@@ -332,16 +391,16 @@ export default function MooringPage() {
   const returnTo = resolveReturnTo({
     searchParams: location.search,
     state: location.state,
-    fallback: "/console/harbor",
+    fallback: "/console/moorings",
   });
-  const backLink = returnTo.startsWith("/console/moorings")
-    ? { to: returnTo, label: "Moorings" }
-    : { to: returnTo, label: "Harbor settings" };
+  const parentCrumb = returnTo.startsWith("/console/harbor")
+    ? { to: returnTo, label: "Harbor settings" }
+    : { to: returnTo, label: "Moorings" };
 
   if (state === "loading") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring", loading: true }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -357,7 +416,7 @@ export default function MooringPage() {
   if (state === "missing") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring" }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -373,7 +432,7 @@ export default function MooringPage() {
   if (state === "error" || !mooring) {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring" }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -611,7 +670,7 @@ export default function MooringPage() {
 
   return (
     <DetailsLayout
-      backLink={backLink}
+      breadcrumb={{ parent: parentCrumb, current: displayLabel }}
       actions={
         <Link
           to={openMapTo}
@@ -685,14 +744,64 @@ export default function MooringPage() {
           contacts={contacts}
           statusGlyphs={statusGlyphs}
           headerActions={
-            canEditFields && inspectionFormMode?.kind !== "create" ? (
-              <button
-                type="button"
-                onClick={() => setInspectionFormMode({ kind: "create" })}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-transparent bg-tideline-magenta px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
-              >
-                Log inspection
-              </button>
+            canEditFields && (capabilities.canViewChart || inspectionFormMode?.kind !== "create") ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {capabilities.canViewChart && (
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(
+                      mooringDraft?.placement?.active && mooringDraft.placement.kind === "mooring",
+                    )}
+                    onClick={() => {
+                      const active = Boolean(
+                        mooringDraft?.placement?.active &&
+                          mooringDraft.placement.kind === "mooring",
+                      );
+                      if (active) {
+                        setPlacementDraft(null);
+                        return;
+                      }
+                      const radiusM =
+                        mooring.reservedRadiusM ??
+                        mapData?.settings.defaultReservedRadiusM ??
+                        15;
+                      setPlacementDraft({
+                        active: true,
+                        kind: "mooring",
+                        recordId: mooring.id,
+                        label: mooring.label?.trim()
+                          ? `Move mooring ${mooring.label.trim()}`
+                          : "Move mooring",
+                        point: null,
+                        radiusM,
+                        excludeMooringId: mooring.id,
+                        valid: null,
+                        validating: false,
+                        reasons: [],
+                        message: null,
+                        submitError: null,
+                        submitting: false,
+                      });
+                    }}
+                    className={`inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none ${
+                      mooringDraft?.placement?.active && mooringDraft.placement.kind === "mooring"
+                        ? "border-tideline-abyss bg-tideline-abyss text-white"
+                        : "border-tideline-line bg-tideline-paper text-tideline-abyss hover:bg-tideline-fog"
+                    }`}
+                  >
+                    Move mooring
+                  </button>
+                )}
+                {inspectionFormMode?.kind !== "create" && (
+                  <button
+                    type="button"
+                    onClick={() => setInspectionFormMode({ kind: "create" })}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-transparent bg-tideline-magenta px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
+                  >
+                    Log inspection
+                  </button>
+                )}
+              </div>
             ) : undefined
           }
           summarySlot={factsSummarySlot}
@@ -1016,8 +1125,8 @@ export default function MooringPage() {
                       <InspectionForm
                         key={
                           inspectionFormMode.kind === "correct"
-                            ? `correct-${inspectionFormMode.inspection.id}`
-                            : "create"
+                            ? `${id}:correct-${inspectionFormMode.inspection.id}`
+                            : `${id}:create`
                         }
                         mooringId={id}
                         mode={inspectionFormMode.kind}

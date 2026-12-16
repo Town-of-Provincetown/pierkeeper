@@ -488,9 +488,21 @@ export default function Municipality() {
 
   if (loading || !ws) {
     return (
-      <main className={`${AUTHORITY_SURFACE_CLASS} grid place-items-center py-24 text-tideline-muted`}>
-        {notFound ? "Authority not found." : "Loading…"}
-      </main>
+      <div className={AUTHORITY_SURFACE_CLASS}>
+        <PageShell
+          title={notFound ? "Authority not found" : "Authority"}
+          breadcrumb={{
+            parent: { to: "/console/authorities", label: "Authorities" },
+            current: notFound ? slug || "Not found" : slug || "Authority",
+            loading: !notFound,
+          }}
+          maxWidth="max-w-none"
+        >
+          <p className="py-12 text-center text-tideline-muted">
+            {notFound ? "Authority not found." : "Loading…"}
+          </p>
+        </PageShell>
+      </div>
     );
   }
 
@@ -503,7 +515,10 @@ export default function Municipality() {
     <div className={AUTHORITY_SURFACE_CLASS}>
       <PageShell
         title={authority.name}
-        backLink={{ to: "/console/authorities", label: "Authorities" }}
+        breadcrumb={{
+          parent: { to: "/console/authorities", label: "Authorities" },
+          current: authority.name,
+        }}
         maxWidth="max-w-none"
         actions={
           <div className="flex flex-wrap items-center gap-2">

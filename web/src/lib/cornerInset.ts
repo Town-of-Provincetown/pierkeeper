@@ -61,11 +61,38 @@ function createInsetChannel() {
 const cornerChannel = createInsetChannel();
 const bottomSheetChannel = createInsetChannel();
 
-const measureCorner = (el: HTMLElement) =>
-  Math.max(0, Math.ceil(window.innerHeight - el.getBoundingClientRect().top));
+const FEEDBACK_RIGHT_COLUMN_REM = 11;
 
-const measureBottomSheet = (el: HTMLElement) =>
-  window.innerWidth < 768 ? Math.max(0, Math.ceil(window.innerHeight - el.getBoundingClientRect().top)) : 0;
+function rootFontSizePx(): number {
+  if (typeof document === "undefined" || typeof getComputedStyle !== "function") return 16;
+  const parsed = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 16;
+}
+
+const CONSOLE_PANEL_SELECTOR = '[data-console-panel="true"]';
+
+// Obstacles inside the Console panel do not sit at the bottom edge of the window.
+function isInsideConsolePanel(el: HTMLElement): boolean {
+  return el.closest(CONSOLE_PANEL_SELECTOR) !== null;
+}
+
+const measureCorner = (el: HTMLElement) => {
+  if (isInsideConsolePanel(el)) return 0;
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return 0;
+  return Math.max(0, Math.ceil(window.innerHeight - rect.top));
+};
+
+const measureBottomSheet = (el: HTMLElement) => {
+  if (isInsideConsolePanel(el)) return 0;
+  if (window.innerWidth >= 768) return 0;
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return 0;
+  if (rect.right > 0 && window.innerWidth - rect.right >= FEEDBACK_RIGHT_COLUMN_REM * rootFontSizePx()) {
+    return 0;
+  }
+  return Math.max(0, Math.ceil(window.innerHeight - rect.top));
+};
 
 /** The distance in CSS pixels from the bottom of the window to the top of the obstacle in the
  *  lower right corner. 0 when there is none. */

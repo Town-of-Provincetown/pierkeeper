@@ -8,8 +8,9 @@ import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverField, serverMessage } from "../lib/apiCall";
 import { activityBounds, bboxOf, type Bbox } from "../lib/geoBounds";
 import type { FlyToTarget } from "../map/frameStore";
-import { useFrameMap } from "../map/useFrameMap";
+import { useFrameMap, useHasPersistentHost } from "../map/useFrameMap";
 import { useFrameTowns, useRegisterChartSearch, useViewerMemberships } from "../map/MapFrame";
+import { useConsoleOpen } from "../nav/consoleState";
 import { loadRegionTown } from "../map/useRegionTowns";
 import type { MapData } from "../map/useMapData";
 import type { StartView } from "../map/startView";
@@ -454,35 +455,40 @@ export default function Region() {
     flyTo,
   });
 
+  const hasHost = useHasPersistentHost();
+  const consoleOpen = useConsoleOpen();
+
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-      <div ref={slot} style={{ position: "absolute", inset: 0 }} />
-      <ChartControls
-        failed={failed}
-        bottomLeftSlot={
-          isSuperAdmin ? (
-            <button
-              type="button"
-              aria-pressed={includeHidden}
-              onClick={() => {
-                const next = !includeHidden;
-                if (!next && selectedTown?.hidden) clearSelection();
-                setIncludeHidden(next);
-              }}
-              className={`pointer-events-auto min-h-11 items-center rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] ${
-                selectedTown ? "hidden md:inline-flex" : "inline-flex"
-              } ${
-                includeHidden
-                  ? "bg-[#0D1B1E] text-white shadow-md hover:bg-[#0D1B1E]/90"
-                  : "tideline-glass-place text-[#0D1B1E] hover:text-[#A8146A]"
-              }`}
-            >
-              Show hidden towns
-            </button>
-          ) : undefined
-        }
-      />
-      {selectedTown && (
+    <div className="pointer-events-none" style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      <div ref={slot} style={{ position: "absolute", inset: 0, pointerEvents: hasHost ? "none" : "auto" }} />
+      {!consoleOpen && (
+        <ChartControls
+          failed={failed}
+          bottomLeftSlot={
+            isSuperAdmin ? (
+              <button
+                type="button"
+                aria-pressed={includeHidden}
+                onClick={() => {
+                  const next = !includeHidden;
+                  if (!next && selectedTown?.hidden) clearSelection();
+                  setIncludeHidden(next);
+                }}
+                className={`pointer-events-auto min-h-11 items-center rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] ${
+                  selectedTown ? "hidden md:inline-flex" : "inline-flex"
+                } ${
+                  includeHidden
+                    ? "bg-[#0D1B1E] text-white shadow-md hover:bg-[#0D1B1E]/90"
+                    : "tideline-glass-place text-[#0D1B1E] hover:text-[#A8146A]"
+                }`}
+              >
+                Show hidden towns
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+      {selectedTown && !consoleOpen && (
         <TownSheet
           town={selectedTown}
           harborData={harborData}

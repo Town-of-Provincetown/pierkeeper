@@ -1,14 +1,42 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
+import type { Tenant } from "@harbor/core";
 import { useAuth } from "../auth/AuthProvider";
 import { TwoFactorGate } from "../auth/TwoFactorGate";
 import { FeedbackButton } from "../feedback/FeedbackButton";
+import { activityBounds } from "../lib/geoBounds";
+import type { FrameMapOptions } from "../map/frameStore";
+import type { SelectedMooringInfo } from "../map/HarborMap";
+import type { MapPin } from "../map/HarborMap";
+import { findOverlappingMooringIds, validatePlacementPoint } from "../map/placementValidation";
+import { ChartPlacementBar, draftKeyForSelectedRecord } from "./ChartPlacementBar";
+import { useOptionalRecordDraftStore, useRecordDraft } from "./recordDraftStore";
+import { useFrameTowns, useViewerMemberships } from "../map/MapFrame";
+import type { StartView } from "../map/startView";
+import { useFrameHost } from "../map/useFrameMap";
+import { useMapData } from "../map/useMapData";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { ChartBackdrop } from "../tideline/ChartBackdrop";
-import { AdminBar, AdminSidebar } from "./AdminNav";
+import { AdminSidebar } from "./AdminNav";
+import { ConsoleGrip } from "./ConsoleGrip";
+import { ConsoleTopPill } from "./ConsoleTopPill";
+import { canAccessConsole, ConsoleProvider, useConsole } from "./consoleState";
 import { ImpersonationBar } from "./ImpersonationBar";
 import { ResidentBar } from "./ResidentBar";
 import { navAreaForPath, type NavArea } from "./navLinks";
+
+const NEW_ENGLAND: StartView = { center: [-70.9, 43.2], zoom: 6 };
 
 // Customer routes that open as a Depth 2 Glass Task sheet over the live/frosted chart (#347).
 export function isCustomerSheetPath(pathname: string): boolean {
@@ -40,15 +68,577 @@ export function useNavArea(area: "none" | null) {
   }, [area, set]);
 }
 
+function TownConsoleChartHost({
+  identity,
+  brand,
+  controlsHidden,
+}: {
+  identity?: string;
+  brand: string;
+  controlsHidden: boolean;
+}) {
+  const { data } = useMapData();
+  const { position, selectedRecord, openFromChart, retractAndClearSelection } = useConsole();
+  const positionRef = useRef(position);
+  positionRef.current = position;
+  const selectedMooringId = selectedRecord?.kind === "mooring" ? selectedRecord.id : null;
+
+  const activeRecordKey = useMemo(
+    () => draftKeyForSelectedRecord(selectedRecord),
+    [selectedRecord],
+  );
+  const store = useOptionalRecordDraftStore();
+  const { townSlug, draft, setPlacementDraft } = useRecordDraft(activeRecordKey);
+  const activePlacement = draft?.placement && draft.placement.active ? draft.placement : null;
+  const placementActive = Boolean(activePlacement);
+  const placementActiveRef = useRef(placementActive);
+  placementActiveRef.current = placementActive;
+  const valSeqRef = useRef(0);
+
+  const onSelectMooring = useCallback(
+    (mooring: SelectedMooringInfo) => {
+      if (!mooring.id) return;
+      openFromChart({
+        kind: "mooring",
+        id: mooring.id,
+        label: mooring.label || mooring.id,
+        route: `/console/moorings/${encodeURIComponent(mooring.id)}`,
+      });
+    },
+    [openFromChart],
+  );
+
+  const onEmptyWaterClick = useCallback(() => {
+    if (placementActiveRef.current) return;
+    if (positionRef.current === "visor") {
+      retractAndClearSelection();
+    }
+  }, [retractAndClearSelection]);
+
+  const defaultRadiusM = data?.settings.defaultReservedRadiusM ?? 15;
+  const effectiveRadiusM =
+    activePlacement?.radiusM && activePlacement.radiusM > 0
+      ? activePlacement.radiusM
+      : defaultRadiusM;
+
+  const triggerCandidatePlacement = useCallback(
+    (lng: number, lat: number) => {
+      if (!activeRecordKey || !activePlacement?.active) return;
+      const capturedSlug = townSlug;
+      const capturedKey = activeRecordKey;
+      const seq = ++valSeqRef.current;
+
+      setPlacementDraft((cur) =>
+        cur
+          ? {
+              ...cur,
+              point: { lng, lat },
+              valid: null,
+              validating: true,
+              reasons: [],
+              message: null,
+              submitError: null,
+            }
+          : cur ?? null,
+      );
+
+      void validatePlacementPoint({
+        lng,
+        lat,
+        radiusM: effectiveRadiusM,
+        excludeMooringId: activePlacement.excludeMooringId,
+        vesselLoaFt: activePlacement.vesselLoaFt,
+      })
+        .then((res) => {
+          if (seq !== valSeqRef.current) return;
+          const current = store?.getDraft(capturedSlug, capturedKey)?.placement;
+          if (!current?.active || current.point?.lng !== lng || current.point?.lat !== lat) {
+            return;
+          }
+          if (!res) {
+            store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+              cur
+                ? {
+                    ...cur,
+                    validating: false,
+                    valid: false,
+                    reasons: [],
+                    message: "Could not validate location.",
+                  }
+                : cur ?? null,
+            );
+            return;
+          }
+          store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+            cur
+              ? {
+                  ...cur,
+                  validating: false,
+                  valid: res.valid,
+                  reasons: res.reasons,
+                  message: res.message,
+                  radiusM: res.radiusM ?? cur.radiusM,
+                }
+              : cur ?? null,
+          );
+        })
+        .catch(() => {
+          if (seq !== valSeqRef.current) return;
+          const current = store?.getDraft(capturedSlug, capturedKey)?.placement;
+          if (!current?.active || current.point?.lng !== lng || current.point?.lat !== lat) {
+            return;
+          }
+          store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+            cur
+              ? {
+                  ...cur,
+                  validating: false,
+                  valid: false,
+                  reasons: [],
+                  message: "Could not validate location.",
+                }
+              : cur ?? null,
+          );
+        });
+    },
+    [
+      activePlacement?.active,
+      activePlacement?.excludeMooringId,
+      activePlacement?.vesselLoaFt,
+      activeRecordKey,
+      effectiveRadiusM,
+      setPlacementDraft,
+      store,
+      townSlug,
+    ],
+  );
+
+  const onPinMove = useCallback(
+    (lng: number, lat: number) => {
+      triggerCandidatePlacement(lng, lat);
+    },
+    [triggerCandidatePlacement],
+  );
+
+  const onPick = useCallback(
+    (
+      pick:
+        | { kind: "point"; lng: number; lat: number }
+        | { kind: "mooring"; mooringId: string; status: string },
+    ) => {
+      if (pick.kind === "mooring") {
+        const mooringFeatures =
+          (data?.moorings as GeoJSON.FeatureCollection | undefined)?.features ?? [];
+        const feat = mooringFeatures.find(
+          (f) => String(f.properties?.id ?? "") === pick.mooringId,
+        );
+        const label = String(feat?.properties?.label ?? pick.mooringId);
+        openFromChart({
+          kind: "mooring",
+          id: pick.mooringId,
+          label,
+          route: `/console/moorings/${encodeURIComponent(pick.mooringId)}`,
+        });
+        return;
+      }
+      triggerCandidatePlacement(pick.lng, pick.lat);
+    },
+    [data?.moorings, openFromChart, triggerCandidatePlacement],
+  );
+
+  const pin: MapPin | null | undefined = useMemo(() => {
+    if (!activePlacement) return undefined;
+    if (!activePlacement.point) return null;
+    return {
+      lng: activePlacement.point.lng,
+      lat: activePlacement.point.lat,
+      radiusM: effectiveRadiusM,
+      valid: activePlacement.validating ? null : activePlacement.valid,
+      draggable: true,
+    };
+  }, [activePlacement, effectiveRadiusM]);
+
+  const overlapMooringIds = useMemo(() => {
+    if (!activePlacement?.point) return undefined;
+    return findOverlappingMooringIds(
+      activePlacement.point,
+      effectiveRadiusM,
+      data?.moorings,
+      defaultRadiusM,
+      activePlacement.excludeMooringId,
+    );
+  }, [
+    activePlacement?.excludeMooringId,
+    activePlacement?.point,
+    data?.moorings,
+    defaultRadiusM,
+    effectiveRadiusM,
+  ]);
+
+  const options = useMemo<FrameMapOptions>(
+    () => ({
+      identity,
+      brand,
+      layers: "harbor",
+      data,
+      admin: true,
+      controlsHidden,
+      selectedMooringId,
+      onSelectMooring,
+      onEmptyWaterClick,
+      ...(placementActive
+        ? {
+            pin,
+            onPinMove,
+            onPick,
+            overlapMooringIds,
+          }
+        : {}),
+    }),
+    [
+      identity,
+      brand,
+      data,
+      controlsHidden,
+      selectedMooringId,
+      onSelectMooring,
+      onEmptyWaterClick,
+      placementActive,
+      pin,
+      onPinMove,
+      onPick,
+      overlapMooringIds,
+    ],
+  );
+  const hostSlot = useFrameHost(options);
+  return <div ref={hostSlot} className="absolute inset-0" />;
+}
+
+function ApexConsoleChartHost({
+  identity,
+  controlsHidden,
+}: {
+  identity?: string;
+  controlsHidden: boolean;
+}) {
+  const { towns } = useFrameTowns();
+  const memberships = useViewerMemberships();
+  const fit = useMemo(
+    () => activityBounds(towns, memberships?.municipalities ?? []),
+    [towns, memberships],
+  );
+  const options = useMemo<FrameMapOptions>(
+    () => ({
+      identity,
+      brand: "#0f172a",
+      layers: "none",
+      start: NEW_ENGLAND,
+      fit,
+      label: "Map of the towns of New England",
+      baseStyle: "chart",
+      showTownMarks: true,
+      controlsHidden,
+    }),
+    [identity, fit, controlsHidden],
+  );
+  const hostSlot = useFrameHost(options);
+  return <div ref={hostSlot} className="absolute inset-0" />;
+}
+
+function ConsoleChartLayer({
+  tenant,
+  identity,
+}: {
+  tenant: Tenant | null;
+  identity?: string;
+}) {
+  const { position } = useConsole();
+  const isFull = position === "full";
+  return (
+    <div
+      data-console-chart-layer="1"
+      aria-hidden={isFull || undefined}
+      inert={isFull ? true : undefined}
+      className={`fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-0 overflow-hidden bg-tideline-deep print:hidden ${
+        isFull ? "pointer-events-none" : ""
+      }`}
+    >
+      {tenant ? (
+        <TownConsoleChartHost
+          identity={identity}
+          brand={tenant.theme.primaryColor ?? "#0f172a"}
+          controlsHidden={isFull}
+        />
+      ) : (
+        <ApexConsoleChartHost identity={identity} controlsHidden={isFull} />
+      )}
+    </div>
+  );
+}
+
+function AppLayoutShell({
+  area,
+  floatingBar,
+  customerSheet,
+  consoleEnabled,
+  consoleChartActive,
+  drawerOpen,
+  setDrawerOpen,
+  barRef,
+  layoutStyle,
+  closeToChart,
+  tenant,
+  identity,
+}: {
+  area: NavArea;
+  floatingBar: boolean;
+  customerSheet: boolean;
+  consoleEnabled: boolean;
+  consoleChartActive: boolean;
+  drawerOpen: boolean;
+  setDrawerOpen: (next: boolean | ((prev: boolean) => boolean)) => void;
+  barRef: RefObject<HTMLDivElement | null>;
+  layoutStyle?: CSSProperties;
+  closeToChart: () => void;
+  tenant: Tenant | null;
+  identity?: string;
+}) {
+  const { position, previewPosition, requestPosition } = useConsole();
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const gripRef = useRef<HTMLButtonElement>(null);
+  const drawerToggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!customerSheet && !(consoleEnabled && area === "admin" && position !== "retracted")) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        drawerToggleRef.current?.focus({ preventScroll: true });
+        return;
+      }
+      if (customerSheet) {
+        closeToChart();
+        return;
+      }
+      const focusInsidePanel = panelRef.current?.contains(document.activeElement) ?? false;
+      requestPosition("retracted");
+      if (focusInsidePanel) {
+        queueMicrotask(() => gripRef.current?.focus({ preventScroll: true }));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    area,
+    customerSheet,
+    consoleEnabled,
+    position,
+    drawerOpen,
+    setDrawerOpen,
+    closeToChart,
+    requestPosition,
+  ]);
+
+  if (customerSheet) {
+    return (
+      <div
+        className="tideline-surface tideline-type relative min-h-[calc(100vh-var(--env-banner-h,0px))] overflow-hidden"
+        style={layoutStyle}
+      >
+        <ImpersonationBar barRef={barRef} />
+        <div
+          aria-hidden="true"
+          data-chart-backdrop-wrapper="1"
+          className="pointer-events-none fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-0 overflow-hidden print:hidden"
+        >
+          <ChartBackdrop />
+        </div>
+        <div
+          data-resident-veil="1"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeToChart();
+          }}
+          className="tideline-veil-task relative z-20 flex min-h-[calc(100vh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))] cursor-pointer flex-col p-0 sm:p-3 lg:p-4 print:min-h-0 print:cursor-default print:bg-transparent print:p-0"
+          title="Click frosted chart margin to return to chart"
+        >
+          <div
+            data-resident-sheet="1"
+            className="tideline-glass-task relative mx-auto flex h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))] w-full max-w-6xl cursor-default flex-col overflow-hidden rounded-none border-0 sm:h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-1.5rem)] sm:rounded-2xl sm:border sm:border-tideline-line lg:h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-2rem)] print:h-auto print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
+          >
+            <div
+              onTouchStart={(e) => {
+                const t = e.touches[0];
+                if (t) touchStart.current = { x: t.clientX, y: t.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const s = touchStart.current;
+                touchStart.current = null;
+                const t = e.changedTouches[0];
+                if (!s || !t) return;
+                if (t.clientY - s.y >= 72 || t.clientX - s.x >= 84) closeToChart();
+              }}
+              className="flex items-center justify-between border-b border-tideline-line/70 bg-tideline-paper/80 px-3 py-1.5 sm:hidden print:hidden"
+            >
+              <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-tideline-line" />
+              <button
+                type="button"
+                onClick={closeToChart}
+                className="text-xs font-medium text-tideline-slate hover:text-tideline-abyss"
+              >
+                Back to chart
+              </button>
+            </div>
+            <ResidentBar onCloseToChart={closeToChart} />
+            <div className="relative min-w-0 flex-1 overflow-y-auto bg-tideline-fog/60 print:overflow-visible print:bg-transparent">
+              <TwoFactorGate>
+                <Outlet />
+              </TwoFactorGate>
+            </div>
+          </div>
+        </div>
+        <FeedbackButton />
+      </div>
+    );
+  }
+
+  if (area === "admin" && !consoleEnabled) {
+    return (
+      <div
+        className="min-h-[calc(100dvh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
+        style={layoutStyle}
+      >
+        <ImpersonationBar barRef={barRef} />
+        <div className="relative flex flex-1">
+          <div className="relative min-w-0 flex-1">
+            <TwoFactorGate>
+              <Outlet />
+            </TwoFactorGate>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const showFloatingBarAttr = floatingBar || (consoleChartActive && position !== "full");
+  const showConsoleShell = consoleEnabled && (area === "admin" || floatingBar);
+  const showUnifiedTopPill = floatingBar || showConsoleShell;
+
+  return (
+    <div
+      ref={shellRef}
+      style={layoutStyle}
+      data-console-shell={showConsoleShell ? "true" : undefined}
+      data-console-position={showConsoleShell ? position : undefined}
+      data-console-preview={showConsoleShell && previewPosition ? previewPosition : undefined}
+      data-console-full={showConsoleShell && position === "full" ? "true" : undefined}
+      data-floating-bar={showFloatingBarAttr ? "true" : undefined}
+      className={`${
+        showConsoleShell ? "tideline-surface tideline-type " : ""
+      }min-h-[calc(100dvh-var(--env-banner-h,0px))] relative flex flex-col ${
+        consoleChartActive ? "overflow-hidden print:min-h-0 print:overflow-visible" : "bg-slate-50"
+      }`}
+    >
+      <ImpersonationBar key="impersonation" barRef={barRef} />
+
+      {consoleChartActive && (
+        <ConsoleChartLayer key="console-chart" tenant={tenant} identity={identity} />
+      )}
+
+      {showUnifiedTopPill ? (
+        <ConsoleTopPill
+          key="console-pill"
+          area={area}
+          consoleEnabled={consoleEnabled}
+          drawerOpen={drawerOpen}
+          onToggleDrawer={() => setDrawerOpen((o) => !o)}
+          drawerToggleRef={drawerToggleRef}
+        />
+      ) : (
+        area === "resident" && <ResidentBar key="resident-bar" floating={false} />
+      )}
+      {showConsoleShell && <ConsoleGrip key="console-grip" gripRef={gripRef} shellRef={shellRef} />}
+      {consoleChartActive && <ChartPlacementBar key="chart-placement-bar" />}
+
+      {area === "admin" ? (
+        position !== "retracted" && (
+          <>
+            {position === "full" && (
+              <div
+                aria-hidden="true"
+                className="fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-15 bg-tideline-fog/35 print:hidden"
+              />
+            )}
+            <div
+              key="console-panel"
+              ref={panelRef}
+              data-sheet-card="1"
+              data-console-panel="true"
+              data-console-panel-position={position}
+              className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:block print:h-auto print:min-h-0 print:w-full print:overflow-visible print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
+            >
+              <div className="relative flex min-h-0 flex-1 print:block print:overflow-visible">
+                {(position === "half" || position === "full") && (
+                  <AdminSidebar
+                    drawerOpen={drawerOpen}
+                    onCloseDrawer={() => {
+                      setDrawerOpen(false);
+                      drawerToggleRef.current?.focus({ preventScroll: true });
+                    }}
+                  />
+                )}
+                <div className="relative min-w-0 flex-1 overflow-y-auto bg-tideline-fog/60 print:overflow-visible print:bg-transparent">
+                  <TwoFactorGate>
+                    <Outlet />
+                  </TwoFactorGate>
+                </div>
+              </div>
+            </div>
+          </>
+        )
+      ) : (
+        <div
+          key="outlet-wrap"
+          className={
+            floatingBar && consoleChartActive
+              ? "pointer-events-none relative z-10 flex flex-1"
+              : "relative flex flex-1"
+          }
+        >
+          <div
+            className={
+              floatingBar && consoleChartActive
+                ? "pointer-events-none relative min-w-0 flex-1"
+                : "relative min-w-0 flex-1"
+            }
+          >
+            <TwoFactorGate>
+              <Outlet />
+            </TwoFactorGate>
+          </div>
+        </div>
+      )}
+
+      {/* The feedback button (#25): in the corner of every page, for a signed-in person. */}
+      <FeedbackButton key="feedback" />
+    </div>
+  );
+}
+
 // AppLayout frames every page with the navigation of its area. The page (the Outlet)
 // stays at ONE position in the tree across resident/none switches, so a page that hides
-// the bar is never unmounted and mounted again by the switch. Console routes render inside
-// the Tideline Depth 3 hovering Console sheet over the frosted chart.
+// the bar is never unmounted and mounted again by the switch. Admin Console routes render
+// inside the 5-position Tideline Console overlay over the persistent full-viewport chart.
 export function AppLayout() {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const tenant = useTenant();
-  const { me } = useAuth();
+  const { me, loading: authLoading } = useAuth();
   const [override, setOverride] = useState<NavArea | null>(null);
   const denied = pathname === "/console/moorings/log-inspections" && state?.inspectionDenied;
   const area = denied ? "none" : override ?? navAreaForPath(pathname);
@@ -58,7 +648,10 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const [barHeightPx, setBarHeightPx] = useState<number | null>(null);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const consoleEnabled = !authLoading && canAccessConsole(me, tenant);
+  const consoleChartActive = consoleEnabled && (area === "admin" || floatingBar);
+  const defaultIndexPath = tenant ? "/console/permits?tab=queue" : "/console/authorities";
 
   // Close the phone drawer on every navigation.
   useEffect(() => setDrawerOpen(false), [pathname]);
@@ -87,153 +680,28 @@ export function AppLayout() {
 
   const closeToChart = useCallback(() => navigate("/"), [navigate]);
 
-  useEffect(() => {
-    if (area !== "admin" && !customerSheet) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      if (drawerOpen) {
-        setDrawerOpen(false);
-        return;
-      }
-      closeToChart();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [area, customerSheet, drawerOpen, closeToChart]);
-
   return (
     <AreaOverride value={setOverride}>
-      {/* The screen height less the environment banner, which the server puts above the
-          app on non-production deployments (it sets --env-banner-h; 0 in production). */}
-      {area === "admin" ? (
-        <div
-          className="tideline-surface tideline-type relative min-h-[calc(100vh-var(--env-banner-h,0px))] overflow-hidden"
-          style={layoutStyle}
-        >
-          <ImpersonationBar barRef={barRef} />
-
-          <div
-            aria-hidden="true"
-            data-chart-backdrop-wrapper="1"
-            className="pointer-events-none fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-0 overflow-hidden print:hidden"
-          >
-            <ChartBackdrop />
-          </div>
-
-          <div
-            data-veil-backdrop="1"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeToChart();
-            }}
-            className="tideline-veil-desk relative z-20 flex min-h-[calc(100vh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))] cursor-pointer flex-col justify-center p-4 pb-20 sm:p-8 lg:px-12 lg:py-8 print:min-h-0 print:cursor-default print:bg-transparent print:p-0"
-            title="Click frosted chart margin to return to chart"
-          >
-            <div className="pointer-events-none mb-2 flex justify-center print:hidden">
-              <span className="max-w-full rounded-full border border-tideline-line bg-tideline-paper/90 px-3 py-1 text-center text-xs font-medium text-tideline-slate shadow-xs">
-                Click frosted chart margin or press <code>Esc</code> to return to {tenant?.name ?? "Region chart"}
-              </span>
-            </div>
-
-            <div
-              data-sheet-card="1"
-              className="tideline-glass-desk tideline-console-sheet relative mx-auto flex h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-8.5rem)] min-h-[420px] w-full cursor-default flex-col overflow-hidden rounded-2xl border-t-[3px] border-t-tideline-abyss sm:h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-6.5rem)] sm:min-h-[540px] print:h-auto print:min-h-0 print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
-            >
-              <AdminBar
-                drawerOpen={drawerOpen}
-                onToggleDrawer={() => setDrawerOpen((o) => !o)}
-                onCloseToChart={closeToChart}
-              />
-              <div className="relative flex min-h-0 flex-1">
-                <AdminSidebar drawerOpen={drawerOpen} onCloseDrawer={() => setDrawerOpen(false)} />
-                <div className="relative min-w-0 flex-1 overflow-y-auto bg-tideline-fog/60 print:overflow-visible print:bg-transparent">
-                  <TwoFactorGate>
-                    <Outlet />
-                  </TwoFactorGate>
-                </div>
-              </div>
-            </div>
-          </div>
-          {/* The feedback button (#25): in the corner of every page, for a signed-in person. */}
-          <FeedbackButton />
-        </div>
-      ) : customerSheet ? (
-        <div
-          className="tideline-surface tideline-type relative min-h-[calc(100vh-var(--env-banner-h,0px))] overflow-hidden"
-          style={layoutStyle}
-        >
-          <ImpersonationBar barRef={barRef} />
-          <div
-            aria-hidden="true"
-            data-chart-backdrop-wrapper="1"
-            className="pointer-events-none fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-0 overflow-hidden print:hidden"
-          >
-            <ChartBackdrop />
-          </div>
-          <div
-            data-resident-veil="1"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeToChart();
-            }}
-            className="tideline-veil-task relative z-20 flex min-h-[calc(100vh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))] cursor-pointer flex-col p-0 sm:p-3 lg:p-4 print:min-h-0 print:cursor-default print:bg-transparent print:p-0"
-            title="Click frosted chart margin to return to chart"
-          >
-            <div
-              data-resident-sheet="1"
-              className="tideline-glass-task relative mx-auto flex h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px))] w-full max-w-6xl cursor-default flex-col overflow-hidden rounded-none border-0 sm:h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-1.5rem)] sm:rounded-2xl sm:border sm:border-tideline-line lg:h-[calc(100dvh-var(--env-banner-h,0px)-var(--impersonation-bar-h,0px)-2rem)] print:h-auto print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
-            >
-              <div
-                onTouchStart={(e) => {
-                  const t = e.touches[0];
-                  if (t) touchStart.current = { x: t.clientX, y: t.clientY };
-                }}
-                onTouchEnd={(e) => {
-                  const s = touchStart.current;
-                  touchStart.current = null;
-                  const t = e.changedTouches[0];
-                  if (!s || !t) return;
-                  if (t.clientY - s.y >= 72 || t.clientX - s.x >= 84) closeToChart();
-                }}
-                className="flex items-center justify-between border-b border-tideline-line/70 bg-tideline-paper/80 px-3 py-1.5 sm:hidden print:hidden"
-              >
-                <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-tideline-line" />
-                <button
-                  type="button"
-                  onClick={closeToChart}
-                  className="text-xs font-medium text-tideline-slate hover:text-tideline-abyss"
-                >
-                  Back to chart
-                </button>
-              </div>
-              <ResidentBar onCloseToChart={closeToChart} />
-              <div className="relative min-w-0 flex-1 overflow-y-auto bg-tideline-fog/60 print:overflow-visible print:bg-transparent">
-                <TwoFactorGate>
-                    <Outlet />
-                  </TwoFactorGate>
-              </div>
-            </div>
-          </div>
-          <FeedbackButton />
-        </div>
-      ) : (
-        <div
-          className="min-h-[calc(100dvh-var(--env-banner-h,0px))] flex flex-col bg-slate-50"
-          style={layoutStyle}
-          data-floating-bar={floatingBar ? "true" : undefined}
-        >
-          <ImpersonationBar barRef={barRef} />
-          {area === "resident" && <ResidentBar floating={floatingBar} />}
-          <div className="relative flex flex-1">
-            <div className="relative flex-1 min-w-0">
-              <TwoFactorGate>
-                    <Outlet />
-                  </TwoFactorGate>
-            </div>
-          </div>
-          {/* The feedback button (#25): in the corner of every page, for a signed-in person. */}
-          <FeedbackButton />
-        </div>
-      )}
+      <ConsoleProvider
+        enabled={consoleEnabled}
+        area={area}
+        defaultIndexPath={defaultIndexPath}
+      >
+        <AppLayoutShell
+          area={area}
+          floatingBar={floatingBar}
+          customerSheet={customerSheet}
+          consoleEnabled={consoleEnabled}
+          consoleChartActive={consoleChartActive}
+          drawerOpen={drawerOpen}
+          setDrawerOpen={setDrawerOpen}
+          barRef={barRef}
+          layoutStyle={layoutStyle}
+          closeToChart={closeToChart}
+          tenant={tenant}
+          identity={authLoading ? undefined : me?.id}
+        />
+      </ConsoleProvider>
     </AreaOverride>
   );
 }

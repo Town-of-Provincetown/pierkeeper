@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { act, fireEvent } from "@testing-library/react";
 import { useBottomSheetObstacle, useCornerObstacle } from "../lib/cornerInset";
 import { http, HttpResponse } from "msw";
@@ -60,16 +60,40 @@ function MultiObstaclePage() {
   </>;
 }
 
-function app(route = "/") {
+function BackgroundLegend() {
+  const ref = useRef<HTMLDivElement>(null);
+  useCornerObstacle(ref);
+  return <div ref={ref} data-testid="bg-legend" />;
+}
+
+function OuterSheet() {
+  const ref = useRef<HTMLDivElement>(null);
+  useBottomSheetObstacle(ref);
+  return <div ref={ref} data-testid="outer-sheet" />;
+}
+
+function ConsoleEmbeddedMapPage() {
+  return <>
+    <h1>Embedded harbor map</h1>
+    <Legend />
+    <DepthBar />
+  </>;
+}
+
+function app(route = "/", outer?: ReactNode) {
   return renderWithProviders(
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<h1>Map page</h1>} />
-        <Route path="/legend" element={<LegendPage />} />
-        <Route path="/sheet" element={<SheetPage />} />
-        <Route path="/multi-sheet" element={<MultiObstaclePage />} />
-      </Route>
-    </Routes>,
+    <>
+      {outer}
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<h1>Map page</h1>} />
+          <Route path="/legend" element={<LegendPage />} />
+          <Route path="/sheet" element={<SheetPage />} />
+          <Route path="/multi-sheet" element={<MultiObstaclePage />} />
+          <Route path="/console/embedded-map" element={<ConsoleEmbeddedMapPage />} />
+        </Route>
+      </Routes>
+    </>,
     { route },
   );
 }
@@ -218,6 +242,132 @@ describe("FeedbackButton", () => {
       await waitFor(() => expect(screen.getByRole("button", { name: "Feedback" }).style.getPropertyValue("--sheet-inset")).toBe(""));
     } finally {
       Object.defineProperty(window, "innerWidth", { value: origWidth, configurable: true, writable: true });
+      HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+  });
+
+  it("ignores hidden zero-rect obstacles and narrow bottom-left obstacles that clear the Feedback button horizontally", async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    const origWidth = window.innerWidth;
+    let hidden = true;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.getAttribute("data-testid") === "legend") {
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "depth-bar") {
+        if (hidden) {
+          return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+        }
+        // Narrow bottom-left .depth-readout at 390 px: max-width calc(100vw - 12rem) = 198 px -> right 210 px.
+        return { top: window.innerHeight - 92, bottom: window.innerHeight - 24, left: 12, right: 210, width: 198, height: 68, x: 12, y: window.innerHeight - 92, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "sheet") {
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      return rect.call(this);
+    };
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
+
+      const legendView = app("/legend");
+      const legendBtn = await screen.findByRole("button", { name: "Feedback" });
+      expect(legendBtn.style.getPropertyValue("--corner-inset")).toBe("");
+      legendView.unmount();
+
+      const multiView = app("/multi-sheet");
+      const button = await screen.findByRole("button", { name: "Feedback" });
+      // Hidden display:none obstacles (0x0 rect) must never report window.innerHeight as --sheet-inset.
+      expect(button.style.getPropertyValue("--sheet-inset")).toBe("");
+
+      // Wrapped bottom-left depth readout (right: 210 on 390 px) clears Feedback horizontally.
+      hidden = false;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(button.style.getPropertyValue("--sheet-inset")).toBe("");
+      multiView.unmount();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: origWidth, configurable: true, writable: true });
+      HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+  });
+
+  it("ignores corner obstacles inside the Console panel while measuring background chart legends", async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    const origWidth = window.innerWidth;
+    const origHeight = window.innerHeight;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.getAttribute("data-testid") === "legend") {
+        // The embedded FullDepthLegend sits inside the upper half of the Console panel on /console/harbor.
+        return { top: 300, bottom: 425, left: 867, right: 1091, width: 224, height: 125, x: 867, y: 300, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "bg-legend") {
+        // The legend of the background chart sits in the lower right corner of the window.
+        return { top: 751, bottom: 876, left: 1160, right: 1384, width: 224, height: 125, x: 1160, y: 751, toJSON: () => ({}) } as DOMRect;
+      }
+      return rect.call(this);
+    };
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true, writable: true });
+      Object.defineProperty(window, "innerHeight", { value: 900, configurable: true, writable: true });
+
+      const panelOnly = app("/console/embedded-map");
+      const panelOnlyBtn = await screen.findByRole("button", { name: "Feedback" });
+      await screen.findByRole("heading", { name: "Embedded harbor map" });
+      expect(screen.getByTestId("legend").closest('[data-console-panel="true"]')).not.toBeNull();
+      expect(panelOnlyBtn.style.getPropertyValue("--corner-inset")).toBe("");
+      panelOnly.unmount();
+
+      const withBgLegend = app("/console/embedded-map", <BackgroundLegend />);
+      const withBgBtn = await screen.findByRole("button", { name: "Feedback" });
+      await screen.findByRole("heading", { name: "Embedded harbor map" });
+      expect(screen.getByTestId("legend").closest('[data-console-panel="true"]')).not.toBeNull();
+      expect(screen.getByTestId("bg-legend").closest('[data-console-panel="true"]')).toBeNull();
+      await waitFor(() => expect(withBgBtn.style.getPropertyValue("--corner-inset")).toBe("149px"));
+      withBgLegend.unmount();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: origWidth, configurable: true, writable: true });
+      Object.defineProperty(window, "innerHeight", { value: origHeight, configurable: true, writable: true });
+      HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+  });
+
+  it("ignores bottom-sheet obstacles inside the Console panel while measuring bottom sheets outside it", async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    const origWidth = window.innerWidth;
+    const origHeight = window.innerHeight;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.getAttribute("data-testid") === "depth-bar") {
+        // The embedded FullDepthReadout sits inside the upper half of the Console panel on a narrow window.
+        return { top: 392, bottom: 424, left: 21, right: 315, width: 294, height: 32, x: 21, y: 392, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "outer-sheet") {
+        // A wide bottom sheet outside the Console panel lifts the Feedback button above its top edge.
+        return { top: 442, bottom: 832, left: 12, right: 378, width: 366, height: 390, x: 12, y: 442, toJSON: () => ({}) } as DOMRect;
+      }
+      return rect.call(this);
+    };
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
+      Object.defineProperty(window, "innerHeight", { value: 844, configurable: true, writable: true });
+
+      const panelOnly = app("/console/embedded-map");
+      const panelOnlyBtn = await screen.findByRole("button", { name: "Feedback" });
+      await screen.findByRole("heading", { name: "Embedded harbor map" });
+      expect(screen.getByTestId("depth-bar").closest('[data-console-panel="true"]')).not.toBeNull();
+      expect(panelOnlyBtn.style.getPropertyValue("--sheet-inset")).toBe("");
+      panelOnly.unmount();
+
+      const withOuterSheet = app("/console/embedded-map", <OuterSheet />);
+      const withOuterBtn = await screen.findByRole("button", { name: "Feedback" });
+      await screen.findByRole("heading", { name: "Embedded harbor map" });
+      expect(screen.getByTestId("depth-bar").closest('[data-console-panel="true"]')).not.toBeNull();
+      expect(screen.getByTestId("outer-sheet").closest('[data-console-panel="true"]')).toBeNull();
+      await waitFor(() => expect(withOuterBtn.style.getPropertyValue("--sheet-inset")).toBe("402px"));
+      withOuterSheet.unmount();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: origWidth, configurable: true, writable: true });
+      Object.defineProperty(window, "innerHeight", { value: origHeight, configurable: true, writable: true });
       HTMLElement.prototype.getBoundingClientRect = rect;
     }
   });

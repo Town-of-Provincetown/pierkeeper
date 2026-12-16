@@ -1674,11 +1674,12 @@ describe("HarborMap 3D view toggle", () => {
     expect(height()).toBe(0);
   });
 
-  it("defaults controls to top-right and moves zoom, 3D, and base map to bottom-right when requested", () => {
+  it("defaults controls to top-right and moves zoom, recenter, 3D, and base map to bottom-right when requested", () => {
     const startView = { center: [-70.2, 42.05] as [number, number], zoom: 12 };
     const first = render(<HarborMap size="full" layers="none" brand="#0f172a" start={startView} />);
     const defaultMap = mapMock.last();
     expect(defaultMap.controls.find((c) => c.control instanceof FakeNavigationControl)?.position).toBe("top-right");
+    expect(defaultMap.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("top-right");
     expect(defaultMap.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("top-right");
     expect(defaultMap.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("top-right");
     expect(document.querySelector("[data-controls-position]")).toBeNull();
@@ -1696,10 +1697,68 @@ describe("HarborMap 3D view toggle", () => {
     );
     const chartMap = mapMock.last();
     expect(chartMap.controls.find((c) => c.control instanceof FakeNavigationControl)?.position).toBe("bottom-right");
+    expect(chartMap.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("bottom-right");
     expect(chartMap.controls.find((c) => c.control instanceof FakeAttributionControl)?.position).toBe("bottom-right");
     expect(document.querySelector('[data-controls-position="bottom-right"]')).toBeInTheDocument();
+  });
+
+  it("recenters to the authority StartView (ignoring focus) while resetting 3D, and omits Recenter on thumb maps", () => {
+    const thumb = render(<HarborMap size="thumb" data={noSurvey} brand="#0f172a" />);
+    expect(mapMock.last().controls.find((c) => c.element?.querySelector('[data-map-recenter="true"]'))).toBeUndefined();
+    thumb.unmount();
+
+    mapMock.reset();
+    const withCenter: MapData = {
+      ...noSurvey,
+      settings: { ...noSurvey.settings, centerLng: -70.1845, centerLat: 42.0584, defaultZoom: 13 },
+    };
+    render(
+      <HarborMap
+        size="full"
+        data={withCenter}
+        focus={{ lng: -70.19, lat: 42.06 }}
+        brand="#0f172a"
+      />,
+    );
+    const map = mapMock.last();
+    const btn3d = view3DButton()!;
+    const recenterBtn = controlEls()
+      .map((el) => el.querySelector<HTMLButtonElement>('button[data-map-recenter="true"]'))
+      .find((b): b is HTMLButtonElement => b != null)!;
+
+    expect(recenterBtn).toHaveAttribute("aria-label", "Recenter map");
+    fireEvent.click(btn3d);
+    expect(btn3d).toHaveAttribute("aria-pressed", "true");
+
+    act(() => {
+      map.jumpTo({ center: [-70.5, 42.4], zoom: 16, bearing: 25 });
+    });
+    fireEvent.click(recenterBtn);
+
+    expect(btn3d).toHaveAttribute("aria-pressed", "false");
+    expect(btn3d.textContent).toBe("3D");
+    expect(map.getPitch()).toBe(0);
+    expect(map.getBearing()).toBe(0);
+    expect(map.eases.at(-1)).toMatchObject({
+      center: [-70.1845, 42.0584],
+      zoom: 13,
+      bearing: 0,
+      pitch: 0,
+    });
+  });
+
+  it("hides DepthReadout and DepthLegend when controlsHidden is true and restores them when false", () => {
+    const { rerender } = render(<HarborMap size="full" data={withSurvey()} brand="#0f172a" controlsHidden />);
+    expect(document.querySelector('[data-controls-hidden="true"]')).toBeInTheDocument();
+    expect(document.querySelector(".depth-readout")).toBeNull();
+    expect(document.querySelector("[data-corner-legend]")).toBeNull();
+
+    rerender(<HarborMap size="full" data={withSurvey()} brand="#0f172a" controlsHidden={false} />);
+    expect(document.querySelector('[data-controls-hidden="true"]')).toBeNull();
+    expect(document.querySelector(".depth-readout")).toBeInTheDocument();
+    expect(document.querySelector("[data-corner-legend]")).toBeInTheDocument();
   });
 });
 
@@ -1988,6 +2047,126 @@ describe("HarborMap permitAreas and per-type toggles", () => {
     expect((map.getSource(layerId("", "moorings"))?.data as GeoJSON.FeatureCollection).features[0]?.geometry).toEqual({
       type: "Point",
       coordinates: [-70.18456, 42.05123],
+    });
+  });
+
+  it("highlights selectedMooringId, delegates mooring and empty-water taps, and suppresses clicks after pointer drag", () => {
+    const withMoorings: MapData = {
+      ...noSurvey,
+      moorings: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.184, 42.051] },
+            properties: { id: "m-1", label: "M-114", status: "available" },
+          },
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.185, 42.052] },
+            properties: { id: "m-2", label: "M-115", status: "assigned" },
+          },
+        ],
+      },
+    };
+    const onSelectMooring = vi.fn();
+    const onEmptyWaterClick = vi.fn();
+
+    const { rerender } = render(
+      <HarborMap
+        size="full"
+        data={withMoorings}
+        brand="#0f172a"
+        selectedMooringId="m-1"
+        onSelectMooring={onSelectMooring}
+        onEmptyWaterClick={onEmptyWaterClick}
+      />,
+    );
+    const map = mapMock.last();
+
+    expect(map.filters.get(layerId("", "moorings-selected"))).toEqual(["==", ["get", "id"], "m-1"]);
+
+    // Clicking a mooring calls onSelectMooring without opening a raw popup.
+    map.queryRenderedFeatures = (() => [
+      { layer: { id: layerId("", "moorings-pt") }, properties: { id: "m-2", label: "M-115", status: "assigned" } },
+    ]) as never;
+    act(() => map.fire("click", { point: { x: 10, y: 10 }, lngLat: { lng: -70.185, lat: 42.052 } }));
+    expect(onSelectMooring).toHaveBeenCalledWith({ id: "m-2", label: "M-115", status: "assigned" });
+    expect(mapMock.popups).toHaveLength(0);
+
+    // Drag > 6 px suppresses the subsequent click event.
+    const gestureTarget = map.getContainer();
+    act(() => {
+      fireEvent.mouseDown(gestureTarget, { clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(gestureTarget, { clientX: 118, clientY: 118 });
+      fireEvent.mouseUp(gestureTarget, { clientX: 118, clientY: 118 });
+      map.fire("click", { point: { x: 20, y: 20 }, lngLat: { lng: -70.186, lat: 42.053 } });
+    });
+    expect(onSelectMooring).toHaveBeenCalledTimes(1);
+    expect(onEmptyWaterClick).not.toHaveBeenCalled();
+
+    // Non-drag tap on empty water fires onEmptyWaterClick.
+    map.queryRenderedFeatures = (() => []) as never;
+    act(() => {
+      fireEvent.mouseDown(gestureTarget, { clientX: 200, clientY: 200 });
+      fireEvent.mouseMove(gestureTarget, { clientX: 202, clientY: 201 });
+      fireEvent.mouseUp(gestureTarget, { clientX: 202, clientY: 201 });
+      map.fire("click", { point: { x: 202, y: 201 }, lngLat: { lng: -70.187, lat: 42.054 } });
+    });
+    expect(onEmptyWaterClick).toHaveBeenCalledTimes(1);
+
+    // Clearing selection updates filter and setting onPick disables empty-water callback.
+    const onPick = vi.fn();
+    rerender(
+      <HarborMap
+        size="full"
+        data={withMoorings}
+        brand="#0f172a"
+        selectedMooringId={null}
+        onPick={onPick}
+        onSelectMooring={onSelectMooring}
+        onEmptyWaterClick={onEmptyWaterClick}
+      />,
+    );
+    expect(map.filters.get(layerId("", "moorings-selected"))).toEqual(["==", ["get", "id"], ""]);
+    act(() => map.fire("click", { point: { x: 30, y: 30 }, lngLat: { lng: -70.187, lat: 42.054 } }));
+    expect(onPick).toHaveBeenCalledWith({ kind: "point", lng: -70.187, lat: 42.054 });
+    expect(onEmptyWaterClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies overlapMooringIds onto mooring-circles source in oneMap mode using curPrefix", async () => {
+    const withMooring: MapData = {
+      ...noSurvey,
+      moorings: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.184, 42.051] },
+            properties: { id: "m-overlap", label: "M-114", status: "available" },
+          },
+        ],
+      },
+    };
+    const oneMap = {
+      current: "provincetown",
+      harbors: [{ slug: "provincetown", brand: "#0f172a", data: withMooring }],
+      visible: true,
+    };
+
+    render(
+      <HarborMap
+        size="full"
+        data={withMooring}
+        brand="#0f172a"
+        oneMap={oneMap}
+        overlapMooringIds={["m-overlap"]}
+      />,
+    );
+    const map = mapMock.last();
+    await waitFor(() => {
+      const src = map.getSource("t:provincetown:mooring-circles")?.data as GeoJSON.FeatureCollection | undefined;
+      expect(src?.features[0]?.properties?.overlap).toBe(true);
     });
   });
 });

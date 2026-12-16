@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { LayerSpecification, Map } from "maplibre-gl";
 import {
+  addBaseMapSelector,
   applyChartDepthUnit,
   buildChartStyle,
   chartStyle,
@@ -181,5 +182,74 @@ describe("Tideline NOAA chart style (basemap.ts)", () => {
     } as unknown as Map;
     applyChartDepthUnit(emptyMap, "ft");
     expect(emptyMap.setLayoutProperty).not.toHaveBeenCalled();
+  });
+
+  it("closes the BaseMap menu on toggle Escape, outside focusin, and document Escape while removing listeners on teardown", () => {
+    let control: { onAdd: (m: Map) => HTMLElement; onRemove: (m: Map) => void } | null = null;
+    const fakeMap = {
+      getLayer: () => undefined,
+      addSource: vi.fn(),
+      addLayer: vi.fn(),
+      setLayoutProperty: vi.fn(),
+      addControl: vi.fn((c: { onAdd: (m: Map) => HTMLElement; onRemove: (m: Map) => void }) => {
+        control = c;
+      }),
+    } as unknown as Map;
+
+    addBaseMapSelector(fakeMap);
+    expect(control).not.toBeNull();
+    const root = control!.onAdd(fakeMap);
+    document.body.appendChild(root);
+    const outsideBtn = document.createElement("button");
+    document.body.appendChild(outsideBtn);
+
+    try {
+      const toggle = root.querySelector<HTMLButtonElement>("button.map-basemap-toggle")!;
+      const menu = root.querySelector<HTMLElement>(".map-basemap-menu")!;
+
+      // Toggle Escape closes open menu cleanly.
+      toggle.click();
+      expect(menu.hidden).toBe(false);
+      toggle.focus();
+      toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(menu.hidden).toBe(true);
+
+      // Moving focus outside closes the menu immediately.
+      toggle.click();
+      expect(menu.hidden).toBe(false);
+      outsideBtn.focus();
+      outsideBtn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      expect(menu.hidden).toBe(true);
+
+      // Document Escape defers while a modal dialog is open, then closes BaseMap once the modal closes.
+      toggle.click();
+      expect(menu.hidden).toBe(false);
+      const modal = document.createElement("div");
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      document.body.appendChild(modal);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(menu.hidden).toBe(false);
+      modal.remove();
+
+      const escEvent = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      document.dispatchEvent(escEvent);
+      expect(escEvent.defaultPrevented).toBe(true);
+      expect(menu.hidden).toBe(true);
+      expect(document.activeElement).toBe(toggle);
+
+      // onRemove detaches root and removes document listeners cleanly.
+      const removeSpy = vi.spyOn(document, "removeEventListener");
+      control!.onRemove(fakeMap);
+      expect(root.isConnected).toBe(false);
+      const removedTypes = removeSpy.mock.calls.map((c) => c[0]);
+      expect(removedTypes).toContain("pointerdown");
+      expect(removedTypes).toContain("focusin");
+      expect(removedTypes).toContain("keydown");
+      removeSpy.mockRestore();
+    } finally {
+      root.remove();
+      outsideBtn.remove();
+    }
   });
 });

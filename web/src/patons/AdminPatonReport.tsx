@@ -51,7 +51,13 @@ export default function AdminPatonReport() {
       <PageShell
         title="CG-2554 report"
         subtitle={report ? `${report.municipalityName} · Private Aid to Navigation Record` : undefined}
-        backLink={id ? { to: `/console/patons/${id}`, label: "Back to PATON" } : { to: "/console/patons", label: "All PATONs" }}
+        breadcrumb={{
+          parent: id
+            ? { to: `/console/patons/${id}`, label: report ? report.paton.aidName : "PATON" }
+            : { to: "/console/patons", label: "PATONs" },
+          current: "CG-2554 report",
+          loading: loading && !report,
+        }}
         maxWidth="max-w-3xl"
         actions={
           <div className="flex items-center gap-2 print:hidden">

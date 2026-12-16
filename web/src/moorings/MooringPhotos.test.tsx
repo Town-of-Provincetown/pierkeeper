@@ -407,7 +407,7 @@ describe("MooringPhotos and MooringPage photo actions", () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText("No photos yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No photos yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "+ Add photos" })).toHaveFocus();
 
     // Switch to Archived tab and restore

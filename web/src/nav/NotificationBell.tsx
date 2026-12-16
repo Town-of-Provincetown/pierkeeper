@@ -38,6 +38,7 @@ export function NotificationBell({
   const { items, count } = useActionItems(area, enabled);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -46,9 +47,12 @@ export function NotificationBell({
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
+        buttonRef.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener("mousedown", onDown);
@@ -78,12 +82,13 @@ export function NotificationBell({
   return (
     <div ref={ref} className="static sm:relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={label}
-        className={`relative p-2 ${buttonToneClass}`}
+        className={`relative px-1.5 py-2 sm:p-2 ${buttonToneClass}`}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />

@@ -341,10 +341,78 @@ describe("MapFrame chart options forwarding", () => {
     act(() => map.fire("click", { point: { x: 0, y: 0 }, lngLat: { lng: -70.2, lat: 42.05 } }));
     expect(onSelectTown).toHaveBeenCalledWith(towns.features[0]);
 
-    // MapFrame mounts zoom, 3D, and base map controls at bottom-right.
+    // MapFrame mounts zoom, recenter, 3D, and base map controls at bottom-right.
     expect(document.querySelector('[data-controls-position="bottom-right"]')).toBeInTheDocument();
     expect(map.controls.filter((c) => c.control instanceof FakeNavigationControl)[0]?.position).toBe("bottom-right");
+    expect(map.controls.find((c) => c.element?.classList.contains("pk-recenter-ctrl"))?.position).toBe("bottom-right");
+    expect(map.controls.find((c) => c.element?.querySelector('[data-map-recenter="true"]'))?.position).toBe("bottom-right");
     expect(map.controls.find((c) => c.element?.classList.contains("pk-3d-ctrl"))?.position).toBe("bottom-right");
     expect(map.controls.find((c) => c.element?.classList.contains("map-basemap"))?.position).toBe("bottom-right");
+  });
+
+  it("merges host options over page options in the same town and updates overlapMooringIds cleanly", async () => {
+    const onSelectMooring = vi.fn();
+    const onEmptyWaterClick = vi.fn();
+    const onPick = vi.fn();
+    const { useFrameHost } = await import("./useFrameMap");
+
+    function DualMount({ overlap }: { overlap: string[] }) {
+      const pageSlot = useFrameMap({
+        identity: "admin",
+        brand: "#0f172a",
+        layers: "harbor",
+        data: harbors.provincetown,
+      });
+      const hostSlot = useFrameHost({
+        identity: "admin",
+        brand: "#0f172a",
+        layers: "harbor",
+        data: harbors.provincetown,
+        controlsHidden: false,
+        selectedMooringId: "p-1",
+        overlapMooringIds: overlap,
+        onSelectMooring,
+        onEmptyWaterClick,
+        onPick,
+        pin: { lng: -70.2, lat: 42.05, radiusM: 15, valid: true },
+      });
+      return (
+        <>
+          <div ref={pageSlot} data-testid="page-slot" />
+          <div ref={hostSlot} data-testid="host-slot" />
+        </>
+      );
+    }
+
+    const { rerender } = render(
+      <ContextShell>
+        <Routes>
+          <Route path="/" element={<DualMount overlap={["p-1"]} />} />
+        </Routes>
+      </ContextShell>,
+    );
+
+    await waitFor(() => expect(mapMock.maps).toHaveLength(1));
+    const map = frameMap();
+    await waitFor(() =>
+      expect(map.filters.get("t:provincetown:moorings-selected")).toEqual(["==", ["get", "id"], "p-1"]),
+    );
+    const circleOverlap = () => {
+      const src = map.getSource("t:provincetown:mooring-circles")?.data as GeoJSON.FeatureCollection | undefined;
+      return src?.features[0]?.properties?.overlap;
+    };
+    await waitFor(() => expect(circleOverlap()).toBe(true));
+
+    rerender(
+      <ContextShell>
+        <Routes>
+          <Route path="/" element={<DualMount overlap={[]} />} />
+        </Routes>
+      </ContextShell>,
+    );
+    await waitFor(() => expect(circleOverlap()).toBe(false));
+
+    act(() => map.fire("click", { point: { x: 1, y: 1 }, lngLat: { lng: -70.2, lat: 42.05 } }));
+    expect(onPick).toHaveBeenCalledTimes(1);
   });
 });

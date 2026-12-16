@@ -198,7 +198,12 @@ export default function VesselPage({ mode }: { mode: VesselMode }) {
   if (state === "loading") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        backLink={asAdmin ? undefined : backLink}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/vessels", label: "Vessels" }, current: "Vessel", loading: true }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Vessel overview"
@@ -213,7 +218,12 @@ export default function VesselPage({ mode }: { mode: VesselMode }) {
   if (state === "missing") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        backLink={asAdmin ? undefined : backLink}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/vessels", label: "Vessels" }, current: "Vessel not found" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Vessel overview"
@@ -228,7 +238,12 @@ export default function VesselPage({ mode }: { mode: VesselMode }) {
   if (state === "error") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        backLink={asAdmin ? undefined : backLink}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/vessels", label: "Vessels" }, current: "Vessel" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Vessel overview"
@@ -357,7 +372,15 @@ export default function VesselPage({ mode }: { mode: VesselMode }) {
 
   return (
     <DetailsLayout
-      backLink={backLink}
+      backLink={asAdmin ? undefined : backLink}
+      breadcrumb={
+        asAdmin
+          ? {
+              parent: { to: "/console/vessels", label: "Vessels" },
+              current: avatarVessel.name?.trim() || "(unnamed)",
+            }
+          : undefined
+      }
       banner={
         <StateBannerGroup
           items={banners}

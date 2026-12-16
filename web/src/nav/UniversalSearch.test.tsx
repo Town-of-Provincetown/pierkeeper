@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { Routes, Route } from "react-router";
 import type { components } from "@harbor/core";
+
+vi.mock("maplibre-gl", async () => (await import("../test/maplibreMock")).maplibreModule);
+
+import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, within, waitFor } from "../test/renderWithProviders";
 import { server, defaultMe, loggedOutMeHandler } from "../test/server";
 import { AppLayout } from "./AppLayout";
@@ -138,6 +142,7 @@ function renderShell(route: string, opts: { apex?: boolean } = {}) {
 }
 
 beforeEach(() => {
+  mapMock.reset();
   resetTownCache();
   server.use(http.get("*/api/v1/admin/applications/open-count", () => HttpResponse.json({ count: 0 })));
 });

@@ -42,7 +42,7 @@ export function DepthReadout({
   const content = (
     <>
       {showDepth && (
-        <span className="whitespace-nowrap">
+        <span className="md:whitespace-nowrap">
           <span className={compact ? "text-slate-500 mr-1.5" : "text-slate-500 mr-2"}>Depth at low tide:</span>
           {depthBody}
         </span>

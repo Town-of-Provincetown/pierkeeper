@@ -1,7 +1,11 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router";
+
+vi.mock("maplibre-gl", async () => (await import("../test/maplibreMock")).maplibreModule);
+
+import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server, defaultMe } from "../test/server";
 import { AppLayout } from "../nav/AppLayout";
@@ -25,6 +29,10 @@ function setViewportWidth(width: number) {
   Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: width });
   fireEvent(window, new Event("resize"));
 }
+beforeEach(() => {
+  mapMock.reset();
+});
+
 afterEach(() => {
   setViewportWidth(ORIGINAL_INNER_WIDTH);
 });
@@ -105,8 +113,12 @@ describe("compliance overview", () => {
         { route: "/console/compliance", apex: true },
       );
       expect(await screen.findByText("1 of 1 requirements need a super user.")).toBeInTheDocument();
-      expect(container.querySelector('[data-sheet-card="1"]')).toHaveClass("tideline-glass-desk");
-      expect(container.querySelector('[data-veil-backdrop="1"]')).toHaveClass("tideline-veil-desk");
+      expect(container.querySelector('[data-console-shell="true"]')).toHaveAttribute("data-console-position", "half");
+      expect(container.querySelector('[data-console-pill="true"]')).toHaveClass("tideline-glass-place");
+      expect(container.querySelector('[data-console-grip="true"]')).toHaveTextContent("Console");
+      expect(container.querySelector('[data-sheet-card="1"]')).toHaveClass("tideline-glass-desk", "tideline-console-sheet");
+      expect(container.querySelector('[data-console-chart-layer="1"]')).toBeInTheDocument();
+      expect(container.querySelector('[data-veil-backdrop="1"]')).toBeNull();
       expect(container.querySelector(".tideline-surface.tideline-type")).not.toBeNull();
       unmount();
     }

@@ -352,6 +352,11 @@ function MapFrame({ options, town, attached, towns, onStyleReady }: { options: F
       selectedTown={o.selectedTown}
       onSelectTown={o.onSelectTown}
       flyTo={o.flyTo}
+      controlsHidden={o.controlsHidden}
+      selectedMooringId={o.selectedMooringId}
+      overlapMooringIds={o.overlapMooringIds}
+      onSelectMooring={o.onSelectMooring}
+      onEmptyWaterClick={o.onEmptyWaterClick}
       onStyleReady={onStyleReady}
       onPick={o.onPick}
       pin={o.pin}

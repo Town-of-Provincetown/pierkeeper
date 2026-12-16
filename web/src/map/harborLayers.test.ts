@@ -129,7 +129,7 @@ describe("harbor layer ids", () => {
       [
         "approved-fill", "harbor-line", "restricted-fill", "restricted-line", "mooring-field-fill", "mooring-field-line",
         "permit-areas-fill", "permit-areas-line", "permit-areas-pt", "permit-areas-label",
-        "moorings-pt", "moorings-label", "mooring-circles-fill", "mooring-circles-line", "patons-pt", "patons-label", "eelgrass-line", "mooring-blocks-pt",
+        "moorings-selected", "moorings-pt", "moorings-label", "mooring-circles-fill", "mooring-circles-line", "patons-pt", "patons-label", "eelgrass-line", "mooring-blocks-pt",
         "structures-line", "structures-3d",
         "inventory-groups-pt", "inventory-groups-label", "inventory-units-pt", "inventory-units-label",
         "inventory-unit-areas-fill", "inventory-unit-areas-line", "inventory-unit-areas-label", "depth-raster", "sonar-raster",
@@ -142,6 +142,24 @@ describe("harbor layer ids", () => {
       ].sort(),
     );
     expect([...HARBOR_LAYER_NAMES].map((n) => layerId("", n))).toEqual([...HARBOR_LAYER_NAMES]);
+  });
+
+  it("sets and clears the moorings-selected filter by prefix and clears it on demoteHarbor", async () => {
+    const { setSelectedMooring } = await import("./harborLayers");
+    const m = new FakeMap({});
+    renderHarborLayers(asMap(m), harbor("m1"), "#000");
+    renderHarborLayers(asMap(m), harbor("ptown-1"), "#111", { prefix: "t:ptown:", rasters: false });
+
+    expect(m.getLayer("moorings-selected")?.filter).toEqual(["==", ["get", "id"], ""]);
+    setSelectedMooring(asMap(m), "m1");
+    expect(m.filters.get("moorings-selected")).toEqual(["==", ["get", "id"], "m1"]);
+    setSelectedMooring(asMap(m), null);
+    expect(m.filters.get("moorings-selected")).toEqual(["==", ["get", "id"], ""]);
+
+    setSelectedMooring(asMap(m), "ptown-1", "t:ptown:");
+    expect(m.filters.get("t:ptown:moorings-selected")).toEqual(["==", ["get", "id"], "ptown-1"]);
+    demoteHarbor(asMap(m), "t:ptown:");
+    expect(m.filters.get("t:ptown:moorings-selected")).toEqual(["==", ["get", "id"], ""]);
   });
 
   it("removeHarborLayers removes one town and keeps the other", () => {

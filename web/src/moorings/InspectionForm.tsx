@@ -8,6 +8,7 @@ import { formatDay } from "../lib/format";
 import { FieldError, useFormErrors } from "../lib/formErrors";
 import { DocumentField } from "../ui/DocumentField";
 import { FormShell } from "../ui/FormShell";
+import { useRecordDraft, type InspectionDraft } from "../nav/recordDraftStore";
 
 export type MooringInspection = components["schemas"]["MooringInspection"];
 export type MooringInspectionSummary = components["schemas"]["MooringInspectionSummary"];
@@ -73,34 +74,90 @@ export function InspectionForm({
   const flash = useFlash();
   const fe = useFormErrors();
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const { draft: recordDraft, setFieldDraft } = useRecordDraft(
+    mooringId ? `mooring:${mooringId}` : null,
+  );
 
   const existingReportId =
     mode === "correct" ? (initialInspection?.reportDocumentId ?? "") : "";
 
+  const savedInspection =
+    recordDraft?.inspection?.open &&
+    recordDraft.inspection.mode === mode &&
+    (mode !== "correct" || recordDraft.inspection.initialInspectionId === initialInspection?.id)
+      ? recordDraft.inspection
+      : undefined;
+
   const [inspectedAt, setInspectedAt] = useState<string>(() =>
-    mode === "correct" && initialInspection
+    savedInspection?.inspectedAt ??
+    (mode === "correct" && initialInspection
       ? initialInspection.inspectedAt.slice(0, 10)
-      : todayLocalDate(),
+      : todayLocalDate()),
   );
   const [inspectorName, setInspectorName] = useState<string>(() =>
-    mode === "correct" && initialInspection ? initialInspection.inspectorName : "",
+    savedInspection?.inspectorName ??
+    (mode === "correct" && initialInspection ? initialInspection.inspectorName : ""),
   );
   const [result, setResult] = useState<MooringInspectionResult>(() =>
-    mode === "correct" && initialInspection
-      ? normalizeResult(initialInspection.result)
-      : "pass",
+    normalizeResult(
+      savedInspection?.result ??
+        (mode === "correct" && initialInspection ? initialInspection.result : "pass"),
+    ),
   );
   const [notes, setNotes] = useState<string>(() =>
-    mode === "correct" && initialInspection ? (initialInspection.notes ?? "") : "",
+    savedInspection?.notes ??
+    (mode === "correct" && initialInspection ? (initialInspection.notes ?? "") : ""),
   );
-  const [reportDocumentId, setReportDocumentId] = useState<string>(existingReportId);
+  const [reportDocumentId, setReportDocumentId] = useState<string>(
+    () => savedInspection?.reportDocumentId ?? existingReportId,
+  );
   const [docBusy, setDocBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  function persistDraft(patch: Partial<InspectionDraft>) {
+    if (!mooringId) return;
+    setFieldDraft({
+      inspection: {
+        open: true,
+        mode,
+        initialInspectionId: mode === "correct" ? initialInspection?.id : undefined,
+        inspectedAt,
+        inspectorName,
+        result,
+        notes,
+        reportDocumentId,
+        ...patch,
+      },
+    });
+  }
+
+  function handleCancel() {
+    if (mooringId) {
+      setFieldDraft({ inspection: undefined });
+    }
+    onCancel();
+  }
+
   useEffect(() => {
     dateInputRef.current?.focus();
-  }, [mode, initialInspection?.id]);
+    if (mooringId && !savedInspection) {
+      setFieldDraft({
+        inspection: {
+          open: true,
+          mode,
+          initialInspectionId: mode === "correct" ? initialInspection?.id : undefined,
+          inspectedAt,
+          inspectorName,
+          result,
+          notes,
+          reportDocumentId,
+        },
+      });
+    }
+    // Only record initial open state for the active mooring/mode once on mount or mode switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mooringId, mode, initialInspection?.id]);
 
   const keepingPriorReport =
     mode === "correct" &&
@@ -166,6 +223,9 @@ export function InspectionForm({
         return;
       }
 
+      if (mooringId) {
+        setFieldDraft({ inspection: undefined });
+      }
       flash.success(
         mode === "correct" ? "Inspection corrected." : "Inspection recorded.",
       );
@@ -213,7 +273,7 @@ export function InspectionForm({
         </div>
         <button
           type="button"
-          onClick={onCancel}
+          onClick={handleCancel}
           disabled={busy}
           className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3 py-1.5 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-9 motion-reduce:transition-none"
         >
@@ -258,9 +318,11 @@ export function InspectionForm({
               value={inspectedAt}
               aria-invalid={Boolean(fe.errors.inspectedAt)}
               onChange={(e) => {
+                const next = e.target.value;
                 fe.clearField("inspectedAt");
                 setSubmitError(null);
-                setInspectedAt(e.target.value);
+                setInspectedAt(next);
+                persistDraft({ inspectedAt: next });
               }}
               className={`mt-1.5 min-h-11 w-full rounded-lg border ${
                 fe.errors.inspectedAt ? "border-red-400" : "border-tideline-line"
@@ -281,9 +343,11 @@ export function InspectionForm({
               value={result}
               aria-invalid={Boolean(fe.errors.result)}
               onChange={(e) => {
+                const next = normalizeResult(e.target.value);
                 fe.clearField("result");
                 setSubmitError(null);
-                setResult(normalizeResult(e.target.value));
+                setResult(next);
+                persistDraft({ result: next });
               }}
               className={`mt-1.5 min-h-11 w-full rounded-lg border ${
                 fe.errors.result ? "border-red-400" : "border-tideline-line"
@@ -314,9 +378,11 @@ export function InspectionForm({
             value={inspectorName}
             aria-invalid={Boolean(fe.errors.inspectorName)}
             onChange={(e) => {
+              const next = e.target.value;
               fe.clearField("inspectorName");
               setSubmitError(null);
-              setInspectorName(e.target.value);
+              setInspectorName(next);
+              persistDraft({ inspectorName: next });
             }}
             className={`mt-1.5 min-h-11 w-full rounded-lg border ${
               fe.errors.inspectorName ? "border-red-400" : "border-tideline-line"
@@ -340,9 +406,11 @@ export function InspectionForm({
             value={notes}
             aria-invalid={Boolean(fe.errors.notes)}
             onChange={(e) => {
+              const next = e.target.value;
               fe.clearField("notes");
               setSubmitError(null);
-              setNotes(e.target.value);
+              setNotes(next);
+              persistDraft({ notes: next });
             }}
             className={`mt-1.5 w-full rounded-lg border ${
               fe.errors.notes ? "border-red-400" : "border-tideline-line"
@@ -371,6 +439,7 @@ export function InspectionForm({
                   fe.clearField("reportDocumentId");
                   setSubmitError(null);
                   setReportDocumentId("");
+                  persistDraft({ reportDocumentId: "" });
                 }}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3 py-1 text-xs font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9"
               >
@@ -382,9 +451,11 @@ export function InspectionForm({
             <DocumentField
               value={reportDocumentId}
               onChange={(next) => {
+                const nextDocId = typeof next === "string" ? next : "";
                 fe.clearField("reportDocumentId");
                 setSubmitError(null);
-                setReportDocumentId(typeof next === "string" ? next : "");
+                setReportDocumentId(nextDocId);
+                persistDraft({ reportDocumentId: nextDocId });
               }}
               error={fe.errors.reportDocumentId}
               idPrefix="inspection-report"
@@ -405,7 +476,7 @@ export function InspectionForm({
           </button>
           <button
             type="button"
-            onClick={onCancel}
+            onClick={handleCancel}
             disabled={busy}
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-4 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 motion-reduce:transition-none"
           >

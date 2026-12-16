@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import * as maplibregl from "maplibre-gl";
 import { useBaseMap } from "./useBaseMap";
 import { startView, FOCUS_ZOOM, type StartView } from "./startView";
-import { renderHarborLayers, setHarbor3D, setMooringCircleOverlaps, setObservedPositionLayer, INVENTORY_CLICK_LAYERS, presentLayers, mooringPopupHTML, patonPopupHTML, blockPopupHTML, structurePopupHTML, permitAreaPopupHTML, townPopupHTML, layerId, OWN_PREFIX, type HarborLayerName, type ObservedPositionOverlay } from "./harborLayers";
+import { renderHarborLayers, setHarbor3D, setMooringCircleOverlaps, setObservedPositionLayer, setSelectedMooring, INVENTORY_CLICK_LAYERS, presentLayers, mooringPopupHTML, patonPopupHTML, blockPopupHTML, structurePopupHTML, permitAreaPopupHTML, townPopupHTML, layerId, OWN_PREFIX, type HarborLayerName, type ObservedPositionOverlay } from "./harborLayers";
 import { townPrefix, whichTown, REGION_CLICK_NAMES } from "./regionClick";
 import { useOneMapLayers, type FrameHarbor } from "./useOneMapLayers";
 import { REGION_MIN_ZOOM } from "./useRegionTowns";
@@ -28,6 +28,12 @@ import { withReturnTo } from "../lib/indexUrlState";
 export type { MapPin } from "./useMapPin";
 export type { Place } from "./usePlaces";
 export type { ObservedPositionOverlay } from "./harborLayers";
+
+export interface SelectedMooringInfo {
+  id: string;
+  label: string;
+  status: string;
+}
 
 // MapPick is what a page gets when a person clicks the map while placing (onPick): an existing
 // mooring, or a point in the water.
@@ -74,6 +80,12 @@ export type HarborMapProps = {
   onPinMove?: (lng: number, lat: number) => void;
   // Mooring IDs whose swing circles overlap the active candidate pin.
   overlapMooringIds?: string[];
+  // Highlighted mooring ID for the Console selection halo.
+  selectedMooringId?: string | null;
+  // Overrides the default mooring popup when clicking a mooring on the chart.
+  onSelectMooring?: (mooring: SelectedMooringInfo) => void;
+  // Fires on a genuine non-drag water click when not placing.
+  onEmptyWaterClick?: () => void;
   // The inventory layers (the harbor page adds their data to `data`).
   onInventoryGroupClick?: (nodeId: string, typeIds: string[]) => void;
   onInventoryUnitClick?: (unitId: string, typeIds: string[], status: "open" | "taken") => void;
@@ -133,6 +145,8 @@ export type HarborMapProps = {
   observedPosition?: ObservedPositionOverlay | null;
   // Optional return URL attached to admin mooring Details links from popup cards (#253).
   mooringReturnTo?: string | null;
+  // Hide interactive chart overlays while Full down Console covers the chart.
+  controlsHidden?: boolean;
 };
 
 // HarborMap draws EVERY map in the app (docs/superpowers/specs/2026-10-23-one-harbor-map-design.md).
@@ -171,6 +185,7 @@ export function HarborMap(props: HarborMapProps) {
 
   // Where it starts (read once: the map is created once).
   const start = harbor ? (data ? startView(data.settings, focus) : null) : (props.start ?? startView(null, focus));
+  const recenterTarget = harbor ? (data ? startView(data.settings) : null) : (props.start ?? startView(null, null));
   const unit = depthUnitOf(data?.settings.depthUnit);
 
   // The callbacks, read by the map's handlers.
@@ -189,6 +204,7 @@ export function HarborMap(props: HarborMapProps) {
     baseStyle: props.baseStyle,
     controlsPosition: props.controlsPosition,
     depthUnit: unit,
+    recenterTarget,
   });
   const is3DRef = useRef(is3D);
   is3DRef.current = is3D;
@@ -209,14 +225,6 @@ export function HarborMap(props: HarborMapProps) {
     if (map && ready && harbor && data && !oneMap) renderHarborLayers(map, data, brand, { rasters: !thumb, is3D: is3DRef.current });
   }, [mapRef, ready, harbor, data, brand, thumb, oneMap]);
 
-  // Highlight overlapping neighbor swing circles during live mooring placement/editing.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (map && ready && harbor && data && !oneMap) {
-      setMooringCircleOverlaps(map, data, props.overlapMooringIds ?? [], OWN_PREFIX);
-    }
-  }, [mapRef, ready, harbor, data, oneMap, props.overlapMooringIds]);
-
   // Draw or clear the separate observed-point marker layer when inspecting a position check.
   useEffect(() => {
     const map = mapRef.current;
@@ -226,6 +234,22 @@ export function HarborMap(props: HarborMapProps) {
 
   // The towns of the one map, and the slugs on it (for the click order).
   const drawnSlugs = useOneMapLayers({ mapRef, ready, enabled: !!oneMap, harbors: oneMap?.harbors ?? NO_HARBORS, current: oneMap?.current ?? null, is3D });
+
+  // Highlight overlapping neighbor swing circles during live mooring placement/editing.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && ready && harbor && data && (!oneMap || oneMap.current)) {
+      setMooringCircleOverlaps(map, data, props.overlapMooringIds ?? [], curPrefix);
+    }
+  }, [mapRef, ready, harbor, data, oneMap, curPrefix, props.overlapMooringIds]);
+
+  // Highlight the active Console mooring selection with a Chart magenta halo.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && ready && harbor && (!oneMap || oneMap.current)) {
+      setSelectedMooring(map, props.selectedMooringId ?? null, curPrefix);
+    }
+  }, [mapRef, ready, harbor, data, oneMap, curPrefix, props.selectedMooringId]);
 
   // Update 3D extrusion height on spot polygons when the 3D view toggles.
   useEffect(() => {
@@ -266,10 +290,11 @@ export function HarborMap(props: HarborMapProps) {
       .addTo(map);
   }, [mapRef, ready, harbor, data, openMooring, admin, props.mooringReturnTo]);
 
+  const controlsHidden = props.controlsHidden === true;
   const { depthOn } = useLayerPanel({ mapRef, ready, enabled: harbor && !thumb && (!oneMap || !!oneMap.current), data, brand, admin, startOpen: size === "full", prefix: curPrefix });
   const hasDepth = harbor && !thumb && data?.settings.hasDepthSurvey === true;
   const { depthM, probe } = useDepthProbe({ mapRef, ready, enabled: hasDepth });
-  const showPointerCoords = harbor && !thumb && !locked && (!oneMap || !!oneMap.current);
+  const showPointerCoords = harbor && !thumb && !locked && !controlsHidden && (!oneMap || !!oneMap.current);
   const { coords, copyStatus } = usePointerCoords({
     mapRef,
     containerRef,
@@ -410,7 +435,80 @@ export function HarborMap(props: HarborMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !interactive) return;
+
+    const DRAG_THRESHOLD_PX = 6;
+    let dragStartPt: { x: number; y: number } | null = null;
+    let dragMoved = false;
+    let dragClearTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearDragTimer = () => {
+      if (dragClearTimer !== null) {
+        clearTimeout(dragClearTimer);
+        dragClearTimer = null;
+      }
+    };
+    const resetGesture = (clientX: number, clientY: number) => {
+      clearDragTimer();
+      dragStartPt = { x: clientX, y: clientY };
+      dragMoved = false;
+    };
+    const updateGesture = (clientX: number, clientY: number) => {
+      if (!dragStartPt) return;
+      if (Math.hypot(clientX - dragStartPt.x, clientY - dragStartPt.y) > DRAG_THRESHOLD_PX) {
+        dragMoved = true;
+      }
+    };
+    const endGesture = () => {
+      if (dragMoved) {
+        clearDragTimer();
+        dragClearTimer = setTimeout(() => {
+          dragMoved = false;
+          dragStartPt = null;
+          dragClearTimer = null;
+        }, 80);
+      } else {
+        dragStartPt = null;
+      }
+    };
+
+    const canvasEl = map.getCanvas() as unknown as Partial<HTMLElement> | null;
+    const gestureTarget =
+      canvasEl && typeof canvasEl.addEventListener === "function"
+        ? (canvasEl as HTMLElement)
+        : map.getContainer();
+    const onPointerDown = (e: globalThis.PointerEvent) => resetGesture(e.clientX, e.clientY);
+    const onPointerMove = (e: globalThis.PointerEvent) => updateGesture(e.clientX, e.clientY);
+    const onMouseDown = (e: MouseEvent) => resetGesture(e.clientX, e.clientY);
+    const onMouseMove = (e: MouseEvent) => updateGesture(e.clientX, e.clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) resetGesture(t.clientX, t.clientY);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) updateGesture(t.clientX, t.clientY);
+    };
+    const hasGestureEl = Boolean(gestureTarget && typeof gestureTarget.addEventListener === "function");
+    if (hasGestureEl) {
+      gestureTarget.addEventListener("pointerdown", onPointerDown, { passive: true });
+      gestureTarget.addEventListener("pointermove", onPointerMove, { passive: true });
+      gestureTarget.addEventListener("pointerup", endGesture, { passive: true });
+      gestureTarget.addEventListener("pointercancel", endGesture, { passive: true });
+      gestureTarget.addEventListener("mousedown", onMouseDown, { passive: true });
+      gestureTarget.addEventListener("mousemove", onMouseMove, { passive: true });
+      gestureTarget.addEventListener("mouseup", endGesture, { passive: true });
+      gestureTarget.addEventListener("touchstart", onTouchStart, { passive: true });
+      gestureTarget.addEventListener("touchmove", onTouchMove, { passive: true });
+      gestureTarget.addEventListener("touchend", endGesture, { passive: true });
+      gestureTarget.addEventListener("touchcancel", endGesture, { passive: true });
+    }
+
     const onClick = (ev: maplibregl.MapMouseEvent) => {
+      if (dragMoved) {
+        dragMoved = false;
+        dragStartPt = null;
+        clearDragTimer();
+        return;
+      }
       const p = propsRef.current;
       if (p.locked) return;
       const own = ownOf(curPrefixRef.current);
@@ -509,6 +607,14 @@ export function HarborMap(props: HarborMapProps) {
           return;
         case "popup-mooring": {
           const props = (mooring!.properties ?? {}) as Record<string, unknown>;
+          if (p.onSelectMooring) {
+            p.onSelectMooring({
+              id: String(props.id ?? ""),
+              label: String(props.label ?? props.id ?? ""),
+              status: String(props.status ?? ""),
+            });
+            return;
+          }
           popup(mooringPopupHTML(props, mooringDetailsHref(p.admin, props, p.mooringReturnTo)));
           return;
         }
@@ -533,6 +639,9 @@ export function HarborMap(props: HarborMapProps) {
           return;
         case "depth":
           probeRef.current(ev.lngLat.lng, ev.lngLat.lat);
+          if (!p.onPick) {
+            p.onEmptyWaterClick?.();
+          }
       }
     };
     map.on("click", onClick);
@@ -546,7 +655,7 @@ export function HarborMap(props: HarborMapProps) {
       map.getCanvas().style.cursor = propsRef.current.onPick ? "crosshair" : "";
     };
     const own = ownOf(curPrefix);
-    const pointerLayers = [...INVENTORY_CLICK_LAYERS, "patons-pt", "structures-3d", "permit-areas-pt"] as const;
+    const pointerLayers = [...INVENTORY_CLICK_LAYERS, "moorings-pt", "patons-pt", "structures-3d", "permit-areas-pt"] as const;
     for (const name of pointerLayers) {
       map.on("mouseenter", own(name), enter);
       map.on("mouseleave", own(name), leave);
@@ -568,16 +677,36 @@ export function HarborMap(props: HarborMapProps) {
     // zoom buttons, the keyboard). A move by code (fitBounds, jumpTo) has no originalEvent.
     const onDrag = () => {
       movedRef.current = true;
+      dragMoved = true;
+    };
+    const onDragEnd = () => {
+      endGesture();
     };
     const onMoveStart = (ev: { originalEvent?: unknown }) => {
       if (ev.originalEvent) movedRef.current = true;
     };
     map.on("dragstart", onDrag);
+    map.on("dragend", onDragEnd);
     map.on("movestart", onMoveStart);
     return () => {
+      clearDragTimer();
+      if (hasGestureEl) {
+        gestureTarget.removeEventListener("pointerdown", onPointerDown);
+        gestureTarget.removeEventListener("pointermove", onPointerMove);
+        gestureTarget.removeEventListener("pointerup", endGesture);
+        gestureTarget.removeEventListener("pointercancel", endGesture);
+        gestureTarget.removeEventListener("mousedown", onMouseDown);
+        gestureTarget.removeEventListener("mousemove", onMouseMove);
+        gestureTarget.removeEventListener("mouseup", endGesture);
+        gestureTarget.removeEventListener("touchstart", onTouchStart);
+        gestureTarget.removeEventListener("touchmove", onTouchMove);
+        gestureTarget.removeEventListener("touchend", endGesture);
+        gestureTarget.removeEventListener("touchcancel", endGesture);
+      }
       map.off("click", onClick);
       map.off("moveend", moved);
       map.off("dragstart", onDrag);
+      map.off("dragend", onDragEnd);
       map.off("movestart", onMoveStart);
       for (const name of pointerLayers) {
         map.off("mouseenter", own(name), enter);
@@ -603,7 +732,7 @@ export function HarborMap(props: HarborMapProps) {
     propsRef.current.onReady?.(map);
   }, [mapRef, ready]);
 
-  const showReadout = hasDepth || (showPointerCoords && (coords !== null || copyStatus !== null));
+  const showReadout = !controlsHidden && (hasDepth || (showPointerCoords && (coords !== null || copyStatus !== null)));
   const overlays = (
     <>
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} />
@@ -617,7 +746,7 @@ export function HarborMap(props: HarborMapProps) {
           copyStatus={showPointerCoords ? copyStatus : null}
         />
       )}
-      {hasDepth && depthOn && <DepthLegend range={data?.settings.depthRange ?? null} unit={unit} compact={size !== "full"} />}
+      {!controlsHidden && hasDepth && depthOn && <DepthLegend range={data?.settings.depthRange ?? null} unit={unit} compact={size !== "full"} />}
       {children}
     </>
   );
@@ -628,6 +757,7 @@ export function HarborMap(props: HarborMapProps) {
         role="region"
         aria-label={label}
         data-map-locked={locked ? "true" : undefined}
+        data-controls-hidden={controlsHidden ? "true" : undefined}
         data-controls-position={props.controlsPosition}
         style={{ position: "absolute", inset: 0, pointerEvents: locked ? "none" : undefined }}
       >

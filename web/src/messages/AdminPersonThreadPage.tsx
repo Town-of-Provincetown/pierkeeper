@@ -77,7 +77,10 @@ export default function AdminPersonThreadPage() {
 
   if (loadError) {
     return (
-      <PageShell title="Messages" backLink={back} maxWidth="max-w-3xl">
+      <PageShell title="Messages" breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: "Conversation",
+        }} maxWidth="max-w-3xl">
         <Card className="p-6 text-sm text-slate-500">{loadError}</Card>
       </PageShell>
     );
@@ -85,16 +88,22 @@ export default function AdminPersonThreadPage() {
 
   if (!thread) {
     return (
-      <PageShell title="Messages" backLink={back} maxWidth="max-w-3xl">
+      <PageShell title="Messages" breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: "Conversation",
+          loading: true,
+        }} maxWidth="max-w-3xl">
         <p className="text-sm text-slate-400">Loading…</p>
       </PageShell>
     );
   }
-
   const subtitle = thread.personEmail ? `${thread.personEmail} · Harbormaster Office` : "Harbormaster Office";
 
   return (
-    <PageShell title={thread.personName || "Resident"} subtitle={subtitle} backLink={back} maxWidth="max-w-3xl">
+    <PageShell title={thread.personName || "Resident"} subtitle={subtitle} breadcrumb={{
+          parent: { to: "/console/messages", label: "Messages" },
+          current: thread.personName || "Resident",
+        }} maxWidth="max-w-3xl">
       <div className="space-y-4">
         <Card className="divide-y divide-slate-100">
           {thread.messages.length === 0 ? (

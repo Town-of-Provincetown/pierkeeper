@@ -425,7 +425,9 @@ export function UniversalSearch({
         aria-haspopup="dialog"
         aria-expanded={open}
         className={[
-          "inline-flex min-h-11 items-center gap-2 rounded-full border border-tideline-line bg-tideline-paper/90 px-3 py-1.5 text-sm font-medium text-tideline-slate transition-colors hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9",
+          `inline-flex min-h-11 items-center gap-2 rounded-full border border-tideline-line bg-tideline-paper/90 ${
+            compactOnMobile ? "px-2 sm:px-3" : "px-3"
+          } py-1.5 text-sm font-medium text-tideline-slate transition-colors hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-9`,
           className,
         ]
           .filter(Boolean)

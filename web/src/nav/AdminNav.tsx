@@ -191,7 +191,7 @@ export function AdminSidebar({
         aria-label="Admin pages"
         className={`${
           drawerOpen ? "flex" : "hidden"
-        } print:hidden absolute inset-y-0 left-0 z-20 w-60 shrink-0 flex-col overflow-hidden border-r border-tideline-line bg-tideline-paper/95 p-3 shadow-lg backdrop-blur-md md:static md:flex md:bg-tideline-paper/60 md:shadow-none md:backdrop-blur-none`}
+        } print:hidden absolute inset-y-0 left-0 z-20 w-60 shrink-0 flex-col overflow-hidden border-r border-tideline-line bg-tideline-paper p-3 shadow-lg md:static md:flex md:bg-tideline-paper/60 md:shadow-none`}
       >
         {/* Only once the signed-in person is known: the links depend on their permissions, and
             the key remounts the menu for another person. Rendering it before /auth/me answered

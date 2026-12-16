@@ -70,4 +70,54 @@ describe("FrameStore options", () => {
       }),
     ).toBe(false);
   });
+
+  it("keeps host attached in persistentHost across page attach/detach and falls back to hostOptions", () => {
+    const store = new FrameStore();
+    const park = document.createElement("div");
+    const pageSlot = document.createElement("div");
+    const persistentHost = document.createElement("div");
+    store.setPark(park);
+
+    const pageToken = Symbol("page");
+    const hostToken = Symbol("host");
+    const hostOpts: FrameMapOptions = { identity: "admin", brand: "#0ea5e9", layers: "harbor", controlsHidden: false };
+    const pageOpts: FrameMapOptions = { identity: "admin", brand: "#0ea5e9", data, focus: { lng: -70, lat: 42 } };
+
+    store.attachHost(persistentHost);
+    expect(store.hasPersistentHost()).toBe(true);
+    expect(store.getSnapshot().attached).toBe(true);
+    expect(persistentHost.contains(store.host)).toBe(true);
+
+    store.setHostOptions(hostOpts, "provincetown", hostToken);
+    expect(store.getEffectiveOptions()).toEqual(hostOpts);
+    expect(store.getSnapshot().town).toBe("provincetown");
+
+    // Mounting page overlays pageOptions while inheriting host controlsHidden.
+    store.attach(pageSlot);
+    store.setOptions(pageToken, pageOpts, "provincetown");
+    expect(store.getEffectiveOptions()).toEqual({ ...pageOpts, controlsHidden: false });
+    expect(persistentHost.contains(store.host)).toBe(true);
+    expect(park.contains(store.host)).toBe(false);
+
+    // Toggling Full down on host propagates controlsHidden through getEffectiveOptions.
+    store.setHostOptions({ ...hostOpts, controlsHidden: true }, "provincetown", hostToken);
+    expect(store.getEffectiveOptions()).toEqual({ ...pageOpts, controlsHidden: true });
+
+    // Unmounting page never detaches or parks host while persistentHost is active.
+    store.detach(pageSlot);
+    store.clearOptions(pageToken);
+    expect(store.getSnapshot().attached).toBe(true);
+    expect(store.getSnapshot().town).toBe("provincetown");
+    expect(store.getEffectiveOptions()).toEqual({ ...hostOpts, controlsHidden: true });
+    expect(persistentHost.contains(store.host)).toBe(true);
+    expect(park.contains(store.host)).toBe(false);
+
+    // Removing persistentHost falls back to park when no page slot is attached.
+    store.attachHost(null);
+    store.setHostOptions(null, null, hostToken);
+    expect(store.hasPersistentHost()).toBe(false);
+    expect(store.getSnapshot().attached).toBe(false);
+    expect(store.getEffectiveOptions()).toBeNull();
+    expect(park.contains(store.host)).toBe(true);
+  });
 });
