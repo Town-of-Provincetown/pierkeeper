@@ -139,7 +139,7 @@ func toPgUUID(p *uuid.UUID) pgtype.UUID {
 }
 
 // pgUUID wraps a (valid) uuid for queries whose param maps to a nullable column (identity_id on
-// users and vessels). Insurance policies keep a required identity_id.
+// users, vessels, and insurance_policies).
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func fromPgUUID(u pgtype.UUID) *uuid.UUID {
@@ -489,7 +489,7 @@ func validateWrite(ctx context.Context, q *gen.Queries, svc *Service, identityID
 			}
 			return nil, VesselType{}, e
 		}
-		if pol.IdentityID != identityID || pol.RemovedAt.Valid {
+		if !pol.IdentityID.Valid || uuid.UUID(pol.IdentityID.Bytes) != identityID || pol.RemovedAt.Valid {
 			return nil, VesselType{}, ErrInvalidInsurance
 		}
 	}
@@ -601,7 +601,7 @@ func (s *Service) Delete(ctx context.Context, identityID, id uuid.UUID) error {
 func (s *Service) ListPoliciesForUser(ctx context.Context, tid, identityID uuid.UUID) ([]Policy, error) {
 	var out []Policy
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		rows, e := q.ListInsuranceUsedAtTenantForIdentity(ctx, identityID)
+		rows, e := q.ListInsuranceUsedAtTenantForIdentity(ctx, pgUUID(identityID))
 		if e != nil {
 			return e
 		}
@@ -615,7 +615,7 @@ func (s *Service) ListPoliciesForUser(ctx context.Context, tid, identityID uuid.
 
 // ListPolicies returns the identity's active insurance policies (global, self-service).
 func (s *Service) ListPolicies(ctx context.Context, identityID uuid.UUID) ([]Policy, error) {
-	rows, err := s.store.Queries().ListInsuranceByIdentity(ctx, identityID)
+	rows, err := s.store.Queries().ListInsuranceByIdentity(ctx, pgUUID(identityID))
 	if err != nil {
 		return nil, err
 	}
@@ -628,7 +628,7 @@ func (s *Service) ListPolicies(ctx context.Context, identityID uuid.UUID) ([]Pol
 
 // ListArchivedPolicies returns the identity's soft-deleted insurance policies, newest removed first.
 func (s *Service) ListArchivedPolicies(ctx context.Context, identityID uuid.UUID) ([]Policy, error) {
-	rows, err := s.store.Queries().ListArchivedInsuranceByIdentity(ctx, identityID)
+	rows, err := s.store.Queries().ListArchivedInsuranceByIdentity(ctx, pgUUID(identityID))
 	if err != nil {
 		return nil, err
 	}
@@ -641,7 +641,7 @@ func (s *Service) ListArchivedPolicies(ctx context.Context, identityID uuid.UUID
 
 func (s *Service) CreatePolicy(ctx context.Context, identityID uuid.UUID, in Policy) (uuid.UUID, error) {
 	return s.store.Queries().CreateInsurancePolicy(ctx, gen.CreateInsurancePolicyParams{
-		IdentityID: identityID, InsuredName: in.InsuredName,
+		IdentityID: pgUUID(identityID), InsuredName: in.InsuredName,
 		Provider: in.Provider, PolicyNumber: in.PolicyNumber,
 		EffectiveDate: toPgDate(in.EffectiveDate), ExpiryDate: toPgDate(in.ExpiryDate),
 		DocumentID: toPgUUID(in.DocumentID), LiabilityLimitCents: in.LiabilityLimitCents,
@@ -658,7 +658,7 @@ func (s *Service) UpdatePolicy(ctx context.Context, identityID, id uuid.UUID, in
 	if err != nil {
 		return err
 	}
-	if cur.IdentityID != identityID {
+	if !cur.IdentityID.Valid || uuid.UUID(cur.IdentityID.Bytes) != identityID {
 		return ErrNotOwner
 	}
 	if cur.RemovedAt.Valid {
@@ -670,7 +670,7 @@ func (s *Service) UpdatePolicy(ctx context.Context, identityID, id uuid.UUID, in
 		DocumentID: toPgUUID(in.DocumentID), LiabilityLimitCents: in.LiabilityLimitCents,
 		VesselName: in.VesselName, HullID: in.HullID,
 		AgentName: in.AgentName, AgentPhone: in.AgentPhone, AgentEmail: in.AgentEmail,
-		ID: id, IdentityID: identityID,
+		ID: id, IdentityID: pgUUID(identityID),
 	})
 	if err != nil {
 		return err
@@ -690,13 +690,13 @@ func (s *Service) DeletePolicy(ctx context.Context, identityID, id uuid.UUID) er
 	if err != nil {
 		return err
 	}
-	if cur.IdentityID != identityID {
+	if !cur.IdentityID.Valid || uuid.UUID(cur.IdentityID.Bytes) != identityID {
 		return ErrNotOwner
 	}
 	if cur.RemovedAt.Valid {
 		return ErrPolicyNotFound
 	}
-	n, err := s.store.Queries().DeleteInsurancePolicy(ctx, gen.DeleteInsurancePolicyParams{ID: id, IdentityID: identityID})
+	n, err := s.store.Queries().DeleteInsurancePolicy(ctx, gen.DeleteInsurancePolicyParams{ID: id, IdentityID: pgUUID(identityID)})
 	if err != nil {
 		return err
 	}
@@ -715,13 +715,13 @@ func (s *Service) RestorePolicy(ctx context.Context, identityID, id uuid.UUID) (
 	if err != nil {
 		return Policy{}, err
 	}
-	if cur.IdentityID != identityID {
+	if !cur.IdentityID.Valid || uuid.UUID(cur.IdentityID.Bytes) != identityID {
 		return Policy{}, ErrNotOwner
 	}
 	if !cur.RemovedAt.Valid {
 		return Policy{}, ErrPolicyNotFound
 	}
-	r, err := s.store.Queries().RestoreInsurancePolicy(ctx, gen.RestoreInsurancePolicyParams{ID: id, IdentityID: identityID})
+	r, err := s.store.Queries().RestoreInsurancePolicy(ctx, gen.RestoreInsurancePolicyParams{ID: id, IdentityID: pgUUID(identityID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Policy{}, ErrPolicyNotFound
 	}

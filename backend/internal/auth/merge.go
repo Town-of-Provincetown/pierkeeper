@@ -1558,7 +1558,7 @@ func mergeGlobalIdentityOwnedData(ctx context.Context, q *gen.Queries, primaryID
 	pPG, sPG := pgUUID(primaryID), pgUUID(secondaryID)
 	return runMergeSteps(
 		func() error {
-			return q.MergeMoveInsurancePolicies(ctx, gen.MergeMoveInsurancePoliciesParams{IdentityID: secondaryID, IdentityID_2: primaryID})
+			return q.MergeMoveInsurancePolicies(ctx, gen.MergeMoveInsurancePoliciesParams{IdentityID: sPG, IdentityID_2: pPG})
 		},
 		func() error {
 			return q.MergeMoveDocuments(ctx, gen.MergeMoveDocumentsParams{IdentityID: secondaryID, IdentityID_2: primaryID})
@@ -1617,6 +1617,9 @@ func mergeGlobalIdentityOwnedData(ctx context.Context, q *gen.Queries, primaryID
 		},
 		func() error {
 			return q.MergeMoveResearchSettings(ctx, gen.MergeMoveResearchSettingsParams{UpdatedByIdentityID: sPG, UpdatedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveOrganizationsCreatedByIdentity(ctx, gen.MergeMoveOrganizationsCreatedByIdentityParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
 		},
 		func() error { return q.MergeDeleteIdentityAuthTokens(ctx, secondaryID) },
 	)
@@ -1791,6 +1794,15 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		func() error {
 			return q.MergeMoveActivityFeedUsers(ctx, gen.MergeMoveActivityFeedUsersParams{ActorUserID: sPG, ActorUserID_2: pPG})
 		},
+		func() error {
+			return mergeTownUserRelationships(ctx, q, primaryUserID, secondaryUserID)
+		},
+		func() error {
+			return q.MergeMoveRelationshipsActorUsers(ctx, gen.MergeMoveRelationshipsActorUsersParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveOrganizationTownRecordsCreatedByUser(ctx, gen.MergeMoveOrganizationTownRecordsCreatedByUserParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
+		},
 	)
 }
 
@@ -1866,5 +1878,274 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 		func() error {
 			return q.MergeMoveTenantIdentityRefsVesselTenderLinks(ctx, gen.MergeMoveTenantIdentityRefsVesselTenderLinksParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
 		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsRelationships(ctx, gen.MergeMoveTenantIdentityRefsRelationshipsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsOrganizationTownRecords(ctx, gen.MergeMoveTenantIdentityRefsOrganizationTownRecordsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
+		},
 	)
+}
+
+type relMergeGroupKey struct {
+	direction string // "subject" or "object"
+	otherKind string
+	otherID   uuid.UUID
+	role      string
+}
+
+// mergeTownUserRelationships reconciles dated relationships when secondaryUserID merges
+// into primaryUserID inside one municipality. It removes direct links between the two users
+// (preventing self-link CHECK failures), preserves non-overlapping intervals, and coalesces
+// overlapping or duplicate active intervals without violating database constraints.
+func mergeTownUserRelationships(ctx context.Context, q *gen.Queries, primaryUserID, secondaryUserID uuid.UUID) error {
+	rows, err := q.MergeLockRelationshipsForUsers(ctx, gen.MergeLockRelationshipsForUsersParams{
+		PrimaryUserID:   primaryUserID,
+		SecondaryUserID: secondaryUserID,
+	})
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+
+	var toDelete []uuid.UUID
+	groups := make(map[relMergeGroupKey][]gen.Relationship)
+
+	for _, r := range rows {
+		subjIsMerged := r.SubjectKind == "person" && (r.SubjectID == primaryUserID || r.SubjectID == secondaryUserID)
+		objIsMerged := r.ObjectKind == "person" && (r.ObjectID == primaryUserID || r.ObjectID == secondaryUserID)
+		if subjIsMerged && objIsMerged {
+			// Direct link between the two records of the same person would become a self-link.
+			toDelete = append(toDelete, r.ID)
+			continue
+		}
+		if subjIsMerged {
+			key := relMergeGroupKey{
+				direction: "subject",
+				otherKind: r.ObjectKind,
+				otherID:   r.ObjectID,
+				role:      r.Role,
+			}
+			groups[key] = append(groups[key], r)
+		} else if objIsMerged {
+			key := relMergeGroupKey{
+				direction: "object",
+				otherKind: r.SubjectKind,
+				otherID:   r.SubjectID,
+				role:      r.Role,
+			}
+			groups[key] = append(groups[key], r)
+		}
+	}
+
+	var updates []gen.MergeUpdateRelationshipAfterMergeParams
+	for key, group := range groups {
+		hasSecondary := false
+		for _, r := range group {
+			if (key.direction == "subject" && r.SubjectID == secondaryUserID) ||
+				(key.direction == "object" && r.ObjectID == secondaryUserID) {
+				hasSecondary = true
+				break
+			}
+		}
+		if !hasSecondary {
+			continue
+		}
+
+		// Sort by start_at ASC, non-null end_at ASC (open NULL last), id ASC so overlapping
+		// half-open intervals (including zero-length intervals) partition cleanly in one sweep.
+		sort.Slice(group, func(i, j int) bool {
+			a, b := group[i], group[j]
+			if !a.StartAt.Time.Equal(b.StartAt.Time) {
+				return a.StartAt.Time.Before(b.StartAt.Time)
+			}
+			if a.EndAt.Valid != b.EndAt.Valid {
+				return a.EndAt.Valid
+			}
+			if a.EndAt.Valid && !a.EndAt.Time.Equal(b.EndAt.Time) {
+				return a.EndAt.Time.Before(b.EndAt.Time)
+			}
+			return a.ID.String() < b.ID.String()
+		})
+
+		clusters := partitionOverlappingRelationships(group)
+		for _, cluster := range clusters {
+			if len(cluster) == 1 {
+				r := cluster[0]
+				subjID, objID := r.SubjectID, r.ObjectID
+				if key.direction == "subject" {
+					if subjID != secondaryUserID {
+						continue
+					}
+					subjID = primaryUserID
+				} else {
+					if objID != secondaryUserID {
+						continue
+					}
+					objID = primaryUserID
+				}
+				updates = append(updates, gen.MergeUpdateRelationshipAfterMergeParams{
+					ID:                r.ID,
+					SubjectID:         subjID,
+					ObjectID:          objID,
+					ContextKind:       r.ContextKind,
+					Notes:             r.Notes,
+					StartAt:           r.StartAt,
+					EndAt:             r.EndAt,
+					EndedByIdentityID: r.EndedByIdentityID,
+					EndedByUserID:     remapMergedUserPG(r.EndedByUserID, secondaryUserID, primaryUserID),
+					EndedRecordedAt:   r.EndedRecordedAt,
+				})
+				continue
+			}
+
+			keep := pickSurvivingRelationship(cluster, key.direction, primaryUserID)
+			mergedStart := cluster[0].StartAt
+			var (
+				hasOpen        bool
+				maxEnd         pgtype.Timestamptz
+				maxEndRow      gen.Relationship
+				maxEndSet      bool
+				contextKind    = keep.ContextKind
+				notes          = keep.Notes
+			)
+			for _, r := range cluster {
+				if r.ID != keep.ID {
+					toDelete = append(toDelete, r.ID)
+				}
+				if contextKind == "" && r.ContextKind != "" {
+					contextKind = r.ContextKind
+				}
+				if notes == "" && r.Notes != "" {
+					notes = r.Notes
+				}
+				if !r.EndAt.Valid {
+					hasOpen = true
+					continue
+				}
+				if !maxEndSet || r.EndAt.Time.After(maxEnd.Time) ||
+					(r.EndAt.Time.Equal(maxEnd.Time) && relationshipBelongsTo(r, key.direction, primaryUserID)) {
+					maxEnd = r.EndAt
+					maxEndRow = r
+					maxEndSet = true
+				}
+			}
+
+			var (
+				finalEnd             pgtype.Timestamptz
+				finalEndedByIdentity pgtype.UUID
+				finalEndedByUser     pgtype.UUID
+				finalEndedRecordedAt pgtype.Timestamptz
+			)
+			if !hasOpen && maxEndSet {
+				finalEnd = maxEnd
+				finalEndedByIdentity = maxEndRow.EndedByIdentityID
+				finalEndedByUser = remapMergedUserPG(maxEndRow.EndedByUserID, secondaryUserID, primaryUserID)
+				finalEndedRecordedAt = maxEndRow.EndedRecordedAt
+			}
+
+			subjID, objID := keep.SubjectID, keep.ObjectID
+			if key.direction == "subject" {
+				subjID = primaryUserID
+			} else {
+				objID = primaryUserID
+			}
+			updates = append(updates, gen.MergeUpdateRelationshipAfterMergeParams{
+				ID:                keep.ID,
+				SubjectID:         subjID,
+				ObjectID:          objID,
+				ContextKind:       contextKind,
+				Notes:             notes,
+				StartAt:           mergedStart,
+				EndAt:             finalEnd,
+				EndedByIdentityID: finalEndedByIdentity,
+				EndedByUserID:     finalEndedByUser,
+				EndedRecordedAt:   finalEndedRecordedAt,
+			})
+		}
+	}
+
+	if len(toDelete) > 0 {
+		if err := q.MergeDeleteRelationshipsByIDs(ctx, toDelete); err != nil {
+			return err
+		}
+	}
+	for _, u := range updates {
+		if err := q.MergeUpdateRelationshipAfterMerge(ctx, u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func partitionOverlappingRelationships(sorted []gen.Relationship) [][]gen.Relationship {
+	if len(sorted) == 0 {
+		return nil
+	}
+	var clusters [][]gen.Relationship
+	cur := []gen.Relationship{sorted[0]}
+	curStart := sorted[0].StartAt.Time
+	curEnd := sorted[0].EndAt
+
+	for _, r := range sorted[1:] {
+		overlaps := (!r.EndAt.Valid || curStart.Before(r.EndAt.Time)) &&
+			(!curEnd.Valid || r.StartAt.Time.Before(curEnd.Time))
+		if overlaps {
+			cur = append(cur, r)
+			if !r.EndAt.Valid {
+				curEnd = pgtype.Timestamptz{}
+			} else if curEnd.Valid && r.EndAt.Time.After(curEnd.Time) {
+				curEnd = r.EndAt
+			}
+			continue
+		}
+		clusters = append(clusters, cur)
+		cur = []gen.Relationship{r}
+		curStart = r.StartAt.Time
+		curEnd = r.EndAt
+	}
+	clusters = append(clusters, cur)
+	return clusters
+}
+
+func relationshipBelongsTo(r gen.Relationship, direction string, userID uuid.UUID) bool {
+	if direction == "subject" {
+		return r.SubjectID == userID
+	}
+	return r.ObjectID == userID
+}
+
+func pickSurvivingRelationship(cluster []gen.Relationship, direction string, primaryUserID uuid.UUID) gen.Relationship {
+	best := cluster[0]
+	for _, r := range cluster[1:] {
+		if betterSurvivingRelationship(r, best, direction, primaryUserID) {
+			best = r
+		}
+	}
+	return best
+}
+
+func betterSurvivingRelationship(cand, cur gen.Relationship, direction string, primaryUserID uuid.UUID) bool {
+	candOpen, curOpen := !cand.EndAt.Valid, !cur.EndAt.Valid
+	if candOpen != curOpen {
+		return candOpen
+	}
+	candPrimary := relationshipBelongsTo(cand, direction, primaryUserID)
+	curPrimary := relationshipBelongsTo(cur, direction, primaryUserID)
+	if candPrimary != curPrimary {
+		return candPrimary
+	}
+	if !cand.StartAt.Time.Equal(cur.StartAt.Time) {
+		return cand.StartAt.Time.Before(cur.StartAt.Time)
+	}
+	return cand.ID.String() < cur.ID.String()
+}
+
+func remapMergedUserPG(u pgtype.UUID, fromID, toID uuid.UUID) pgtype.UUID {
+	if u.Valid && uuid.UUID(u.Bytes) == fromID {
+		return pgUUID(toID)
+	}
+	return u
 }

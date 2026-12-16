@@ -48,16 +48,13 @@ account who interacts with Authorities), and **Visitor** (non-logged-in user who
 an organization. A login and a staff role are things an individual *has*, not kinds of person.
 Links between people (emergency contact, agent) are recorded as Events.
 Pages: `/account` · `/console/users/:id` (`PersonPage`).
-**Actual:** individuals only. A global identity (one per email, possibly with no password yet)
-plus a membership per municipality with a role (Customer, Admin) and permissions. No
-organizations, no people without an email, no links between people.
+**Actual:** The database stores individuals (`identities`, `identity_emails`, `users`) and global organizations (`organizations`, `organization_town_records`, migration `0176`). Migration `0177` adds tenant-scoped dated `relationships` with `manager` and `associate` roles. Staff can create individuals without an email address. Organization creation, directory rows, and relationship endpoints wait for `#206`, `#224`, `#225`, `#226`, `#242`, and `#475`.
 
 **Vehicle/Vessel** — a craft that can be recognised over time, identified by its HIN or VIN.
 Name and registration can change. Ownership is recorded as Events, so the current owners (one
 or more) are derived.
 Pages: `/account/vessels/:id` · `/console/vessels/:id` (`VesselPage`).
-**Actual:** vessels only, each owned by one identity (a field). The HIN is a type field, not the
-identity. No tender links.
+**Actual:** Global `vessels` accept one individual `identity_id`, one organization `owner_organization_id` (migration `0177`), or an unknown owner. Dated `vessel_tender_links` (migration `0151`) and `relationships` (migration `0177`) record craft links. The HIN is a type field, not the craft identity.
 
 **Location** — a place the harbor manages, in one tree, with optional geometry. Its type sets
 one behaviour: an **Area** (context and rules, never assigned), a **Unit** (one permit at a

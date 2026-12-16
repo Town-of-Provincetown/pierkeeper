@@ -848,3 +848,237 @@ func TestRunMergeSteps(t *testing.T) {
 		t.Fatalf("error path: err=%v ran=%v", err, ran)
 	}
 }
+
+func TestMergeRelationshipsAndOrganizationProvenance(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newMergeFixture(t)
+
+	// Register primary P, secondary S, plus bystanders C and D.
+	p, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "primary-rel@x.test", "correcthorse1", "Primary Person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "secondary-rel@x.test", "correcthorse1", "Primary Person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "bystander-c@x.test", "correcthorse1", "Bystander C")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "bystander-d@x.test", "correcthorse1", "Bystander D")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed town records in town A for P, S, C, D and in town B for S only (Case A).
+	var pUserA, sUserA, cUserA, dUserA, sUserB uuid.UUID
+	for _, tc := range []struct {
+		tid   uuid.UUID
+		ident uuid.UUID
+		email string
+		out   *uuid.UUID
+	}{
+		{f.tenantA, p.IdentityID, "primary-rel@x.test", &pUserA},
+		{f.tenantA, s.IdentityID, "secondary-rel@x.test", &sUserA},
+		{f.tenantA, c.IdentityID, "bystander-c@x.test", &cUserA},
+		{f.tenantA, d.IdentityID, "bystander-d@x.test", &dUserA},
+		{f.tenantB, s.IdentityID, "secondary-rel@x.test", &sUserB},
+	} {
+		if err := f.superPool.QueryRow(ctx, `
+			INSERT INTO users (tenant_id, identity_id, email, role, status)
+			VALUES ($1, $2, $3, 'user', 'active')
+			RETURNING id`, tc.tid, tc.ident, tc.email).Scan(tc.out); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Seed organizations, town records (created by secondary), vessels, and a mooring.
+	var org1ID, org2ID, otrA1, otrA2, otrB1, vtA, vessel1, vessel2, mooringA uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO organizations (legal_name, normalized_name, state, entity_kind, created_by_identity_id)
+		VALUES ('Harbor Org One LLC', 'harbor org one llc', 'MA', 'llc', $1) RETURNING id`, s.IdentityID).Scan(&org1ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO organizations (legal_name, normalized_name, state, entity_kind)
+		VALUES ('Harbor Org Two LLC', 'harbor org two llc', 'MA', 'llc') RETURNING id`).Scan(&org2ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO organization_town_records (tenant_id, organization_id, created_by_identity_id, created_by_user_id)
+		VALUES ($1, $2, $3, $4) RETURNING id`, f.tenantA, org1ID, s.IdentityID, sUserA).Scan(&otrA1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO organization_town_records (tenant_id, organization_id)
+		VALUES ($1, $2) RETURNING id`, f.tenantA, org2ID).Scan(&otrA2); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO organization_town_records (tenant_id, organization_id, created_by_identity_id, created_by_user_id)
+		VALUES ($1, $2, $3, $4) RETURNING id`, f.tenantB, org1ID, s.IdentityID, sUserB).Scan(&otrB1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO vessel_types (tenant_id, name, slug, position, built_in, active, insurance_show, insurance_required)
+		VALUES ($1, 'Sailboat', 'sailboat', 1, true, true, 'always', 'optional') RETURNING id`, f.tenantA).Scan(&vtA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, vessel_type_slug, name, length_ft)
+		VALUES ($1, $2, $3, 'Sailboat', 'sailboat', 'S/V Solo', 26) RETURNING id`, f.tenantA, s.IdentityID, vtA).Scan(&vessel1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, vessel_type_slug, name, length_ft)
+		VALUES ($1, $2, $3, 'Sailboat', 'sailboat', 'S/V Shared', 30) RETURNING id`, f.tenantA, p.IdentityID, vtA).Scan(&vessel2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2), ($1, $3)`, f.tenantA, vessel1, vessel2); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO moorings (tenant_id, label, geom) VALUES ($1, 'M-MERGE', ST_SetSRID(ST_MakePoint(-70.18, 42.05), 4326)) RETURNING id`,
+		f.tenantA).Scan(&mooringA); err != nil {
+		t.Fatal(err)
+	}
+
+	t0 := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	t1 := time.Date(2025, 4, 1, 0, 0, 0, 0, time.UTC)
+	t2 := time.Date(2025, 8, 1, 0, 0, 0, 0, time.UTC)
+	t3 := time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)
+
+	// Seed every relationship merge scenario in town A and town B:
+	// 1. Direct P <-> S links (must collapse without self-link violation).
+	// 2. Solo S -> vessel1 (must move to P intact).
+	// 3. Adjacent non-overlapping S -> otrA1 [t0, t1) and P -> otrA1 [t1, NULL) (both kept on P).
+	// 4. Duplicate active S -> vessel2 [t1, NULL) with context='captain' and P -> vessel2 [t2, NULL) (coalesced to [t1, NULL) inheriting context).
+	// 5. Overlapping ended P -> mooringA [t0, t2) and active S -> mooringA [t1, NULL) (coalesced to active [t0, NULL)).
+	// 6. Overlapping ended P -> otrA2 [t0, t2) and S -> otrA2 [t1, t3) (coalesced to ended [t0, t3)).
+	// 7. Incoming links: C -> S [t0, NULL) and C -> P [t1, NULL) (coalesced on object_id=P); D -> S [t1, NULL) (moved to object_id=P).
+	// 8. Town B relationship on sUserB recorded by secondaryIdentity (stays on sUserB, actor identity moves to primary).
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO relationships (
+			tenant_id, subject_kind, subject_id, object_kind, object_id, role, context_kind, notes,
+			start_at, end_at, recorded_by_identity_id, recorded_by_user_id, ended_by_identity_id, ended_by_user_id, ended_recorded_at
+		) VALUES
+			($1, 'person', $2, 'person', $3, 'associate', 'emergency', 'P to S', $11, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $3, 'person', $2, 'associate', 'household', 'S to P', $11, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $3, 'vessel', $6, 'manager', 'captain', 'Solo vessel', $11, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $3, 'organization', $4, 'associate', '', 'Prior term', $11, $12, $15, $3, $15, $3, now()),
+			($1, 'person', $2, 'organization', $4, 'associate', '', 'Current term', $12, NULL, NULL, NULL, NULL, NULL, NULL),
+			($1, 'person', $3, 'vessel', $7, 'manager', 'captain', 'Earlier active', $12, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $2, 'vessel', $7, 'manager', '', '', $13, NULL, NULL, NULL, NULL, NULL, NULL),
+			($1, 'person', $2, 'mooring', $8, 'associate', '', 'Old mooring', $11, $13, NULL, NULL, NULL, NULL, now()),
+			($1, 'person', $3, 'mooring', $8, 'associate', 'servicer', 'Active mooring', $12, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $2, 'organization', $5, 'manager', '', 'Ended P', $11, $13, NULL, NULL, NULL, NULL, now()),
+			($1, 'person', $3, 'organization', $5, 'manager', '', 'Ended S', $12, $14, $15, $3, $15, $3, now()),
+			($1, 'person', $9, 'person', $3, 'associate', 'emergency', 'C for S', $11, NULL, $15, $3, NULL, NULL, NULL),
+			($1, 'person', $9, 'person', $2, 'associate', '', '', $12, NULL, NULL, NULL, NULL, NULL, NULL),
+			($1, 'person', $10, 'person', $3, 'associate', 'household', 'D for S', $12, NULL, $15, $3, NULL, NULL, NULL)`,
+		f.tenantA, pUserA, sUserA, otrA1, otrA2, vessel1, vessel2, mooringA, cUserA, dUserA, t0, t1, t2, t3, s.IdentityID,
+	); err != nil {
+		t.Fatalf("seed town A relationships: %v", err)
+	}
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO relationships (tenant_id, subject_kind, subject_id, object_kind, object_id, role, start_at, recorded_by_identity_id, recorded_by_user_id)
+		VALUES ($1, 'person', $2, 'organization', $3, 'manager', $4, $5, $2)`,
+		f.tenantB, sUserB, otrB1, t0, s.IdentityID); err != nil {
+		t.Fatalf("seed town B relationship: %v", err)
+	}
+
+	// Execute self-service merge: S -> P.
+	st, err := f.svc.StartMerge(ctx, p.IdentityID, &f.tenantA, "secondary-rel@x.test", "email")
+	if err != nil {
+		t.Fatalf("StartMerge: %v", err)
+	}
+	ver, err := f.svc.VerifyMerge(ctx, p.IdentityID, st.ChallengeToken, extractMergeCode(f.mailer.last().TextBody))
+	if err != nil {
+		t.Fatalf("VerifyMerge: %v", err)
+	}
+	if _, err := f.svc.ExecuteMerge(ctx, p.IdentityID, ver.MergeToken, nil); err != nil {
+		t.Fatalf("ExecuteMerge with relationships failed: %v", err)
+	}
+
+	// Verify town A relationships under harbor_app.
+	if err := f.store.WithTenantTx(ctx, f.tenantA, func(q *gen.Queries) error {
+		// Zero references to deleted sUserA remain anywhere.
+		var dangling int
+		if err := f.superPool.QueryRow(ctx, `
+			SELECT count(*) FROM relationships
+			WHERE tenant_id = $1
+			  AND (subject_id = $2 OR object_id = $2 OR recorded_by_user_id = $2 OR ended_by_user_id = $2)`,
+			f.tenantA, sUserA).Scan(&dangling); err != nil || dangling != 0 {
+			t.Fatalf("dangling secondary user refs in relationships: count=%d err=%v", dangling, err)
+		}
+
+		// Solo vessel1 moved to P.
+		v1Rows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "vessel", ObjectID: vessel1, Status: "all",
+		})
+		if err != nil || len(v1Rows) != 1 || v1Rows[0].SubjectID != pUserA || !v1Rows[0].RecordedByUserID.Valid || uuid.UUID(v1Rows[0].RecordedByUserID.Bytes) != pUserA {
+			t.Fatalf("vessel1 link: %+v err=%v", v1Rows, err)
+		}
+
+		// Adjacent otrA1 intervals both kept on P (no collapse of non-overlapping history).
+		o1Rows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "organization", ObjectID: otrA1, Status: "all",
+		})
+		if err != nil || len(o1Rows) != 2 || o1Rows[0].SubjectID != pUserA || o1Rows[1].SubjectID != pUserA {
+			t.Fatalf("otrA1 adjacent links: %+v err=%v", o1Rows, err)
+		}
+
+		// Duplicate active vessel2 coalesced to single active [t1, NULL) inheriting context='captain'.
+		v2Rows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "vessel", ObjectID: vessel2, Status: "all",
+		})
+		if err != nil || len(v2Rows) != 1 || v2Rows[0].SubjectID != pUserA || v2Rows[0].EndAt.Valid || !v2Rows[0].StartAt.Time.Equal(t1) || v2Rows[0].ContextKind != "captain" {
+			t.Fatalf("vessel2 coalesced active: %+v err=%v", v2Rows, err)
+		}
+
+		// Overlapping ended + active mooringA coalesced to single active [t0, NULL) with cleared ended_recorded_at.
+		mRows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "mooring", ObjectID: mooringA, Status: "all",
+		})
+		if err != nil || len(mRows) != 1 || mRows[0].SubjectID != pUserA || mRows[0].EndAt.Valid || mRows[0].EndedRecordedAt.Valid || !mRows[0].StartAt.Time.Equal(t0) {
+			t.Fatalf("mooringA coalesced active: %+v err=%v", mRows, err)
+		}
+
+		// Overlapping ended otrA2 coalesced to single ended [t0, t3) with actor user remapped to P.
+		o2Rows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "organization", ObjectID: otrA2, Status: "all",
+		})
+		if err != nil || len(o2Rows) != 1 || !o2Rows[0].StartAt.Time.Equal(t0) || !o2Rows[0].EndAt.Valid || !o2Rows[0].EndAt.Time.Equal(t3) || !o2Rows[0].EndedByUserID.Valid || uuid.UUID(o2Rows[0].EndedByUserID.Bytes) != pUserA {
+			t.Fatalf("otrA2 coalesced ended: %+v err=%v", o2Rows, err)
+		}
+
+		// Incoming person links (object_id=P): C coalesced to [t0, NULL) with emergency context, D moved to P.
+		inRows, err := q.ListRelationshipsByObject(ctx, gen.ListRelationshipsByObjectParams{
+			ObjectKind: "person", ObjectID: pUserA, Status: "all",
+		})
+		if err != nil || len(inRows) != 2 {
+			t.Fatalf("incoming person links: len=%d rows=%+v err=%v", len(inRows), inRows, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("town A post-merge check: %v", err)
+	}
+
+	// Verify town B relationship & organization provenance transferred to primaryIdentity.
+	var orgCreator uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT created_by_identity_id FROM organizations WHERE id = $1`, org1ID).Scan(&orgCreator); err != nil || orgCreator != p.IdentityID {
+		t.Fatalf("organizations.created_by_identity_id = %s (err=%v), want %s", orgCreator, err, p.IdentityID)
+	}
+	var otrACreatorUser, otrACreatorIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT created_by_user_id, created_by_identity_id FROM organization_town_records WHERE id = $1`, otrA1).Scan(&otrACreatorUser, &otrACreatorIdent); err != nil || otrACreatorUser != pUserA || otrACreatorIdent != p.IdentityID {
+		t.Fatalf("otrA1 creator = (%s, %s) err=%v, want (%s, %s)", otrACreatorUser, otrACreatorIdent, err, pUserA, p.IdentityID)
+	}
+	var relBActorIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_identity_id FROM relationships WHERE tenant_id = $1 AND subject_id = $2`, f.tenantB, sUserB).Scan(&relBActorIdent); err != nil || relBActorIdent != p.IdentityID {
+		t.Fatalf("town B relationship recorded_by_identity_id = %s (err=%v), want %s", relBActorIdent, err, p.IdentityID)
+	}
+}
+

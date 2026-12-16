@@ -821,7 +821,7 @@ type InsurancePolicy struct {
 	ExpiryDate          pgtype.Date        `json:"expiry_date"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
-	IdentityID          uuid.UUID          `json:"identity_id"`
+	IdentityID          pgtype.UUID        `json:"identity_id"`
 	DocumentID          pgtype.UUID        `json:"document_id"`
 	LiabilityLimitCents *int64             `json:"liability_limit_cents"`
 	VesselName          string             `json:"vessel_name"`
@@ -830,6 +830,7 @@ type InsurancePolicy struct {
 	AgentPhone          string             `json:"agent_phone"`
 	AgentEmail          string             `json:"agent_email"`
 	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
+	OwnerOrganizationID pgtype.UUID        `json:"owner_organization_id"`
 }
 
 type InventoryNode struct {
@@ -1419,6 +1420,29 @@ type PurchaseToken struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
+type Relationship struct {
+	ID                   uuid.UUID          `json:"id"`
+	TenantID             uuid.UUID          `json:"tenant_id"`
+	SubjectKind          string             `json:"subject_kind"`
+	SubjectID            uuid.UUID          `json:"subject_id"`
+	ObjectKind           string             `json:"object_kind"`
+	ObjectID             uuid.UUID          `json:"object_id"`
+	Role                 string             `json:"role"`
+	ContextKind          string             `json:"context_kind"`
+	Notes                string             `json:"notes"`
+	StartAt              pgtype.Timestamptz `json:"start_at"`
+	EndAt                pgtype.Timestamptz `json:"end_at"`
+	SourceKind           string             `json:"source_kind"`
+	SourceRef            *string            `json:"source_ref"`
+	RecordedByIdentityID pgtype.UUID        `json:"recorded_by_identity_id"`
+	RecordedByUserID     pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedAt           pgtype.Timestamptz `json:"recorded_at"`
+	EndedByIdentityID    pgtype.UUID        `json:"ended_by_identity_id"`
+	EndedByUserID        pgtype.UUID        `json:"ended_by_user_id"`
+	EndedRecordedAt      pgtype.Timestamptz `json:"ended_recorded_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
 type ResearchSetting struct {
 	ID                   int32              `json:"id"`
 	AutoApproveEnabled   bool               `json:"auto_approve_enabled"`
@@ -1731,21 +1755,22 @@ type User struct {
 }
 
 type Vessel struct {
-	ID                uuid.UUID          `json:"id"`
-	OriginTenantID    uuid.UUID          `json:"origin_tenant_id"`
-	VesselTypeID      uuid.UUID          `json:"vessel_type_id"`
-	Name              string             `json:"name"`
-	LengthFt          float64            `json:"length_ft"`
-	Commercial        bool               `json:"commercial"`
-	InsurancePolicyID pgtype.UUID        `json:"insurance_policy_id"`
-	FieldValues       []byte             `json:"field_values"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
-	IdentityID        pgtype.UUID        `json:"identity_id"`
-	VesselTypeName    string             `json:"vessel_type_name"`
-	VesselTypeSlug    string             `json:"vessel_type_slug"`
-	RemovedAt         pgtype.Timestamptz `json:"removed_at"`
-	HeroPhotoID       pgtype.UUID        `json:"hero_photo_id"`
+	ID                  uuid.UUID          `json:"id"`
+	OriginTenantID      uuid.UUID          `json:"origin_tenant_id"`
+	VesselTypeID        uuid.UUID          `json:"vessel_type_id"`
+	Name                string             `json:"name"`
+	LengthFt            float64            `json:"length_ft"`
+	Commercial          bool               `json:"commercial"`
+	InsurancePolicyID   pgtype.UUID        `json:"insurance_policy_id"`
+	FieldValues         []byte             `json:"field_values"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	IdentityID          pgtype.UUID        `json:"identity_id"`
+	VesselTypeName      string             `json:"vessel_type_name"`
+	VesselTypeSlug      string             `json:"vessel_type_slug"`
+	RemovedAt           pgtype.Timestamptz `json:"removed_at"`
+	HeroPhotoID         pgtype.UUID        `json:"hero_photo_id"`
+	OwnerOrganizationID pgtype.UUID        `json:"owner_organization_id"`
 }
 
 type VesselMessage struct {

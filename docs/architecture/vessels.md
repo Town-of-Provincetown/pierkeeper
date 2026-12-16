@@ -591,3 +591,12 @@ The service lives in [`backend/internal/vessels/tender_links.go`](../../backend/
   Adding a tender link does not issue a permit, change vessel ownership, add a `Manager`, or bypass single-vessel permit rules.
 - **Audit and feed:** Creating or ending a link writes `admin_audit_log` (`vessel.tender_link.add`, `vessel.tender_link.end`) and `feed.RecordActing` (`vessel.tender_link_added`, `vessel.tender_link_ended`) in the same transaction.
 - **Web (`web/src/tideline/VesselsBox.tsx`, `web/src/people/VesselCard.tsx`):** Person (`/account`, `/console/users/:id`) and Vessel (`/account/vessels/:id`, `/console/vessels/:id`) views render verified `Manager` and `Associate` role badges (never `Owner`). Admin views load `GET /admin/vessels/{id}/tender-links?status=all`, show `Tender to <Parent>` badges and active or ended `StateGlyph` rows, omit links for ended links or removed or denied target vessels, and create or end links inside `FormShell` without nested forms. Customer views never call `/admin/*` endpoints.
+
+## Organization vessel and insurance policy holders (issue #188; migration 0177)
+
+Migration [`0177_dated_relationships_and_org_vessels.up.sql`](../../backend/migrations/0177_dated_relationships_and_org_vessels.up.sql) adds organization holder columns to global `vessels` and `insurance_policies`.
+
+- **Organization-held vessels:** `vessels.owner_organization_id` references `organizations(id)` with `ON DELETE SET NULL` and uses partial index `idx_vessels_owner_organization`. Constraint `vessels_single_owner_holder_check` prevents setting both `identity_id` and `owner_organization_id` on one vessel. Constraint `vessels_unknown_owner_no_insurance` requires either `identity_id` or `owner_organization_id` when `insurance_policy_id` is present.
+- **Organization-held insurance policies:** `insurance_policies.owner_organization_id` references `organizations(id)` with `ON DELETE RESTRICT` and uses partial index `idx_insurance_policies_owner_organization`. Column `insurance_policies.identity_id` is nullable. Constraint `insurance_policies_holder_xor_check` requires every policy to reference either `identity_id` or `owner_organization_id`.
+- **Rollback safety:** Migration [`0177_dated_relationships_and_org_vessels.down.sql`](../../backend/migrations/0177_dated_relationships_and_org_vessels.down.sql) refuses rollback while any organization-owned vessel or organization-held insurance policy exists.
+
