@@ -211,6 +211,8 @@ func main() {
 	// Messages to customers: queued by the admin, sent by one background worker. No SMS
 	// sender yet, so the text channel shows as not set up.
 	messagingsvc := messaging.NewService(store, mailer, tenantBase)
+	messagingsvc.SetBlob(blob)
+	messagingsvc.SetClaimLinker(authsvc.ClaimLink)
 	server.SetPeoplePhotos(people.NewPhotoService(store, blob))
 	server.SetAuthorityLogoStorage(blob)
 	server.SetAttachmentsStorage(blob)
@@ -347,6 +349,7 @@ func main() {
 		defer ticker.Stop()
 		for {
 			vesselsvc.SweepAllPhotoDrafts(context.Background())
+			messagingsvc.SweepAllMooringPhotoDrafts(context.Background())
 			<-ticker.C
 		}
 	}()

@@ -79,8 +79,10 @@ grant harbor_app log_entry_subjects DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_field_definitions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_inspections DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_message_photos DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_message_reads DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_messages DELETE,INSERT,SELECT,UPDATE
+grant harbor_app mooring_photo_drafts DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_photos DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_position_checks DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_tenure_history DELETE,INSERT,SELECT,UPDATE
@@ -1533,6 +1535,21 @@ table mooring_inspections index idx_mooring_inspections_mooring CREATE INDEX idx
 table mooring_inspections index idx_mooring_inspections_report_doc CREATE INDEX idx_mooring_inspections_report_doc ON public.mooring_inspections USING btree (tenant_id, report_document_id) WHERE (report_document_id IS NOT NULL)
 table mooring_inspections policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table mooring_inspections rls=true forced=true
+table mooring_message_photos column created_at timestamp with time zone not null default now()
+table mooring_message_photos column message_id uuid not null
+table mooring_message_photos column photo_id uuid not null
+table mooring_message_photos column position integer not null default 0
+table mooring_message_photos column tenant_id uuid not null
+table mooring_message_photos constraint mooring_message_photos_pkey PRIMARY KEY (message_id, photo_id)
+table mooring_message_photos constraint mooring_message_photos_position_check CHECK ("position" >= 0)
+table mooring_message_photos constraint mooring_message_photos_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_message_photos constraint mooring_message_photos_tenant_id_message_id_fkey FOREIGN KEY (tenant_id, message_id) REFERENCES mooring_messages(tenant_id, id) ON DELETE CASCADE
+table mooring_message_photos constraint mooring_message_photos_tenant_id_photo_id_fkey FOREIGN KEY (tenant_id, photo_id) REFERENCES mooring_photos(tenant_id, id) ON DELETE CASCADE
+table mooring_message_photos index idx_mooring_message_photos_message CREATE INDEX idx_mooring_message_photos_message ON public.mooring_message_photos USING btree (tenant_id, message_id, "position", photo_id)
+table mooring_message_photos index idx_mooring_message_photos_photo CREATE INDEX idx_mooring_message_photos_photo ON public.mooring_message_photos USING btree (tenant_id, photo_id)
+table mooring_message_photos index idx_mooring_message_photos_tenant CREATE INDEX idx_mooring_message_photos_tenant ON public.mooring_message_photos USING btree (tenant_id)
+table mooring_message_photos policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_message_photos rls=true forced=true
 table mooring_message_reads column read_at timestamp with time zone not null default now()
 table mooring_message_reads column tenant_id uuid not null
 table mooring_message_reads column thread_id uuid not null
@@ -1554,6 +1571,7 @@ table mooring_messages column created_at timestamp with time zone not null defau
 table mooring_messages column email_requested boolean
 table mooring_messages column email_status text
 table mooring_messages column id uuid not null default gen_random_uuid()
+table mooring_messages column idempotency_key text
 table mooring_messages column tenant_id uuid not null
 table mooring_messages column thread_id uuid not null
 table mooring_messages constraint mooring_message_email_choice CHECK (email_status IS NULL OR email_requested IS TRUE)
@@ -1561,14 +1579,51 @@ table mooring_messages constraint mooring_messages_author_identity_id_fkey FOREI
 table mooring_messages constraint mooring_messages_author_role_check CHECK (author_role = ANY (ARRAY['staff'::text, 'holder'::text, 'system'::text]))
 table mooring_messages constraint mooring_messages_body_check CHECK (char_length(body) <= 5000)
 table mooring_messages constraint mooring_messages_email_status_check CHECK (email_status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text, 'unavailable'::text]))
+table mooring_messages constraint mooring_messages_idempotency_key_check CHECK (idempotency_key IS NULL OR char_length(TRIM(BOTH FROM idempotency_key)) > 0 AND char_length(idempotency_key) <= 128)
 table mooring_messages constraint mooring_messages_pkey PRIMARY KEY (id)
 table mooring_messages constraint mooring_messages_tenant_id_author_user_id_fkey FOREIGN KEY (tenant_id, author_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (author_user_id)
 table mooring_messages constraint mooring_messages_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table mooring_messages constraint mooring_messages_tenant_id_id_key UNIQUE (tenant_id, id)
 table mooring_messages constraint mooring_messages_tenant_id_thread_id_fkey FOREIGN KEY (tenant_id, thread_id) REFERENCES mooring_threads(tenant_id, id) ON DELETE CASCADE
+table mooring_messages index idx_mooring_messages_idempotency CREATE UNIQUE INDEX idx_mooring_messages_idempotency ON public.mooring_messages USING btree (tenant_id, thread_id, author_role, idempotency_key) WHERE (idempotency_key IS NOT NULL)
 table mooring_messages index idx_mooring_messages_thread CREATE INDEX idx_mooring_messages_thread ON public.mooring_messages USING btree (tenant_id, thread_id, created_at)
 table mooring_messages policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table mooring_messages rls=true forced=true
+table mooring_photo_drafts column cancelled_at timestamp with time zone
+table mooring_photo_drafts column committed_at timestamp with time zone
+table mooring_photo_drafts column content_hash text not null default ''::text
+table mooring_photo_drafts column content_type text not null default ''::text
+table mooring_photo_drafts column created_at timestamp with time zone not null default now()
+table mooring_photo_drafts column expires_at timestamp with time zone not null default (now() + '24:00:00'::interval)
+table mooring_photo_drafts column height integer not null default 0
+table mooring_photo_drafts column id uuid not null
+table mooring_photo_drafts column mooring_id uuid not null
+table mooring_photo_drafts column ready_at timestamp with time zone
+table mooring_photo_drafts column size_bytes bigint not null default 0
+table mooring_photo_drafts column source text not null
+table mooring_photo_drafts column storage_key text not null default ''::text
+table mooring_photo_drafts column tenant_id uuid not null
+table mooring_photo_drafts column thumb_storage_key text not null default ''::text
+table mooring_photo_drafts column uploader_identity_id uuid not null
+table mooring_photo_drafts column uploader_user_id uuid
+table mooring_photo_drafts column width integer not null default 0
+table mooring_photo_drafts constraint mooring_photo_drafts_check CHECK (ready_at IS NULL OR length(content_hash) = 64 AND size_bytes > 0 AND width > 0 AND height > 0 AND storage_key <> ''::text AND thumb_storage_key <> ''::text)
+table mooring_photo_drafts constraint mooring_photo_drafts_height_check CHECK (height >= 0)
+table mooring_photo_drafts constraint mooring_photo_drafts_pkey PRIMARY KEY (id)
+table mooring_photo_drafts constraint mooring_photo_drafts_size_bytes_check CHECK (size_bytes >= 0 AND size_bytes <= 20971520)
+table mooring_photo_drafts constraint mooring_photo_drafts_source_check CHECK (source = ANY (ARRAY['holder'::text, 'staff'::text]))
+table mooring_photo_drafts constraint mooring_photo_drafts_storage_key_check CHECK (storage_key = ''::text OR storage_key ~~ 'mooring-photo-drafts/%'::text)
+table mooring_photo_drafts constraint mooring_photo_drafts_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table mooring_photo_drafts constraint mooring_photo_drafts_tenant_id_id_key UNIQUE (tenant_id, id)
+table mooring_photo_drafts constraint mooring_photo_drafts_tenant_id_mooring_id_fkey FOREIGN KEY (tenant_id, mooring_id) REFERENCES moorings(tenant_id, id) ON DELETE CASCADE
+table mooring_photo_drafts constraint mooring_photo_drafts_tenant_id_uploader_user_id_fkey FOREIGN KEY (tenant_id, uploader_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (uploader_user_id)
+table mooring_photo_drafts constraint mooring_photo_drafts_thumb_storage_key_check CHECK (thumb_storage_key = ''::text OR thumb_storage_key ~~ 'mooring-photo-drafts/%'::text)
+table mooring_photo_drafts constraint mooring_photo_drafts_uploader_identity_id_fkey FOREIGN KEY (uploader_identity_id) REFERENCES identities(id) ON DELETE CASCADE
+table mooring_photo_drafts constraint mooring_photo_drafts_width_check CHECK (width >= 0)
+table mooring_photo_drafts index idx_mooring_photo_drafts_expiry CREATE INDEX idx_mooring_photo_drafts_expiry ON public.mooring_photo_drafts USING btree (tenant_id, expires_at) WHERE (committed_at IS NULL)
+table mooring_photo_drafts index idx_mooring_photo_drafts_uploader CREATE INDEX idx_mooring_photo_drafts_uploader ON public.mooring_photo_drafts USING btree (tenant_id, uploader_identity_id, expires_at) WHERE (committed_at IS NULL)
+table mooring_photo_drafts policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table mooring_photo_drafts rls=true forced=true
 table mooring_photos column caption text not null default ''::text
 table mooring_photos column content_type text not null
 table mooring_photos column created_at timestamp with time zone not null default now()
@@ -1587,7 +1642,7 @@ table mooring_photos column uploader_user_id uuid
 table mooring_photos column width integer not null
 table mooring_photos constraint mooring_photos_caption_check CHECK (char_length(caption) <= 300)
 table mooring_photos constraint mooring_photos_height_check CHECK (height > 0)
-table mooring_photos constraint mooring_photos_kind_check CHECK (kind = ANY (ARRAY['inspection'::text, 'hardware'::text]))
+table mooring_photos constraint mooring_photos_kind_check CHECK (kind = ANY (ARRAY['inspection'::text, 'hardware'::text, 'message'::text]))
 table mooring_photos constraint mooring_photos_pkey PRIMARY KEY (id)
 table mooring_photos constraint mooring_photos_size_bytes_check CHECK (size_bytes >= 0)
 table mooring_photos constraint mooring_photos_storage_key_check CHECK (char_length(TRIM(BOTH FROM storage_key)) > 0)

@@ -187,7 +187,7 @@ FROM mooring_photos p
 LEFT JOIN users u ON u.id = p.uploader_user_id
 LEFT JOIN identities ui ON ui.id = COALESCE(p.uploader_identity_id, u.identity_id)
 LEFT JOIN identity_emails ui_e ON ui_e.identity_id = ui.id AND ui_e.is_primary
-WHERE p.mooring_id = $1 AND p.removed_at IS NULL
+WHERE p.mooring_id = $1 AND p.removed_at IS NULL AND p.kind IN ('inspection', 'hardware')
 ORDER BY p.created_at DESC, p.id DESC;
 
 -- name: ListArchivedMooringPhotosForAdmin :many
@@ -200,7 +200,7 @@ FROM mooring_photos p
 LEFT JOIN users u ON u.id = p.uploader_user_id
 LEFT JOIN identities ui ON ui.id = COALESCE(p.uploader_identity_id, u.identity_id)
 LEFT JOIN identity_emails ui_e ON ui_e.identity_id = ui.id AND ui_e.is_primary
-WHERE p.mooring_id = $1 AND p.removed_at IS NOT NULL
+WHERE p.mooring_id = $1 AND p.removed_at IS NOT NULL AND p.kind IN ('inspection', 'hardware')
 ORDER BY p.removed_at DESC, p.id DESC;
 
 -- name: GetMooringPhotoForAdmin :one

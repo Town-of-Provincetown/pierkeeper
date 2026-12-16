@@ -1759,6 +1759,9 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMoveMooringPhotosUploaderUser(ctx, gen.MergeMoveMooringPhotosUploaderUserParams{UploaderUserID: sPG, UploaderUserID_2: pPG})
 		},
 		func() error {
+			return q.MergeMoveMooringPhotoDraftsUploaderUser(ctx, gen.MergeMoveMooringPhotoDraftsUploaderUserParams{UploaderUserID: sPG, UploaderUserID_2: pPG})
+		},
+		func() error {
 			return q.MergeMovePersonMessagesAuthorUser(ctx, gen.MergeMovePersonMessagesAuthorUserParams{AuthorUserID: sPG, AuthorUserID_2: pPG})
 		},
 		func() error {
@@ -1844,6 +1847,9 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsMooringPhotos(ctx, gen.MergeMoveTenantIdentityRefsMooringPhotosParams{UploaderIdentityID: sPG, UploaderIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringPhotoDrafts(ctx, gen.MergeMoveTenantIdentityRefsMooringPhotoDraftsParams{UploaderIdentityID: secondaryID, UploaderIdentityID_2: primaryID})
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsMooringPositionChecks(ctx, gen.MergeMoveTenantIdentityRefsMooringPositionChecksParams{AdoptedByIdentityID: sPG, AdoptedByIdentityID_2: pPG})

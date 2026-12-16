@@ -19,6 +19,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/storage"
 )
 
 // The channels. A new one (e.g. a push notification) is a constant here, an entry in
@@ -64,12 +65,14 @@ type InputError struct{ Field, Message string }
 func (e *InputError) Error() string { return e.Message }
 
 type Service struct {
-	store    *db.Store
-	mailer   auth.Mailer
-	baseFor  func(slug string) string // a town's public base URL, for the in-app link
-	sms      SMSSender
-	notify   func()
-	threadWG sync.WaitGroup
+	store     *db.Store
+	mailer    auth.Mailer
+	baseFor   func(slug string) string // a town's public base URL, for the in-app link
+	sms       SMSSender
+	notify    func()
+	blob      storage.Store
+	claimLink func(ctx context.Context, base, email, next string) (string, error)
+	threadWG  sync.WaitGroup
 }
 
 // WaitThreadEmails waits until background thread email deliveries finish.
@@ -84,6 +87,14 @@ func (s *Service) SetSMSSender(sms SMSSender) { s.sms = sms }
 
 // SetNotifier lets Send wake the background worker at once instead of at its next tick.
 func (s *Service) SetNotifier(f func()) { s.notify = f }
+
+// SetBlob sets object storage for mooring message photo drafts and inline email images.
+func (s *Service) SetBlob(b storage.Store) { s.blob = b }
+
+// SetClaimLinker sets the single-use claim link builder for unclaimed mooring holders.
+func (s *Service) SetClaimLinker(fn func(ctx context.Context, base, email, next string) (string, error)) {
+	s.claimLink = fn
+}
 
 // Channels lists every channel, with whether it can be used now.
 func (s *Service) Channels() []ChannelInfo {
