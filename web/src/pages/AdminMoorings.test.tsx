@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
 import type { components } from "@harbor/core";
+import BulkInspectionsPage from "../moorings/BulkInspectionsPage";
 import AdminMoorings from "./AdminMoorings";
 import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
@@ -348,6 +349,54 @@ describe("AdminMoorings page (#253)", () => {
     });
   });
 
+  it("restores desktop selection across pages on Cancel and reloads counts after confirmation", async () => {
+    const fixtures = makeFixtureMoorings();
+    installDefaultMooringsHandlers(fixtures);
+    const posts: unknown[] = [];
+    server.use(
+      http.get("*/api/v1/admin/table-preferences", () => HttpResponse.json({ items: [] })),
+      http.post("*/api/v1/admin/moorings/inspections/bulk", async ({ request }) => {
+        posts.push(await request.json());
+        fixtures[27].inspectionState = "passed";
+        return HttpResponse.json({ savedCount: 2, errorCount: 0, results: [
+          { mooringId: "m-101", status: "saved" }, { mooringId: "m-128", status: "saved" },
+        ] });
+      }),
+    );
+    const { user } = renderWithProviders(<></>, {
+      route: "/console/moorings",
+      routes: [
+        { path: "/console/moorings", element: <><AdminMoorings /><LocationProbe /></> },
+        { path: "/console/moorings/log-inspections", element: <BulkInspectionsPage /> },
+      ],
+    });
+    await user.click(await screen.findByLabelText("Select M-101"));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByLabelText("Select M-128"));
+    await user.click(screen.getByText("Log inspections"));
+    expect(screen.getByRole("row", { name: "M-101" })).toHaveTextContent("Alice Skipper");
+    expect(screen.getByRole("row", { name: "M-128" })).toBeInTheDocument();
+    await user.click(screen.getByText("Cancel"));
+    expect(await screen.findByLabelText("Select M-128")).toBeChecked();
+    expect(screen.getByTestId("loc-probe")).toHaveTextContent("page=2");
+    expect(posts).toHaveLength(0);
+    setViewportWidth(390);
+    expect(screen.queryByLabelText("Select M-128")).toBeNull();
+    expect(screen.queryByText("Log inspections")).toBeNull();
+    setViewportWidth(1440);
+    await user.click(screen.getByRole("button", { name: "Map" }));
+    expect(screen.queryByText("Log inspections")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "List" }));
+    await user.click(await screen.findByText("Log inspections"));
+    await user.type(screen.getAllByLabelText("Inspector name")[0], "Dana");
+    await user.click(screen.getByText("Log 2 inspections"));
+    expect(posts).toHaveLength(0);
+    await user.click(screen.getByText("Confirm 2 inspections"));
+    expect(await screen.findByRole("tab", { name: /Inspection due\s*25/ })).toBeInTheDocument();
+    expect(screen.queryByText("Log inspections")).toBeNull();
+    expect(posts).toHaveLength(1);
+  });
+
   it("renders 1440px desktop table with 5 view tabs, 6 default columns, optional 0-valued columns, prefs, and pagination across >25 moorings", async () => {
     const fixtures = makeFixtureMoorings();
     const putBodies: unknown[] = [];
@@ -380,7 +429,7 @@ describe("AdminMoorings page (#253)", () => {
 
     // 5 saved view tabs with counts.
     const tablist = await screen.findByRole("tablist");
-    expect(within(tablist).getByRole("tab", { name: /All\s*28/ })).toBeInTheDocument();
+    expect(await within(tablist).findByRole("tab", { name: /All\s*28/ })).toBeInTheDocument();
     expect(within(tablist).getByRole("tab", { name: /Assigned\s*2/ })).toBeInTheDocument();
     expect(within(tablist).getByRole("tab", { name: /Available\s*26/ })).toBeInTheDocument();
     expect(within(tablist).getByRole("tab", { name: /Inspection due\s*26/ })).toBeInTheDocument();

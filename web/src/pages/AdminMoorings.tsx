@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
+import type { InspectionMeta } from "../moorings/BulkInspectionsPage";
+import { useContextSlug } from "../tenant/context";
+import { Link, useNavigate } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
@@ -181,6 +184,9 @@ export default function AdminMoorings() {
   usePageTitle("Moorings");
 
   const tenant = useTenant();
+  const slug = useContextSlug();
+  const navigate = useNavigate();
+  const selection = useBulkDirectorySelection<InspectionMeta>("moorings");
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(MOORINGS_URL_CONFIG);
   const mode = urlState.state.scope === "map" ? "map" : "list";
   const isMapMode = mode === "map";
@@ -464,6 +470,26 @@ export default function AdminMoorings() {
     }
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [data?.useClasses, activeUseClass]);
+
+  useEffect(() => {
+    if (!data?.items) return;
+    selection.rememberRows(data.items, (row) => row.id, ({
+      id, label, fieldName, holderName, tenure, physicalState, inspectionState, nextInspectionDueAt,
+    }) => ({ id, label, fieldName, holderName, tenure, physicalState, inspectionState, nextInspectionDueAt }));
+  }, [data?.items, selection.rememberRows]);
+
+  function logInspections(ids: readonly string[]) {
+    const { locationState } = createBulkSelectionHandoff({
+      tenantSlug: slug,
+      directory: "moorings",
+      action: "log_inspections",
+      selectedRowIds: ids,
+      metaByRowId: selection.getSelectedMeta(ids),
+      returnTo: urlState.returnTo,
+      fallbackReturnTo: "/console/moorings",
+    });
+    navigate("/console/moorings/log-inspections", { state: locationState });
+  }
 
   const views: readonly IndexPageView<ViewKey>[] = useMemo(() => {
     const counts = data?.meta?.viewCounts;
@@ -839,6 +865,18 @@ export default function AdminMoorings() {
       headerActions={modeToggle}
       aboveTable={mapSection}
       hideTable={isMapMode}
+      selectable={!isMapMode}
+      selectedIds={selection.selectedIds}
+      onSelectionChange={selection.setSelectedIds}
+      bulkActions={(ids) => (
+        <button
+          type="button"
+          className="min-h-9 rounded-lg bg-tideline-paper px-3 text-sm font-semibold text-tideline-abyss hover:bg-tideline-fog"
+          onClick={() => logInspections(ids)}
+        >
+          Log inspections
+        </button>
+      )}
       items={data?.items ?? []}
       meta={data?.meta ?? null}
       columns={columns}

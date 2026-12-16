@@ -45,12 +45,13 @@ export function useNavArea(area: "none" | null) {
 // the bar is never unmounted and mounted again by the switch. Console routes render inside
 // the Tideline Depth 3 hovering Console sheet over the frosted chart.
 export function AppLayout() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const tenant = useTenant();
   const { me } = useAuth();
   const [override, setOverride] = useState<NavArea | null>(null);
-  const area = override ?? navAreaForPath(pathname);
+  const denied = pathname === "/console/moorings/log-inspections" && state?.inspectionDenied;
+  const area = denied ? "none" : override ?? navAreaForPath(pathname);
   const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const floatingBar = area === "resident" && (cleanPath === "/" || cleanPath === "/explore");
   const customerSheet = area === "resident" && isCustomerSheetPath(cleanPath);

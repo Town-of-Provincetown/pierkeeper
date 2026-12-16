@@ -63,6 +63,7 @@ import AdminHarbor from "./pages/AdminHarbor";
 import AdminAreas from "./pages/AdminAreas";
 import AreaPage from "./areas/AreaPage";
 import AdminSecurity from "./pages/AdminSecurity";
+import BulkInspectionsPage from "./moorings/BulkInspectionsPage";
 import AdminMoorings from "./pages/AdminMoorings";
 import MooringPage from "./moorings/MooringPage";
 import AdminPatons from "./patons/AdminPatons";
@@ -400,6 +401,14 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminMoorings />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/moorings/log-inspections"
+            element={
+              <RequireAdmin>
+                <BulkInspectionsPage />
               </RequireAdmin>
             }
           />

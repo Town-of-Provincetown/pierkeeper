@@ -851,6 +851,13 @@ turns features on with props and never adds a source, a layer, a marker or a con
 Migration [`0138_mooring_inspections.up.sql`](../../backend/migrations/0138_mooring_inspections.up.sql), [`queries/inspections.sql`](../../backend/queries/inspections.sql), [`internal/spatial/inspections.go`](../../backend/internal/spatial/inspections.go), and [`internal/api/mooring_inspection_handlers.go`](../../backend/internal/api/mooring_inspection_handlers.go) manage physical evidence on moorings.
 
 - **Inspection rules and cadence.** `harbor_settings` stores `mooring_inspection_interval_months` (default `12`, minimum `1`). Each row in `mooring_inspections` requires a non-future `inspected_at`, a non-blank `inspector_name` (maximum `200` characters), and `result` (`pass`, `needs_work`, or `fail`). An optional `report_document_id` must exist in the same municipality and belong to the actor, owner, or active permit holder. Missing or foreign document IDs return `400 ErrorResponse` on `reportDocumentId` without leaking foreign records.
+- **Log inspections.** Select moorings across pages in the desktop list. Open
+  `/console/moorings/log-inspections` to review shared values and edit each row.
+  Removed moorings appear separately. Confirm up to 200 inspections at a time.
+  Cancel restores the selection and filters. After a partial save, only failed
+  rows remain in the batch. A retry requires confirmation. The directory loads
+  fresh rows and view counts on return. Phones show an open review as cards.
+  See `web/src/pages/AdminMoorings.test.tsx` and `web/src/moorings/BulkInspectionsPage.test.tsx`.
 - **Inspection API endpoints (`auth.RequireAdmin`).**
   - `GET /api/v1/admin/moorings/{id}/inspections` returns `{ summary, inspections }` (`includeSuperseded=true` includes superseded rows).
   - `POST /api/v1/admin/moorings/{id}/inspections` records a new inspection and returns `{ inspection, summary }`.
