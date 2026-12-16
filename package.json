@@ -8,7 +8,7 @@
     "dev:web": "pnpm --filter web dev"
   },
   "devDependencies": {
-    "railway": "^3.20.3",
+    "railway": "^3.22.0",
     "typescript": "^7.0.2"
   },
   "packageManager": "pnpm@12.26.0",
