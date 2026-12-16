@@ -69,13 +69,22 @@ function rootFontSizePx(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 16;
 }
 
+const CONSOLE_PANEL_SELECTOR = '[data-console-panel="true"]';
+
+// Obstacles inside the Console panel do not sit at the bottom edge of the window.
+function isInsideConsolePanel(el: HTMLElement): boolean {
+  return el.closest(CONSOLE_PANEL_SELECTOR) !== null;
+}
+
 const measureCorner = (el: HTMLElement) => {
+  if (isInsideConsolePanel(el)) return 0;
   const rect = el.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return 0;
   return Math.max(0, Math.ceil(window.innerHeight - rect.top));
 };
 
 const measureBottomSheet = (el: HTMLElement) => {
+  if (isInsideConsolePanel(el)) return 0;
   if (window.innerWidth >= 768) return 0;
   const rect = el.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return 0;
