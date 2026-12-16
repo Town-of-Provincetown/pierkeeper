@@ -1642,4 +1642,63 @@ describe("PersonPage — password setup invitations (#169)", () => {
     expect(await screen.findByText("Person not found")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send an invitation" })).toBeNull();
   });
+
+  it("clears the invitation alert after a 409 blocked reload and inline Unblock", async () => {
+    let currentUser: Record<string, unknown> = { ...unclaimedUser };
+    let inviteCalls = 0;
+    let reactivateCalls = 0;
+
+    const { user } = mountInviteTarget(unclaimedUser, [
+      http.get(`*/api/v1/admin/users/${USER_ID}`, () => HttpResponse.json(currentUser)),
+      http.post(`*/api/v1/admin/users/${USER_ID}/invite`, () => {
+        inviteCalls++;
+        currentUser = {
+          ...unclaimedUser,
+          status: "deactivated",
+          canInvite: false,
+          inviteBlockedReason: "member_deactivated",
+        };
+        return HttpResponse.json(
+          {
+            message: "This person is blocked in this town. Unblock them before sending an invitation.",
+            field: "status",
+          },
+          { status: 409 },
+        );
+      }),
+      http.post(`*/api/v1/admin/users/${USER_ID}/reactivate`, () => {
+        reactivateCalls++;
+        currentUser = {
+          ...unclaimedUser,
+          status: "active",
+          canInvite: true,
+        };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ]);
+
+    const initialBanner = await screen.findByRole("note", { name: "No account" });
+    await user.click(within(initialBanner).getByRole("button", { name: "Send an invitation" }));
+
+    await waitFor(() => expect(inviteCalls).toBe(1));
+    const blockedBanner = await screen.findByRole("note", { name: "Blocked account" });
+    await waitFor(() =>
+      expect(screen.getByRole("note", { name: "No account" })).toHaveTextContent(
+        /blocked in Provincetown Harbor\. Unblock them first/i,
+      ),
+    );
+    expect(
+      within(screen.getByRole("note", { name: "No account" })).queryByRole("button", { name: "Send an invitation" }),
+    ).toBeNull();
+
+    await user.click(within(blockedBanner).getByRole("button", { name: "Unblock" }));
+
+    await waitFor(() => expect(reactivateCalls).toBe(1));
+    await waitFor(() => expect(screen.queryByRole("note", { name: "Blocked account" })).toBeNull());
+    const freshBanner = await screen.findByRole("note", { name: "No account" });
+    expect(await within(freshBanner).findByRole("button", { name: "Send an invitation" })).toBeInTheDocument();
+    expect(within(freshBanner).queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+  });
 });
