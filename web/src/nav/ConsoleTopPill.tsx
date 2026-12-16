@@ -93,7 +93,7 @@ export function ConsoleTopPill({
       <AuthorityLogo
         src={tenant ? tenant.theme.logoUrl : null}
         alt={`${brandLabel} logo`}
-        className="h-7 max-w-14 shrink-0 rounded-md object-contain sm:h-8 sm:max-w-24"
+        className="h-7 max-w-10 shrink-0 rounded-md object-contain sm:h-8 sm:max-w-24"
         fallback={<PierKeeperMark markClassName="h-7 w-7 shrink-0" />}
       />
       <span className="sr-only sm:not-sr-only sm:truncate">{brandLabel}</span>
@@ -109,7 +109,7 @@ export function ConsoleTopPill({
     >
       <nav
         aria-label={isAdminView ? "Admin" : "Main"}
-        className="relative flex h-14 min-w-0 items-center gap-1.5 px-2.5 sm:gap-2 sm:px-4"
+        className="relative flex h-14 min-w-0 items-center gap-1 px-2 sm:gap-2 sm:px-4"
       >
         {showDrawerToggle && (
           <button
@@ -179,15 +179,15 @@ export function ConsoleTopPill({
         {showSelectionActions && selectedRecord && (
           <div
             data-console-selection-actions="true"
-            className="flex min-w-0 shrink items-center gap-1 overflow-hidden rounded-full border border-tideline-line bg-tideline-paper px-2 py-1 text-xs sm:gap-1.5 sm:px-2.5"
+            className="flex min-w-0 shrink items-center gap-1 overflow-hidden rounded-full border border-tideline-line bg-tideline-paper px-1.5 py-0.5 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1"
           >
-            <span className="tideline-mono min-w-0 max-w-16 truncate font-semibold text-tideline-abyss sm:max-w-44">
+            <span className="tideline-mono min-w-0 max-w-24 truncate font-semibold text-tideline-abyss sm:max-w-44">
               {selectedRecord.label}
             </span>
             <button
               type="button"
               onClick={() => requestPosition("visor")}
-              className="shrink-0 rounded-full bg-tideline-magenta px-2 py-1 font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2.5"
+              className="shrink-0 rounded-full bg-tideline-magenta px-1.5 py-1 font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2.5"
             >
               Open
             </button>
@@ -195,14 +195,14 @@ export function ConsoleTopPill({
               type="button"
               onClick={retractAndClearSelection}
               aria-label="Clear selection"
-              className="shrink-0 rounded-full px-1.5 py-1 font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2"
+              className="shrink-0 rounded-full px-1 py-1 font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2"
             >
               Clear
             </button>
           </div>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <UniversalSearch compactOnMobile />
 
           {isAdminView && tenant && (

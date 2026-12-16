@@ -73,10 +73,9 @@ export type FrameSnapshot = {
   mapReady: boolean;
 };
 
-// FrameStore connects the pages with the one map. The map lives in `host`, a div that the
-// store moves: into the persistent Console host when active, else into the slot of the page that
-// shows the big map, else into the hidden park. So the map is never created again, and its DOM
-// size stays constant across / and /console/* transitions. A page registers with a token; only the
+// FrameStore connects pages to the one map. The map lives inside `host`, a div that the store moves.
+// The store attaches `host` to the persistent Console host when active, to the active page slot, or to the hidden park.
+// The map never remounts, and its DOM size stays constant across `/` and `/console/*` transitions. A page registers with a token; only the
 // last token that set options can clear them, so the registration of a page that leaves in the
 // same commit as the page that arrives does not clear the new options.
 export class FrameStore {

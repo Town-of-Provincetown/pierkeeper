@@ -576,15 +576,28 @@ export function addBaseMapSelector(map: Map, opts?: { defaultBase?: "chart" | "o
   const onOutside = (ev: Event) => {
     if (isOpen && !root.contains(ev.target as Node)) setOpen(false);
   };
+  const onDocKeyDown = (ev: KeyboardEvent) => {
+    if (!isOpen || ev.defaultPrevented || ev.key !== "Escape") return;
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const focusInside = root.contains(document.activeElement);
+    setOpen(false);
+    if (focusInside) toggle.focus();
+  };
   root.append(group, menu);
   map.addControl(
     {
       onAdd: () => {
         document.addEventListener("pointerdown", onOutside);
+        document.addEventListener("focusin", onOutside);
+        document.addEventListener("keydown", onDocKeyDown);
         return root;
       },
       onRemove: () => {
         document.removeEventListener("pointerdown", onOutside);
+        document.removeEventListener("focusin", onOutside);
+        document.removeEventListener("keydown", onDocKeyDown);
         root.remove();
       },
     },

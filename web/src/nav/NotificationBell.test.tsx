@@ -91,8 +91,15 @@ describe("NotificationBell", () => {
     const list = screen.getByRole("region", { name: "Harbor action items" });
     const item = within(list).getByRole("link", { name: /Review the Canoe rack application/ });
     expect(item).toHaveAttribute("href", "/console/permits/a3");
+    item.focus();
+    expect(document.activeElement).toBe(item);
+    const preHandled = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    preHandled.preventDefault();
+    document.dispatchEvent(preHandled);
+    expect(screen.getByRole("region", { name: "Harbor action items" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: "Harbor action items" })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(bell);
     expect(screen.getByRole("navigation", { name: "Admin" })).toBeInTheDocument();
     await user.click(bell);
     await user.click(within(screen.getByRole("region", { name: "Harbor action items" })).getByRole("link", { name: /Review the Canoe rack application/ }));

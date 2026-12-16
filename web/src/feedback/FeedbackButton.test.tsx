@@ -221,6 +221,52 @@ describe("FeedbackButton", () => {
       HTMLElement.prototype.getBoundingClientRect = rect;
     }
   });
+
+  it("ignores hidden zero-rect obstacles and narrow bottom-left obstacles that clear the Feedback button horizontally", async () => {
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    const origWidth = window.innerWidth;
+    let hidden = true;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.getAttribute("data-testid") === "legend") {
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "depth-bar") {
+        if (hidden) {
+          return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+        }
+        // Narrow bottom-left .depth-readout at 390 px: max-width calc(100vw - 12rem) = 198 px -> right 210 px.
+        return { top: window.innerHeight - 92, bottom: window.innerHeight - 24, left: 12, right: 210, width: 198, height: 68, x: 12, y: window.innerHeight - 92, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "sheet") {
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      return rect.call(this);
+    };
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
+
+      const legendView = app("/legend");
+      const legendBtn = await screen.findByRole("button", { name: "Feedback" });
+      expect(legendBtn.style.getPropertyValue("--corner-inset")).toBe("");
+      legendView.unmount();
+
+      const multiView = app("/multi-sheet");
+      const button = await screen.findByRole("button", { name: "Feedback" });
+      // Hidden display:none obstacles (0x0 rect) must never report window.innerHeight as --sheet-inset.
+      expect(button.style.getPropertyValue("--sheet-inset")).toBe("");
+
+      // Wrapped bottom-left depth readout (right: 210 on 390 px) clears Feedback horizontally.
+      hidden = false;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(button.style.getPropertyValue("--sheet-inset")).toBe("");
+      multiView.unmount();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: origWidth, configurable: true, writable: true });
+      HTMLElement.prototype.getBoundingClientRect = rect;
+    }
+  });
 });
 
 function makePngFile(name = "shot.png", sizeBytes = 32): File {

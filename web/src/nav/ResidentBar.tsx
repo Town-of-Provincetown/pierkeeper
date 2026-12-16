@@ -248,6 +248,7 @@ export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, f
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -272,7 +273,9 @@ export function AccountMenu({ name, email, photoUrl, brand, links, inboxCount, f
         aria-expanded={open}
         aria-haspopup="true"
         data-floating={floating ? "true" : undefined}
-        className="flex max-w-48 items-center gap-2 rounded-full px-2 py-1 text-sm font-medium text-[#0D1B1E] hover:bg-[#0D1B1E]/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] xl:max-w-[16rem]"
+        className={`flex max-w-48 items-center ${
+          compactName ? "gap-1 px-1 sm:gap-2 sm:px-2" : "gap-2 px-2"
+        } rounded-full py-1 text-sm font-medium text-[#0D1B1E] hover:bg-[#0D1B1E]/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] xl:max-w-[16rem]`}
       >
         <PersonAvatar name={name} photoUrl={photoUrl} brand={brand} size="sm" />
         <span className={compactName ? "sr-only sm:not-sr-only sm:truncate" : "truncate"}>{name}</span>

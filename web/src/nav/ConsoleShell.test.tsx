@@ -504,6 +504,8 @@ describe("Console V2 shell in town context", () => {
     // Static CSS must define all 5 panel, grip-anchor, and preview-ghost positions without Tailwind v4 ${} interpolation.
     expect(appLayoutTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
     expect(consoleGripTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
+    expect(appLayoutTsx).toContain("print:overflow-visible");
+    expect(consoleGripTsx).toContain("z-[28]");
     expect(indexCss).toContain("--console-top-offset: calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px));");
     for (const pos of ["visor", "half", "full", "left"]) {
       expect(indexCss).toContain(`[data-console-panel="true"][data-console-panel-position="${pos}"]`);
@@ -512,20 +514,50 @@ describe("Console V2 shell in town context", () => {
       expect(indexCss).toContain(`[data-console-grip-anchor="true"][data-console-grip-position="${pos}"]`);
       expect(indexCss).toContain(`[data-console-preview-ghost="true"][data-console-preview-position="${pos}"]`);
     }
-    expect(indexCss).toContain("@media print");
+    // Grip sits strictly below ConsoleTopPill (z-30) and aligns at 640 px - 767 px.
+    expect(indexCss).toContain('[data-console-grip-anchor="true"] {\n  position: fixed;\n  z-index: 28;');
+    expect(indexCss).toContain("top: calc(var(--console-top-offset, 0px) + 4.375rem);");
+    expect(indexCss).toContain("left: calc(min(72vw, 300px) + 0.75rem);");
 
-    // Desktop & mobile clearances for .depth-readout, Harbor Apply Box, and Full down hiding.
-    expect(indexCss).toContain("[data-console-shell=\"true\"] .depth-readout {\n    top: 7.25rem;");
-    expect(indexCss).toContain("[data-console-position=\"visor\"] .depth-readout {\n    top: calc(25% + 2.25rem);");
-    expect(indexCss).toContain("[data-console-position=\"half\"] .depth-readout {\n    top: calc(50% + 2.25rem);");
-    expect(indexCss).toContain("[data-console-position=\"left\"] .depth-readout");
+    // @media print matches (0, 2, 0) panel specificity and resets overflow, border, background, and shadow.
+    expect(indexCss).toContain("@media print");
+    expect(indexCss).toContain(
+      '[data-console-panel="true"],\n  [data-console-panel="true"][data-console-panel-position] {',
+    );
+    expect(indexCss).toContain("overflow: visible;");
+    expect(indexCss).toContain("border: 0;");
+    expect(indexCss).toContain("background: transparent;");
+    expect(indexCss).toContain("box-shadow: none;");
+    expect(indexCss).toContain("transition: none;");
+
+    // Background chart clearances and Full down hiding stay scoped strictly to [data-console-chart-layer="1"].
+    expect(indexCss).toContain(
+      '[data-floating-bar="true"] [data-controls-position="bottom-right"] .maplibregl-ctrl-top-right,',
+    );
+    expect(indexCss).toContain(
+      '[data-console-shell="true"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {',
+    );
+    expect(indexCss).toContain(
+      '[data-console-shell="true"] [data-console-chart-layer="1"] .depth-readout {\n    top: 7.5rem;',
+    );
+    expect(indexCss).toContain(
+      '[data-console-position="visor"] [data-console-chart-layer="1"] .depth-readout {\n    top: calc(25% + 2.25rem);',
+    );
+    expect(indexCss).toContain(
+      '[data-console-position="half"] [data-console-chart-layer="1"] .depth-readout {\n    top: calc(50% + 2.25rem);',
+    );
+    expect(indexCss).toContain('[data-console-position="left"] [data-console-chart-layer="1"] .depth-readout');
     expect(indexCss).toContain("--tw-translate-x: 0px;");
     expect(indexCss).toContain("max-width: calc(100vw - 12rem);");
-    expect(indexCss).toContain("[data-console-position=\"left\"] .depth-readout {\n    display: none;");
+    expect(indexCss).toContain(
+      '[data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {\n    display: none;',
+    );
     expect(indexCss).toContain('[data-console-shell="true"] [data-harbor-apply-box="true"] {\n    bottom: 11rem;');
-    expect(indexCss).toContain('[data-console-full="true"]');
+    expect(indexCss).toContain(
+      '[data-console-full="true"] [data-console-chart-layer="1"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, .depth-readout, [data-corner-legend]),',
+    );
+    expect(indexCss).toContain('[data-console-full="true"] [data-feedback-button="true"]');
     expect(indexCss).toContain(".pk-recenter-ctrl");
-    expect(indexCss).toContain('[data-console-shell="true"] [data-harbor-apply-box="true"]');
     expect(tidelineCss).toContain('[data-console-shell="true"]');
     expect(tidelineCss).toContain("@media (prefers-reduced-transparency: reduce)");
     expect(tidelineCss).toContain("@media (prefers-reduced-motion: reduce)");
@@ -634,16 +666,24 @@ describe("Console V2 shell in town context", () => {
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // 1. AccountMenu open -> Escape closes AccountMenu only and restores focus to AccountMenu button.
+    // Top pill paints above ConsoleGrip so dropdowns are never occluded.
+    expect(container.querySelector('[data-console-pill="true"]')).toHaveClass("z-30");
+    expect(container.querySelector('[data-console-grip-anchor="true"]')).toHaveClass("z-[28]");
+
+    // 1. AccountMenu open -> ignores defaultPrevented Escape, closes on real Escape and restores focus.
     const accountBtn = screen.getByRole("button", { name: /Test Admin/i });
     await user.click(accountBtn);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    const preHandledAcct = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    preHandledAcct.preventDefault();
+    document.dispatchEvent(preHandledAcct);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     expect(shell).toHaveAttribute("data-console-position", "half");
     expect(document.activeElement).toBe(accountBtn);
 
-    // 2. BaseMap menu open -> Escape closes BaseMap menu only without retracting Console.
+    // 2. BaseMap menu open -> closes on Escape, closes on focus leaving to ConsoleGrip, and closes on document Escape.
     const map = mapMock.last();
     const baseToggle = map.controls
       .map((c) => c.element?.querySelector<HTMLButtonElement>("button.map-basemap-toggle"))
@@ -652,6 +692,21 @@ describe("Console V2 shell in town context", () => {
     fireEvent.click(baseToggle);
     expect(baseMenu.hidden).toBe(false);
     fireEvent.keyDown(baseMenu, { key: "Escape", bubbles: true });
+    expect(baseMenu.hidden).toBe(true);
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Focus leaving BaseMap menu onto ConsoleGrip closes BaseMap cleanly.
+    fireEvent.click(baseToggle);
+    expect(baseMenu.hidden).toBe(false);
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+    fireEvent.focusIn(grip);
+    expect(baseMenu.hidden).toBe(true);
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Document-level Escape closes BaseMap without retracting Console even when body holds focus.
+    fireEvent.click(baseToggle);
+    expect(baseMenu.hidden).toBe(false);
+    fireEvent.keyDown(document.body, { key: "Escape", bubbles: true });
     expect(baseMenu.hidden).toBe(true);
     expect(shell).toHaveAttribute("data-console-position", "half");
 
@@ -665,12 +720,16 @@ describe("Console V2 shell in town context", () => {
     expect(shell).toHaveAttribute("data-console-position", "half");
     unmount();
 
-    // 4. GitHubSyncStatus popover open -> Escape closes popover only without retracting Console.
+    // 4. GitHubSyncStatus popover open -> ignores defaultPrevented Escape, closes on Escape without retracting Console.
     const trackerView = mountConsoleApp("/console/tracker");
     await screen.findByRole("heading", { name: "Tracker" });
     const trackerShell = trackerView.container.querySelector('[data-console-shell="true"]') as HTMLElement;
     const syncBtn = screen.getByRole("button", { name: /GitHub sync:/ });
     await trackerView.user.click(syncBtn);
+    expect(screen.getByRole("dialog", { name: "GitHub sync" })).toBeInTheDocument();
+    const preHandledGh = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    preHandledGh.preventDefault();
+    document.dispatchEvent(preHandledGh);
     expect(screen.getByRole("dialog", { name: "GitHub sync" })).toBeInTheDocument();
     await trackerView.user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "GitHub sync" })).toBeNull();
@@ -686,7 +745,7 @@ describe("Console V2 shell in town context", () => {
           id: "t-1",
           slug: "provincetown",
           name: "Provincetown Harbor",
-          theme: { primaryColor: "#0369a1", logoUrl: "https://cdn.example.com/logo.png" },
+          theme: { primaryColor: "#0369a1", logoUrl: "/api/v1/towns/provincetown/logo" },
         }),
       ),
     );
@@ -695,13 +754,15 @@ describe("Console V2 shell in town context", () => {
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
     const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
 
-    // Retracted shows selection actions for long label with overflow-hidden truncation.
+    // Retracted keeps a compact mobile logo cap and readable truncated record label at 390 px.
     grip.focus();
     await user.keyboard("{Home}");
     expect(shell).toHaveAttribute("data-console-position", "retracted");
+    const logo = screen.getByAltText("Provincetown Harbor logo");
+    expect(logo).toHaveClass("max-w-10", "sm:max-w-24");
     const actions = container.querySelector('[data-console-selection-actions="true"]') as HTMLElement;
     expect(actions).toHaveClass("overflow-hidden");
-    expect(within(actions).getByText("MOORING-2026-LONGLABEL")).toHaveClass("truncate", "max-w-16");
+    expect(within(actions).getByText("MOORING-2026-LONGLABEL")).toHaveClass("truncate", "max-w-24");
 
     // Open to Visor, then clear selection via selectRecord(null) -> immediately transitions to Half down.
     await user.click(within(actions).getByRole("button", { name: "Open" }));

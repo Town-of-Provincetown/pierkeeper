@@ -353,9 +353,9 @@ function AppLayoutShell({
               data-sheet-card="1"
               data-console-panel="true"
               data-console-panel-position={position}
-              className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:h-auto print:min-h-0 print:w-full print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
+              className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:block print:h-auto print:min-h-0 print:w-full print:overflow-visible print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
             >
-              <div className="relative flex min-h-0 flex-1">
+              <div className="relative flex min-h-0 flex-1 print:block print:overflow-visible">
                 {(position === "half" || position === "full") && (
                   <AdminSidebar
                     drawerOpen={drawerOpen}

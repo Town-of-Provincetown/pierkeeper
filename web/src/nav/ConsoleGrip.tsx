@@ -373,7 +373,7 @@ export function ConsoleGrip({
         ref={containerRef}
         data-console-grip-anchor="true"
         data-console-grip-position={position}
-        className="fixed z-30 flex items-center print:hidden"
+        className="fixed z-[28] flex items-center print:hidden"
       >
         <div className="inline-flex items-center overflow-hidden rounded-full border border-tideline-line bg-tideline-paper shadow-md">
           <button
