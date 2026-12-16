@@ -534,6 +534,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.With(auth.RequirePermission(auth.PermissionRecordSales)).Post("/admin/sales", si.RecordSale)
 			r.Post("/admin/sales/bill-accounts", si.BillAccounts)
 			r.Get("/admin/people/directory", si.ListPeopleDirectory)
+			r.Post("/admin/people/directory/export", server.handleExportPeopleDirectoryCSV)
 			r.Post("/admin/people", si.CreatePerson)
 			r.Put("/admin/users/{id}/contact", si.SetPersonContact)
 			r.Get("/admin/users/{id}/account", si.GetCustomerAccount)
