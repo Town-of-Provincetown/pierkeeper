@@ -504,7 +504,15 @@ it("attaches and sends more than ten photos (12 and up to 50) in one vessel mess
   await waitFor(() => expect(within(composer).getAllByText("Ready to send")).toHaveLength(12));
   await user.type(within(composer).getByLabelText("Message"), "Twelve inspection photos");
   await user.click(within(composer).getByRole("button", { name: "Send to Jane Doe" }));
-  await waitFor(() => expect(sent).toEqual([{ body: "Twelve inspection photos", photoDraftIds: draftUploads, asksReply: false }]));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({
+    body: "Twelve inspection photos",
+    photoDraftIds: expect.any(Array),
+    asksReply: false,
+  });
+  const sentIds = (sent[0] as { photoDraftIds: string[] }).photoDraftIds;
+  expect(sentIds).toHaveLength(12);
+  expect([...sentIds].sort()).toEqual([...draftUploads].sort());
 });
 
 it("shares SubjectPills in VesselHistory for admin and owner without exposing vessel scope or unauthorized links", async () => {

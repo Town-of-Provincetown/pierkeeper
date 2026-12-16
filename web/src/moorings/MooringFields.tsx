@@ -236,6 +236,7 @@ export function MooringFields({
       embedded={embedded}
       idPrefix="mooring-field"
       recordKey={mooring.id}
+      draftKey={`mooring:${mooring.id}`}
       autosaveDelayMs={autosaveDelayMs}
       onSave={handleSave}
     />

@@ -18,6 +18,10 @@ import { FeedbackButton } from "../feedback/FeedbackButton";
 import { activityBounds } from "../lib/geoBounds";
 import type { FrameMapOptions } from "../map/frameStore";
 import type { SelectedMooringInfo } from "../map/HarborMap";
+import type { MapPin } from "../map/HarborMap";
+import { findOverlappingMooringIds, validatePlacementPoint } from "../map/placementValidation";
+import { ChartPlacementBar, draftKeyForSelectedRecord } from "./ChartPlacementBar";
+import { useOptionalRecordDraftStore, useRecordDraft } from "./recordDraftStore";
 import { useFrameTowns, useViewerMemberships } from "../map/MapFrame";
 import type { StartView } from "../map/startView";
 import { useFrameHost } from "../map/useFrameMap";
@@ -79,6 +83,18 @@ function TownConsoleChartHost({
   positionRef.current = position;
   const selectedMooringId = selectedRecord?.kind === "mooring" ? selectedRecord.id : null;
 
+  const activeRecordKey = useMemo(
+    () => draftKeyForSelectedRecord(selectedRecord),
+    [selectedRecord],
+  );
+  const store = useOptionalRecordDraftStore();
+  const { townSlug, draft, setPlacementDraft } = useRecordDraft(activeRecordKey);
+  const activePlacement = draft?.placement && draft.placement.active ? draft.placement : null;
+  const placementActive = Boolean(activePlacement);
+  const placementActiveRef = useRef(placementActive);
+  placementActiveRef.current = placementActive;
+  const valSeqRef = useRef(0);
+
   const onSelectMooring = useCallback(
     (mooring: SelectedMooringInfo) => {
       if (!mooring.id) return;
@@ -93,10 +109,171 @@ function TownConsoleChartHost({
   );
 
   const onEmptyWaterClick = useCallback(() => {
+    if (placementActiveRef.current) return;
     if (positionRef.current === "visor") {
       retractAndClearSelection();
     }
   }, [retractAndClearSelection]);
+
+  const defaultRadiusM = data?.settings.defaultReservedRadiusM ?? 15;
+  const effectiveRadiusM =
+    activePlacement?.radiusM && activePlacement.radiusM > 0
+      ? activePlacement.radiusM
+      : defaultRadiusM;
+
+  const triggerCandidatePlacement = useCallback(
+    (lng: number, lat: number) => {
+      if (!activeRecordKey || !activePlacement?.active) return;
+      const capturedSlug = townSlug;
+      const capturedKey = activeRecordKey;
+      const seq = ++valSeqRef.current;
+
+      setPlacementDraft((cur) =>
+        cur
+          ? {
+              ...cur,
+              point: { lng, lat },
+              valid: null,
+              validating: true,
+              reasons: [],
+              message: null,
+              submitError: null,
+            }
+          : cur ?? null,
+      );
+
+      void validatePlacementPoint({
+        lng,
+        lat,
+        radiusM: effectiveRadiusM,
+        excludeMooringId: activePlacement.excludeMooringId,
+        vesselLoaFt: activePlacement.vesselLoaFt,
+      })
+        .then((res) => {
+          if (seq !== valSeqRef.current) return;
+          const current = store?.getDraft(capturedSlug, capturedKey)?.placement;
+          if (!current?.active || current.point?.lng !== lng || current.point?.lat !== lat) {
+            return;
+          }
+          if (!res) {
+            store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+              cur
+                ? {
+                    ...cur,
+                    validating: false,
+                    valid: false,
+                    reasons: [],
+                    message: "Could not validate location.",
+                  }
+                : cur ?? null,
+            );
+            return;
+          }
+          store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+            cur
+              ? {
+                  ...cur,
+                  validating: false,
+                  valid: res.valid,
+                  reasons: res.reasons,
+                  message: res.message,
+                  radiusM: res.radiusM ?? cur.radiusM,
+                }
+              : cur ?? null,
+          );
+        })
+        .catch(() => {
+          if (seq !== valSeqRef.current) return;
+          const current = store?.getDraft(capturedSlug, capturedKey)?.placement;
+          if (!current?.active || current.point?.lng !== lng || current.point?.lat !== lat) {
+            return;
+          }
+          store?.setPlacementDraft(capturedSlug, capturedKey, (cur) =>
+            cur
+              ? {
+                  ...cur,
+                  validating: false,
+                  valid: false,
+                  reasons: [],
+                  message: "Could not validate location.",
+                }
+              : cur ?? null,
+          );
+        });
+    },
+    [
+      activePlacement?.active,
+      activePlacement?.excludeMooringId,
+      activePlacement?.vesselLoaFt,
+      activeRecordKey,
+      effectiveRadiusM,
+      setPlacementDraft,
+      store,
+      townSlug,
+    ],
+  );
+
+  const onPinMove = useCallback(
+    (lng: number, lat: number) => {
+      triggerCandidatePlacement(lng, lat);
+    },
+    [triggerCandidatePlacement],
+  );
+
+  const onPick = useCallback(
+    (
+      pick:
+        | { kind: "point"; lng: number; lat: number }
+        | { kind: "mooring"; mooringId: string; status: string },
+    ) => {
+      if (pick.kind === "mooring") {
+        const mooringFeatures =
+          (data?.moorings as GeoJSON.FeatureCollection | undefined)?.features ?? [];
+        const feat = mooringFeatures.find(
+          (f) => String(f.properties?.id ?? "") === pick.mooringId,
+        );
+        const label = String(feat?.properties?.label ?? pick.mooringId);
+        openFromChart({
+          kind: "mooring",
+          id: pick.mooringId,
+          label,
+          route: `/console/moorings/${encodeURIComponent(pick.mooringId)}`,
+        });
+        return;
+      }
+      triggerCandidatePlacement(pick.lng, pick.lat);
+    },
+    [data?.moorings, openFromChart, triggerCandidatePlacement],
+  );
+
+  const pin: MapPin | null | undefined = useMemo(() => {
+    if (!activePlacement) return undefined;
+    if (!activePlacement.point) return null;
+    return {
+      lng: activePlacement.point.lng,
+      lat: activePlacement.point.lat,
+      radiusM: effectiveRadiusM,
+      valid: activePlacement.validating ? null : activePlacement.valid,
+      draggable: true,
+    };
+  }, [activePlacement, effectiveRadiusM]);
+
+  const overlapMooringIds = useMemo(() => {
+    if (!activePlacement?.point) return undefined;
+    return findOverlappingMooringIds(
+      activePlacement.point,
+      effectiveRadiusM,
+      data?.moorings,
+      defaultRadiusM,
+      activePlacement.excludeMooringId,
+    );
+  }, [
+    activePlacement?.excludeMooringId,
+    activePlacement?.point,
+    data?.moorings,
+    defaultRadiusM,
+    effectiveRadiusM,
+  ]);
 
   const options = useMemo<FrameMapOptions>(
     () => ({
@@ -109,8 +286,29 @@ function TownConsoleChartHost({
       selectedMooringId,
       onSelectMooring,
       onEmptyWaterClick,
+      ...(placementActive
+        ? {
+            pin,
+            onPinMove,
+            onPick,
+            overlapMooringIds,
+          }
+        : {}),
     }),
-    [identity, brand, data, controlsHidden, selectedMooringId, onSelectMooring, onEmptyWaterClick],
+    [
+      identity,
+      brand,
+      data,
+      controlsHidden,
+      selectedMooringId,
+      onSelectMooring,
+      onEmptyWaterClick,
+      placementActive,
+      pin,
+      onPinMove,
+      onPick,
+      overlapMooringIds,
+    ],
   );
   const hostSlot = useFrameHost(options);
   return <div ref={hostSlot} className="absolute inset-0" />;
@@ -365,6 +563,7 @@ function AppLayoutShell({
         area === "resident" && <ResidentBar key="resident-bar" floating={false} />
       )}
       {showConsoleShell && <ConsoleGrip key="console-grip" gripRef={gripRef} shellRef={shellRef} />}
+      {consoleChartActive && <ChartPlacementBar key="chart-placement-bar" />}
 
       {area === "admin" ? (
         position !== "retracted" && (

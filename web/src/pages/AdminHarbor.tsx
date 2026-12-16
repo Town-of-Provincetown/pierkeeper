@@ -12,10 +12,10 @@ import { apiUrl } from "../lib/appBase";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { formatMoment } from "../lib/format";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
-import { distanceMeters } from "../lib/circle";
 import { geo, type Geometry } from "../lib/geojson";
 import { trailingThrottle, type Throttled } from "../lib/throttle";
 import { useAutosave } from "../lib/useAutosave";
+import { findOverlappingMooringIds } from "../map/placementValidation";
 import { useMapEditor } from "../map/useMapEditor";
 import { useEditorMap } from "../map/useEditorMap";
 import { FEATURE_STYLES, MOORING_PHYSICAL_STATE_LABELS, MOORING_PHYSICAL_STATE_OPTIONS, MOORING_STATUS_OPTIONS, MOORING_STATUS_LABELS, PATON_STATUS_MARKERS, patonIsAlertStatus, patonStatusLabel, patonStatusValue, structureKindLabel, type MooringPhysicalState } from "../map/featureStyles";
@@ -1551,18 +1551,7 @@ export default function AdminHarbor() {
       return [];
     }
     const excludeId = editingMooring ? editing?.id : undefined;
-    const ids: string[] = [];
-    for (const mf of moorings) {
-      const id = String(mf.properties?.id ?? "");
-      if (!id || id === excludeId) continue;
-      if (mf.geometry?.type !== "Point" || !Array.isArray(mf.geometry.coordinates)) continue;
-      const [mx, my] = mf.geometry.coordinates as [number, number];
-      const neighborRadiusM = mf.properties?.reservedRadiusM != null ? Number(mf.properties.reservedRadiusM) : defaultRadiusM;
-      if (distanceMeters(activePoint[0], activePoint[1], mx, my) <= (activeRadiusM + neighborRadiusM) * 1.005) {
-        ids.push(id);
-      }
-    }
-    return ids;
+    return findOverlappingMooringIds(activePoint, activeRadiusM, moorings, defaultRadiusM, excludeId);
   }, [activePoint, activeRadiusM, activeValidation, editingMooring, editing?.id, moorings, defaultRadiusM]);
 
   return (

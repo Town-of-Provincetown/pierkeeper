@@ -11,6 +11,8 @@ import type { MapData } from "../map/useMapData";
 import { DynamicField, type DynField, type FieldKind } from "../ui/DynamicField";
 import { DetailsCard } from "../tideline/DetailsLayout";
 import { StateGlyph } from "../tideline/StateGlyph";
+import { useOptionalConsole } from "../nav/consoleState";
+import { useRecordDraft, type AdminReviewDraft } from "../nav/recordDraftStore";
 
 type Detail = components["schemas"]["AdminApplicationDetail"];
 type ProposeRequest = components["schemas"]["ProposeRequest"];
@@ -63,33 +65,126 @@ export function AdminReview({
 }) {
   const id = detail.id;
   const flash = useFlash();
-  const [proposed, setProposed] = useState<{ lng: number; lat: number } | null>(() => parsePoint(detail.point));
-  const [validity, setValidity] = useState<{ valid: boolean; reasons: string[] } | null>(null);
-  const [permit, setPermit] = useState("");
-  const [hmValues, setHmValues] = useState<Record<string, unknown>>({});
-  const [specialConditions, setSpecialConditions] = useState("");
+  const consoleCtx = useOptionalConsole();
+  const inConsole = Boolean(consoleCtx?.enabled);
+  const {
+    draft: reviewRecordDraft,
+    setFieldDraft,
+    setPlacementDraft,
+    clearDraft,
+  } = useRecordDraft(`application:${id}`);
+  const savedReview = reviewRecordDraft?.adminReview;
+  const savedReviewRef = useRef(savedReview);
+  savedReviewRef.current = savedReview;
+
+  const initialProposed =
+    savedReview !== undefined ? savedReview.proposed : parsePoint(detail.point);
+  const [proposed, setProposed] = useState<{ lng: number; lat: number } | null>(
+    initialProposed,
+  );
+  const [validity, setValidity] = useState<{ valid: boolean; reasons: string[] } | null>(
+    savedReview !== undefined ? savedReview.validity : null,
+  );
+  const [permit, setPermit] = useState(() => savedReview?.permit ?? "");
+  const [hmValues, setHmValues] = useState<Record<string, unknown>>(
+    () => savedReview?.hmValues ?? {},
+  );
+  const [specialConditions, setSpecialConditions] = useState(
+    () => savedReview?.specialConditions ?? "",
+  );
   const [specialConditionsError, setSpecialConditionsError] = useState<string | null>(null);
   const [grantPrompt, setGrantPrompt] = useState(false);
   const mooring = isMooring(detail);
   const profileComplete = detail.applicant.profileComplete;
   const load = onChanged;
+  const validateSeqRef = useRef(0);
+  const prevIdRef = useRef(id);
 
-  const validate = useCallback(async (lng: number, lat: number) => {
-    const point: Point = { type: "Point", coordinates: [lng, lat] };
-    const { data } = await api.POST("/moorings/validate", { body: { point: geo(point) } });
-    if (data) setValidity(data as { valid: boolean; reasons: string[] });
-  }, []);
+  function persistReviewDraft(patch: Partial<AdminReviewDraft>) {
+    setFieldDraft({
+      adminReview: {
+        permit,
+        specialConditions,
+        hmValues,
+        proposed,
+        validity,
+        ...patch,
+      },
+    });
+  }
+
+  const validate = useCallback(
+    async (lng: number, lat: number) => {
+      const seq = ++validateSeqRef.current;
+      const point: Point = { type: "Point", coordinates: [lng, lat] };
+      const { data } = await api.POST("/moorings/validate", { body: { point: geo(point) } });
+      if (seq !== validateSeqRef.current) return;
+      if (data) {
+        const nextValidity = data as { valid: boolean; reasons: string[] };
+        setValidity(nextValidity);
+        if (savedReviewRef.current) {
+          setFieldDraft({
+            adminReview: {
+              ...savedReviewRef.current,
+              validity: nextValidity,
+            },
+          });
+        }
+      }
+    },
+    [setFieldDraft],
+  );
 
   const requestedRef = useRef(proposed);
   useEffect(() => {
+    if (prevIdRef.current !== id) {
+      prevIdRef.current = id;
+      ++validateSeqRef.current;
+      const nextSaved = savedReviewRef.current;
+      const nextProposed =
+        nextSaved !== undefined ? nextSaved.proposed : parsePoint(detail.point);
+      const nextValidity = nextSaved !== undefined ? nextSaved.validity : null;
+      setProposed(nextProposed);
+      setValidity(nextValidity);
+      setPermit(nextSaved?.permit ?? "");
+      setHmValues(nextSaved?.hmValues ?? {});
+      setSpecialConditions(nextSaved?.specialConditions ?? "");
+      setSpecialConditionsError(null);
+      setGrantPrompt(false);
+      requestedRef.current = nextProposed;
+      if (mooring && nextProposed && !nextValidity) {
+        void validate(nextProposed.lng, nextProposed.lat);
+      }
+    }
+  }, [detail.point, id, mooring, validate]);
+
+  useEffect(() => {
     const r = requestedRef.current;
-    if (mooring && r) void validate(r.lng, r.lat);
+    if (mooring && r && !validity) void validate(r.lng, r.lat);
+    // Validate the initial requested point once when none has run yet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mooring, validate]);
+
+  const savedProposed = savedReview?.proposed;
+  const savedValidity = savedReview?.validity;
+  useEffect(() => {
+    if (!savedProposed) return;
+    setProposed((prev) =>
+      prev && prev.lng === savedProposed.lng && prev.lat === savedProposed.lat
+        ? prev
+        : savedProposed,
+    );
+    if (savedValidity) {
+      setValidity(savedValidity);
+    }
+  }, [savedProposed, savedValidity]);
 
   const loaFt = detail.vessel?.lengthFt ?? detail.vesselSnapshot?.loaFt ?? null;
   const radiusM = loaFt != null ? loaFt * 0.3048 + (mapData?.settings.mooringSwingAllowanceM ?? 5) : null;
   const movePin = (lng: number, lat: number) => {
-    setProposed({ lng, lat });
+    const nextPoint = { lng, lat };
+    setProposed(nextPoint);
+    persistReviewDraft({ proposed: nextPoint, validity: null });
     void validate(lng, lat);
   };
 
@@ -108,7 +203,10 @@ export function AdminReview({
       flash,
       success: successMsg,
       errors: { 409: "That action isn't allowed from the current status." },
-      onSuccess: () => void load(),
+      onSuccess: () => {
+        clearDraft();
+        void load();
+      },
     });
   }
 
@@ -126,7 +224,10 @@ export function AdminReview({
         422: "That location isn't allowed — move the pin to valid water.",
         409: "Can't propose from the current status.",
       },
-      onSuccess: () => void load(),
+      onSuccess: () => {
+        clearDraft();
+        void load();
+      },
     });
   }
 
@@ -152,6 +253,7 @@ export function AdminReview({
 
     const { response, error } = await api.POST("/admin/applications/{id}/grant", { params: { path: { id } }, body });
     if (response.status === 200 || response.status === 204) {
+      clearDraft();
       flash.success(
         conditional ? "Granted conditionally — the applicant must complete their profile." : "Permit granted.",
       );
@@ -184,6 +286,32 @@ export function AdminReview({
   const status = detail.status;
   const isPending = ["submitted", "under_review", "approved", "awaiting_applicant"].includes(status);
   const requestedText = proposed ? `${proposed.lat.toFixed(5)}, ${proposed.lng.toFixed(5)}` : null;
+  const isPlacingOnChart = Boolean(
+    reviewRecordDraft?.placement?.active &&
+      reviewRecordDraft.placement.kind === "application",
+  );
+  const startChartPlacement = () => {
+    if (isPlacingOnChart) {
+      setPlacementDraft(null);
+      return;
+    }
+    const effectiveRadiusM = radiusM ?? mapData?.settings.defaultReservedRadiusM ?? 15;
+    setPlacementDraft({
+      active: true,
+      kind: "application",
+      recordId: id,
+      label: "Place application mooring",
+      point: proposed,
+      radiusM: effectiveRadiusM,
+      vesselLoaFt: loaFt,
+      valid: proposed ? (validity?.valid ?? null) : null,
+      validating: false,
+      reasons: proposed ? (validity?.reasons ?? []) : [],
+      message: null,
+      submitError: null,
+      submitting: false,
+    });
+  };
 
   return (
     <div id="admin-review-section" className="space-y-6">
@@ -207,7 +335,11 @@ export function AdminReview({
                 <input
                   type="text"
                   value={permit}
-                  onChange={(e) => setPermit(e.target.value)}
+                  onChange={(e) => {
+                    const nextPermit = e.target.value;
+                    setPermit(nextPermit);
+                    persistReviewDraft({ permit: nextPermit });
+                  }}
                   placeholder={mooring ? "e.g. M-2026-014" : "e.g. KR-2026-014"}
                   className="min-h-11 w-full rounded-lg border border-tideline-line bg-tideline-paper px-3 py-2 tideline-mono text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:min-h-10"
                 />
@@ -278,7 +410,11 @@ export function AdminReview({
                     config: f.config as DynField["config"],
                   }}
                   value={hmValues[f.id!]}
-                  onChange={(v) => setHmValues((prev) => ({ ...prev, [f.id!]: v }))}
+                  onChange={(v) => {
+                    const nextHm = { ...hmValues, [f.id!]: v };
+                    setHmValues(nextHm);
+                    persistReviewDraft({ hmValues: nextHm });
+                  }}
                   idPrefix="hm-field"
                 />
               ))}
@@ -300,7 +436,9 @@ export function AdminReview({
                 }`}
                 value={specialConditions}
                 onChange={(e) => {
-                  setSpecialConditions(e.target.value);
+                  const nextSpecial = e.target.value;
+                  setSpecialConditions(nextSpecial);
+                  persistReviewDraft({ specialConditions: nextSpecial });
                   if (specialConditionsError) setSpecialConditionsError(null);
                 }}
                 placeholder="Add conditions specific to this permit"
@@ -363,21 +501,37 @@ export function AdminReview({
         >
           <p className="text-xs text-tideline-slate">
             {detail.point
-              ? "Drag the pin to move the mooring before granting. Placement is re-checked on grant."
+              ? inConsole
+                ? "Place or adjust the mooring location on the live harbor chart. Placement is re-checked on grant."
+                : "Drag the pin to move the mooring before granting. Placement is re-checked on grant."
               : "This is a claim of an existing mooring; granting keeps its location."}
           </p>
-          <div className="overflow-hidden rounded-xl border border-tideline-line">
-            <HarborMap
-              size="panel"
-              height={420}
-              data={mapData}
-              brand={brand}
-              admin
-              focus={requestedRef.current}
-              pin={proposed ? { lng: proposed.lng, lat: proposed.lat, radiusM, valid: validity?.valid ?? null } : null}
-              onPinMove={movePin}
-            />
-          </div>
+          {!inConsole && (
+            <div className="overflow-hidden rounded-xl border border-tideline-line">
+              <HarborMap
+                size="panel"
+                height={420}
+                data={mapData}
+                brand={brand}
+                admin
+                focus={requestedRef.current}
+                pin={proposed ? { lng: proposed.lng, lat: proposed.lat, radiusM, valid: validity?.valid ?? null } : null}
+                onPinMove={movePin}
+              />
+            </div>
+          )}
+          {inConsole && isPending && (
+            <div>
+              <button
+                type="button"
+                aria-pressed={isPlacingOnChart}
+                onClick={startChartPlacement}
+                className={isPlacingOnChart ? PRIMARY_BTN_CLASS : SECONDARY_BTN_CLASS}
+              >
+                Place on chart
+              </button>
+            </div>
+          )}
           {requestedText && (
             <p className="text-xs text-tideline-muted">
               Pin: <span className="tideline-mono text-tideline-abyss">{requestedText}</span>
