@@ -170,6 +170,7 @@ var routeTable = []route{
 	{[]string{"console", "inventory", "import"}, "Import spots", "Harbor administration — {M}."}, // before :slug (first match wins)
 	{[]string{"console", "inventory", ":slug"}, "Locations", "Harbor administration — {M}."},
 	{[]string{"invoices", ":id"}, "Invoice", "Permits, moorings & payments — {M}."},
+	{[]string{"console", "invoices", "send-selected"}, "Send selected invoices", "Harbor administration — {M}."}, // before :id (first match wins)
 	{[]string{"console", "invoices", ":id"}, "Invoice", "Harbor administration — {M}."},
 	{[]string{"checkout", "return"}, "Payment", "Permits, moorings & payments — {M}."},
 	{[]string{"console", "applications"}, "Permits & applications", "Harbor administration — {M}."}, // → redirects to the console

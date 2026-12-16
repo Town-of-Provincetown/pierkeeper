@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
 import type { components } from "@harbor/core";
 import AdminConsole from "./AdminConsole";
+import SendSelectedInvoicesPage from "../invoice/SendSelectedInvoicesPage";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
 
@@ -233,6 +234,7 @@ function installRegistryHandlers(
     onRevoke?: (id: string, refund?: boolean) => void;
     onRefund?: (id: string, cancel?: boolean) => void;
     requests?: URL[];
+    prefs?: components["schemas"]["TablePreferenceRecord"][];
   } = {},
 ) {
   const putBodies: unknown[] = [];
@@ -252,7 +254,9 @@ function installRegistryHandlers(
     http.get("*/api/v1/admin/waitlist/settings", () => HttpResponse.json({ enabled: false })),
     http.get("*/api/v1/admin/charges", () => HttpResponse.json([])),
     http.get("*/api/v1/admin/invoices", () => HttpResponse.json([])),
-    http.get("*/api/v1/admin/table-preferences", () => HttpResponse.json({ items: [] })),
+    http.get("*/api/v1/admin/table-preferences", () =>
+      HttpResponse.json({ items: opts.prefs ?? [] }),
+    ),
     http.put("*/api/v1/admin/table-preferences/permits", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       putBodies.push(body);
@@ -355,10 +359,12 @@ function installRegistryHandlers(
 describe("AdminPermits on IndexPage (#182, #201)", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     setViewportWidth(1440);
   });
 
   afterEach(() => {
+    window.sessionStorage.clear();
     setViewportWidth(ORIGINAL_INNER_WIDTH);
   });
 
@@ -545,4 +551,257 @@ describe("AdminPermits on IndexPage (#182, #201)", () => {
     });
     expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
   });
+
+  it("maps selected permits across pages to granted permitIds, excludes ungranted rows, restores selection on Cancel despite server activeView preference, and hides selection at 390px (#239)", async () => {
+    const records = makeFixtureRecords();
+    const previewBodies: components["schemas"]["SelectedInvoicesRequest"][] = [];
+    let sendCalls = 0;
+
+    installRegistryHandlers(records, {
+      prefs: [
+        {
+          listKey: "permits",
+          schemaVersion: 1,
+          columns: {
+            order: [
+              "record",
+              "holder",
+              "type",
+              "stage",
+              "payment",
+              "term",
+              "location",
+              "vessel",
+              "season",
+              "rateClass",
+              "actions",
+            ],
+            hidden: ["location", "vessel", "season", "rateClass"],
+          },
+          density: "comfortable",
+          activeView: "active",
+          updatedAt: "2026-12-14T12:00:00Z",
+        },
+      ],
+    });
+
+    server.use(
+      http.post("*/api/v1/admin/invoices/send-selected/preview", async ({ request }) => {
+        previewBodies.push(
+          (await request.json()) as components["schemas"]["SelectedInvoicesRequest"],
+        );
+        return HttpResponse.json({
+          scope: "permits",
+          eligibleCount: 1,
+          uniqueRecipientCount: 1,
+          totalBalanceCents: 5000,
+          excludedMissingEmailCount: 0,
+          excludedZeroBalanceCount: 1,
+          excludedVoidedCount: 0,
+          skippedRecentlySentCount: 0,
+          skipSentWithinDays: 7,
+          overrideResendWindow: false,
+        });
+      }),
+      http.post("*/api/v1/admin/invoices/send-selected", () => {
+        sendCalls += 1;
+        return HttpResponse.json({
+          scope: "permits",
+          sent: 1,
+          skipped: 0,
+          failed: 0,
+          notEmailed: 0,
+          excludedZeroBalance: 1,
+          excludedVoided: 0,
+        });
+      }),
+    );
+
+    const { user, unmount } = renderWithProviders(<AdminConsole />, {
+      route: "/console/permits?tab=permits&view=all",
+      routes: [
+        {
+          path: "/console/permits",
+          element: (
+            <>
+              <AdminConsole />
+              <LocationProbe />
+            </>
+          ),
+        },
+        { path: "/console/invoices/send-selected", element: <SendSelectedInvoicesPage /> },
+      ],
+    });
+
+    // Clean checkbox labels never say "Select Open ...".
+    const oliveCheckbox = await screen.findByRole("checkbox", {
+      name: "Select Mooring permit M-3 for Olive Owing",
+    });
+    expect(screen.queryByRole("checkbox", { name: /^Select Open / })).not.toBeInTheDocument();
+
+    // Select granted permit (a3 -> p3), backfilled permit (permit-p6 -> p6), and ungranted app (a1 -> null).
+    await user.click(oliveCheckbox);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select Kayak rack OLD-9 for Pat Legacy" }),
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select Kayak rack 2026-0001 for Sue Submitted" }),
+    );
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+
+    // Paginate to page 2 and select one more ungranted application (a-28).
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Select Kayak rack 2026-0028 for Applicant 28" }),
+    );
+    expect(screen.getByText("4 selected")).toBeInTheDocument();
+
+    // Click Send invoices -> preview receives ONLY granted permitIds ["p3", "p6"]!
+    await user.click(screen.getByRole("button", { name: "Send invoices" }));
+    expect(
+      await screen.findByRole("button", { name: "Review and send 1 invoice ($50.00)" }),
+    ).toBeEnabled();
+    expect(previewBodies).toHaveLength(1);
+    expect(previewBodies[0]).toEqual({
+      permitIds: ["p3", "p6"],
+      skipSentWithinDays: 7,
+      overrideResendWindow: false,
+    });
+    expect(
+      screen.getByText("Ungranted applications (no permit issued)").nextElementSibling,
+    ).toHaveTextContent("2");
+    expect(sendCalls).toBe(0);
+
+    // Cancel returns to exact Permits URL + page 2 and restores all 4 selected checkboxes!
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      await screen.findByRole("checkbox", {
+        name: "Select Kayak rack 2026-0028 for Applicant 28",
+      }),
+    ).toBeChecked();
+    expect(screen.getByText("4 selected")).toBeInTheDocument();
+    expect(screen.getByTestId("loc-probe").textContent).toBe(
+      "/console/permits?tab=permits&view=all&page=2",
+    );
+
+    // Re-opening Send invoices from page 2 still preserves page-1 permitId metadata!
+    await user.click(screen.getByRole("button", { name: "Send invoices" }));
+    expect(
+      await screen.findByRole("button", { name: "Review and send 1 invoice ($50.00)" }),
+    ).toBeEnabled();
+    expect(previewBodies).toHaveLength(2);
+    expect(previewBodies[1]).toEqual({
+      permitIds: ["p3", "p6"],
+      skipSentWithinDays: 7,
+      overrideResendWindow: false,
+    });
+    expect(sendCalls).toBe(0);
+    unmount();
+
+    // Verify 390px omits checkboxes and Send invoices selection bar completely.
+    setViewportWidth(390);
+    renderWithProviders(<AdminConsole />, {
+      route: "/console/permits?tab=permits&view=all",
+      path: "/console/permits",
+    });
+    expect(
+      await screen.findByRole("link", { name: /Open Mooring permit M-3 for Olive Owing/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Select / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send invoices" })).not.toBeInTheDocument();
+  });
+
+  it("suppresses server activeView preference redirect when Cancel restores selection to the default Permits view (#239)", async () => {
+    const records = makeFixtureRecords().slice(0, 6);
+    installRegistryHandlers(records, {
+      prefs: [
+        {
+          listKey: "permits",
+          schemaVersion: 1,
+          columns: {
+            order: [
+              "record",
+              "holder",
+              "type",
+              "stage",
+              "payment",
+              "term",
+              "location",
+              "vessel",
+              "season",
+              "rateClass",
+              "actions",
+            ],
+            hidden: ["location", "vessel", "season", "rateClass"],
+          },
+          density: "comfortable",
+          activeView: "active",
+          updatedAt: "2026-12-14T12:00:00Z",
+        },
+      ],
+    });
+
+    server.use(
+      http.post("*/api/v1/admin/invoices/send-selected/preview", () =>
+        HttpResponse.json({
+          scope: "permits",
+          eligibleCount: 1,
+          uniqueRecipientCount: 1,
+          totalBalanceCents: 12000,
+          excludedMissingEmailCount: 0,
+          excludedZeroBalanceCount: 0,
+          excludedVoidedCount: 0,
+          skippedRecentlySentCount: 0,
+          skipSentWithinDays: 7,
+          overrideResendWindow: false,
+        }),
+      ),
+    );
+
+    const { user } = renderWithProviders(<AdminConsole />, {
+      route: "/console/permits?tab=permits",
+      routes: [
+        {
+          path: "/console/permits",
+          element: (
+            <>
+              <AdminConsole />
+              <LocationProbe />
+            </>
+          ),
+        },
+        { path: "/console/invoices/send-selected", element: <SendSelectedInvoicesPage /> },
+      ],
+    });
+
+    // Wait for server preference ("active") to hydrate first, then switch back to default "Needs your action" (omits view=).
+    const tablist = await screen.findByRole("tablist", { name: "Saved views" });
+    await waitFor(() =>
+      expect(within(tablist).getByRole("tab", { name: /Active/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    await user.click(within(tablist).getByRole("tab", { name: /Needs your action/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId("loc-probe").textContent).toBe("/console/permits?tab=permits"),
+    );
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Select Mooring permit M-5 for Bounced Bea" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Send invoices" }));
+    expect(
+      await screen.findByRole("button", { name: "Review and send 1 invoice ($120.00)" }),
+    ).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // Even after server preference (activeView: "active") resolves, needs_action stays active and checkbox stays checked!
+    expect(
+      await screen.findByRole("checkbox", { name: "Select Mooring permit M-5 for Bounced Bea" }),
+    ).toBeChecked();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByTestId("loc-probe").textContent).toBe("/console/permits?tab=permits");
+  });
 });
+

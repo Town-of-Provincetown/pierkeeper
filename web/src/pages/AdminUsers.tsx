@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { components, paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
 import { api } from "../auth/csrf";
 import { factorKindsText } from "../auth/factorKinds";
 import { useAuth } from "../auth/AuthProvider";
 import { useBrand } from "../auth/ui";
+import { useContextSlug } from "../tenant/context";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { useFlash } from "../flash/FlashProvider";
+import type { PersonInvoiceSelectionMeta } from "../invoice/SendSelectedInvoicesPage";
 import { apiCall, serverMessage } from "../lib/apiCall";
+import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import { formatDay, money } from "../lib/format";
 import { useFormErrors } from "../lib/formErrors";
 import {
@@ -366,7 +369,12 @@ function TenantPeopleDirectory() {
   const brand = useBrand();
   const flash = useFlash();
   const fe = useFormErrors();
+  const navigate = useNavigate();
+  const slug = useContextSlug();
   const urlState = useIndexUrlState(PEOPLE_URL_CONFIG);
+  const selection = useBulkDirectorySelection<PersonInvoiceSelectionMeta>("people");
+  const hasRestoredSelectionRef = useRef(selection.hasRestoredSelection);
+  hasRestoredSelectionRef.current = selection.hasRestoredSelection;
   const [searchParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState(urlState.state.q);
   const [email, setEmail] = useState("");
@@ -445,6 +453,7 @@ function TenantPeopleDirectory() {
         !initialHasCriteriaRef.current &&
         !paramsRef.current.has("view") &&
         !userTouchedViewRef.current &&
+        !hasRestoredSelectionRef.current &&
         payload.activeView &&
         payload.activeView !== "all" &&
         PEOPLE_VIEWS.some((v) => v.key === payload.activeView)
@@ -577,6 +586,36 @@ function TenantPeopleDirectory() {
     },
     apiQuery,
     { fallbackErrorMessage: "Could not load people directory." },
+  );
+
+  useEffect(() => {
+    const items = data?.items;
+    if (!items || items.length === 0) return;
+    selection.rememberRows(
+      items,
+      (p) => p.id,
+      (p) => ({
+        label: personLabel(p),
+        email: p.email || null,
+      }),
+    );
+  }, [data?.items, selection.rememberRows]);
+
+  const handleSendInvoices = useCallback(
+    (ids: readonly string[]) => {
+      if (ids.length === 0) return;
+      const { locationState } = createBulkSelectionHandoff<PersonInvoiceSelectionMeta>({
+        tenantSlug: slug,
+        directory: "people",
+        action: "send_invoices",
+        selectedRowIds: ids,
+        metaByRowId: selection.getSelectedMeta(ids),
+        returnTo: urlState.returnTo,
+        fallbackReturnTo: "/console/users",
+      });
+      navigate("/console/invoices/send-selected", { state: locationState });
+    },
+    [navigate, selection.getSelectedMeta, slug, urlState.returnTo],
   );
 
   const roleLabel = useCallback(
@@ -976,6 +1015,18 @@ function TenantPeopleDirectory() {
         getRowId={(p) => p.id}
         getRowLabel={(p) => personLabel(p)}
         getRowHref={(p) => urlState.getDetailHref(`/console/users/${p.id}`)}
+        selectable
+        selectedIds={selection.selectedIds}
+        onSelectionChange={selection.setSelectedIds}
+        bulkActions={(ids) => (
+          <button
+            type="button"
+            onClick={() => handleSendInvoices(ids)}
+            className="inline-flex min-h-9 items-center justify-center rounded-lg bg-tideline-paper px-3 py-1.5 text-xs font-semibold text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
+          >
+            Send invoices
+          </button>
+        )}
         views={PEOPLE_VIEWS}
         activeView={urlState.state.view}
         onViewChange={handleViewChange}

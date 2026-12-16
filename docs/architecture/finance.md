@@ -891,8 +891,21 @@ takes a `*billing.Service` in `NewService`.
   to, an optional note, Send, and "Sent before" with each email's state in words, `emailState`)
   + "Emailed {date}" / "Not emailed yet" beside it; `SendOpenInvoicesPanel` ("Email open
   invoices" on the Payments tab); the New invoice form has "Email it to them now" (default on)
-  + a note. Tests: `invoice_send_e2e_test.go`, `migrate_email_invoice_test.go`,
-  `TestInvoiceEmailBody`, `AdminInvoices.test.tsx`, `invoice/InvoicePage.test.tsx`.
+  + a note. **`/console/invoices/send-selected`** (`invoice/SendSelectedInvoicesPage.tsx`,
+  `RequireAdmin`, webui `routeTable` entry, issue `#239`) reviews selected invoices. Staff open it
+  from desktop `Send invoices` selection in People (`AdminUsers.tsx`) and Permits
+  (`AdminPermits.tsx`). Selection handoff and Cancel restoration use `web/src/lib/bulkSelection.ts`
+  with `tenantSlug`-scoped router state and `sessionStorage`. Permits selection maps each row to its
+  granted `permitId` and lists ungranted applications as excluded. When no granted permit is
+  selected, the page skips the preview call and disables Send. The review page previews on load and
+  invalidates the preview when resend options or rows change. Staff must complete two-step
+  confirmation before calling `POST /admin/invoices/send-selected`. The result view shows all six
+  delivery counts. Cancel restores directory selection with zero sends. Failure retry protects
+  already-sent invoices by forcing a resend window when any invoice succeeded. Tests:
+  `invoice_send_e2e_test.go`, `selected_invoice_send_e2e_test.go`, `migrate_email_invoice_test.go`,
+  `TestInvoiceEmailBody`, `AdminInvoices.test.tsx`, `invoice/InvoicePage.test.tsx`,
+  `invoice/SendSelectedInvoicesPage.test.tsx`, `lib/bulkSelection.test.ts`, `AdminUsers.test.tsx`,
+  `AdminPermits.test.tsx`.
 - **Web:** **`/invoices/:id`** (`invoice/InvoicePage.tsx`, "Invoice", `RequireAuth`; webui
   routeTable entry) — the branded invoice document (lines + `ChargeStatusBadge`, total,
   amber balance-due + pay-by-mail card, green settled, void note; exported
