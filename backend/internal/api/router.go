@@ -564,6 +564,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/inventory/by-slug/{slug}", si.GetInventoryTreeBySlug)
 			r.Get("/admin/inventory/{rootId}", si.GetInventoryTree)
 			r.Get("/admin/inventory/{rootId}/records", si.ListInventoryRecords)
+			r.Post("/admin/inventory/{rootId}/records/export", server.handleExportInventoryRecordsCSV)
 			r.Put("/admin/inventory/{rootId}/traits", si.SaveInventoryTraits)
 			r.Post("/admin/inventory/nodes", si.CreateInventoryNode)
 			r.Post("/admin/inventory/nodes/bulk", si.BulkCreateInventoryUnits)

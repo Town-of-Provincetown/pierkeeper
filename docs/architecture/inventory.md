@@ -463,4 +463,20 @@ Moorings are NOT inventory; they keep their own model (see "Geospatial / maps").
   holder data.
   Tests: `api/directory_inventory_e2e_test.go` (`TestInventoryPlaceDetailPreDBGuards`,
   `TestInventoryPlaceDetailE2E`) and `web/src/inventory/PlacePage.test.tsx`.
+- **CSV export for inventory records ([issue #234](https://github.com/Town-of-Provincetown/pierkeeper/issues/234)).**
+  `POST /api/v1/admin/inventory/{rootId}/records/export`
+  ([`export_inventory.go`](../../backend/internal/api/export_inventory.go), query `ExportInventoryRecords` in
+  [`backend/queries/inventory_export.sql`](../../backend/queries/inventory_export.sql)) streams unit records
+  through [`internal/csv.Serve`](../../backend/internal/csv/export.go) inside `WithTenantTx`. The handler
+  checks administrator permissions and verifies the root in the current municipality before streaming. The
+  handler returns `400` with `field: "rootId"` for an invalid `rootId`. The handler returns `404` for a
+  foreign or non-root `rootId` and does not expose other records. When `selectedIds` is non-empty, the
+  query exports only those units under the root and ignores search, view, and criteria filters. When
+  `selectedIds` is empty, the query applies the same filters, views, and sort order as
+  `GET /admin/inventory/{rootId}/records` without a row limit. The allowlist covers `place`, `status`,
+  `holder`, `term`, `vessel`, `permitTypes`, `level`, `width`, and `power`. The `level`, `width`, and
+  `power` columns read only the traits in `inventory_trait_defs` for that root. They keep `0` and `false`
+  distinct from blank cells, and ignore unconfigured JSONB keys and private notes. The export is
+  read-only and writes no audit or Logbook entries.
+  Tests: [`backend/internal/api/export_inventory_e2e_test.go`](../../backend/internal/api/export_inventory_e2e_test.go).
 

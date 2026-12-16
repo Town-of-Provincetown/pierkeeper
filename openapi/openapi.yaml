@@ -6159,6 +6159,47 @@ paths:
         "401": { description: not authenticated }
         "403": { description: administrator required }
         "404": { description: not an inventory root in this municipality }
+  /admin/inventory/{rootId}/records/export:
+    post:
+      operationId: exportInventoryRecordsCsv
+      summary: Export filtered or selected inventory unit records as CSV (admin; hand-mounted CSV)
+      description: Streams an RFC 4180 CSV file with a UTF-8 BOM and formula neutralization inside WithTenantTx.
+      parameters:
+        - in: path
+          name: rootId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, root ID, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality or inventory root not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/inventory/{rootId}/traits:
     put:
       operationId: saveInventoryTraits
