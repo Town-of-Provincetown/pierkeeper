@@ -711,6 +711,42 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { description: not authenticated }
         "403": { description: administrator required }
+  /admin/people/directory/export:
+    post:
+      operationId: exportPeopleDirectoryCsv
+      summary: Export filtered or selected People rows as CSV (admin; hand-mounted CSV)
+      description: Streams a UTF-8 BOM RFC 4180 CSV file with formula neutralization through internal/csv.Serve inside WithTenantTx.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/users/{id}:
     get:
       operationId: getAdminUser

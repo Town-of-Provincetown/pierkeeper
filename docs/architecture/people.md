@@ -238,6 +238,15 @@ The town `People` page at `/console/users` (`web/src/pages/AdminUsers.tsx`, `Ten
 - **Email and schema-pending invariants:** Directory queries read emails from coalesced `identity_emails` (never `users.email` or `identities.email`). Unpaged `GET /api/v1/admin/users` stays unchanged for customer and audience pickers. `residency`, `preferredContact`, and `organizations` remain empty-safe schema-pending placeholders until `#168` lands.
 - **Tests:** `backend/internal/api/directory_people_e2e_test.go` and `web/src/pages/AdminUsers.test.tsx`.
 
+### People CSV export (issue #235)
+
+The server exports People directory rows through `POST /api/v1/admin/people/directory/export` (`backend/internal/api/export_people.go` and `backend/queries/people_export.sql`).
+
+- **Authorization and scoping:** The router mounts the route under `auth.RequireAdmin`. The handler calls `internal/csv.Serve` with `CsvExportRequest` and runs inside `WithTenantTx` with forced RLS. The read-only export writes no audit or Logbook rows.
+- **Rows and filters:** When `selectedIds` is non-empty, the query exports only matching town records and skips view, search, and criteria filters. When `selectedIds` is empty, the query applies the same view, search, phone-digit, secondary-email, criteria, and sort rules as `GET /api/v1/admin/people/directory` with no row limit.
+- **Columns and privacy:** The allowlist accepts only the 11 visible People data columns (`name`, `residency`, `contact`, `holds`, `vessels`, `balance`, `account`, `twoFactor`, `customerSince`, `mailingAddress`, `preferredContact`) and rejects `actions` or unknown keys with `400` on `field: "columns"`. The export leaves `residency` and `preferredContact` blank, formats `mailingAddress` without raw JSON, exports global non-removed vessel counts without foreign vessel details, and supports people with no email. The query never selects credentials, secrets, or private notes.
+- **Tests:** `backend/internal/api/export_people_e2e_test.go`.
+
 ## Password setup invitations (issue #169)
 
 An Admin sends a password setup invitation from Person Details (`web/src/people/PersonPage.tsx`) to an eligible unclaimed person.
