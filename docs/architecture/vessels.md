@@ -413,6 +413,17 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   five kinds in `activity_feed_e2e_test.go`, `api/vessels_e2e_test.go` (the removed contract);
   web `vessels/photoUrl.test.ts`, `vessels/AdminVesselCreate.test.tsx`,
   `vessels/VesselPage.{personal,admin}.test.tsx`, `pages/{MyVessels,AdminVessels}.test.tsx`.
+- **Vessels CSV export (issue #237):** `POST /admin/vessels/directory/export` (`exportVesselsDirectoryCsv`) streams a UTF-8 BOM CSV attachment for the Vessels directory.
+  [`router.go`](../../backend/internal/api/router.go) mounts the route inside `auth.RequireAdmin`.
+  [`export_vessels.go`](../../backend/internal/api/export_vessels.go) uses [`internal/csv.Serve`](../../backend/internal/csv/export.go) with `CsvExportRequest` and no row cap.
+  [`ExportVesselsDirectory`](../../backend/queries/vessels_export.sql) runs inside `WithTenantTx` and joins `tenant_vessel_usage` and `permit_vessels`.
+  Global vessels without town usage never export, even when `selectedIds` lists their IDs.
+  The endpoint allows only the nine visible columns (`vessel`, `owner`, `loa`, `registration`, `location`, `insurance`, `hullId`, `draft`, `makeModel`).
+  Unknown columns return `400` (`field: "columns"`).
+  The handler prints `ft` units, keeps `0 ft` distinct from blank, shows `Commercial` or `Recreational`, and writes `Owner unknown` when no owner exists.
+  It loads active locations in batches through `ListVesselsDirectoryLocations` and never prints raw `field_values` JSON.
+  The export is read-only and writes no audit or Logbook rows.
+  Tests live in [`api/export_vessels_e2e_test.go`](../../backend/internal/api/export_vessels_e2e_test.go).
 
 ## Insurance certificate reading (built; migration 0087, `internal/insurance`, `web/src/account/`)
 
