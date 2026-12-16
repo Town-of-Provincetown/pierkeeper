@@ -78,10 +78,19 @@ export default function InvoicePage({ mode }: { mode: "personal" | "admin" }) {
       title={invoice ? `Invoice ${invoice.reference}` : "Invoice"}
       backLink={
         asAdmin
-          ? { to: "/console/permits?tab=payments", label: "Payments" }
+          ? undefined
           : from
             ? { to: from, label: backLabel(from) }
             : { to: "/applications", label: "Back to my permits & applications" }
+      }
+      breadcrumb={
+        asAdmin
+          ? {
+              parent: { to: "/console/permits?tab=payments", label: "Payments" },
+              current: invoice ? invoice.reference : "Invoice",
+              loading: !loaded,
+            }
+          : undefined
       }
       maxWidth="max-w-2xl"
     >

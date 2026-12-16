@@ -4,7 +4,7 @@ import { Route, Routes } from "react-router";
 import AdminPatons from "./AdminPatons";
 import AdminPatonDetail from "./AdminPatonDetail";
 import AdminPatonReport from "./AdminPatonReport";
-import { renderWithProviders, screen, waitFor } from "../test/renderWithProviders";
+import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
 import type { Paton, PatonCheck, PatonDetail } from "./shared";
 
@@ -294,7 +294,12 @@ describe("PATON list, mobile field check, and printable CG-2554 report", () => {
     );
 
     expect(await screen.findByText("U.S. Coast Guard Form CG-2554 Summary")).toBeInTheDocument();
-    expect(screen.getAllByText("West End Channel Buoy 1")).toHaveLength(2);
+    const crumbNav = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbNav).getByRole("link", { name: "West End Channel Buoy 1" })).toHaveAttribute(
+      "href",
+      "/console/patons/paton-1",
+    );
+    expect(screen.getAllByText("West End Channel Buoy 1")).toHaveLength(3);
     expect(screen.getByText("LLNR-13245")).toBeInTheDocument();
     expect(screen.getByText("Provincetown Harbor")).toBeInTheDocument();
     expect(screen.getByText(`42°03'00.0"N, 070°10'48.0"W`)).toBeInTheDocument();

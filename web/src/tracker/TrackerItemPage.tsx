@@ -72,7 +72,10 @@ export default function TrackerItemPage() {
   const back = { to: "/console/tracker", label: "Tracker" };
   if (missing) {
     return (
-      <PageShell title="Item not found" backLink={back} maxWidth="max-w-none">
+      <PageShell title="Item not found" breadcrumb={{
+          parent: back,
+          current: `#${number || "Item"}`,
+        }} maxWidth="max-w-none">
         <div className={tidelineSurfaceClass}>
           <p className="text-sm text-tideline-slate">There is no tracker item {number}.</p>
         </div>
@@ -81,7 +84,11 @@ export default function TrackerItemPage() {
   }
   if (!item) {
     return (
-      <PageShell title="Tracker item" backLink={back} maxWidth="max-w-none">
+      <PageShell title="Tracker item" breadcrumb={{
+          parent: back,
+          current: `#${number || "Item"}`,
+          loading: true,
+        }} maxWidth="max-w-none">
         <div className={tidelineSurfaceClass}>
           <p className="text-sm text-tideline-muted">Loading…</p>
         </div>
@@ -91,7 +98,10 @@ export default function TrackerItemPage() {
   const isGitHub = item.source === "github";
 
   return (
-    <PageShell title={`#${item.number} ${item.title}`} backLink={back} maxWidth="max-w-none">
+    <PageShell title={`#${item.number} ${item.title}`} breadcrumb={{
+          parent: back,
+          current: `#${item.number} ${item.title}`,
+        }} maxWidth="max-w-none">
       <div className={tidelineSurfaceClass}>
         <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-tideline-muted">
           <KindBadge kind={item.kind} />

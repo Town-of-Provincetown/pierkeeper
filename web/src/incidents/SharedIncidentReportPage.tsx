@@ -51,7 +51,11 @@ export default function SharedIncidentReportPage() {
   if (loading) {
     return (
       <DetailsLayout
-        backLink={{ to: "/console/incidents?tab=shared", label: "Shared with us" }}
+        breadcrumb={{
+          parent: { to: "/console/incidents?tab=shared", label: "Shared with us" },
+          current: "Shared incident",
+          loading: true,
+        }}
         factsBox={
           <FactsBox
             ariaLabel="Shared report overview"
@@ -67,7 +71,10 @@ export default function SharedIncidentReportPage() {
   if (notFound || !detail) {
     return (
       <DetailsLayout
-        backLink={{ to: "/console/incidents?tab=shared", label: "Shared with us" }}
+        breadcrumb={{
+          parent: { to: "/console/incidents?tab=shared", label: "Shared with us" },
+          current: "Shared incident not found",
+        }}
         factsBox={
           <FactsBox
             ariaLabel="Shared report overview"
@@ -82,7 +89,10 @@ export default function SharedIncidentReportPage() {
 
   return (
     <DetailsLayout
-      backLink={{ to: "/console/incidents?tab=shared", label: "Shared with us" }}
+      breadcrumb={{
+        parent: { to: "/console/incidents?tab=shared", label: "Shared with us" },
+        current: `${detail.incidentNumber} (v${detail.versionNumber}) — ${detail.title}`,
+      }}
       factsBox={
         <FactsBox
           ariaLabel="Shared report overview"

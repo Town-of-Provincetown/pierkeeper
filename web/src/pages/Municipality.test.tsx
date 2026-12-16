@@ -85,9 +85,9 @@ describe("Municipality", () => {
 
     expect(await screen.findByText(/Address:/)).toBeInTheDocument();
     expect(document.title).toContain("Authority");
-    const back = screen.getByRole("link", { name: "← Authorities" });
-    expect(back).toHaveAttribute("href", "/console/authorities");
-    expect(back.parentElement).toHaveClass("max-w-none");
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Authorities" })).toHaveAttribute("href", "/console/authorities");
+    expect(breadcrumb.parentElement).toHaveClass("max-w-none");
     const link = screen.getByRole("link", { name: `${appHost()}/ptown` });
     expect(link).toHaveAttribute("href", "/ptown");
     expect(screen.queryByRole("heading", { name: "Domains" })).not.toBeInTheDocument();

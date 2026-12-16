@@ -67,6 +67,7 @@ export interface ConsoleContextValue {
   requestPosition: (next: ConsolePosition) => void;
   setPreviewPosition: (next: ConsolePosition | null) => void;
   selectRecord: (record: SelectedConsoleRecord | null) => void;
+  updateSelectedRecordLabel: (route: string, label: string) => void;
   openFromChart: (record: SelectedConsoleRecord) => void;
   retractAndClearSelection: () => void;
 }
@@ -195,6 +196,9 @@ export function ConsoleProvider({
   positionRef.current = position;
   const areaRef = useRef(area);
   areaRef.current = area;
+  const cleanPathname = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const pathnameRef = useRef(cleanPathname);
+  pathnameRef.current = cleanPathname;
   const selectedRecordRef = useRef(selectedRecord);
   selectedRecordRef.current = selectedRecord;
   const lastIndexPathRef = useRef(defaultIndexPath);
@@ -267,15 +271,18 @@ export function ConsoleProvider({
       setPreviewPosition(null);
       if (resolved === "retracted") {
         pendingPositionRef.current = null;
+        positionRef.current = "retracted";
         setPosition("retracted");
         return;
       }
       if (areaRef.current !== "admin") {
         pendingPositionRef.current = resolved;
+        positionRef.current = resolved;
         setPosition(resolved);
         navigate(selectedRecordRef.current?.route ?? lastIndexPathRef.current);
         return;
       }
+      positionRef.current = resolved;
       setPosition(resolved);
     },
     [enabled, navigate],
@@ -291,16 +298,32 @@ export function ConsoleProvider({
     }
   }, []);
 
+  const updateSelectedRecordLabel = useCallback((route: string, label: string) => {
+    const cleanRoute = route.length > 1 ? route.replace(/\/+$/, "") : route;
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    setSelectedRecord((prev) => {
+      if (!prev || prev.route !== cleanRoute || prev.label === trimmed) return prev;
+      const next = { ...prev, label: trimmed };
+      selectedRecordRef.current = next;
+      return next;
+    });
+  }, []);
+
   const openFromChart = useCallback(
     (record: SelectedConsoleRecord) => {
       if (!enabled) return;
       const targetPos: ConsolePosition =
         positionRef.current === "retracted" ? "visor" : positionRef.current;
-      pendingPositionRef.current = targetPos;
+      const willNavigate = areaRef.current !== "admin" || pathnameRef.current !== record.route;
+      pendingPositionRef.current = willNavigate ? targetPos : null;
       selectedRecordRef.current = record;
+      positionRef.current = targetPos;
       setSelectedRecord(record);
       setPosition(targetPos);
-      navigate(record.route);
+      if (willNavigate) {
+        navigate(record.route);
+      }
     },
     [enabled, navigate],
   );
@@ -308,6 +331,7 @@ export function ConsoleProvider({
   const retractAndClearSelection = useCallback(() => {
     pendingPositionRef.current = null;
     selectedRecordRef.current = null;
+    positionRef.current = "retracted";
     setSelectedRecord(null);
     setPreviewPosition(null);
     setPosition("retracted");
@@ -327,6 +351,7 @@ export function ConsoleProvider({
       requestPosition,
       setPreviewPosition,
       selectRecord,
+      updateSelectedRecordLabel,
       openFromChart,
       retractAndClearSelection,
     }),
@@ -337,6 +362,7 @@ export function ConsoleProvider({
       selectedRecord,
       requestPosition,
       selectRecord,
+      updateSelectedRecordLabel,
       openFromChart,
       retractAndClearSelection,
     ],

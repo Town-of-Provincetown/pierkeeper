@@ -284,7 +284,7 @@ export default function PlacePage() {
   if (pageState === "missing") {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Locations" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Locations" }, current: "Spot not found" }}
         factsBox={
           <FactsBox
             ariaLabel="Spot overview"
@@ -300,7 +300,7 @@ export default function PlacePage() {
   if (pageState === "error" || (pageState === "ready" && !detail)) {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Locations" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Locations" }, current: "Spot details" }}
         factsBox={
           <FactsBox
             ariaLabel="Spot overview"
@@ -321,7 +321,7 @@ export default function PlacePage() {
   if (pageState === "loading" || !detail) {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Locations" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Locations" }, current: "Spot", loading: true }}
         factsBox={
           <FactsBox
             ariaLabel="Spot overview"
@@ -506,7 +506,7 @@ export default function PlacePage() {
 
   return (
     <DetailsLayout
-      backLink={{ to: returnTo, label: backLabel }}
+      breadcrumb={{ parent: { to: returnTo, label: backLabel }, current: node.title || "Spot" }}
       actions={
         <Link to={manageHref} className={HEADER_ACTION_CLASS}>
           Manage in Locations →

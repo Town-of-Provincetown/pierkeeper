@@ -423,7 +423,7 @@ export default function IncidentDetailPage() {
   if (loading && !detail) {
     return (
       <DetailsLayout
-        backLink={{ to: "/console/incidents", label: "Incidents" }}
+        breadcrumb={{ parent: { to: "/console/incidents", label: "Incidents" }, current: "Incident", loading: true }}
         factsBox={<FactsBox ariaLabel="Incident overview" status="loading" title="Incident report" loadingMessage="Loading incident workspace…" />}
       />
     );
@@ -432,7 +432,7 @@ export default function IncidentDetailPage() {
   if (notFound || !detail || !draft) {
     return (
       <DetailsLayout
-        backLink={{ to: "/console/incidents", label: "Incidents" }}
+        breadcrumb={{ parent: { to: "/console/incidents", label: "Incidents" }, current: "Not found" }}
         factsBox={
           <FactsBox
             ariaLabel="Incident overview"
@@ -449,7 +449,10 @@ export default function IncidentDetailPage() {
 
   return (
     <DetailsLayout
-      backLink={{ to: "/console/incidents", label: "Incidents" }}
+      breadcrumb={{
+        parent: { to: "/console/incidents", label: "Incidents" },
+        current: `${detail.incidentNumber} — ${draft.title || detail.title}`,
+      }}
       actions={
         <div className="flex flex-wrap items-center gap-3">
           <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => void autosave.retry()} />

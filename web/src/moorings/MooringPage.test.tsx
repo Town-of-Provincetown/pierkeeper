@@ -158,10 +158,8 @@ describe("MooringPage", () => {
 
     const loadingStatus = await screen.findByText("Loading mooring details…");
     expect(loadingStatus.closest('[role="status"]')).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Harbor settings" })).toHaveAttribute(
-      "href",
-      "/console/harbor",
-    );
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumb).getByRole("link", { name: "Moorings" })).toHaveAttribute("href", "/console/moorings");
 
     resolveMooring(HttpResponse.json(sampleMooring));
 
@@ -224,10 +222,8 @@ describe("MooringPage", () => {
     });
 
     expect(await screen.findByText("We could not find this mooring.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Harbor settings" })).toHaveAttribute(
-      "href",
-      "/console/harbor",
-    );
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumb).getByRole("link", { name: "Moorings" })).toHaveAttribute("href", "/console/moorings");
     first.unmount();
 
     server.use(
@@ -338,7 +334,7 @@ describe("MooringPage", () => {
       path: "/console/moorings/:id",
     });
     const mooringsBack = await within(mooringsReturnView.container).findByRole("link", {
-      name: "← Moorings",
+      name: "Moorings",
     });
     expect(mooringsBack).toHaveAttribute(
       "href",
@@ -351,9 +347,9 @@ describe("MooringPage", () => {
       path: "/console/moorings/:id",
     });
     const fallbackBack = await within(unsafeReturnView.container).findByRole("link", {
-      name: "← Harbor settings",
+      name: "Moorings",
     });
-    expect(fallbackBack).toHaveAttribute("href", expect.stringMatching(/\/console\/harbor$/));
+    expect(fallbackBack).toHaveAttribute("href", expect.stringMatching(/\/console\/moorings$/));
     unsafeReturnView.unmount();
   });
 

@@ -17,6 +17,7 @@ import { TwoFactorGate } from "../auth/TwoFactorGate";
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { activityBounds } from "../lib/geoBounds";
 import type { FrameMapOptions } from "../map/frameStore";
+import type { SelectedMooringInfo } from "../map/HarborMap";
 import { useFrameTowns, useViewerMemberships } from "../map/MapFrame";
 import type { StartView } from "../map/startView";
 import { useFrameHost } from "../map/useFrameMap";
@@ -73,6 +74,30 @@ function TownConsoleChartHost({
   controlsHidden: boolean;
 }) {
   const { data } = useMapData();
+  const { position, selectedRecord, openFromChart, retractAndClearSelection } = useConsole();
+  const positionRef = useRef(position);
+  positionRef.current = position;
+  const selectedMooringId = selectedRecord?.kind === "mooring" ? selectedRecord.id : null;
+
+  const onSelectMooring = useCallback(
+    (mooring: SelectedMooringInfo) => {
+      if (!mooring.id) return;
+      openFromChart({
+        kind: "mooring",
+        id: mooring.id,
+        label: mooring.label || mooring.id,
+        route: `/console/moorings/${encodeURIComponent(mooring.id)}`,
+      });
+    },
+    [openFromChart],
+  );
+
+  const onEmptyWaterClick = useCallback(() => {
+    if (positionRef.current === "visor") {
+      retractAndClearSelection();
+    }
+  }, [retractAndClearSelection]);
+
   const options = useMemo<FrameMapOptions>(
     () => ({
       identity,
@@ -81,8 +106,11 @@ function TownConsoleChartHost({
       data,
       admin: true,
       controlsHidden,
+      selectedMooringId,
+      onSelectMooring,
+      onEmptyWaterClick,
     }),
-    [identity, brand, data, controlsHidden],
+    [identity, brand, data, controlsHidden, selectedMooringId, onSelectMooring, onEmptyWaterClick],
   );
   const hostSlot = useFrameHost(options);
   return <div ref={hostSlot} className="absolute inset-0" />;

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { DetailsCard, DetailsLayout } from "./DetailsLayout";
+import { render as rtlRender } from "@testing-library/react";
 import { FactsBox } from "./FactsBox";
 import { StateBanner } from "./StateBanner";
 
@@ -168,5 +169,40 @@ describe("DetailsLayout", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Inspections could not be loaded.");
     await user.click(screen.getByRole("button", { name: "Retry inspections" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders breadcrumb with parent link and switches content visibility across visor, left, and full layoutMode", () => {
+    const renderMode = (layoutMode: "visor" | "left" | "full") => (
+      <MemoryRouter initialEntries={["/console/moorings/m-114"]}>
+        <DetailsLayout
+          layoutMode={layoutMode}
+          breadcrumb={{ parent: { to: "/console/moorings", label: "Moorings" }, current: "M-114" }}
+          actions={<button type="button">Move mooring</button>}
+          factsBox={<section aria-label="Facts card">Facts content</section>}
+          left={<section aria-label="Left card">Left details</section>}
+          right={<section aria-label="Right card">Right details</section>}
+        />
+      </MemoryRouter>
+    );
+
+    const { rerender } = rtlRender(renderMode("visor"));
+
+    const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(nav).toHaveTextContent("Moorings");
+    expect(nav).toHaveTextContent("›");
+    expect(nav).toHaveTextContent("M-114");
+    expect(nav.querySelector("a")).toHaveAttribute("href", "/console/moorings");
+    expect(document.querySelector("main[data-details-layout]")).toHaveAttribute("data-details-layout", "visor");
+    expect(screen.getByText("Facts content")).toBeInTheDocument();
+    expect(screen.queryByText("Left details")).toBeNull();
+    expect(screen.queryByText("Right details")).toBeNull();
+
+    rerender(renderMode("left"));
+    expect(document.querySelector("main[data-details-layout]")).toHaveAttribute("data-details-layout", "left");
+    expect(screen.getByText("Left details")).toBeInTheDocument();
+    expect(screen.getByText("Right details")).toBeInTheDocument();
+
+    rerender(renderMode("full"));
+    expect(document.querySelector("main[data-details-layout]")).toHaveAttribute("data-details-layout", "full");
   });
 });

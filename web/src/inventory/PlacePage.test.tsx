@@ -285,7 +285,7 @@ describe("PlacePage", () => {
     expect(sentMessages[0]).toEqual({ body: "Please clear gear before Friday.", asksReply: true });
 
     // Breadcrumb preserves returnTo filter parameters.
-    await user.click(screen.getByRole("link", { name: "← Kayak racks" }));
+    await user.click(screen.getByRole("link", { name: "Kayak racks" }));
     expect(await screen.findByRole("heading", { name: "Directory" })).toBeInTheDocument();
     expect(screen.getByTestId("location").textContent).toBe(returnHref);
   });

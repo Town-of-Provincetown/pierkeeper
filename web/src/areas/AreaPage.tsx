@@ -339,7 +339,7 @@ export default function AreaPage() {
   if (pageState === "missing") {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Fields & areas" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Fields & areas" }, current: "Not found" }}
         factsBox={
           <FactsBox
             ariaLabel="Area overview"
@@ -355,7 +355,7 @@ export default function AreaPage() {
   if (pageState === "error" || (pageState === "ready" && !detail)) {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Fields & areas" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Fields & areas" }, current: "Area details" }}
         factsBox={
           <FactsBox
             ariaLabel="Area overview"
@@ -376,7 +376,7 @@ export default function AreaPage() {
   if (pageState === "loading" || !detail || !area) {
     return (
       <DetailsLayout
-        backLink={{ to: returnTo, label: "Fields & areas" }}
+        breadcrumb={{ parent: { to: returnTo, label: "Fields & areas" }, current: "Area", loading: true }}
         factsBox={
           <FactsBox
             ariaLabel="Area overview"
@@ -487,7 +487,7 @@ export default function AreaPage() {
 
   return (
     <DetailsLayout
-      backLink={{ to: returnTo, label: "Fields & areas" }}
+      breadcrumb={{ parent: { to: returnTo, label: "Fields & areas" }, current: areaTitle }}
       actions={
         <Link to="/console/harbor" className={HEADER_ACTION_CLASS}>
           Edit in Harbor settings →

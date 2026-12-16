@@ -2049,4 +2049,124 @@ describe("HarborMap permitAreas and per-type toggles", () => {
       coordinates: [-70.18456, 42.05123],
     });
   });
+
+  it("highlights selectedMooringId, delegates mooring and empty-water taps, and suppresses clicks after pointer drag", () => {
+    const withMoorings: MapData = {
+      ...noSurvey,
+      moorings: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.184, 42.051] },
+            properties: { id: "m-1", label: "M-114", status: "available" },
+          },
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.185, 42.052] },
+            properties: { id: "m-2", label: "M-115", status: "assigned" },
+          },
+        ],
+      },
+    };
+    const onSelectMooring = vi.fn();
+    const onEmptyWaterClick = vi.fn();
+
+    const { rerender } = render(
+      <HarborMap
+        size="full"
+        data={withMoorings}
+        brand="#0f172a"
+        selectedMooringId="m-1"
+        onSelectMooring={onSelectMooring}
+        onEmptyWaterClick={onEmptyWaterClick}
+      />,
+    );
+    const map = mapMock.last();
+
+    expect(map.filters.get(layerId("", "moorings-selected"))).toEqual(["==", ["get", "id"], "m-1"]);
+
+    // Clicking a mooring calls onSelectMooring without opening a raw popup.
+    map.queryRenderedFeatures = (() => [
+      { layer: { id: layerId("", "moorings-pt") }, properties: { id: "m-2", label: "M-115", status: "assigned" } },
+    ]) as never;
+    act(() => map.fire("click", { point: { x: 10, y: 10 }, lngLat: { lng: -70.185, lat: 42.052 } }));
+    expect(onSelectMooring).toHaveBeenCalledWith({ id: "m-2", label: "M-115", status: "assigned" });
+    expect(mapMock.popups).toHaveLength(0);
+
+    // Drag > 6 px suppresses the subsequent click event.
+    const gestureTarget = map.getContainer();
+    act(() => {
+      fireEvent.mouseDown(gestureTarget, { clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(gestureTarget, { clientX: 118, clientY: 118 });
+      fireEvent.mouseUp(gestureTarget, { clientX: 118, clientY: 118 });
+      map.fire("click", { point: { x: 20, y: 20 }, lngLat: { lng: -70.186, lat: 42.053 } });
+    });
+    expect(onSelectMooring).toHaveBeenCalledTimes(1);
+    expect(onEmptyWaterClick).not.toHaveBeenCalled();
+
+    // Non-drag tap on empty water fires onEmptyWaterClick.
+    map.queryRenderedFeatures = (() => []) as never;
+    act(() => {
+      fireEvent.mouseDown(gestureTarget, { clientX: 200, clientY: 200 });
+      fireEvent.mouseMove(gestureTarget, { clientX: 202, clientY: 201 });
+      fireEvent.mouseUp(gestureTarget, { clientX: 202, clientY: 201 });
+      map.fire("click", { point: { x: 202, y: 201 }, lngLat: { lng: -70.187, lat: 42.054 } });
+    });
+    expect(onEmptyWaterClick).toHaveBeenCalledTimes(1);
+
+    // Clearing selection updates filter and setting onPick disables empty-water callback.
+    const onPick = vi.fn();
+    rerender(
+      <HarborMap
+        size="full"
+        data={withMoorings}
+        brand="#0f172a"
+        selectedMooringId={null}
+        onPick={onPick}
+        onSelectMooring={onSelectMooring}
+        onEmptyWaterClick={onEmptyWaterClick}
+      />,
+    );
+    expect(map.filters.get(layerId("", "moorings-selected"))).toEqual(["==", ["get", "id"], ""]);
+    act(() => map.fire("click", { point: { x: 30, y: 30 }, lngLat: { lng: -70.187, lat: 42.054 } }));
+    expect(onPick).toHaveBeenCalledWith({ kind: "point", lng: -70.187, lat: 42.054 });
+    expect(onEmptyWaterClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies overlapMooringIds onto mooring-circles source in oneMap mode using curPrefix", async () => {
+    const withMooring: MapData = {
+      ...noSurvey,
+      moorings: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-70.184, 42.051] },
+            properties: { id: "m-overlap", label: "M-114", status: "available" },
+          },
+        ],
+      },
+    };
+    const oneMap = {
+      current: "provincetown",
+      harbors: [{ slug: "provincetown", brand: "#0f172a", data: withMooring }],
+      visible: true,
+    };
+
+    render(
+      <HarborMap
+        size="full"
+        data={withMooring}
+        brand="#0f172a"
+        oneMap={oneMap}
+        overlapMooringIds={["m-overlap"]}
+      />,
+    );
+    const map = mapMock.last();
+    await waitFor(() => {
+      const src = map.getSource("t:provincetown:mooring-circles")?.data as GeoJSON.FeatureCollection | undefined;
+      expect(src?.features[0]?.properties?.overlap).toBe(true);
+    });
+  });
 });

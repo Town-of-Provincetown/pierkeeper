@@ -1,7 +1,7 @@
 import type { Bbox } from "../lib/geoBounds";
 import type { MapPin } from "./useMapPin";
 import type { MapData } from "./useMapData";
-import type { MapPick } from "./HarborMap";
+import type { MapPick, SelectedMooringInfo } from "./HarborMap";
 import type { StartView } from "./startView";
 
 export type FlyToPadding =
@@ -52,6 +52,14 @@ export type FrameMapOptions = {
   flyTo?: FlyToTarget | null;
   // Hide interactive chart overlays while Full down Console covers the chart.
   controlsHidden?: boolean;
+  // Highlighted mooring ID on the chart.
+  selectedMooringId?: string | null;
+  // Overlapping neighbor mooring IDs during live placement.
+  overlapMooringIds?: string[];
+  // Overrides the default mooring popup when selecting a mooring from the chart.
+  onSelectMooring?: (mooring: SelectedMooringInfo) => void;
+  // Fires on a genuine non-drag water click when not placing.
+  onEmptyWaterClick?: () => void;
   onPick?: (p: MapPick) => void;
   pin?: MapPin | null;
   onPinMove?: (lng: number, lat: number) => void;
@@ -184,13 +192,39 @@ export class FrameStore {
 
   private computeEffective(): { options: FrameMapOptions | null; town: string | null } {
     if (this.pageOptions) {
-      if (this.hostOptions?.controlsHidden !== undefined && this.pageOptions.controlsHidden === undefined) {
-        return {
-          options: { ...this.pageOptions, controlsHidden: this.hostOptions.controlsHidden },
-          town: this.pageTown,
-        };
+      const host = this.hostOptions;
+      if (!host || this.hostTown !== this.pageTown) {
+        return { options: this.pageOptions, town: this.pageTown };
       }
-      return { options: this.pageOptions, town: this.pageTown };
+      const merged: FrameMapOptions = { ...this.pageOptions };
+      let changed = false;
+      if (merged.controlsHidden === undefined && host.controlsHidden !== undefined) {
+        merged.controlsHidden = host.controlsHidden;
+        changed = true;
+      }
+      if (merged.selectedMooringId === undefined && host.selectedMooringId !== undefined) {
+        merged.selectedMooringId = host.selectedMooringId;
+        changed = true;
+      }
+      if (merged.onSelectMooring === undefined && host.onSelectMooring !== undefined) {
+        merged.onSelectMooring = host.onSelectMooring;
+        changed = true;
+      }
+      if (merged.onEmptyWaterClick === undefined && host.onEmptyWaterClick !== undefined) {
+        merged.onEmptyWaterClick = host.onEmptyWaterClick;
+        changed = true;
+      }
+      if (host.onPick !== undefined) {
+        merged.onPick = host.onPick;
+        merged.pin = host.pin;
+        merged.onPinMove = host.onPinMove;
+        merged.overlapMooringIds = host.overlapMooringIds;
+        changed = true;
+      }
+      return {
+        options: changed ? merged : this.pageOptions,
+        town: this.pageTown,
+      };
     }
     if (this.hostOptions) {
       return { options: this.hostOptions, town: this.hostTown };
@@ -226,6 +260,7 @@ export function sameOptions(a: FrameMapOptions, b: FrameMapOptions): boolean {
     const x = a[k];
     const y = b[k];
     if (Object.is(x, y)) continue;
+    if (k === "overlapMooringIds" && Array.isArray(x) && Array.isArray(y) && sameValue(x, y)) continue;
     if ((k === "pin" || k === "focus" || k === "start" || k === "flyTo") && x && y && sameFields(x as object, y as object)) continue;
     return false;
   }

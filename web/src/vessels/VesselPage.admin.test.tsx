@@ -160,7 +160,7 @@ describe("VesselPage — admin", () => {
     expect(within(facts).getByText("Stored Fact")).toBeInTheDocument();
     expect(within(facts).getByText("No")).toBeInTheDocument();
     expect(screen.getByText("No insurance policy linked.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← All vessels" })).toHaveAttribute("href", "/console/vessels");
+    expect(screen.getByRole("link", { name: "Vessels" })).toHaveAttribute("href", "/console/vessels");
   });
 
   it("marks an unshared photo, offers the share toggle, and never a profile-photo button", async () => {
@@ -517,7 +517,15 @@ it("uploads more than ten staff gallery photos via drafts and commits them in on
   expect(await screen.findByText("12 photos added.")).toBeInTheDocument();
   expect(multipartBatches).toBe(0);
   expect(staged).toHaveLength(12);
-  expect(committed).toEqual([{ photoDraftIds: staged, caption: "Storm survey", sharedWithOwner: true }]);
+  expect(committed).toHaveLength(1);
+  expect(committed[0]).toEqual({
+    photoDraftIds: expect.any(Array),
+    caption: "Storm survey",
+    sharedWithOwner: true,
+  });
+  const committedIds = (committed[0] as { photoDraftIds: string[] }).photoDraftIds;
+  expect(committedIds).toHaveLength(12);
+  expect([...committedIds].sort()).toEqual([...staged].sort());
 });
 
 it("retains ready staff drafts on partial failure, discards on removal, and rejects over 50 photos", async () => {

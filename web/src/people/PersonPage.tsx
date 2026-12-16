@@ -346,7 +346,12 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   if (notFound) {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/users", label: "People" }, current: "Person not found" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel={overviewLabel}
@@ -361,7 +366,12 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   if (loadError && !person) {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/users", label: "People" }, current: "Person" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel={overviewLabel}
@@ -378,7 +388,12 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   if (!person) {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: { to: "/console/users", label: "People" }, current: "Person", loading: true }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel={overviewLabel}
@@ -1107,7 +1122,15 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   return (
     <DetailsLayout
       stickyHeader={phoneStickyHeader}
-      backLink={isPhone ? undefined : back}
+      backLink={asAdmin || isPhone ? undefined : back}
+      breadcrumb={
+        asAdmin
+          ? {
+              parent: { to: "/console/users", label: "People" },
+              current: p.name || "Person",
+            }
+          : undefined
+      }
       banner={
         <div className="space-y-3">
           <StateBannerGroup

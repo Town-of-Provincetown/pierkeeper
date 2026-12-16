@@ -79,7 +79,6 @@ export function ConsoleGrip({
   const [menuOpen, setMenuOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -109,6 +108,31 @@ export function ConsoleGrip({
   }, []);
 
   useEffect(() => {
+    const onWindowKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const drag = dragRef.current;
+      if (!drag) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragRef.current = null;
+      setPreviewPosition(null);
+      clearSuppressTimer();
+      suppressClickRef.current = true;
+      suppressTimerRef.current = setTimeout(() => {
+        suppressClickRef.current = false;
+        suppressTimerRef.current = null;
+      }, 0);
+      try {
+        gripRef.current?.releasePointerCapture?.(drag.pointerId);
+      } catch {
+        // Ignore uncaptured synthetic pointers.
+      }
+    };
+    window.addEventListener("keydown", onWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", onWindowKeyDown, true);
+  }, [gripRef, setPreviewPosition]);
+
+  useEffect(() => {
     setMenuOpen(false);
   }, [position]);
 
@@ -130,7 +154,7 @@ export function ConsoleGrip({
         e.preventDefault();
         e.stopPropagation();
         setMenuOpen(false);
-        menuButtonRef.current?.focus({ preventScroll: true });
+        gripRef.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener("mousedown", onPointerDown);
@@ -141,7 +165,7 @@ export function ConsoleGrip({
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [menuOpen]);
+  }, [gripRef, menuOpen]);
 
   if (!enabled) return null;
 
@@ -169,7 +193,6 @@ export function ConsoleGrip({
     e.stopPropagation();
     clearSuppressTimer();
     suppressClickRef.current = false;
-    setMenuOpen(false);
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } catch {
@@ -190,6 +213,7 @@ export function ConsoleGrip({
     const dy = e.clientY - drag.startY;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
+    setMenuOpen(false);
     const target = resolveSnapTarget({
       clientX: e.clientX,
       clientY: e.clientY,
@@ -257,12 +281,35 @@ export function ConsoleGrip({
       suppressClickRef.current = false;
       return;
     }
-    const next = position === "retracted" ? "half" : "retracted";
-    requestPosition(next);
-    setAnnouncement(`Console ${CONSOLE_POSITION_LABELS[next]}.`);
+    setMenuOpen((o) => !o);
+  };
+
+  const focusMenuButton = (which: "first" | "last") => {
+    const buttons = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
+    );
+    if (buttons.length === 0) return;
+    const target = which === "first" ? buttons[0] : buttons[buttons.length - 1];
+    target?.focus();
   };
 
   const onGripKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (menuOpen) {
+      switch (e.key) {
+        case "ArrowDown":
+        case "ArrowRight":
+        case "Home":
+          e.preventDefault();
+          focusMenuButton("first");
+          return;
+        case "ArrowUp":
+        case "ArrowLeft":
+        case "End":
+          e.preventDefault();
+          focusMenuButton("last");
+          return;
+      }
+    }
     switch (e.key) {
       case "Enter":
       case " ": {
@@ -332,10 +379,10 @@ export function ConsoleGrip({
     );
     if (buttons.length === 0) return;
     const currentIdx = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
       e.preventDefault();
       buttons[(currentIdx + 1 + buttons.length) % buttons.length]?.focus();
-    } else if (e.key === "ArrowUp") {
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
       e.preventDefault();
       buttons[(currentIdx - 1 + buttons.length) % buttons.length]?.focus();
     } else if (e.key === "Home") {
@@ -381,7 +428,9 @@ export function ConsoleGrip({
             type="button"
             role="button"
             data-console-grip="true"
-            aria-expanded={position !== "retracted"}
+            aria-haspopup="true"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
             aria-description={CONSOLE_POSITION_LABELS[position]}
             onPointerDown={onGripPointerDown}
             onPointerMove={onGripPointerMove}
@@ -396,18 +445,6 @@ export function ConsoleGrip({
               <span className="block h-0.5 w-4 rounded-full bg-tideline-slate" />
             </span>
             <span>Console</span>
-          </button>
-
-          <button
-            ref={menuButtonRef}
-            type="button"
-            aria-label="Console position"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            onClick={() => setMenuOpen((o) => !o)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center border-l border-tideline-line text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tideline-magenta"
-          >
             <svg
               width="16"
               height="16"
@@ -418,6 +455,7 @@ export function ConsoleGrip({
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
+              className="text-tideline-slate"
             >
               <path d={position === "full" ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
             </svg>

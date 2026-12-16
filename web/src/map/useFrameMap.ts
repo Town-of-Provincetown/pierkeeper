@@ -5,7 +5,14 @@ import { useContextSlug } from "../tenant/context";
 
 // The callbacks of the options. The frame gets one stable function for each, which calls the
 // page's latest one, so a new function on every render of the page is not a change of options.
-const CALLBACKS = ["onPick", "onPinMove", "onInventoryGroupClick", "onInventoryUnitClick"] as const;
+const CALLBACKS = [
+  "onPick",
+  "onPinMove",
+  "onInventoryGroupClick",
+  "onInventoryUnitClick",
+  "onSelectMooring",
+  "onEmptyWaterClick",
+] as const;
 type AnyFn = (...args: never[]) => void;
 
 const noSubscribe = () => () => {};

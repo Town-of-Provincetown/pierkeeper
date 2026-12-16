@@ -332,16 +332,16 @@ export default function MooringPage() {
   const returnTo = resolveReturnTo({
     searchParams: location.search,
     state: location.state,
-    fallback: "/console/harbor",
+    fallback: "/console/moorings",
   });
-  const backLink = returnTo.startsWith("/console/moorings")
-    ? { to: returnTo, label: "Moorings" }
-    : { to: returnTo, label: "Harbor settings" };
+  const parentCrumb = returnTo.startsWith("/console/harbor")
+    ? { to: returnTo, label: "Harbor settings" }
+    : { to: returnTo, label: "Moorings" };
 
   if (state === "loading") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring", loading: true }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -357,7 +357,7 @@ export default function MooringPage() {
   if (state === "missing") {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring" }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -373,7 +373,7 @@ export default function MooringPage() {
   if (state === "error" || !mooring) {
     return (
       <DetailsLayout
-        backLink={backLink}
+        breadcrumb={{ parent: parentCrumb, current: "Mooring" }}
         factsBox={
           <FactsBox
             ariaLabel="Mooring overview"
@@ -611,7 +611,7 @@ export default function MooringPage() {
 
   return (
     <DetailsLayout
-      backLink={backLink}
+      breadcrumb={{ parent: parentCrumb, current: displayLabel }}
       actions={
         <Link
           to={openMapTo}

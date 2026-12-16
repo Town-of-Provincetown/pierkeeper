@@ -303,7 +303,12 @@ export default function PermitRecord({
   if (loadState === "loading") {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: back, current: "Record", loading: true }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Permit record overview"
@@ -323,7 +328,12 @@ export default function PermitRecord({
   if (loadState === "missing") {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: back, current: "Record not found" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Permit record overview"
@@ -339,7 +349,12 @@ export default function PermitRecord({
   if (loadState === "error" || !view) {
     return (
       <DetailsLayout
-        backLink={back}
+        backLink={asAdmin ? undefined : back}
+        breadcrumb={
+          asAdmin
+            ? { parent: back, current: "Record" }
+            : undefined
+        }
         factsBox={
           <FactsBox
             ariaLabel="Permit record overview"
@@ -789,7 +804,18 @@ export default function PermitRecord({
 
   return (
     <DetailsLayout
-      backLink={back}
+      backLink={asAdmin ? undefined : back}
+      breadcrumb={
+        asAdmin
+          ? {
+              parent: back,
+              current:
+                view.permitNumber ||
+                appRef ||
+                (granted ? "Permit" : "Application"),
+            }
+          : undefined
+      }
       actions={pageActions}
       banner={
         <StateBannerGroup
