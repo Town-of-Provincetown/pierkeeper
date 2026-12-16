@@ -37,7 +37,7 @@ type Filter struct {
 	From, To     *time.Time // occurred_at bounds, inclusive
 	Person       *uuid.UUID // the actor OR the subject
 	Vessel       *uuid.UUID
-	Mooring      *uuid.UUID
+	Mooring      *uuid.UUID // direct mooring rows, mooring tags, and tenure-bounded inherited holder events
 	Permit       *uuid.UUID
 	Categories   []string
 	Q            string

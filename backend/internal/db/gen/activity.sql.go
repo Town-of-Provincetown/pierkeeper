@@ -102,13 +102,152 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
              AND ast.subject_id = $4::uuid
        ))
   AND ($5::uuid IS NULL
-       OR mooring_id = $5::uuid
+       OR activity_feed.mooring_id = $5::uuid
        OR EXISTS (
            SELECT 1 FROM activity_subject_tags ast
            WHERE ast.tenant_id = activity_feed.tenant_id
              AND ast.activity_id = activity_feed.id
              AND ast.subject_kind = 'mooring'
              AND ast.subject_id = $5::uuid
+       )
+       OR (
+           activity_feed.mooring_id IS NULL
+           AND activity_feed.category NOT IN ('messages', 'setup', 'system')
+           AND activity_feed.kind NOT IN (
+               'person.navigation_updated',
+               'person.table_preferences_updated',
+               'person.table_preferences_reset'
+           )
+           AND NOT (
+               activity_feed.category = 'email'
+               AND COALESCE(activity_feed.detail->>'emailKind', '') IN (
+                   'person_message',
+                   'vessel_message',
+                   'hm_message',
+                   'info_requested',
+                   'mooring_message'
+               )
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM activity_subject_tags ast_m
+               WHERE ast_m.tenant_id = activity_feed.tenant_id
+                 AND ast_m.activity_id = activity_feed.id
+                 AND ast_m.subject_kind = 'mooring'
+           )
+           AND EXISTS (
+               SELECT 1 FROM mooring_tenure_history mth
+               WHERE mth.tenant_id = activity_feed.tenant_id
+                 AND mth.mooring_id = $5::uuid
+                 AND activity_feed.occurred_at >= COALESCE(mth.started_at, mth.recorded_at)
+                 AND (
+                     mth.ended_recorded_at IS NULL
+                     OR activity_feed.occurred_at <= COALESCE(mth.ended_at, mth.ended_recorded_at)
+                 )
+                 AND (
+                     activity_feed.subject_user_id = mth.holder_user_id
+                     OR (
+                         activity_feed.actor_kind = 'resident'
+                         AND activity_feed.actor_user_id = mth.holder_user_id
+                         AND activity_feed.subject_user_id IS NULL
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_p
+                         WHERE ast_p.tenant_id = activity_feed.tenant_id
+                           AND ast_p.activity_id = activity_feed.id
+                           AND ast_p.subject_kind = 'person'
+                           AND ast_p.subject_id = mth.holder_user_id
+                     )
+                     OR (mth.permit_id IS NOT NULL AND (
+                         activity_feed.permit_id = mth.permit_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_pm_hit
+                             WHERE ast_pm_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_pm_hit.activity_id = activity_feed.id
+                               AND ast_pm_hit.subject_kind = 'permit'
+                               AND ast_pm_hit.subject_id = mth.permit_id
+                         )
+                     ))
+                     OR (mth.application_id IS NOT NULL AND (
+                         activity_feed.application_id = mth.application_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_app_hit
+                             WHERE ast_app_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_app_hit.activity_id = activity_feed.id
+                               AND ast_app_hit.subject_kind = 'application'
+                               AND ast_app_hit.subject_id = mth.application_id
+                         )
+                     ))
+                     OR (mth.vessel_id IS NOT NULL AND (
+                         activity_feed.vessel_id = mth.vessel_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_v_hit
+                             WHERE ast_v_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_v_hit.activity_id = activity_feed.id
+                               AND ast_v_hit.subject_kind = 'vessel'
+                               AND ast_v_hit.subject_id = mth.vessel_id
+                         )
+                     ))
+                 )
+                 AND (
+                     activity_feed.permit_id IS NULL
+                     OR activity_feed.permit_id = mth.permit_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                           AND ast_pm.subject_id = mth.permit_id
+                     )
+                 )
+                 AND (
+                     activity_feed.application_id IS NULL
+                     OR activity_feed.application_id = mth.application_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                           AND ast_app.subject_id = mth.application_id
+                     )
+                 )
+                 AND (
+                     mth.vessel_id IS NULL
+                     OR (
+                         (activity_feed.vessel_id IS NULL OR activity_feed.vessel_id = mth.vessel_id)
+                         AND (
+                             NOT EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                             )
+                             OR EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                                   AND ast_v.subject_id = mth.vessel_id
+                             )
+                         )
+                     )
+                 )
+           )
        ))
   AND ($6::uuid IS NULL
        OR permit_id = $6::uuid
@@ -645,13 +784,152 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
              AND ast.subject_id = $4::uuid
        ))
   AND ($5::uuid IS NULL
-       OR mooring_id = $5::uuid
+       OR activity_feed.mooring_id = $5::uuid
        OR EXISTS (
            SELECT 1 FROM activity_subject_tags ast
            WHERE ast.tenant_id = activity_feed.tenant_id
              AND ast.activity_id = activity_feed.id
              AND ast.subject_kind = 'mooring'
              AND ast.subject_id = $5::uuid
+       )
+       OR (
+           activity_feed.mooring_id IS NULL
+           AND activity_feed.category NOT IN ('messages', 'setup', 'system')
+           AND activity_feed.kind NOT IN (
+               'person.navigation_updated',
+               'person.table_preferences_updated',
+               'person.table_preferences_reset'
+           )
+           AND NOT (
+               activity_feed.category = 'email'
+               AND COALESCE(activity_feed.detail->>'emailKind', '') IN (
+                   'person_message',
+                   'vessel_message',
+                   'hm_message',
+                   'info_requested',
+                   'mooring_message'
+               )
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM activity_subject_tags ast_m
+               WHERE ast_m.tenant_id = activity_feed.tenant_id
+                 AND ast_m.activity_id = activity_feed.id
+                 AND ast_m.subject_kind = 'mooring'
+           )
+           AND EXISTS (
+               SELECT 1 FROM mooring_tenure_history mth
+               WHERE mth.tenant_id = activity_feed.tenant_id
+                 AND mth.mooring_id = $5::uuid
+                 AND activity_feed.occurred_at >= COALESCE(mth.started_at, mth.recorded_at)
+                 AND (
+                     mth.ended_recorded_at IS NULL
+                     OR activity_feed.occurred_at <= COALESCE(mth.ended_at, mth.ended_recorded_at)
+                 )
+                 AND (
+                     activity_feed.subject_user_id = mth.holder_user_id
+                     OR (
+                         activity_feed.actor_kind = 'resident'
+                         AND activity_feed.actor_user_id = mth.holder_user_id
+                         AND activity_feed.subject_user_id IS NULL
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_p
+                         WHERE ast_p.tenant_id = activity_feed.tenant_id
+                           AND ast_p.activity_id = activity_feed.id
+                           AND ast_p.subject_kind = 'person'
+                           AND ast_p.subject_id = mth.holder_user_id
+                     )
+                     OR (mth.permit_id IS NOT NULL AND (
+                         activity_feed.permit_id = mth.permit_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_pm_hit
+                             WHERE ast_pm_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_pm_hit.activity_id = activity_feed.id
+                               AND ast_pm_hit.subject_kind = 'permit'
+                               AND ast_pm_hit.subject_id = mth.permit_id
+                         )
+                     ))
+                     OR (mth.application_id IS NOT NULL AND (
+                         activity_feed.application_id = mth.application_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_app_hit
+                             WHERE ast_app_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_app_hit.activity_id = activity_feed.id
+                               AND ast_app_hit.subject_kind = 'application'
+                               AND ast_app_hit.subject_id = mth.application_id
+                         )
+                     ))
+                     OR (mth.vessel_id IS NOT NULL AND (
+                         activity_feed.vessel_id = mth.vessel_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_v_hit
+                             WHERE ast_v_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_v_hit.activity_id = activity_feed.id
+                               AND ast_v_hit.subject_kind = 'vessel'
+                               AND ast_v_hit.subject_id = mth.vessel_id
+                         )
+                     ))
+                 )
+                 AND (
+                     activity_feed.permit_id IS NULL
+                     OR activity_feed.permit_id = mth.permit_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                           AND ast_pm.subject_id = mth.permit_id
+                     )
+                 )
+                 AND (
+                     activity_feed.application_id IS NULL
+                     OR activity_feed.application_id = mth.application_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                           AND ast_app.subject_id = mth.application_id
+                     )
+                 )
+                 AND (
+                     mth.vessel_id IS NULL
+                     OR (
+                         (activity_feed.vessel_id IS NULL OR activity_feed.vessel_id = mth.vessel_id)
+                         AND (
+                             NOT EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                             )
+                             OR EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                                   AND ast_v.subject_id = mth.vessel_id
+                             )
+                         )
+                     )
+                 )
+           )
        ))
   AND ($6::uuid IS NULL
        OR permit_id = $6::uuid
@@ -688,8 +966,9 @@ type ListActivityNewestParams struct {
 }
 
 // One page, newest first. A NULL filter is not applied. person matches the actor, the
-// subject, or a person tag; vessel/mooring/permit match direct columns or tags. before_id
-// pages to older rows. The caller escapes % and _ in q.
+// subject, or a person tag; vessel and permit match direct columns or tags; mooring
+// matches direct rows, explicit mooring tags, and tenure-bounded inherited holder rows.
+// before_id pages to older rows. The caller escapes % and _ in q.
 func (q *Queries) ListActivityNewest(ctx context.Context, arg ListActivityNewestParams) ([]ActivityFeed, error) {
 	rows, err := q.db.Query(ctx, listActivityNewest,
 		arg.FromAt,
@@ -769,13 +1048,152 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
              AND ast.subject_id = $4::uuid
        ))
   AND ($5::uuid IS NULL
-       OR mooring_id = $5::uuid
+       OR activity_feed.mooring_id = $5::uuid
        OR EXISTS (
            SELECT 1 FROM activity_subject_tags ast
            WHERE ast.tenant_id = activity_feed.tenant_id
              AND ast.activity_id = activity_feed.id
              AND ast.subject_kind = 'mooring'
              AND ast.subject_id = $5::uuid
+       )
+       OR (
+           activity_feed.mooring_id IS NULL
+           AND activity_feed.category NOT IN ('messages', 'setup', 'system')
+           AND activity_feed.kind NOT IN (
+               'person.navigation_updated',
+               'person.table_preferences_updated',
+               'person.table_preferences_reset'
+           )
+           AND NOT (
+               activity_feed.category = 'email'
+               AND COALESCE(activity_feed.detail->>'emailKind', '') IN (
+                   'person_message',
+                   'vessel_message',
+                   'hm_message',
+                   'info_requested',
+                   'mooring_message'
+               )
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM activity_subject_tags ast_m
+               WHERE ast_m.tenant_id = activity_feed.tenant_id
+                 AND ast_m.activity_id = activity_feed.id
+                 AND ast_m.subject_kind = 'mooring'
+           )
+           AND EXISTS (
+               SELECT 1 FROM mooring_tenure_history mth
+               WHERE mth.tenant_id = activity_feed.tenant_id
+                 AND mth.mooring_id = $5::uuid
+                 AND activity_feed.occurred_at >= COALESCE(mth.started_at, mth.recorded_at)
+                 AND (
+                     mth.ended_recorded_at IS NULL
+                     OR activity_feed.occurred_at <= COALESCE(mth.ended_at, mth.ended_recorded_at)
+                 )
+                 AND (
+                     activity_feed.subject_user_id = mth.holder_user_id
+                     OR (
+                         activity_feed.actor_kind = 'resident'
+                         AND activity_feed.actor_user_id = mth.holder_user_id
+                         AND activity_feed.subject_user_id IS NULL
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_p
+                         WHERE ast_p.tenant_id = activity_feed.tenant_id
+                           AND ast_p.activity_id = activity_feed.id
+                           AND ast_p.subject_kind = 'person'
+                           AND ast_p.subject_id = mth.holder_user_id
+                     )
+                     OR (mth.permit_id IS NOT NULL AND (
+                         activity_feed.permit_id = mth.permit_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_pm_hit
+                             WHERE ast_pm_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_pm_hit.activity_id = activity_feed.id
+                               AND ast_pm_hit.subject_kind = 'permit'
+                               AND ast_pm_hit.subject_id = mth.permit_id
+                         )
+                     ))
+                     OR (mth.application_id IS NOT NULL AND (
+                         activity_feed.application_id = mth.application_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_app_hit
+                             WHERE ast_app_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_app_hit.activity_id = activity_feed.id
+                               AND ast_app_hit.subject_kind = 'application'
+                               AND ast_app_hit.subject_id = mth.application_id
+                         )
+                     ))
+                     OR (mth.vessel_id IS NOT NULL AND (
+                         activity_feed.vessel_id = mth.vessel_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_v_hit
+                             WHERE ast_v_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_v_hit.activity_id = activity_feed.id
+                               AND ast_v_hit.subject_kind = 'vessel'
+                               AND ast_v_hit.subject_id = mth.vessel_id
+                         )
+                     ))
+                 )
+                 AND (
+                     activity_feed.permit_id IS NULL
+                     OR activity_feed.permit_id = mth.permit_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                           AND ast_pm.subject_id = mth.permit_id
+                     )
+                 )
+                 AND (
+                     activity_feed.application_id IS NULL
+                     OR activity_feed.application_id = mth.application_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                           AND ast_app.subject_id = mth.application_id
+                     )
+                 )
+                 AND (
+                     mth.vessel_id IS NULL
+                     OR (
+                         (activity_feed.vessel_id IS NULL OR activity_feed.vessel_id = mth.vessel_id)
+                         AND (
+                             NOT EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                             )
+                             OR EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                                   AND ast_v.subject_id = mth.vessel_id
+                             )
+                         )
+                     )
+                 )
+           )
        ))
   AND ($6::uuid IS NULL
        OR permit_id = $6::uuid
@@ -894,13 +1312,152 @@ WHERE recorded_at >= $1::timestamptz
              AND ast.subject_id = $7::uuid
        ))
   AND ($8::uuid IS NULL
-       OR mooring_id = $8::uuid
+       OR activity_feed.mooring_id = $8::uuid
        OR EXISTS (
            SELECT 1 FROM activity_subject_tags ast
            WHERE ast.tenant_id = activity_feed.tenant_id
              AND ast.activity_id = activity_feed.id
              AND ast.subject_kind = 'mooring'
              AND ast.subject_id = $8::uuid
+       )
+       OR (
+           activity_feed.mooring_id IS NULL
+           AND activity_feed.category NOT IN ('messages', 'setup', 'system')
+           AND activity_feed.kind NOT IN (
+               'person.navigation_updated',
+               'person.table_preferences_updated',
+               'person.table_preferences_reset'
+           )
+           AND NOT (
+               activity_feed.category = 'email'
+               AND COALESCE(activity_feed.detail->>'emailKind', '') IN (
+                   'person_message',
+                   'vessel_message',
+                   'hm_message',
+                   'info_requested',
+                   'mooring_message'
+               )
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM activity_subject_tags ast_m
+               WHERE ast_m.tenant_id = activity_feed.tenant_id
+                 AND ast_m.activity_id = activity_feed.id
+                 AND ast_m.subject_kind = 'mooring'
+           )
+           AND EXISTS (
+               SELECT 1 FROM mooring_tenure_history mth
+               WHERE mth.tenant_id = activity_feed.tenant_id
+                 AND mth.mooring_id = $8::uuid
+                 AND activity_feed.occurred_at >= COALESCE(mth.started_at, mth.recorded_at)
+                 AND (
+                     mth.ended_recorded_at IS NULL
+                     OR activity_feed.occurred_at <= COALESCE(mth.ended_at, mth.ended_recorded_at)
+                 )
+                 AND (
+                     activity_feed.subject_user_id = mth.holder_user_id
+                     OR (
+                         activity_feed.actor_kind = 'resident'
+                         AND activity_feed.actor_user_id = mth.holder_user_id
+                         AND activity_feed.subject_user_id IS NULL
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_p
+                         WHERE ast_p.tenant_id = activity_feed.tenant_id
+                           AND ast_p.activity_id = activity_feed.id
+                           AND ast_p.subject_kind = 'person'
+                           AND ast_p.subject_id = mth.holder_user_id
+                     )
+                     OR (mth.permit_id IS NOT NULL AND (
+                         activity_feed.permit_id = mth.permit_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_pm_hit
+                             WHERE ast_pm_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_pm_hit.activity_id = activity_feed.id
+                               AND ast_pm_hit.subject_kind = 'permit'
+                               AND ast_pm_hit.subject_id = mth.permit_id
+                         )
+                     ))
+                     OR (mth.application_id IS NOT NULL AND (
+                         activity_feed.application_id = mth.application_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_app_hit
+                             WHERE ast_app_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_app_hit.activity_id = activity_feed.id
+                               AND ast_app_hit.subject_kind = 'application'
+                               AND ast_app_hit.subject_id = mth.application_id
+                         )
+                     ))
+                     OR (mth.vessel_id IS NOT NULL AND (
+                         activity_feed.vessel_id = mth.vessel_id
+                         OR EXISTS (
+                             SELECT 1 FROM activity_subject_tags ast_v_hit
+                             WHERE ast_v_hit.tenant_id = activity_feed.tenant_id
+                               AND ast_v_hit.activity_id = activity_feed.id
+                               AND ast_v_hit.subject_kind = 'vessel'
+                               AND ast_v_hit.subject_id = mth.vessel_id
+                         )
+                     ))
+                 )
+                 AND (
+                     activity_feed.permit_id IS NULL
+                     OR activity_feed.permit_id = mth.permit_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_pm
+                         WHERE ast_pm.tenant_id = activity_feed.tenant_id
+                           AND ast_pm.activity_id = activity_feed.id
+                           AND ast_pm.subject_kind = 'permit'
+                           AND ast_pm.subject_id = mth.permit_id
+                     )
+                 )
+                 AND (
+                     activity_feed.application_id IS NULL
+                     OR activity_feed.application_id = mth.application_id
+                 )
+                 AND (
+                     NOT EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM activity_subject_tags ast_app
+                         WHERE ast_app.tenant_id = activity_feed.tenant_id
+                           AND ast_app.activity_id = activity_feed.id
+                           AND ast_app.subject_kind = 'application'
+                           AND ast_app.subject_id = mth.application_id
+                     )
+                 )
+                 AND (
+                     mth.vessel_id IS NULL
+                     OR (
+                         (activity_feed.vessel_id IS NULL OR activity_feed.vessel_id = mth.vessel_id)
+                         AND (
+                             NOT EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                             )
+                             OR EXISTS (
+                                 SELECT 1 FROM activity_subject_tags ast_v
+                                 WHERE ast_v.tenant_id = activity_feed.tenant_id
+                                   AND ast_v.activity_id = activity_feed.id
+                                   AND ast_v.subject_kind = 'vessel'
+                                   AND ast_v.subject_id = mth.vessel_id
+                             )
+                         )
+                     )
+                 )
+           )
        ))
   AND ($9::uuid IS NULL
        OR permit_id = $9::uuid
