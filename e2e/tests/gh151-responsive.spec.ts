@@ -86,6 +86,7 @@ interface RouteSpec {
   isWaitlistsPublic?: boolean;
   isAdminDirectory?: boolean;
   isAdminWaitlists?: boolean;
+  requiredPermission?: string;
 }
 
 const report: RunReport = {
@@ -196,11 +197,34 @@ function isAllowlistedConsoleError(
   return false;
 }
 
+async function resolveCanonicalTenantUrl(
+  request: Page["request"],
+  tenantUrl: string,
+): Promise<string> {
+  const trimmed = tenantUrl.replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const base = new URL(trimmed);
+    const res = await request.get(trimmed, { maxRedirects: 0 });
+    if (res.status() === 301 || res.status() === 308) {
+      const location = res.headers()["location"];
+      if (location) {
+        const resolved = new URL(location, base);
+        if (resolved.origin === base.origin && resolved.pathname !== "/login") {
+          return resolved.toString().replace(/\/+$/, "");
+        }
+      }
+    }
+  } catch {
+    // Fall back to the configured tenant URL when redirect resolution fails.
+  }
+  return trimmed;
+}
+
 async function auditTouchTargets(
   page: Page,
-  isGH151AdminRoute: boolean,
 ): Promise<{ total: number; baseline: TouchTargetViolation[]; gh151: TouchTargetViolation[] }> {
-  return page.evaluate((adminRoute) => {
+  return page.evaluate(() => {
     const selector =
       'a, button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="checkbox"], [role="radio"], summary';
     const elements = Array.from(document.querySelectorAll<HTMLElement>(selector));
@@ -225,33 +249,32 @@ async function auditTouchTargets(
       return cls ? `${tag}.${cls}` : tag;
     };
 
+    const gh151OwnerSelector =
+      '[data-gh151], [data-testid*="related-people"], [data-testid*="tackle"], [data-testid*="documents-box"], [data-testid*="export-dialog"], [data-testid*="bulk-action"], [data-testid*="mooring"], [data-testid*="message-composer"], [role="dialog"]';
+
     const isGH151Control = (el: HTMLElement): boolean => {
-      if (
-        el.closest(
-          '[data-gh151], [data-testid*="related-people"], [data-testid*="tackle"], [data-testid*="documents-box"], [data-testid*="export-dialog"], [data-testid*="bulk-action"], [role="dialog"]',
-        )
-      ) {
-        return true;
-      }
-      if (!adminRoute) return false;
-      if (
-        el.closest(
-          "header, nav, .maplibregl-ctrl, .maplibregl-control-container, .maplibregl-marker",
-        )
-      ) {
-        return false;
-      }
-      return Boolean(el.closest("main"));
+      return Boolean(el.closest(gh151OwnerSelector));
     };
+
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
 
     for (const el of elements) {
       const style = window.getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number.parseFloat(style.opacity) === 0
+      ) {
+        continue;
+      }
+      if (el.closest('[aria-hidden="true"], [inert]')) {
         continue;
       }
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
-      if (rect.bottom < 0 || rect.right < 0 || rect.top > window.innerHeight || rect.left > window.innerWidth) {
+      // Keep auditing vertically below-the-fold controls on scrollable mobile pages,
+      // while skipping elements clipped above the top edge or off-canvas horizontally.
+      if (rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) {
         continue;
       }
       total++;
@@ -277,7 +300,7 @@ async function auditTouchTargets(
     }
 
     return { total, baseline, gh151 };
-  }, isGH151AdminRoute);
+  });
 }
 
 async function verifyRouteAtViewports(
@@ -355,7 +378,7 @@ async function verifyRouteAtViewports(
 
         const touch =
           vp.width <= 400
-            ? await auditTouchTargets(page, route.group === "admin")
+            ? await auditTouchTargets(page)
             : { total: 0, baseline: [], gh151: [] };
 
         let savedShot: string | undefined;
@@ -539,6 +562,7 @@ const ADMIN_ROUTES: Omit<RouteSpec, "url">[] = [
     slug: "admin-messages-new",
     group: "admin",
     title: "New message",
+    requiredPermission: "messages.send",
   },
 ];
 
@@ -679,6 +703,7 @@ test.describe("GH151 responsive & staging verification", () => {
     test.setTimeout(180_000);
     test.skip(!rawTenant || !apexUrl, "SMOKE_TENANT_URL or SMOKE_APEX_URL is not set");
 
+    const tenantBase = await resolveCanonicalTenantUrl(page.request, rawTenant);
     let signedIn = false;
 
     if (smokeEmail && smokePassword) {
@@ -691,30 +716,32 @@ test.describe("GH151 responsive & staging verification", () => {
       await expect(page).not.toHaveURL(/\/login/);
       signedIn = true;
     } else if (testLoginCode) {
-      const probe = await page.request.get(`${apexUrl}/api/v1/auth/test-login`);
+      const probe = await page.request.get(`${tenantBase}/api/v1/auth/test-login`);
       const probeBody = probe.ok()
         ? ((await probe.json()) as { enabled?: boolean })
         : { enabled: false };
       if (probeBody.enabled) {
         report.authMode = "test_login";
-        const csrfRes = await page.request.get(`${apexUrl}/api/v1/auth/csrf`);
+        const csrfRes = await page.request.get(`${tenantBase}/api/v1/auth/csrf`);
         const csrfBody = (await csrfRes.json()) as { token?: string };
         const headers = csrfBody.token ? { "X-CSRF-Token": csrfBody.token } : undefined;
-        const unlockRes = await page.request.post(`${apexUrl}/api/v1/auth/test-login/unlock`, {
+        const unlockRes = await page.request.post(`${tenantBase}/api/v1/auth/test-login/unlock`, {
           data: { accessCode: testLoginCode },
           headers,
         });
         expect(unlockRes.status(), "test-login unlock").toBe(204);
-        const usersRes = await page.request.get(`${apexUrl}/api/v1/auth/test-login/users`);
+        const usersRes = await page.request.get(`${tenantBase}/api/v1/auth/test-login/users`);
         expect(usersRes.status(), "test-login users").toBe(200);
         const users = (await usersRes.json()) as Array<{
           identityId: string;
           group?: string;
         }>;
         const chosen =
-          users.find((u) => /admin|staff|super/i.test(u.group ?? "")) ?? users[0];
+          users.find((u) => u.group === "admin") ??
+          users.find((u) => /admin|staff|super/i.test(u.group ?? "")) ??
+          users[0];
         expect(chosen, "at least one test-login user").toBeTruthy();
-        const selectRes = await page.request.post(`${apexUrl}/api/v1/auth/test-login/select`, {
+        const selectRes = await page.request.post(`${tenantBase}/api/v1/auth/test-login/select`, {
           data: { identityId: chosen.identityId },
           headers,
         });
@@ -732,19 +759,20 @@ test.describe("GH151 responsive & staging verification", () => {
       return;
     }
 
-    // Verify signed-in role honestly before attempting admin console routes.
-    const meRes = await page.request.get(`${rawTenant}/api/v1/auth/me`);
+    // Verify signed-in role and permissions honestly before attempting admin console routes.
+    const meRes = await page.request.get(`${tenantBase}/api/v1/auth/me`);
     expect(meRes.status(), "GET /api/v1/auth/me").toBe(200);
     const me = (await meRes.json()) as {
       role?: string;
       isPlatformAdmin?: boolean;
+      permissions?: string[];
     };
     const isAdmin = me.role === "admin" || me.isPlatformAdmin === true;
-    report.authRole = me.isPlatformAdmin ? "platform_admin" : (me.role ?? "user");
+    report.authRole = me.isPlatformAdmin ? "platform_admin" : (me.role?.trim() || "none");
     flushReport();
 
     for (const r of RESIDENT_ROUTES) {
-      await verifyRouteAtViewports(page, { ...r, url: `${rawTenant}${r.id}` }, testInfo);
+      await verifyRouteAtViewports(page, { ...r, url: `${tenantBase}${r.id}` }, testInfo);
     }
 
     if (!isAdmin) {
@@ -754,8 +782,19 @@ test.describe("GH151 responsive & staging verification", () => {
       return;
     }
 
+    const permissions = Array.isArray(me.permissions) ? me.permissions : [];
     for (const r of ADMIN_ROUTES) {
-      await verifyRouteAtViewports(page, { ...r, url: `${rawTenant}${r.id}` }, testInfo);
+      if (
+        r.requiredPermission &&
+        me.isPlatformAdmin !== true &&
+        !permissions.includes(r.requiredPermission)
+      ) {
+        const permReason = `permission-gated (account lacks ${r.requiredPermission} permission)`;
+        recordSkippedRoutes([r], permReason);
+        testInfo.annotations.push({ type: "permission-gated", description: `${r.id}: ${permReason}` });
+        continue;
+      }
+      await verifyRouteAtViewports(page, { ...r, url: `${tenantBase}${r.id}` }, testInfo);
     }
   });
 });

@@ -8,7 +8,6 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_TENANT_URL = "https://staging.pierkeeper.com/provincetown";
-const DEFAULT_APEX_URL = "https://staging.pierkeeper.com";
 
 function printHelp() {
   console.log(`Usage: node scripts/run-gh151-responsive.mjs [options]
@@ -23,6 +22,19 @@ Options:
   --strict-touch-targets   Fail on pre-existing shell/MapLibre controls below 44px at 390x844
   -h, --help               Show this help message
 `);
+}
+
+function assertHttpUrl(flag, value) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`Invalid URL for ${flag}: ${value}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Invalid URL protocol for ${flag}: ${value}`);
+  }
+  return parsed;
 }
 
 function parseArgs(argv) {
@@ -49,28 +61,35 @@ function parseArgs(argv) {
     }
     const readValue = (flag) => {
       const next = argv[i + 1];
-      if (!next || next.startsWith("--")) {
+      if (!next || !next.trim() || next.startsWith("--")) {
         throw new Error(`Missing value for ${flag}`);
       }
       i++;
-      return next;
+      return next.trim();
+    };
+    const readEqualsValue = (flag, rawArg) => {
+      const value = rawArg.slice(flag.length + 1).trim();
+      if (!value) {
+        throw new Error(`Missing value for ${flag}`);
+      }
+      return value;
     };
     if (arg === "--tenant-url") {
       opts.tenantUrl = readValue(arg);
     } else if (arg.startsWith("--tenant-url=")) {
-      opts.tenantUrl = arg.slice("--tenant-url=".length);
+      opts.tenantUrl = readEqualsValue("--tenant-url", arg);
     } else if (arg === "--apex-url") {
       opts.apexUrl = readValue(arg);
     } else if (arg.startsWith("--apex-url=")) {
-      opts.apexUrl = arg.slice("--apex-url=".length);
+      opts.apexUrl = readEqualsValue("--apex-url", arg);
     } else if (arg === "--screenshot-dir") {
       opts.screenshotDir = readValue(arg);
     } else if (arg.startsWith("--screenshot-dir=")) {
-      opts.screenshotDir = arg.slice("--screenshot-dir=".length);
+      opts.screenshotDir = readEqualsValue("--screenshot-dir", arg);
     } else if (arg === "--report-json") {
       opts.reportJson = readValue(arg);
     } else if (arg.startsWith("--report-json=")) {
-      opts.reportJson = arg.slice("--report-json=".length);
+      opts.reportJson = readEqualsValue("--report-json", arg);
     } else if (arg === "--") {
       continue;
     } else {
@@ -78,12 +97,11 @@ function parseArgs(argv) {
     }
   }
 
-  if (!opts.apexUrl) {
-    try {
-      opts.apexUrl = new URL(opts.tenantUrl).origin;
-    } catch {
-      opts.apexUrl = DEFAULT_APEX_URL;
-    }
+  const parsedTenant = assertHttpUrl("--tenant-url", opts.tenantUrl);
+  if (opts.apexUrl) {
+    assertHttpUrl("--apex-url", opts.apexUrl);
+  } else {
+    opts.apexUrl = parsedTenant.origin;
   }
   return opts;
 }
@@ -178,7 +196,7 @@ function main() {
   const e2eDir = path.resolve(scriptDir, "..");
 
   let tempDir = "";
-  let effectiveReportPath = opts.reportJson;
+  let effectiveReportPath = opts.reportJson ? path.resolve(opts.reportJson) : "";
   if (!effectiveReportPath) {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gh151-responsive-"));
     effectiveReportPath = path.join(tempDir, "report.json");

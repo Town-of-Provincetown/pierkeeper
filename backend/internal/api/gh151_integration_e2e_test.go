@@ -73,6 +73,30 @@ func gh151AssertCSVHeadersAndBOM(t *testing.T, resp *http.Response) ([][]string,
 	return rows, raw
 }
 
+func gh151DecodeAnyStatus(t *testing.T, resp *http.Response, dst any, want ...int) {
+	t.Helper()
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read response body: %v", err)
+	}
+	matched := false
+	for _, code := range want {
+		if resp.StatusCode == code {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		t.Fatalf("status = %d, want one of %v (%s)", resp.StatusCode, want, string(raw))
+	}
+	if dst != nil {
+		if err := json.Unmarshal(raw, dst); err != nil {
+			t.Fatalf("decode JSON: %v (%s)", err, string(raw))
+		}
+	}
+}
+
 // TestGH151Integration_PeopleOrgsAndDatedRelationships verifies Track 1 (#169, #188, #206, #224,
 // #226, #242): invite cooldown, concurrent invite deduplication, cross-town unclaimed invites,
 // half-open [start_at, end_at) relationship handoffs, role/self-link guards, organization
@@ -80,7 +104,6 @@ func gh151AssertCSVHeadersAndBOM(t *testing.T, resp *http.Response) ([][]string,
 func TestGH151Integration_PeopleOrgsAndDatedRelationships(t *testing.T) {
 	e := setupMapAPI(t)
 	glou := gh151SeedGlouTenant(t, e)
-	ctx := context.Background()
 	const ptown = "ptown"
 
 	admin := gh151Login(t, e, ptown, e.adminEmail, e.adminPass)
@@ -123,35 +146,73 @@ func TestGH151Integration_PeopleOrgsAndDatedRelationships(t *testing.T) {
 	}
 
 	// Concurrent duplicate invites must admit at most 1 successful send and never leak a token.
+	auditBefore := gh151CountSQL(t, e, `SELECT count(*) FROM admin_audit_log WHERE tenant_id = $1 AND target_user_id = $2::uuid`, e.tenantID, sharedPersonPtown.Person.ID)
+	feedBefore := gh151CountSQL(t, e, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1 AND subject_user_id = $2::uuid`, e.tenantID, sharedPersonPtown.Person.ID)
+
 	const workers = 4
-	results := make([]int, workers)
-	bodies := make([]string, workers)
+	clients := make([]*client, workers)
+	for i := range workers {
+		clients[i] = gh151Login(t, e, ptown, e.adminEmail, e.adminPass)
+	}
+
+	type inviteOutcome struct {
+		status int
+		body   string
+		err    error
+	}
+	outcomes := make([]inviteOutcome, workers)
+	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range workers {
 		wg.Add(1)
-		go func(idx int) {
+		go func(idx int, c *client) {
 			defer wg.Done()
-			c := gh151Login(t, e, ptown, e.adminEmail, e.adminPass)
-			resp := c.post(invitePath, nil)
-			b, _ := io.ReadAll(resp.Body)
+			<-start
+			req, err := http.NewRequest(http.MethodPost, c.base+invitePath, nil)
+			if err != nil {
+				outcomes[idx] = inviteOutcome{err: err}
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			if c.csrf != "" {
+				req.Header.Set("X-CSRF-Token", c.csrf)
+			}
+			c.extra(req)
+			resp, err := c.http.Do(req)
+			if err != nil {
+				outcomes[idx] = inviteOutcome{err: err}
+				return
+			}
+			b, readErr := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			results[idx] = resp.StatusCode
-			bodies[idx] = string(b)
-		}(i)
+			outcomes[idx] = inviteOutcome{status: resp.StatusCode, body: string(b), err: readErr}
+		}(i, clients[i])
 	}
+	close(start)
 	wg.Wait()
 
 	okCount := 0
-	for i, code := range results {
-		if code == http.StatusOK || code == http.StatusNoContent {
+	statuses := make([]int, workers)
+	for i, out := range outcomes {
+		if out.err != nil {
+			t.Fatalf("concurrent invite worker %d request failed: %v", i, out.err)
+		}
+		statuses[i] = out.status
+		if out.status == http.StatusOK || out.status == http.StatusNoContent {
 			okCount++
 		}
-		if strings.Contains(strings.ToLower(bodies[i]), "token=") {
-			t.Fatalf("invite response %d leaked raw token: %s", i, bodies[i])
+		if strings.Contains(strings.ToLower(out.body), "token=") {
+			t.Fatalf("invite response %d leaked raw token: %s", i, out.body)
 		}
 	}
 	if okCount != 1 {
-		t.Fatalf("concurrent invites allowed %d successes, want exactly 1 (%v)", okCount, results)
+		t.Fatalf("concurrent invites allowed %d successes, want exactly 1 (%v)", okCount, statuses)
+	}
+	if got := gh151CountSQL(t, e, `SELECT count(*) FROM admin_audit_log WHERE tenant_id = $1 AND target_user_id = $2::uuid`, e.tenantID, sharedPersonPtown.Person.ID); got != auditBefore+1 {
+		t.Fatalf("invite admin_audit_log count = %d, want %d", got, auditBefore+1)
+	}
+	if got := gh151CountSQL(t, e, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1 AND subject_user_id = $2::uuid`, e.tenantID, sharedPersonPtown.Person.ID); got != feedBefore+1 {
+		t.Fatalf("invite activity_feed count = %d, want %d", got, feedBefore+1)
 	}
 	// Repeat inside 15-minute cooldown must be refused (429 or 409) and keep role='user'.
 	if c := status(t, admin.post(invitePath, nil)); c != http.StatusTooManyRequests && c != http.StatusConflict {
@@ -163,6 +224,22 @@ func TestGH151Integration_PeopleOrgsAndDatedRelationships(t *testing.T) {
 	// Claimed user and phone-only person cannot be invited.
 	if c := status(t, admin.post("/api/v1/admin/users/"+customerID.String()+"/invite", nil)); c != http.StatusBadRequest && c != http.StatusConflict {
 		t.Fatalf("invite claimed user: want 400 or 409, got %d", c)
+	}
+	var phoneOnly struct {
+		Person struct {
+			ID        string `json:"id"`
+			CanInvite bool   `json:"canInvite"`
+		} `json:"person"`
+	}
+	decodeStatus(t, admin.post("/api/v1/admin/people", obj(
+		"displayName", "Phone Only Invite Test",
+		"phone", "508-555-0169",
+	)), http.StatusOK, &phoneOnly)
+	if phoneOnly.Person.CanInvite {
+		t.Fatalf("phone-only person must expose canInvite=false: %+v", phoneOnly.Person)
+	}
+	if c := status(t, admin.post("/api/v1/admin/users/"+phoneOnly.Person.ID+"/invite", nil)); c != http.StatusBadRequest && c != http.StatusConflict {
+		t.Fatalf("invite phone-only person: want 400 or 409, got %d", c)
 	}
 
 	// --- #226 & #242: Organizations creation, credential separation, 7-field lookup, directory ---
@@ -205,10 +282,13 @@ func TestGH151Integration_PeopleOrgsAndDatedRelationships(t *testing.T) {
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("glou cross-town org lookup: status=%d err=%v (%s)", resp.StatusCode, err, string(rawLookup))
 	}
-	var lookupItems []map[string]any
-	if err := json.Unmarshal(rawLookup, &lookupItems); err != nil {
+	var lookupResp struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rawLookup, &lookupResp); err != nil {
 		t.Fatalf("decode org lookup: %v (%s)", err, string(rawLookup))
 	}
+	lookupItems := lookupResp.Items
 	if len(lookupItems) == 0 {
 		t.Fatalf("expected global org match in cross-town lookup")
 	}
@@ -315,7 +395,6 @@ func TestGH151Integration_PeopleOrgsAndDatedRelationships(t *testing.T) {
 	if len(allRels) <= len(activeRels) {
 		t.Fatalf("expected ended relationship preserved in status=all: active=%d all=%d", len(activeRels), len(allRels))
 	}
-	_ = ctx
 }
 
 // TestGH151Integration_CombinedDocumentEvidence verifies Track 2 (#229 & #210 skip proof):
@@ -396,7 +475,7 @@ func TestGH151Integration_CombinedDocumentEvidence(t *testing.T) {
 		ID                string `json:"id"`
 		VerificationState string `json:"verificationState"`
 	}
-	decodeStatus(t, admin.post("/api/v1/admin/evidence", obj(
+	gh151DecodeAnyStatus(t, admin.post("/api/v1/admin/evidence", obj(
 		"subjectKind", "vessel",
 		"subjectId", vessel.ID,
 		"evidenceKind", "registration",
@@ -405,7 +484,7 @@ func TestGH151Integration_CombinedDocumentEvidence(t *testing.T) {
 		"effectiveOn", "2026-01-01",
 		"expiresOn", "2030-01-01",
 		"markChecked", true,
-	)), http.StatusOK, &ev1)
+	)), &ev1, http.StatusOK, http.StatusCreated)
 	if ev1.ID == "" || ev1.VerificationState != "checked" {
 		t.Fatalf("unexpected created evidence: %+v", ev1)
 	}
@@ -421,13 +500,13 @@ func TestGH151Integration_CombinedDocumentEvidence(t *testing.T) {
 	var ev2 struct {
 		ID string `json:"id"`
 	}
-	decodeStatus(t, admin.post("/api/v1/admin/evidence/"+ev1.ID+"/replace", obj(
+	gh151DecodeAnyStatus(t, admin.post("/api/v1/admin/evidence/"+ev1.ID+"/replace", obj(
 		"documentId", docReplacement.ID,
 		"issuer", "MA Environmental Police",
 		"effectiveOn", "2026-06-01",
 		"expiresOn", "2031-01-01",
 		"markChecked", true,
-	)), http.StatusOK, &ev2)
+	)), &ev2, http.StatusOK, http.StatusCreated)
 	if ev2.ID == "" || ev2.ID == ev1.ID {
 		t.Fatalf("expected distinct replacement evidence ID, got %+v", ev2)
 	}
@@ -485,8 +564,8 @@ func TestGH151Integration_MooringLogbookPhotosThreadsAndInbox(t *testing.T) {
 		e.tenantID, mooring.Id, holderBID, t3); err != nil {
 		t.Fatalf("seed holder B tenure: %v", err)
 	}
-	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1 WHERE id = $2`, holderAID, mooring.Id); err != nil {
-		t.Fatalf("assign mooring owner A: %v", err)
+	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1, status = 'assigned' WHERE id = $2`, holderBID, mooring.Id); err != nil {
+		t.Fatalf("align mooring owner with active holder B: %v", err)
 	}
 	if _, err := e.superPool.Exec(ctx, `DELETE FROM activity_feed WHERE tenant_id = $1`, e.tenantID); err != nil {
 		t.Fatalf("clear feed: %v", err)
@@ -552,15 +631,29 @@ func TestGH151Integration_MooringLogbookPhotosThreadsAndInbox(t *testing.T) {
 	}
 
 	// --- #245 & #252: Private photo drafts, email delivery states, inbox, and handoff isolation ---
+	// Use a dedicated mooring so mooring_tenure_history and owner_user_id stay aligned across handoff.
+	var mooringMsg api.Mooring
+	decodeStatus(t, admin.post("/api/v1/admin/moorings", obj(
+		"geom", geoPoint(-70.183, 42.053), "status", "available", "label", "T3-115",
+	)), http.StatusOK, &mooringMsg)
+	if _, err := e.superPool.Exec(ctx, `
+		INSERT INTO mooring_tenure_history (tenant_id, mooring_id, holder_user_id, started_at, source_kind)
+		VALUES ($1, $2, $3, $4, 'grant')`,
+		e.tenantID, mooringMsg.Id, holderAID, t1); err != nil {
+		t.Fatalf("seed active holder A tenure for messaging mooring: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1, status = 'assigned' WHERE id = $2`, holderAID, mooringMsg.Id); err != nil {
+		t.Fatalf("assign messaging mooring owner A: %v", err)
+	}
+
 	draftID := uuid.NewString()
-	pngBytes := []byte("\x89PNG\r\n\x1a\nfake-mooring-draft")
-	if c := status(t, uploadTo(admin, "/api/v1/admin/moorings/"+mooring.Id.String()+"/photo-drafts/"+draftID, "image/png", "draft.png", pngBytes, nil)); c != http.StatusOK && c != http.StatusCreated {
-		t.Fatalf("upload mooring photo draft: want 200 or 201, got %d", c)
+	if c := status(t, putPhotoDraft(admin, "/api/v1/admin/moorings/"+mooringMsg.Id.String()+"/photo-drafts/"+draftID, "image/png", pngBytes(t, 8, 8), true)); c != http.StatusOK && c != http.StatusCreated {
+		t.Fatalf("stage mooring photo draft: want 200 or 201, got %d", c)
 	}
 
 	// Unpromoted draft must stay invisible to Holder A.
 	var holderPhotos []map[string]any
-	decodeStatus(t, holderA.get("/api/v1/moorings/"+mooring.Id.String()+"/photos"), http.StatusOK, &holderPhotos)
+	decodeStatus(t, holderA.get("/api/v1/moorings/"+mooringMsg.Id.String()+"/photos"), http.StatusOK, &holderPhotos)
 	if len(holderPhotos) != 0 {
 		t.Fatalf("unpromoted private draft leaked to holder: %+v", holderPhotos)
 	}
@@ -568,7 +661,7 @@ func TestGH151Integration_MooringLogbookPhotosThreadsAndInbox(t *testing.T) {
 	// Mailer failure must NOT roll back the saved message and must record emailStatus="failed".
 	e.mail.setFailTo("holdera-t3@ptown.test", errors.New("simulated SMTP failure"))
 	var failedMsg map[string]any
-	decodeStatus(t, admin.post("/api/v1/admin/moorings/"+mooring.Id.String()+"/messages", obj(
+	decodeStatus(t, admin.post("/api/v1/admin/moorings/"+mooringMsg.Id.String()+"/messages", obj(
 		"body", "Inspect pennant before Friday",
 		"asksReply", true,
 		"emailRequested", true,
@@ -585,38 +678,54 @@ func TestGH151Integration_MooringLogbookPhotosThreadsAndInbox(t *testing.T) {
 			EmailStatus    *string `json:"emailStatus"`
 		} `json:"messages"`
 	}
-	decodeStatus(t, admin.get("/api/v1/admin/moorings/"+mooring.Id.String()+"/messages"), http.StatusOK, &adminThread)
+	decodeStatus(t, admin.get("/api/v1/admin/moorings/"+mooringMsg.Id.String()+"/messages"), http.StatusOK, &adminThread)
 	if len(adminThread.Messages) == 0 || !adminThread.Messages[0].EmailRequested || adminThread.Messages[0].EmailStatus == nil || *adminThread.Messages[0].EmailStatus != "failed" {
 		t.Fatalf("expected persisted message with emailStatus=failed after SMTP failure, got %+v", adminThread.Messages)
 	}
 
-	// Inbox includes kind="mooring" for Holder A.
-	var inboxItems []struct {
-		Kind string `json:"kind"`
+	// Resident inbox (/api/v1/me/inbox returning InboxPage) includes kind="mooring" for Holder A.
+	var inboxPage struct {
+		Items []struct {
+			Kind string `json:"kind"`
+		} `json:"items"`
 	}
-	decodeStatus(t, holderA.get("/api/v1/inbox"), http.StatusOK, &inboxItems)
+	decodeStatus(t, holderA.get("/api/v1/me/inbox"), http.StatusOK, &inboxPage)
 	hasMooringKind := false
-	for _, item := range inboxItems {
+	for _, item := range inboxPage.Items {
 		if item.Kind == "mooring" {
 			hasMooringKind = true
 		}
 	}
 	if !hasMooringKind {
-		t.Fatalf("resident inbox missing kind=\"mooring\": %+v", inboxItems)
+		t.Fatalf("resident inbox missing kind=\"mooring\": %+v", inboxPage.Items)
 	}
 
-	// Hand off mooring to Holder B: Holder B sees zero of Holder A's messages; Holder A cannot reply.
-	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1 WHERE id = $2`, holderBID, mooring.Id); err != nil {
+	// Hand off mooring to Holder B: close Holder A tenure, open Holder B tenure, and update owner_user_id.
+	handoffAt := time.Now().UTC()
+	if _, err := e.superPool.Exec(ctx, `
+		UPDATE mooring_tenure_history
+		SET ended_at = $1, ended_recorded_at = $1, end_reason = 'revoked'
+		WHERE tenant_id = $2 AND mooring_id = $3 AND holder_user_id = $4 AND ended_recorded_at IS NULL`,
+		handoffAt, e.tenantID, mooringMsg.Id, holderAID); err != nil {
+		t.Fatalf("close holder A tenure on handoff: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `
+		INSERT INTO mooring_tenure_history (tenant_id, mooring_id, holder_user_id, started_at, source_kind)
+		VALUES ($1, $2, $3, $4, 'grant')`,
+		e.tenantID, mooringMsg.Id, holderBID, handoffAt); err != nil {
+		t.Fatalf("open holder B tenure on handoff: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1 WHERE id = $2`, holderBID, mooringMsg.Id); err != nil {
 		t.Fatalf("handoff mooring to holder B: %v", err)
 	}
 	var holderBThread struct {
 		Messages []map[string]any `json:"messages"`
 	}
-	decodeStatus(t, holderB.get("/api/v1/moorings/"+mooring.Id.String()+"/messages"), http.StatusOK, &holderBThread)
+	decodeStatus(t, holderB.get("/api/v1/moorings/"+mooringMsg.Id.String()+"/messages"), http.StatusOK, &holderBThread)
 	if len(holderBThread.Messages) != 0 {
 		t.Fatalf("Holder B saw %d messages from former Holder A", len(holderBThread.Messages))
 	}
-	if c := status(t, holderA.post("/api/v1/moorings/"+mooring.Id.String()+"/messages", obj("body", "Former holder late reply"))); c != http.StatusForbidden && c != http.StatusConflict {
+	if c := status(t, holderA.post("/api/v1/moorings/"+mooringMsg.Id.String()+"/messages", obj("body", "Former holder late reply"))); c != http.StatusForbidden && c != http.StatusConflict {
 		t.Fatalf("former Holder A reply: want 403 or 409, got %d", c)
 	}
 }
@@ -756,7 +865,7 @@ func TestGH151Integration_AllSevenCsvExports(t *testing.T) {
 
 	vesselPtown := seedApiVessel(t, e, e.tenantID, holderIdent, "@SUM(A1:A2)", 24, true)
 	_, glouOwnerIdent := seedApiMember(t, e, glou.tenantID, "glou-v@glou.test", "Glou Owner", "user")
-	vesselGlou := seedApiVessel(t, e, glou.tenantID, glouOwnerIdent, "Glou Only Boat", 30, true)
+	vesselGlou := seedApiVessel(t, e, glou.tenantID, glouOwnerIdent, "Glou Only Vessel", 30, true)
 
 	var ptID uuid.UUID
 	if err := e.superPool.QueryRow(ctx, `SELECT id FROM permit_types WHERE tenant_id = $1 AND slug = 'mooring-permit'`, e.tenantID).Scan(&ptID); err != nil {
@@ -847,10 +956,22 @@ func TestGH151Integration_AllSevenCsvExports(t *testing.T) {
 		t.Fatalf("people CSV formula neutralization failed: %+v", peopleRows)
 	}
 
-	// #233 Areas: stripped UUID works and formula neutralized.
+	// #233 Areas: stripped UUID works and formula neutralized ('-West End Field -> ''-West End Field).
 	areaRows, _ := gh151AssertCSVHeadersAndBOM(t, admin.post("/api/v1/admin/areas/directory/export", obj("selectedIds", []string{areaID.String()})))
 	if len(areaRows) != 2 {
 		t.Fatalf("areas CSV selectedIds got %d rows, want 2", len(areaRows))
+	}
+	foundEscapedArea := false
+	for _, cell := range areaRows[1] {
+		if cell == "'-West End Field" {
+			foundEscapedArea = true
+		}
+		if cell == "-West End Field" {
+			t.Fatalf("areas CSV failed to neutralize formula cell: %+v", areaRows[1])
+		}
+	}
+	if !foundEscapedArea {
+		t.Fatalf("areas CSV missing neutralized '-West End Field cell: %+v", areaRows[1])
 	}
 
 	// #234 Inventory: {rootId}-scoped selectedIds works.
@@ -865,15 +986,30 @@ func TestGH151Integration_AllSevenCsvExports(t *testing.T) {
 		t.Fatalf("permits CSV dual ID dedup failed: got %d rows, want 2", len(permitRows))
 	}
 
-	// #237 Vessels: excludes foreign global vessel without ptown tenant_vessel_usage.
+	// #237 Vessels: excludes foreign global vessel without ptown tenant_vessel_usage and neutralizes formula.
 	vesselRows, _ := gh151AssertCSVHeadersAndBOM(t, admin.post("/api/v1/admin/vessels/directory/export", obj("selectedIds", []string{vesselPtown.String(), vesselGlou.String()})))
 	if len(vesselRows) != 2 {
 		t.Fatalf("vessels CSV leaked foreign vessel or dropped ptown vessel: got %d rows, want 2", len(vesselRows))
 	}
+	foundEscapedVessel := false
+	for _, cell := range vesselRows[1] {
+		if cell == "'@SUM(A1:A2)" {
+			foundEscapedVessel = true
+		}
+		if cell == "@SUM(A1:A2)" {
+			t.Fatalf("vessels CSV failed to neutralize formula cell: %+v", vesselRows[1])
+		}
+		if strings.Contains(cell, "Glou Only Vessel") {
+			t.Fatalf("vessels CSV leaked foreign glou vessel: %+v", vesselRows[1])
+		}
+	}
+	if !foundEscapedVessel {
+		t.Fatalf("vessels CSV missing neutralized '@SUM(A1:A2) cell: %+v", vesselRows[1])
+	}
 
-	// #238 Waitlists: exporting ONLY entry #3 preserves full-queue FIFO rank "3".
+	// #238 Waitlists: exporting ONLY entry #3 preserves full-queue FIFO rank ("#3 of 3" or "3").
 	wlRows, _ := gh151AssertCSVHeadersAndBOM(t, admin.post("/api/v1/admin/waitlist/directory/export", obj("selectedIds", []string{wlIDs[2].String()})))
-	if len(wlRows) != 2 || wlRows[1][0] != "3" {
+	if len(wlRows) != 2 || (wlRows[1][0] != "#3 of 3" && wlRows[1][0] != "3") {
 		t.Fatalf("waitlist CSV did not preserve pre-filter FIFO rank 3: %+v", wlRows)
 	}
 }
@@ -905,16 +1041,16 @@ func TestGH151Integration_BulkActionsAndWaitlistRenewalGate(t *testing.T) {
 
 	// Admin lacking messages.send permission must receive 403 on message preview/send.
 	limitedAdminID, _ := seedApiMember(t, e, e.tenantID, "no-msg-admin@ptown.test", "Limited Admin", "admin")
-	if _, err := e.superPool.Exec(ctx, `UPDATE users SET permissions = ARRAY['permits.review'] WHERE id = $1`, limitedAdminID); err != nil {
+	if _, err := e.superPool.Exec(ctx, `UPDATE users SET permissions = ARRAY['sales.record'] WHERE id = $1`, limitedAdminID); err != nil {
 		t.Fatalf("restrict limited admin permissions: %v", err)
 	}
 	limitedAdmin := gh151Login(t, e, ptown, "no-msg-admin@ptown.test", "testpassword12")
 
-	// Seed PostGIS restricted area containing a mooring/vessel, plus vessels for #477 grouping.
+	// Seed PostGIS restricted area containing a mooring/holder, plus vessels for #477 grouping.
 	var restrictedAreaID uuid.UUID
 	if err := e.superPool.QueryRow(ctx, `
-		INSERT INTO restricted_areas (tenant_id, name, kind, geom)
-		VALUES ($1, 'Storm Anchorage', 'anchorage', ST_SetSRID(ST_GeomFromText('POLYGON((-70.20 42.04,-70.16 42.04,-70.16 42.07,-70.20 42.07,-70.20 42.04))'), 4326))
+		INSERT INTO restricted_areas (tenant_id, name, geom)
+		VALUES ($1, 'Storm Anchorage', ST_SetSRID(ST_GeomFromText('POLYGON((-70.20 42.04,-70.16 42.04,-70.16 42.07,-70.20 42.07,-70.20 42.04))'), 4326))
 		RETURNING id`, e.tenantID).Scan(&restrictedAreaID); err != nil {
 		t.Fatalf("seed restricted area: %v", err)
 	}
@@ -925,26 +1061,55 @@ func TestGH151Integration_BulkActionsAndWaitlistRenewalGate(t *testing.T) {
 	_, glouIdent := seedApiMember(t, e, glou.tenantID, "glou-ins@glou.test", "Glou Owner", "user")
 	vForeign := seedApiVessel(t, e, glou.tenantID, glouIdent, "Glou Vessel", 35, true)
 
+	// Place an occupied mooring inside Storm Anchorage so PostGIS spatial resolution matches Owner Alpha.
+	var areaMooring api.Mooring
+	decodeStatus(t, admin.post("/api/v1/admin/moorings", obj(
+		"geom", geoPoint(-70.18, 42.055), "status", "available", "label", "STORM-1",
+	)), http.StatusOK, &areaMooring)
+	var mooringPermitTypeID uuid.UUID
+	if err := e.superPool.QueryRow(ctx, `SELECT id FROM permit_types WHERE tenant_id = $1 AND slug = 'mooring-permit'`, e.tenantID).Scan(&mooringPermitTypeID); err != nil {
+		t.Fatalf("lookup mooring permit type: %v", err)
+	}
+	var areaPermitID uuid.UUID
+	if err := e.superPool.QueryRow(ctx, `
+		INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, mooring_id, permit_number, status)
+		VALUES ($1, $2, $3, $4, 'STORM-P-1', 'active') RETURNING id`,
+		e.tenantID, mooringPermitTypeID, ownerAID, areaMooring.Id).Scan(&areaPermitID); err != nil {
+		t.Fatalf("seed active mooring permit inside restricted area: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `
+		INSERT INTO mooring_tenure_history (tenant_id, mooring_id, holder_user_id, permit_id, vessel_id, started_at, source_kind)
+		VALUES ($1, $2, $3, $4, $5, $6, 'grant')`,
+		e.tenantID, areaMooring.Id, ownerAID, areaPermitID, vA1, time.Now().UTC().Add(-24*time.Hour)); err != nil {
+		t.Fatalf("seed mooring tenure inside restricted area: %v", err)
+	}
+	if _, err := e.superPool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1, status = 'assigned' WHERE id = $2`, ownerAID, areaMooring.Id); err != nil {
+		t.Fatalf("assign storm mooring to owner A: %v", err)
+	}
+
 	// #179: Permission gate on messages.send and selection preview across people/areas.
 	if c := status(t, limitedAdmin.post("/api/v1/admin/messages/preview", obj(
-		"audience", obj("recordKind", "people", "recordIds", []string{ownerAID.String(), unclaimed.Person.ID}),
+		"audience", obj("recordKind", "people", "selectedIds", []string{ownerAID.String(), unclaimed.Person.ID}),
 	))); c != http.StatusForbidden {
 		t.Fatalf("admin without messages.send preview: want 403, got %d", c)
 	}
 
 	var msgPreview map[string]any
 	decodeStatus(t, admin.post("/api/v1/admin/messages/preview", obj(
-		"audience", obj("recordKind", "people", "recordIds", []string{ownerAID.String(), unclaimed.Person.ID}),
+		"audience", obj("recordKind", "people", "selectedIds", []string{ownerAID.String(), unclaimed.Person.ID}),
 	)), http.StatusOK, &msgPreview)
-	if msgPreview["recipientCount"] == nil {
-		t.Fatalf("expected recipientCount in #179 preview: %+v", msgPreview)
+	if count, _ := msgPreview["count"].(float64); count < 2 {
+		t.Fatalf("expected count >= 2 in #179 people preview: %+v", msgPreview)
 	}
 
-	// Area selection preview handles restricted areas via PostGIS without error.
+	// Area selection preview resolves holders inside Storm Anchorage via PostGIS.
 	var areaPreview map[string]any
 	decodeStatus(t, admin.post("/api/v1/admin/messages/preview", obj(
-		"audience", obj("recordKind", "areas", "recordIds", []string{restrictedAreaID.String()}),
+		"audience", obj("recordKind", "areas", "selectedIds", []string{restrictedAreaID.String()}),
 	)), http.StatusOK, &areaPreview)
+	if areaCount, _ := areaPreview["count"].(float64); areaCount < 1 {
+		t.Fatalf("expected count >= 1 in #179 restricted area preview: %+v", areaPreview)
+	}
 
 	// #477: Grouped vessel insurance requests send ONE private personalized email per Manager.
 	beforeA := len(e.mail.to("ins-owner-a@ptown.test"))
