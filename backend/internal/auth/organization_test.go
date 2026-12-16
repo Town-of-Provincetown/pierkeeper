@@ -3,6 +3,7 @@ package auth_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -584,5 +585,146 @@ func TestCreateOrganizationConcurrentDuplicates(t *testing.T) {
 		if outA.res.OrganizationID != outB.res.OrganizationID || outA.res.ID == outB.res.ID {
 			t.Fatalf("cross-town race %d mismatch: A=%+v B=%+v", i, outA.res, outB.res)
 		}
+	}
+}
+
+func TestOrganizationInputSanitizationAndLimits(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	actor := townAdmin(t, f, f.tenantA, "boss@ptown.test")
+
+	for _, badState := range []string{"M\x00", "MA\x00", "\x00", "M\xff"} {
+		if _, err := auth.NormalizeOrganizationState(badState); err == nil {
+			t.Fatalf("NormalizeOrganizationState(%q): want error, got nil", badState)
+		}
+	}
+
+	validAddr := func(mut func(*auth.OrganizationAddress)) *auth.OrganizationAddress {
+		a := &auth.OrganizationAddress{
+			Street:  "1 Pier Way",
+			Street2: "Suite 2",
+			City:    "Provincetown",
+			State:   "MA",
+			Zip:     "02657",
+		}
+		mut(a)
+		return a
+	}
+
+	someOrgID := uuid.New()
+	createCases := []struct {
+		name  string
+		in    auth.OrganizationInput
+		field string
+	}{
+		// NUL byte rejection across every string input.
+		{"nul legalName", auth.OrganizationInput{LegalName: "Acme\x00LLC", State: "MA", EntityKind: "llc"}, "legalName"},
+		{"nul only legalName", auth.OrganizationInput{LegalName: "\x00", State: "MA", EntityKind: "llc"}, "legalName"},
+		{"nul localDisplayName new", auth.OrganizationInput{LegalName: "Acme LLC", LocalDisplayName: "Bad\x00Alias", State: "MA", EntityKind: "llc"}, "localDisplayName"},
+		{"nul localDisplayName link", auth.OrganizationInput{OrganizationID: &someOrgID, LocalDisplayName: "Bad\x00Alias"}, "localDisplayName"},
+		{"nul registrationNumber", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", RegistrationNumber: "MA\x00999", EntityKind: "llc"}, "registrationNumber"},
+		{"nul state", auth.OrganizationInput{LegalName: "Acme LLC", State: "M\x00", EntityKind: "llc"}, "state"},
+		{"nul entityKind", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc\x00"}, "entityKind"},
+		{"nul phone", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", Phone: "508-555-0199\x00"}, "phone"},
+		{"nul email", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", Email: "\x00"}, "email"},
+		{"nul contactEmail", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", ContactEmail: "a\x00b@example.test"}, "contactEmail"},
+		{"nul quoted contactEmail", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", ContactEmail: "\"a\x00b\"@example.test"}, "contactEmail"},
+		{"nul mailingAddress street", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street = "1\x00Main" })}, "mailingAddress"},
+		{"nul mailingAddress street2", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street2 = "Suite\x002" })}, "mailingAddress"},
+		{"nul mailingAddress city", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.City = "P\x00town" })}, "mailingAddress"},
+		{"nul mailingAddress state", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.State = "M\x00" })}, "mailingAddress"},
+		{"nul mailingAddress zip", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Zip = "026\x007" })}, "mailingAddress"},
+		{"nul mailingAddress incomplete street2", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: &auth.OrganizationAddress{Street2: "\x00"}}, "mailingAddress"},
+
+		// Invalid UTF-8 byte rejection across every string input.
+		{"invalid utf8 legalName", auth.OrganizationInput{LegalName: "Acme\xffLLC", State: "MA", EntityKind: "llc"}, "legalName"},
+		{"invalid utf8 localDisplayName new", auth.OrganizationInput{LegalName: "Acme LLC", LocalDisplayName: "Bad\xffAlias", State: "MA", EntityKind: "llc"}, "localDisplayName"},
+		{"invalid utf8 localDisplayName link", auth.OrganizationInput{OrganizationID: &someOrgID, LocalDisplayName: "Bad\xffAlias"}, "localDisplayName"},
+		{"invalid utf8 registrationNumber", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", RegistrationNumber: "MA\xff999", EntityKind: "llc"}, "registrationNumber"},
+		{"invalid utf8 state", auth.OrganizationInput{LegalName: "Acme LLC", State: "M\xff", EntityKind: "llc"}, "state"},
+		{"invalid utf8 entityKind", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc\xff"}, "entityKind"},
+		{"invalid utf8 phone", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", Phone: "508-555-0199\xff"}, "phone"},
+		{"invalid utf8 contactEmail", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", ContactEmail: "a\xff@example.test"}, "contactEmail"},
+		{"invalid utf8 mailingAddress street", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street = "1\xffMain" })}, "mailingAddress"},
+		{"invalid utf8 mailingAddress street2", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street2 = "Suite\xff2" })}, "mailingAddress"},
+		{"invalid utf8 mailingAddress city", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.City = "P\xfftown" })}, "mailingAddress"},
+		{"invalid utf8 mailingAddress state", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.State = "M\xff" })}, "mailingAddress"},
+		{"invalid utf8 mailingAddress zip", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Zip = "026\xff7" })}, "mailingAddress"},
+
+		// Maximum rune length limits.
+		{"legalName over 200 ascii", auth.OrganizationInput{LegalName: strings.Repeat("a", 201), State: "MA", EntityKind: "llc"}, "legalName"},
+		{"legalName over 200 multibyte", auth.OrganizationInput{LegalName: strings.Repeat("é", 201), State: "MA", EntityKind: "llc"}, "legalName"},
+		{"legalName 10000 chars", auth.OrganizationInput{LegalName: strings.Repeat("a", 10000), State: "MA", EntityKind: "llc"}, "legalName"},
+		{"localDisplayName over 200 new", auth.OrganizationInput{LegalName: "Acme LLC", LocalDisplayName: strings.Repeat("b", 201), State: "MA", EntityKind: "llc"}, "localDisplayName"},
+		{"localDisplayName over 200 link", auth.OrganizationInput{OrganizationID: &someOrgID, LocalDisplayName: strings.Repeat("b", 201)}, "localDisplayName"},
+		{"registrationNumber over 100", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", RegistrationNumber: strings.Repeat("9", 101), EntityKind: "llc"}, "registrationNumber"},
+		{"contactEmail over 254", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", ContactEmail: strings.Repeat("a", 245) + "@example.test"}, "contactEmail"},
+		{"mailingAddress street over 200", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street = strings.Repeat("s", 201) })}, "mailingAddress"},
+		{"mailingAddress street2 over 200", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Street2 = strings.Repeat("s", 201) })}, "mailingAddress"},
+		{"mailingAddress city over 100", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.City = strings.Repeat("c", 101) })}, "mailingAddress"},
+		{"mailingAddress state over 20", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.State = strings.Repeat("M", 21) })}, "mailingAddress"},
+		{"mailingAddress zip over 20", auth.OrganizationInput{LegalName: "Acme LLC", State: "MA", EntityKind: "llc", MailingAddress: validAddr(func(a *auth.OrganizationAddress) { a.Zip = strings.Repeat("0", 21) })}, "mailingAddress"},
+	}
+	for _, tc := range createCases {
+		t.Run("create/"+tc.name, func(t *testing.T) {
+			_, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, tc.in)
+			orgErr(t, err, 400, tc.field)
+		})
+	}
+
+	lookupCases := []struct {
+		name  string
+		in    auth.OrganizationLookupInput
+		field string
+	}{
+		{"nul q", auth.OrganizationLookupInput{Query: "acme\x00llc"}, "q"},
+		{"nul spaces q", auth.OrganizationLookupInput{Query: " \x00 "}, "q"},
+		{"invalid utf8 q", auth.OrganizationLookupInput{Query: "acme\xffllc"}, "q"},
+		{"over-length q", auth.OrganizationLookupInput{Query: strings.Repeat("q", 101)}, "q"},
+		{"nul registrationNumber", auth.OrganizationLookupInput{RegistrationNumber: "ma\x001"}, "registrationNumber"},
+		{"invalid utf8 registrationNumber", auth.OrganizationLookupInput{RegistrationNumber: "ma\xff1"}, "registrationNumber"},
+		{"over-length registrationNumber", auth.OrganizationLookupInput{RegistrationNumber: strings.Repeat("9", 101)}, "registrationNumber"},
+		{"nul state", auth.OrganizationLookupInput{Query: "acme", State: "M\x00"}, "state"},
+		{"invalid utf8 state", auth.OrganizationLookupInput{Query: "acme", State: "M\xff"}, "state"},
+	}
+	for _, tc := range lookupCases {
+		t.Run("lookup/"+tc.name, func(t *testing.T) {
+			_, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantA, tc.in)
+			orgErr(t, err, 400, tc.field)
+		})
+	}
+
+	if n := count(t, f, `SELECT count(*)::text FROM organizations`); n != "0" {
+		t.Fatalf("sanitization refusals left %s organizations", n)
+	}
+	if n := count(t, f, `SELECT count(*)::text FROM organization_town_records`); n != "0" {
+		t.Fatalf("sanitization refusals left %s town records", n)
+	}
+
+	// Exact rune boundaries succeed and remain searchable through lookup.
+	maxReg := strings.Repeat("R", 100)
+	maxName := "Harbor " + strings.Repeat("é", 193)
+	res, err := f.svc.CreateOrganization(ctx, actor, f.tenantA, auth.OrganizationInput{
+		LegalName:          "  " + maxName + "  ",
+		LocalDisplayName:   strings.Repeat("é", 200),
+		State:              "MA",
+		RegistrationNumber: maxReg,
+		EntityKind:         "llc",
+		MailingAddress: &auth.OrganizationAddress{
+			Street:  strings.Repeat("S", 200),
+			Street2: strings.Repeat("T", 200),
+			City:    strings.Repeat("C", 100),
+			State:   strings.Repeat("M", 20),
+			Zip:     strings.Repeat("0", 20),
+		},
+	})
+	if err != nil {
+		t.Fatalf("exact boundary CreateOrganization: %v", err)
+	}
+	hits, err := f.svc.LookupGlobalOrganizations(ctx, f.tenantA, auth.OrganizationLookupInput{
+		RegistrationNumber: maxReg,
+	})
+	if err != nil || len(hits) != 1 || hits[0].ID != res.OrganizationID {
+		t.Fatalf("lookup exact 100-rune registrationNumber: hits=%+v err=%v", hits, err)
 	}
 }

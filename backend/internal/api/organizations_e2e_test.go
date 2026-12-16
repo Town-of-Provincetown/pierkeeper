@@ -547,3 +547,150 @@ func TestOrganizationCreateAndLookupE2E(t *testing.T) {
 		t.Fatalf("cross-town HTTP race failed: oidA=%q oidB=%q", oidA, oidB)
 	}
 }
+
+// TestOrganizationInputSanitizationE2E verifies that NUL bytes, invalid UTF-8 query parameters,
+// and over-length organization fields return HTTP 400 ErrorResponse on the exact field and never
+// reach PostgreSQL or return HTTP 500.
+func TestOrganizationInputSanitizationE2E(t *testing.T) {
+	e := setupAPI(t)
+	ctx := context.Background()
+	root := e.superAdmin(t)
+	adminA := seedTownAdmin(t, e, root, "ptown", "admin-san@ptown.test", "adminpw12345")
+	adminB := seedTownAdmin(t, e, root, "glou", "admin-san@glou.test", "adminpw12345")
+
+	pool, err := pgxpool.New(ctx, e.superDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	countSQL := func(sql string) int {
+		t.Helper()
+		var c int
+		if err := pool.QueryRow(ctx, sql).Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	// Seed one valid organization so link-by-organizationId sanitization is exercised too.
+	seedResp := adminA.post("/api/v1/admin/people", obj(
+		"kind", "organization",
+		"legalName", "Seed Marine LLC",
+		"state", "MA",
+		"entityKind", "llc",
+	))
+	if seedResp.StatusCode != http.StatusOK {
+		t.Fatalf("seed org: want 200, got %d", seedResp.StatusCode)
+	}
+	var seedOut struct {
+		Organization struct {
+			OrganizationId string `json:"organizationId"`
+		} `json:"organization"`
+	}
+	decode(t, seedResp, &seedOut)
+
+	type errBody struct {
+		Message string `json:"message"`
+		Field   string `json:"field"`
+	}
+
+	validAddr := func(overrides ...any) map[string]any {
+		a := obj(
+			"street", "1 Pier Way",
+			"street2", "Suite 2",
+			"city", "Provincetown",
+			"state", "MA",
+			"zip", "02657",
+		)
+		for i := 0; i < len(overrides); i += 2 {
+			a[overrides[i].(string)] = overrides[i+1]
+		}
+		return a
+	}
+
+	postCases := []struct {
+		name   string
+		caller *client
+		body   map[string]any
+		field  string
+	}{
+		// All POST NUL-byte vectors (including all mailingAddress subfields).
+		{"nul legalName", adminA, obj("kind", "organization", "legalName", "Acme\x00LLC", "state", "MA", "entityKind", "llc"), "legalName"},
+		{"nul localDisplayName new", adminA, obj("kind", "organization", "legalName", "NulLocalDisplay LLC", "localDisplayName", "Bad\x00Alias", "state", "MA", "entityKind", "llc"), "localDisplayName"},
+		{"nul localDisplayName link same town", adminA, obj("kind", "organization", "organizationId", seedOut.Organization.OrganizationId, "localDisplayName", "Bad\x00Alias"), "localDisplayName"},
+		{"nul localDisplayName link cross town", adminB, obj("kind", "organization", "organizationId", seedOut.Organization.OrganizationId, "localDisplayName", "Bad\x00Alias"), "localDisplayName"},
+		{"nul registrationNumber", adminA, obj("kind", "organization", "legalName", "NulRegNum LLC", "registrationNumber", "MA\x00999", "state", "MA", "entityKind", "llc"), "registrationNumber"},
+		{"nul mailingAddress street", adminA, obj("kind", "organization", "legalName", "NulAddrStreet LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("street", "1\x00Main")), "mailingAddress"},
+		{"nul mailingAddress street2", adminA, obj("kind", "organization", "legalName", "NulAddrStreet2 LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("street2", "Suite\x002")), "mailingAddress"},
+		{"nul mailingAddress city", adminA, obj("kind", "organization", "legalName", "NulAddrCity LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("city", "P\x00town")), "mailingAddress"},
+		{"nul mailingAddress state", adminA, obj("kind", "organization", "legalName", "NulAddrState LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("state", "M\x00")), "mailingAddress"},
+		{"nul mailingAddress zip", adminA, obj("kind", "organization", "legalName", "NulAddrZip LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("zip", "026\x007")), "mailingAddress"},
+		{"nul state", adminA, obj("kind", "organization", "legalName", "NulState LLC", "state", "M\x00", "entityKind", "llc"), "state"},
+		{"nul entityKind", adminA, obj("kind", "organization", "legalName", "NulKind LLC", "state", "MA", "entityKind", "llc\x00"), "entityKind"},
+		{"nul phone", adminA, obj("kind", "organization", "legalName", "NulPhone LLC", "state", "MA", "entityKind", "llc", "phone", "508-555-0199\x00"), "phone"},
+		{"nul quoted contactEmail", adminA, obj("kind", "organization", "legalName", "NulEmail LLC", "state", "MA", "entityKind", "llc", "contactEmail", "\"a\x00b\"@example.test"), "contactEmail"},
+
+		// Over-length bounds on create and link.
+		{"legalName over 200", adminA, obj("kind", "organization", "legalName", strings.Repeat("a", 201), "state", "MA", "entityKind", "llc"), "legalName"},
+		{"legalName 10000 chars", adminA, obj("kind", "organization", "legalName", strings.Repeat("a", 10000), "state", "MA", "entityKind", "llc"), "legalName"},
+		{"localDisplayName over 200", adminA, obj("kind", "organization", "legalName", "LongAlias LLC", "localDisplayName", strings.Repeat("b", 201), "state", "MA", "entityKind", "llc"), "localDisplayName"},
+		{"localDisplayName over 200 link", adminB, obj("kind", "organization", "organizationId", seedOut.Organization.OrganizationId, "localDisplayName", strings.Repeat("b", 201)), "localDisplayName"},
+		{"registrationNumber over 100", adminA, obj("kind", "organization", "legalName", "LongReg LLC", "registrationNumber", strings.Repeat("9", 101), "state", "MA", "entityKind", "llc"), "registrationNumber"},
+		{"contactEmail over 254", adminA, obj("kind", "organization", "legalName", "LongEmail LLC", "state", "MA", "entityKind", "llc", "contactEmail", strings.Repeat("a", 245)+"@example.test"), "contactEmail"},
+		{"mailingAddress street over 200", adminA, obj("kind", "organization", "legalName", "LongStreet LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("street", strings.Repeat("s", 201))), "mailingAddress"},
+		{"mailingAddress street2 over 200", adminA, obj("kind", "organization", "legalName", "LongStreet2 LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("street2", strings.Repeat("s", 201))), "mailingAddress"},
+		{"mailingAddress city over 100", adminA, obj("kind", "organization", "legalName", "LongCity LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("city", strings.Repeat("c", 101))), "mailingAddress"},
+		{"mailingAddress state over 20", adminA, obj("kind", "organization", "legalName", "LongAddrState LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("state", strings.Repeat("M", 21))), "mailingAddress"},
+		{"mailingAddress zip over 20", adminA, obj("kind", "organization", "legalName", "LongZip LLC", "state", "MA", "entityKind", "llc", "mailingAddress", validAddr("zip", strings.Repeat("0", 21))), "mailingAddress"},
+	}
+	for _, tc := range postCases {
+		t.Run("post/"+tc.name, func(t *testing.T) {
+			r := tc.caller.post("/api/v1/admin/people", tc.body)
+			if r.StatusCode != http.StatusBadRequest {
+				raw, _ := io.ReadAll(r.Body)
+				r.Body.Close()
+				t.Fatalf("%s: want 400, got %d (%s)", tc.name, r.StatusCode, string(raw))
+			}
+			var eb errBody
+			decode(t, r, &eb)
+			if eb.Field != tc.field || eb.Message == "" {
+				t.Fatalf("%s: got %+v, want field=%q", tc.name, eb, tc.field)
+			}
+		})
+	}
+
+	lookupCases := []struct {
+		name  string
+		path  string
+		field string
+	}{
+		{"nul q", "/api/v1/admin/organizations/lookup?q=acme%00llc", "q"},
+		{"nul registrationNumber", "/api/v1/admin/organizations/lookup?registrationNumber=ma%001", "registrationNumber"},
+		{"invalid utf8 q", "/api/v1/admin/organizations/lookup?q=acme%ffllc", "q"},
+		{"invalid utf8 registrationNumber", "/api/v1/admin/organizations/lookup?registrationNumber=ma%ff1", "registrationNumber"},
+		{"over-length q", "/api/v1/admin/organizations/lookup?q=" + strings.Repeat("a", 101), "q"},
+		{"over-length registrationNumber", "/api/v1/admin/organizations/lookup?registrationNumber=" + strings.Repeat("9", 101), "registrationNumber"},
+	}
+	for _, tc := range lookupCases {
+		t.Run("lookup/"+tc.name, func(t *testing.T) {
+			r := adminA.get(tc.path)
+			if r.StatusCode != http.StatusBadRequest {
+				raw, _ := io.ReadAll(r.Body)
+				r.Body.Close()
+				t.Fatalf("%s: want 400, got %d (%s)", tc.name, r.StatusCode, string(raw))
+			}
+			var eb errBody
+			decode(t, r, &eb)
+			if eb.Field != tc.field || eb.Message == "" {
+				t.Fatalf("%s: got %+v, want field=%q", tc.name, eb, tc.field)
+			}
+		})
+	}
+
+	if got := countSQL(`SELECT count(*) FROM organizations`); got != 1 {
+		t.Fatalf("rejected sanitization requests created organizations: count=%d, want 1", got)
+	}
+	if got := countSQL(`SELECT count(*) FROM organization_town_records`); got != 1 {
+		t.Fatalf("rejected sanitization requests created town records: count=%d, want 1", got)
+	}
+}
