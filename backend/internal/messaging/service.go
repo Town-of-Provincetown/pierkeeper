@@ -69,6 +69,7 @@ type Service struct {
 	baseFor  func(slug string) string // a town's public base URL, for the in-app link
 	sms      SMSSender
 	notify   func()
+	related  RelatedPeopleResolver
 	threadWG sync.WaitGroup
 }
 
@@ -84,6 +85,10 @@ func (s *Service) SetSMSSender(sms SMSSender) { s.sms = sms }
 
 // SetNotifier lets Send wake the background worker at once instead of at its next tick.
 func (s *Service) SetNotifier(f func()) { s.notify = f }
+
+// SetRelatedPeopleResolver registers the #206 dated Manager/Associate relationship resolver
+// for vessels, moorings, and spatially matched areas.
+func (s *Service) SetRelatedPeopleResolver(r RelatedPeopleResolver) { s.related = r }
 
 // Channels lists every channel, with whether it can be used now.
 func (s *Service) Channels() []ChannelInfo {
@@ -105,19 +110,27 @@ func (s *Service) channelAvailable(key string) bool {
 
 // Recipient is one person an audience reaches.
 type Recipient struct {
-	UserID uuid.UUID
-	Email  string
-	Name   string
-	Phone  string
-	Role   string
+	UserID    uuid.UUID
+	Email     string
+	Name      string
+	Phone     string
+	Role      string
+	Unclaimed bool
 }
 
 // Preview is who an audience reaches, before anything is sent.
 type Preview struct {
-	Count     int
-	WithPhone int
-	Sample    []Recipient // the first few, by name
-	Summary   string
+	Count               int
+	WithEmail           int
+	WithInApp           int
+	WithPhone           int
+	EmailOnlyCount      int
+	SelectedCount       int
+	Exclusions          Exclusions
+	Audience            Audience
+	ResolvedFingerprint string
+	Sample              []Recipient // the first few, by name
+	Summary             string
 }
 
 func (s *Service) typeNames(ctx context.Context, q *gen.Queries) (map[uuid.UUID]string, error) {
@@ -132,19 +145,7 @@ func (s *Service) typeNames(ctx context.Context, q *gen.Queries) (map[uuid.UUID]
 	return out, nil
 }
 
-func resolve(ctx context.Context, q *gen.Queries, a Audience) ([]Recipient, error) {
-	rows, err := q.ResolveAudience(ctx, a.params())
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Recipient, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, Recipient{UserID: r.ID, Email: r.Email, Name: r.Name, Phone: r.Phone, Role: r.Role})
-	}
-	return out, nil
-}
-
-// PreviewAudience counts who an audience reaches.
+// PreviewAudience counts who an audience reaches and returns exclusions and a fingerprint.
 func (s *Service) PreviewAudience(ctx context.Context, tid uuid.UUID, a Audience) (Preview, error) {
 	a, err := a.Normalize()
 	if err != nil {
@@ -152,22 +153,31 @@ func (s *Service) PreviewAudience(ctx context.Context, tid uuid.UUID, a Audience
 	}
 	var p Preview
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		names, e := s.typeNames(ctx, q)
-		if e != nil {
-			return e
-		}
-		people, e := resolve(ctx, q, a)
-		if e != nil {
-			return e
-		}
-		p.Count = len(people)
-		for _, r := range people {
-			if r.Phone != "" {
-				p.WithPhone++
+		var names map[uuid.UUID]string
+		if !a.HasRecordSelection() && len(a.PermitTypeIDs) > 0 {
+			var e error
+			names, e = s.typeNames(ctx, q)
+			if e != nil {
+				return e
 			}
 		}
-		p.Sample = people[:min(len(people), sampleSize)]
-		p.Summary = a.Summary(names)
+		res, e := s.resolveAudienceTx(ctx, q, tid, a)
+		if e != nil {
+			return e
+		}
+		p = Preview{
+			Count:               len(res.Recipients),
+			WithEmail:           res.WithEmail,
+			WithInApp:           res.WithInApp,
+			WithPhone:           res.WithPhone,
+			EmailOnlyCount:      res.EmailOnlyCount,
+			SelectedCount:       res.SelectedCount,
+			Exclusions:          res.Exclusions,
+			Audience:            res.Audience,
+			ResolvedFingerprint: res.Fingerprint,
+			Sample:              res.Recipients[:min(len(res.Recipients), sampleSize)],
+			Summary:             a.Summary(names),
+		}
 		return nil
 	})
 	return p, err
@@ -175,10 +185,11 @@ func (s *Service) PreviewAudience(ctx context.Context, tid uuid.UUID, a Audience
 
 // SendInput is a message to send.
 type SendInput struct {
-	Subject  string
-	Body     string
-	Channels []string
-	Audience Audience
+	Subject             string
+	Body                string
+	Channels            []string
+	Audience            Audience
+	ExpectedFingerprint string
 }
 
 // Broadcast is a sent message with its delivery counts.
@@ -277,16 +288,30 @@ func (s *Service) send(ctx context.Context, tid uuid.UUID, sender Sender, actor 
 	}
 	var out Broadcast
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		names, e := s.typeNames(ctx, q)
+		var names map[uuid.UUID]string
+		if !aud.HasRecordSelection() && len(aud.PermitTypeIDs) > 0 {
+			var e error
+			names, e = s.typeNames(ctx, q)
+			if e != nil {
+				return e
+			}
+		}
+		res, e := s.resolveAudienceTx(ctx, q, tid, aud)
 		if e != nil {
 			return e
 		}
-		people, e := resolve(ctx, q, aud)
-		if e != nil {
-			return e
+		if expected := strings.TrimSpace(in.ExpectedFingerprint); expected != "" && expected != res.Fingerprint {
+			return ErrStaleAudience
 		}
+		people := res.Recipients
 		if len(people) == 0 {
 			return ErrNoRecipients
+		}
+		if aud.HasRecordSelection() && !hasAnyDeliverable(people, in.Channels) {
+			return &InputError{
+				Field:   "channels",
+				Message: "None of the selected recipients can be reached on the chosen channels. Choose email or change the selection.",
+			}
 		}
 		audJSON, _ := json.Marshal(aud)
 		var senderID, senderIdentityID pgtype.UUID
@@ -296,16 +321,17 @@ func (s *Service) send(ctx context.Context, tid uuid.UUID, sender Sender, actor 
 		if sender.IdentityID != nil && *sender.IdentityID != uuid.Nil {
 			senderIdentityID = pgtype.UUID{Bytes: *sender.IdentityID, Valid: true}
 		}
+		summary := aud.Summary(names)
 		b, e := q.InsertBroadcast(ctx, gen.InsertBroadcastParams{
 			TenantID: tid, SenderUserID: senderID, SenderIdentityID: senderIdentityID, SenderEmail: sender.Email,
 			Subject: in.Subject, Body: in.Body, Channels: in.Channels, Audience: audJSON,
-			AudienceSummary: aud.Summary(names), RecipientCount: int32(len(people)),
+			AudienceSummary: summary, RecipientCount: int32(len(people)),
 		})
 		if e != nil {
 			return e
 		}
 		out = Broadcast{ID: b.ID, SenderEmail: sender.Email, Subject: in.Subject, Body: in.Body, Channels: in.Channels,
-			AudienceSummary: aud.Summary(names), RecipientCount: len(people), CreatedAt: b.CreatedAt.Time}
+			AudienceSummary: summary, RecipientCount: len(people), CreatedAt: b.CreatedAt.Time}
 		for _, p := range people {
 			rid, e := q.InsertBroadcastRecipient(ctx, gen.InsertBroadcastRecipientParams{
 				TenantID: tid, BroadcastID: b.ID, UserID: p.UserID, Email: p.Email, Name: p.Name, Phone: p.Phone,
@@ -346,17 +372,24 @@ func (s *Service) send(ctx context.Context, tid uuid.UUID, sender Sender, actor 
 	return out, nil
 }
 
-// initialStatus is a delivery's first state: in-app is delivered by being recorded; a channel
-// with no address to reach is skipped; everything else waits for the sender.
+// initialStatus is a delivery's first state: in-app is delivered by being recorded for a
+// claimed account; unclaimed accounts can receive email only; a channel with no address to
+// reach is skipped; everything else waits for the sender.
 func initialStatus(channel string, p Recipient) (string, string) {
 	switch channel {
 	case ChannelInApp:
+		if p.Unclaimed {
+			return "skipped", "Account not claimed yet"
+		}
 		return "sent", ""
 	case ChannelEmail:
 		if p.Email == "" {
 			return "skipped", "No email address"
 		}
 	case ChannelSMS:
+		if p.Unclaimed {
+			return "skipped", "Account not claimed yet"
+		}
 		if p.Phone == "" {
 			return "skipped", "No phone number in the profile"
 		}
@@ -403,7 +436,7 @@ func (s *Service) DeliverPending(ctx context.Context, tid uuid.UUID) (int, error
 func (s *Service) deliver(ctx context.Context, tid uuid.UUID, brand email.Brand, base string, d gen.ClaimPendingDeliveriesRow) (string, string, pgtype.UUID) {
 	switch d.Channel {
 	case ChannelEmail:
-		html, text := email.Render(BroadcastEmail(brand, base, d.BroadcastID, d.Subject, d.Body, slices.Contains(d.Channels, ChannelInApp)))
+		html, text := email.Render(BroadcastEmail(brand, base, d.BroadcastID, d.Subject, d.Body, d.HasInApp))
 		providerID, err := s.mailer.Send(ctx, auth.Email{To: d.Email, Subject: d.Subject, HTMLBody: html, TextBody: text, Track: true})
 		if err != nil {
 			slog.Warn("messaging: email failed", "tenant", tid, "broadcast", d.BroadcastID, "to", d.Email, "err", err)

@@ -59,7 +59,8 @@ WITH matched AS (
     SELECT u.id FROM users u WHERE u.id = ANY(sqlc.arg(user_ids)::uuid[])
 )
 SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, COALESCE(i.display_name, '')::text AS name,
-       COALESCE(i.phone, i.profile_values->>'phone', '')::text AS phone
+       COALESCE(i.phone, i.profile_values->>'phone', '')::text AS phone,
+       (i.password_hash IS NULL OR i.password_hash = '')::bool AS unclaimed
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
@@ -118,7 +119,8 @@ FROM broadcast_recipients r, broadcasts b
 WHERE d.id IN (SELECT id FROM broadcast_deliveries WHERE status = 'pending'
                ORDER BY created_at LIMIT sqlc.arg(batch) FOR UPDATE SKIP LOCKED)
   AND r.id = d.recipient_id AND b.id = d.broadcast_id
-RETURNING d.id, d.channel, d.broadcast_id, r.user_id, r.email, r.name, r.phone, b.subject, b.body, b.channels;
+RETURNING d.id, d.channel, d.broadcast_id, r.user_id, r.email, r.name, r.phone, b.subject, b.body, b.channels,
+          EXISTS (SELECT 1 FROM broadcast_deliveries d2 WHERE d2.recipient_id = r.id AND d2.channel = 'in_app' AND d2.status = 'sent')::bool AS has_in_app;
 
 -- name: FinishDelivery :exec
 UPDATE broadcast_deliveries SET status = sqlc.arg(status), detail = sqlc.arg(detail),
@@ -136,11 +138,11 @@ SELECT b.id, b.subject, b.body, b.created_at, r.read_at
 FROM broadcast_recipients r
 JOIN broadcasts b ON b.id = r.broadcast_id
 WHERE r.user_id = $1
-  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app')
+  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app' AND d.status = 'sent')
 ORDER BY b.created_at DESC
 LIMIT 200;
 
 -- name: MarkBroadcastRead :execrows
 UPDATE broadcast_recipients r SET read_at = now()
 WHERE r.broadcast_id = $1 AND r.user_id = $2 AND r.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app');
+  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app' AND d.status = 'sent');

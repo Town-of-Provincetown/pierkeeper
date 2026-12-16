@@ -92,7 +92,7 @@ FROM (
   LEFT JOIN users u ON u.id = b.sender_user_id
   LEFT JOIN identities i ON i.id = COALESCE(b.sender_identity_id, u.identity_id)
   WHERE br.user_id = sqlc.arg(user_id)
-    AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = br.id AND d.channel = 'in_app')
+    AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = br.id AND d.channel = 'in_app' AND d.status = 'sent')
 ) x
 WHERE (sqlc.narg(kind)::text IS NULL OR x.kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(vessel_id)::uuid IS NULL OR x.vessel_id = sqlc.narg(vessel_id)::uuid)
@@ -227,7 +227,7 @@ SELECT count(*)::int AS unread FROM (
   UNION ALL
   SELECT 1 FROM broadcast_recipients br
   WHERE br.user_id = sqlc.arg(user_id) AND br.read_at IS NULL
-    AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = br.id AND d.channel = 'in_app')
+    AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = br.id AND d.channel = 'in_app' AND d.status = 'sent')
   LIMIT 1001
 ) x;
 

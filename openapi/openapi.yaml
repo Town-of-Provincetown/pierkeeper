@@ -5216,6 +5216,7 @@ paths:
         "400": { description: invalid, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: unauth }
         "403": { description: forbidden or messaging feature disabled, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: audience changed since preview, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/messages/{id}:
     get:
       operationId: getBroadcast
@@ -10670,9 +10671,13 @@ components:
         label: { type: string }
         available: { type: boolean, description: "false = not set up yet (texts until a provider is configured)" }
         description: { type: string }
+    RecordKind:
+      type: string
+      enum: [people, permits, waitlists, inventory, vessels, moorings, areas]
+      description: "The directory that selectedIds come from."
     Audience:
       type: object
-      description: "Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit."
+      description: "Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds."
       properties:
         everyone: { type: boolean }
         permitTypeIds: { type: array, items: { type: string, format: uuid }, description: "narrows the permit filters to these types (empty = any type)" }
@@ -10682,11 +10687,23 @@ components:
         hasVessel: { type: boolean, description: "a boat is on record at this harbor" }
         roles: { type: array, items: { type: string, enum: [admin, user] } }
         userIds: { type: array, items: { type: string, format: uuid }, description: "people picked by hand" }
+        recordKind: { $ref: "#/components/schemas/RecordKind" }
+        selectedIds: { type: array, items: { type: string, format: uuid }, description: "selected record IDs from recordKind (at most 2000)" }
     AudienceRequest:
       type: object
       required: [audience]
       properties:
         audience: { $ref: "#/components/schemas/Audience" }
+    AudienceExclusions:
+      type: object
+      required: [unknownHolder, blocked, missingContact, unavailable, total]
+      description: "Counts of selected records and people excluded from delivery, without disclosing private or cross-town details."
+      properties:
+        unknownHolder: { type: integer, description: "Active selected records with no resolved holder or owner." }
+        blocked: { type: integer, description: "Removed, archived, ineligible, or deactivated records and people." }
+        missingContact: { type: integer, description: "Active unclaimed people who have no email address." }
+        unavailable: { type: integer, description: "Selected IDs that are not available in this municipality." }
+        total: { type: integer, description: "Sum of all excluded records and people." }
     AudienceRecipient:
       type: object
       required: [userId, email, name, hasPhone]
@@ -10695,12 +10712,22 @@ components:
         email: { type: string }
         name: { type: string }
         hasPhone: { type: boolean }
+        emailOnly: { type: boolean, description: "True when the person has an unclaimed account with email and can receive email only." }
+        hasEmail: { type: boolean, description: "True when the person has an email address." }
+        canInApp: { type: boolean, description: "True when the person has a claimed account and can receive in-app messages." }
     AudiencePreview:
       type: object
       required: [count, withPhone, sample, summary]
       properties:
         count: { type: integer }
         withPhone: { type: integer, description: "how many have a phone number (for texts)" }
+        withEmail: { type: integer, description: "How many eligible recipients have an email address." }
+        withInApp: { type: integer, description: "How many eligible recipients can receive in-app messages." }
+        emailOnlyCount: { type: integer, description: "How many eligible recipients have an unclaimed account and can receive email only." }
+        selectedCount: { type: integer, description: "How many deduplicated directory records were selected." }
+        exclusions: { $ref: "#/components/schemas/AudienceExclusions" }
+        audience: { $ref: "#/components/schemas/Audience", description: "The normalized audience to revalidate and send." }
+        resolvedFingerprint: { type: string, description: "Digest of the resolved recipients and exclusions for send-time revalidation." }
         sample: { type: array, items: { $ref: "#/components/schemas/AudienceRecipient" }, description: "the first 25, by name" }
         summary: { type: string, description: "who it reaches, in plain words" }
     BroadcastRequest:
@@ -10711,6 +10738,7 @@ components:
         body: { type: string, maxLength: 10000, description: "plain text; a blank line starts a new paragraph" }
         channels: { type: array, items: { type: string, enum: [email, in_app, sms] } }
         audience: { $ref: "#/components/schemas/Audience" }
+        expectedFingerprint: { type: string, description: "Optional resolvedFingerprint from previewMessageAudience; the server returns 409 if the audience changed." }
     Broadcast:
       type: object
       required: [id, senderEmail, subject, body, channels, audienceSummary, recipientCount, createdAt, pending, sent, failed, skipped]

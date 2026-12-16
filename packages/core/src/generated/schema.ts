@@ -11794,7 +11794,12 @@ export interface components {
             available: boolean;
             description: string;
         };
-        /** @description Who receives a message. everyone = every active customer of the town. Otherwise every filter that is set must match; userIds are always added. A permit type with no status means holders of an ACTIVE permit. */
+        /**
+         * @description The directory that selectedIds come from.
+         * @enum {string}
+         */
+        RecordKind: "people" | "permits" | "waitlists" | "inventory" | "vessels" | "moorings" | "areas";
+        /** @description Who receives a message. Either select directory records with recordKind and selectedIds, choose everyone, or combine filters and userIds. Do not combine selected records with everyone, filters, or userIds. */
         Audience: {
             everyone?: boolean;
             /** @description narrows the permit filters to these types (empty = any type) */
@@ -11809,9 +11814,25 @@ export interface components {
             roles?: ("admin" | "user")[];
             /** @description people picked by hand */
             userIds?: string[];
+            recordKind?: components["schemas"]["RecordKind"];
+            /** @description selected record IDs from recordKind (at most 2000) */
+            selectedIds?: string[];
         };
         AudienceRequest: {
             audience: components["schemas"]["Audience"];
+        };
+        /** @description Counts of selected records and people excluded from delivery, without disclosing private or cross-town details. */
+        AudienceExclusions: {
+            /** @description Active selected records with no resolved holder or owner. */
+            unknownHolder: number;
+            /** @description Removed, archived, ineligible, or deactivated records and people. */
+            blocked: number;
+            /** @description Active unclaimed people who have no email address. */
+            missingContact: number;
+            /** @description Selected IDs that are not available in this municipality. */
+            unavailable: number;
+            /** @description Sum of all excluded records and people. */
+            total: number;
         };
         AudienceRecipient: {
             /** Format: uuid */
@@ -11819,11 +11840,30 @@ export interface components {
             email: string;
             name: string;
             hasPhone: boolean;
+            /** @description True when the person has an unclaimed account with email and can receive email only. */
+            emailOnly?: boolean;
+            /** @description True when the person has an email address. */
+            hasEmail?: boolean;
+            /** @description True when the person has a claimed account and can receive in-app messages. */
+            canInApp?: boolean;
         };
         AudiencePreview: {
             count: number;
             /** @description how many have a phone number (for texts) */
             withPhone: number;
+            /** @description How many eligible recipients have an email address. */
+            withEmail?: number;
+            /** @description How many eligible recipients can receive in-app messages. */
+            withInApp?: number;
+            /** @description How many eligible recipients have an unclaimed account and can receive email only. */
+            emailOnlyCount?: number;
+            /** @description How many deduplicated directory records were selected. */
+            selectedCount?: number;
+            exclusions?: components["schemas"]["AudienceExclusions"];
+            /** @description The normalized audience to revalidate and send. */
+            audience?: components["schemas"]["Audience"];
+            /** @description Digest of the resolved recipients and exclusions for send-time revalidation. */
+            resolvedFingerprint?: string;
             /** @description the first 25, by name */
             sample: components["schemas"]["AudienceRecipient"][];
             /** @description who it reaches, in plain words */
@@ -11835,6 +11875,8 @@ export interface components {
             body: string;
             channels: ("email" | "in_app" | "sms")[];
             audience: components["schemas"]["Audience"];
+            /** @description Optional resolvedFingerprint from previewMessageAudience; the server returns 409 if the audience changed. */
+            expectedFingerprint?: string;
         };
         Broadcast: {
             /** Format: uuid */
@@ -32263,6 +32305,15 @@ export interface operations {
             };
             /** @description forbidden or messaging feature disabled */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description audience changed since preview */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

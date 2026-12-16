@@ -18,7 +18,8 @@ FROM broadcast_recipients r, broadcasts b
 WHERE d.id IN (SELECT id FROM broadcast_deliveries WHERE status = 'pending'
                ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
   AND r.id = d.recipient_id AND b.id = d.broadcast_id
-RETURNING d.id, d.channel, d.broadcast_id, r.user_id, r.email, r.name, r.phone, b.subject, b.body, b.channels
+RETURNING d.id, d.channel, d.broadcast_id, r.user_id, r.email, r.name, r.phone, b.subject, b.body, b.channels,
+          EXISTS (SELECT 1 FROM broadcast_deliveries d2 WHERE d2.recipient_id = r.id AND d2.channel = 'in_app' AND d2.status = 'sent')::bool AS has_in_app
 `
 
 type ClaimPendingDeliveriesRow struct {
@@ -32,6 +33,7 @@ type ClaimPendingDeliveriesRow struct {
 	Subject     string    `json:"subject"`
 	Body        string    `json:"body"`
 	Channels    []string  `json:"channels"`
+	HasInApp    bool      `json:"has_in_app"`
 }
 
 // Take a batch of pending deliveries for sending. SKIP LOCKED lets two senders run at once
@@ -56,6 +58,7 @@ func (q *Queries) ClaimPendingDeliveries(ctx context.Context, batch int32) ([]Cl
 			&i.Subject,
 			&i.Body,
 			&i.Channels,
+			&i.HasInApp,
 		); err != nil {
 			return nil, err
 		}
@@ -407,7 +410,7 @@ SELECT b.id, b.subject, b.body, b.created_at, r.read_at
 FROM broadcast_recipients r
 JOIN broadcasts b ON b.id = r.broadcast_id
 WHERE r.user_id = $1
-  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app')
+  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app' AND d.status = 'sent')
 ORDER BY b.created_at DESC
 LIMIT 200
 `
@@ -498,7 +501,7 @@ func (q *Queries) LockOtherActiveAdmins(ctx context.Context, id uuid.UUID) ([]uu
 const markBroadcastRead = `-- name: MarkBroadcastRead :execrows
 UPDATE broadcast_recipients r SET read_at = now()
 WHERE r.broadcast_id = $1 AND r.user_id = $2 AND r.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app')
+  AND EXISTS (SELECT 1 FROM broadcast_deliveries d WHERE d.recipient_id = r.id AND d.channel = 'in_app' AND d.status = 'sent')
 `
 
 type MarkBroadcastReadParams struct {
@@ -552,7 +555,8 @@ WITH matched AS (
     SELECT u.id FROM users u WHERE u.id = ANY($9::uuid[])
 )
 SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, COALESCE(i.display_name, '')::text AS name,
-       COALESCE(i.phone, i.profile_values->>'phone', '')::text AS phone
+       COALESCE(i.phone, i.profile_values->>'phone', '')::text AS phone,
+       (i.password_hash IS NULL OR i.password_hash = '')::bool AS unclaimed
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
@@ -573,11 +577,12 @@ type ResolveAudienceParams struct {
 }
 
 type ResolveAudienceRow struct {
-	ID    uuid.UUID `json:"id"`
-	Email string    `json:"email"`
-	Role  string    `json:"role"`
-	Name  string    `json:"name"`
-	Phone string    `json:"phone"`
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"`
+	Name      string    `json:"name"`
+	Phone     string    `json:"phone"`
+	Unclaimed bool      `json:"unclaimed"`
 }
 
 // The active members a message reaches. Every filter that is set must match (AND); a NULL
@@ -612,6 +617,7 @@ func (q *Queries) ResolveAudience(ctx context.Context, arg ResolveAudienceParams
 			&i.Role,
 			&i.Name,
 			&i.Phone,
+			&i.Unclaimed,
 		); err != nil {
 			return nil, err
 		}
