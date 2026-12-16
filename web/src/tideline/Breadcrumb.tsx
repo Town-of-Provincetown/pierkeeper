@@ -28,7 +28,7 @@ export function Breadcrumb({ parent, current, loading }: BreadcrumbData) {
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
       <Link
         to={parent.to}
-        className="inline-flex min-h-10 items-center rounded-xs font-medium text-tideline-slate transition-colors hover:text-tideline-abyss hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
+        className="inline-flex min-h-11 items-center rounded-xs font-medium text-tideline-slate transition-[color,background-color,border-color,text-decoration-color] hover:text-tideline-abyss hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none"
       >
         {parent.label}
       </Link>

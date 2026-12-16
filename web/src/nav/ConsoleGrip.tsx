@@ -238,6 +238,15 @@ export function ConsoleGrip({
     }
     if (!drag.moved) {
       setPreviewPosition(null);
+      if (e.pointerType === "touch") {
+        clearSuppressTimer();
+        suppressClickRef.current = true;
+        suppressTimerRef.current = setTimeout(() => {
+          suppressClickRef.current = false;
+          suppressTimerRef.current = null;
+        }, 500);
+        setMenuOpen((o) => !o);
+      }
       return;
     }
     clearSuppressTimer();

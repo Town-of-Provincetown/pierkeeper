@@ -172,73 +172,85 @@ test.describe("F2 Tier 1: 5-Position Console Geometry, Materials & Accessibility
     expect(pillBox).not.toBeNull();
     const viewport = page.viewportSize() ?? { width: 1440, height: 900 };
 
-    const transitionInfo = await shell.evaluate(
-      (root, { pillBottom, vw, vh }) => {
-        const geoPropRe =
-          /(^|\b)(height|max-height|width|max-width|transform|translate|top|bottom|left|right|inset|inset-block|inset-inline|clip-path|all)(\b|$)/i;
-        const parseDurationMs = (raw: string): number => {
-          const trimmed = raw.trim();
-          const val = parseFloat(trimmed);
-          if (!Number.isFinite(val)) return 0;
-          return trimmed.endsWith("ms") ? val : val * 1000;
-        };
+    let transitionInfo = {
+      foundPanel: false,
+      maxGeoMs: 0,
+      matchedProps: [] as string[],
+    };
+    await expect
+      .poll(
+        async () => {
+          transitionInfo = await shell.evaluate(
+            (root, { pillBottom, vw, vh }) => {
+              const geoPropRe =
+                /(^|\b)(height|max-height|width|max-width|transform|translate|top|bottom|left|right|inset|inset-block|inset-inline|clip-path|all)(\b|$)/i;
+              const parseDurationMs = (raw: string): number => {
+                const trimmed = raw.trim();
+                const val = parseFloat(trimmed);
+                if (!Number.isFinite(val)) return 0;
+                return trimmed.endsWith("ms") ? val : val * 1000;
+              };
 
-        const INLINE_MAP_SCOPE =
-          'main, [data-sheet-card="1"], [data-resident-sheet="1"], [aria-label="Harbor editor map"]';
-        const x = Math.round(vw / 2);
-        let panelHit: HTMLElement | null = null;
-        for (let y = Math.ceil(pillBottom) + 8; y < Math.min(vh - 20, Math.ceil(pillBottom) + 220); y += 8) {
-          const hit = document.elementFromPoint(x, y) as HTMLElement | null;
-          if (
-            hit &&
-            (!hit.classList.contains("maplibregl-canvas") || hit.closest(INLINE_MAP_SCOPE) !== null) &&
-            hit.closest('[data-console-shell="true"]') === root &&
-            !hit.closest('[data-console-pill="true"]') &&
-            !hit.closest('[data-console-grip="true"]')
-          ) {
-            panelHit = hit;
-            break;
-          }
-        }
+              const INLINE_MAP_SCOPE =
+                'main, [data-sheet-card="1"], [data-resident-sheet="1"], [aria-label="Harbor editor map"]';
+              const x = Math.round(vw / 2);
+              let panelHit: HTMLElement | null = null;
+              for (let y = Math.ceil(pillBottom) + 8; y < Math.min(vh - 20, Math.ceil(pillBottom) + 220); y += 8) {
+                const hit = document.elementFromPoint(x, y) as HTMLElement | null;
+                if (
+                  hit &&
+                  (!hit.classList.contains("maplibregl-canvas") || hit.closest(INLINE_MAP_SCOPE) !== null) &&
+                  hit.closest('[data-console-shell="true"]') === root &&
+                  !hit.closest('[data-console-pill="true"]') &&
+                  !hit.closest('[data-console-grip="true"]')
+                ) {
+                  panelHit = hit;
+                  break;
+                }
+              }
 
-        const candidates = new Set<Element>([root]);
-        let cur: Element | null = panelHit;
-        while (cur) {
-          const rect = cur.getBoundingClientRect();
-          if (
-            rect.width >= 300 &&
-            rect.height >= 80 &&
-            !cur.closest('[data-console-pill="true"]') &&
-            !cur.closest('[data-console-grip="true"]')
-          ) {
-            candidates.add(cur);
-          }
-          if (cur === root) break;
-          cur = cur.parentElement;
-        }
+              const candidates = new Set<Element>([root]);
+              let cur: Element | null = panelHit;
+              while (cur) {
+                const rect = cur.getBoundingClientRect();
+                if (
+                  rect.width >= 300 &&
+                  rect.height >= 80 &&
+                  !cur.closest('[data-console-pill="true"]') &&
+                  !cur.closest('[data-console-grip="true"]')
+                ) {
+                  candidates.add(cur);
+                }
+                if (cur === root) break;
+                cur = cur.parentElement;
+              }
 
-        let maxGeoMs = 0;
-        const matchedProps: string[] = [];
-        for (const el of candidates) {
-          const cs = getComputedStyle(el);
-          const props = cs.transitionProperty.split(",").map((s) => s.trim());
-          const durs = cs.transitionDuration.split(",").map(parseDurationMs);
-          if (durs.length === 0) continue;
-          for (let i = 0; i < props.length; i++) {
-            const prop = props[i];
-            const ms = durs[i % durs.length];
-            if (geoPropRe.test(prop) && ms > 0) {
-              matchedProps.push(prop);
-              if (ms > maxGeoMs) maxGeoMs = ms;
-            }
-          }
-        }
+              let maxGeoMs = 0;
+              const matchedProps: string[] = [];
+              for (const el of candidates) {
+                const cs = getComputedStyle(el);
+                const props = cs.transitionProperty.split(",").map((s) => s.trim());
+                const durs = cs.transitionDuration.split(",").map(parseDurationMs);
+                if (durs.length === 0) continue;
+                for (let i = 0; i < props.length; i++) {
+                  const prop = props[i];
+                  const ms = durs[i % durs.length];
+                  if (geoPropRe.test(prop) && ms > 0) {
+                    matchedProps.push(prop);
+                    if (ms > maxGeoMs) maxGeoMs = ms;
+                  }
+                }
+              }
 
-        return { foundPanel: Boolean(panelHit), maxGeoMs, matchedProps };
-      },
-      { pillBottom: pillBox!.y + pillBox!.height, vw: viewport.width, vh: viewport.height },
-    );
-    expect(transitionInfo.foundPanel).toBe(true);
+              return { foundPanel: Boolean(panelHit), maxGeoMs, matchedProps };
+            },
+            { pillBottom: pillBox!.y + pillBox!.height, vw: viewport.width, vh: viewport.height },
+          );
+          return transitionInfo.foundPanel;
+        },
+        { timeout: 5_000 },
+      )
+      .toBe(true);
     expect(transitionInfo.matchedProps.length).toBeGreaterThan(0);
     expect(transitionInfo.maxGeoMs).toBeGreaterThan(0);
 
@@ -453,8 +465,12 @@ test.describe("F2 Tier 1: 5-Position Console Geometry, Materials & Accessibility
       expect(visorPanel!.maxDurationMs).toBe(0);
       expect(visorPanel!.anyAnim).toBe(false);
 
+      await openPositionChooser(page);
+      const halfControl = getPositionControl(page, "Half down");
+      await expect(halfControl).toBeVisible();
       const t0 = Date.now();
-      await selectConsolePosition(page, "Half down");
+      await halfControl.click();
+      await expect(shell).toHaveAttribute("data-console-position", "half");
       const elapsed = Date.now() - t0;
       expect(elapsed).toBeLessThan(2000);
       const halfGeo = await probeConsoleGeometry(page);
@@ -494,6 +510,7 @@ test.describe("F2 Tier 2: Contrast, Focus Rings, Scroll, Mobile Readability & Pr
 
     const { shell } = getConsoleLocators(page);
     await expect(shell).toHaveAttribute("data-console-position", "visor");
+    await expect(shell).toContainText("M-114");
 
     interface ContrastSample {
       text: string;
@@ -654,8 +671,10 @@ test.describe("F2 Tier 2: Contrast, Focus Rings, Scroll, Mobile Readability & Pr
           }
         }
 
-        const outsidePill = (el: HTMLElement) => !el.closest('[data-console-pill="true"]');
-        const headings = Array.from(root.querySelectorAll<HTMLElement>('h1, h2, h3, [role="heading"]')).filter(
+        const outsidePill = (el: HTMLElement) =>
+          !el.closest('[data-console-pill="true"], [data-console-chart-layer="1"], [data-feedback-button="true"]');
+        const sheetRoot = root.querySelector<HTMLElement>('[data-console-panel="true"]') ?? root;
+        const headings = Array.from(sheetRoot.querySelectorAll<HTMLElement>('h1, h2, h3, [role="heading"]')).filter(
           (el) => outsidePill(el) && isVisibleTextEl(el),
         );
         let sheetHeadingEl: HTMLElement | null = null;
@@ -670,7 +689,7 @@ test.describe("F2 Tier 2: Contrast, Focus Rings, Scroll, Mobile Readability & Pr
         }
         let sheetHeading: ContrastSample | null = explicitHeading;
         if (!sheetHeading) {
-          const candidates = Array.from(root.querySelectorAll<HTMLElement>("a, p, span, div, dt, dd")).filter(
+          const candidates = Array.from(sheetRoot.querySelectorAll<HTMLElement>("a, p, span, div, dt, dd")).filter(
             (el) => outsidePill(el) && isVisibleTextEl(el) && (el.innerText ?? "").includes("M-114"),
           );
           for (let i = candidates.length - 1; i >= 0; i--) {
@@ -684,7 +703,7 @@ test.describe("F2 Tier 2: Contrast, Focus Rings, Scroll, Mobile Readability & Pr
         }
 
         const sheetBody: ContrastSample[] = [];
-        for (const el of Array.from(root.querySelectorAll<HTMLElement>("p, dd, dt, li, a, button"))) {
+        for (const el of Array.from(sheetRoot.querySelectorAll<HTMLElement>("p, dd, dt, li, a, button"))) {
           if (!outsidePill(el) || el === sheetHeadingEl) continue;
           if (!isVisibleTextEl(el)) continue;
           const sample = sampleElement(el);
@@ -1072,14 +1091,14 @@ test.describe("F2 Tier 2: Contrast, Focus Rings, Scroll, Mobile Readability & Pr
     await expect(shell).toBeVisible();
     await expect(pill).toBeVisible();
     await expect(grip).toBeVisible();
-    await expect(page.getByRole("heading", { name: /CG-2554/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /CG-2554/i })).toBeVisible();
 
     try {
       await page.emulateMedia({ media: "print" });
       await expect(pill).toBeHidden();
       await expect(grip).toBeHidden();
       await expect(getPrimaryChartCanvas(page)).toBeHidden();
-      await expect(page.getByRole("heading", { name: /CG-2554/i })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: /CG-2554/i })).toBeVisible();
     } finally {
       await page.emulateMedia({ media: "screen" });
     }

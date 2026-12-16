@@ -191,7 +191,10 @@ describe("DetailsLayout", () => {
     expect(nav).toHaveTextContent("Moorings");
     expect(nav).toHaveTextContent("›");
     expect(nav).toHaveTextContent("M-114");
-    expect(nav.querySelector("a")).toHaveAttribute("href", "/console/moorings");
+    const parentLink = nav.querySelector("a");
+    expect(parentLink).toHaveAttribute("href", "/console/moorings");
+    expect(parentLink).toHaveClass("min-h-11", "focus-visible:outline-tideline-magenta");
+    expect(parentLink).not.toHaveClass("transition-colors");
     expect(document.querySelector("main[data-details-layout]")).toHaveAttribute("data-details-layout", "visor");
     expect(screen.getByText("Facts content")).toBeInTheDocument();
     expect(screen.queryByText("Left details")).toBeNull();

@@ -930,14 +930,15 @@ test.describe("Tier 3: Pairwise Cross-Feature Integration Tests (F1-F8)", () => 
 
       // Open Console to Half down
       await selectConsolePosition(page, "Half down");
+      const panel = page.locator('[data-console-panel="true"]');
       await expect(pill).toBeVisible();
-      await expect(shell).toBeVisible();
+      await expect(panel).toBeVisible();
       const pillHalfBox = await pill.boundingBox();
-      const shellHalfBox = await shell.boundingBox();
+      const panelHalfBox = await panel.boundingBox();
       expect(pillHalfBox).not.toBeNull();
-      expect(shellHalfBox).not.toBeNull();
+      expect(panelHalfBox).not.toBeNull();
       expect(pillHalfBox!.y).toBeGreaterThanOrEqual(topOffset);
-      expect(shellHalfBox!.y).toBeGreaterThanOrEqual(topOffset);
+      expect(panelHalfBox!.y).toBeGreaterThanOrEqual(topOffset);
 
       await expect(returnBtn).toBeVisible();
       const returnBtnBox = await returnBtn.boundingBox();

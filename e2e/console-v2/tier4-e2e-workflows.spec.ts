@@ -286,7 +286,7 @@ test.describe("Tier 4: Real-World End-to-End Workflows (AC #1-#6)", () => {
           const c = await measureMooringCentroid(page, {
             centerX: movedPt.x,
             centerY: movedPt.y,
-            radiusPx: 22,
+            radiusPx: 14,
             kind: "available",
           });
           return c.pixelCount >= 10 && Math.hypot(c.x - movedPt.x, c.y - movedPt.y) <= 2.5;
@@ -1041,12 +1041,13 @@ test.describe("Tier 4: Real-World End-to-End Workflows (AC #1-#6)", () => {
       await page.keyboard.press("Enter");
       await expect(shell).toHaveAttribute("data-console-position", "half");
 
-      await expect(shell).toBeVisible();
-      const shellHalfBox = await shell.boundingBox();
+      const panel = page.locator('[data-console-panel="true"]');
+      await expect(panel).toBeVisible();
+      const panelHalfBox = await panel.boundingBox();
       const pillHalfBox = await pill.boundingBox();
-      expect(shellHalfBox).not.toBeNull();
+      expect(panelHalfBox).not.toBeNull();
       expect(pillHalfBox).not.toBeNull();
-      expect(shellHalfBox!.y).toBeGreaterThanOrEqual(topOffset);
+      expect(panelHalfBox!.y).toBeGreaterThanOrEqual(topOffset);
 
       const viewport = page.viewportSize() ?? { width: 1440, height: 900 };
       const panelSurface = await shell.evaluate(

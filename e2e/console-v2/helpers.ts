@@ -59,7 +59,7 @@ export function projectToScreen(
 }
 
 const PRIMARY_CHART_EXCLUDE_PREDICATE =
-  'not(ancestor::*[@data-console-shell="true"]) and not(ancestor::main) and not(ancestor::*[@data-sheet-card="1"]) and not(ancestor::*[@data-resident-sheet="1"]) and not(ancestor-or-self::*[@aria-label="Harbor editor map"]) and not(ancestor::*[@data-testid="map-frame-park"])';
+  'not(ancestor::*[@data-console-panel="true"]) and not(ancestor::main) and not(ancestor::*[@data-sheet-card="1"]) and not(ancestor::*[@data-resident-sheet="1"]) and not(ancestor-or-self::*[@aria-label="Harbor editor map"]) and not(ancestor::*[@data-testid="map-frame-park"])';
 
 function xpathHasClass(cls: string): string {
   return `contains(concat(" ", normalize-space(@class), " "), " ${cls} ")`;
@@ -565,9 +565,14 @@ export async function touchDragPoints(
   }
   if (opts?.release !== false) {
     const end = activeTouchPoints.get(page) ?? to;
+    await page.waitForTimeout(120);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: Math.round(end.x), y: Math.round(end.y), id: 1 }],
+    });
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
-      touchPoints: [{ x: Math.round(end.x), y: Math.round(end.y), id: 1 }],
+      touchPoints: [],
     });
     activeTouchPoints.delete(page);
   }
@@ -591,10 +596,17 @@ export async function touchDragGrip(
 
 export async function releaseTouchDrag(page: Page): Promise<void> {
   const cdp = await getOrCreateCdpSession(page);
-  const last = activeTouchPoints.get(page) ?? { x: 0, y: 0 };
+  const last = activeTouchPoints.get(page);
+  if (last) {
+    await page.waitForTimeout(120);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: Math.round(last.x), y: Math.round(last.y), id: 1 }],
+    });
+  }
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
-    touchPoints: [{ x: Math.round(last.x), y: Math.round(last.y), id: 1 }],
+    touchPoints: [],
   });
   activeTouchPoints.delete(page);
 }

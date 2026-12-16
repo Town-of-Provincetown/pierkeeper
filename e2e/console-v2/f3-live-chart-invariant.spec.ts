@@ -253,7 +253,7 @@ test.describe("F3 Tier 1: Live Full-Viewport Chart Invariant & Chart Controls", 
 
     await clickChartCoord(page, MOORING_COORDS[IDS.mooring114]);
     await expect(getConsoleLocators(page).shell).toHaveAttribute("data-console-position", "visor");
-    expect(await hitsConsoleAt(page, pt119.x, pt119.y)).toBe(true);
+    await expect.poll(() => hitsConsoleAt(page, pt119.x, pt119.y)).toBe(true);
 
     const beforeWaterCoords = await readPointerCoordsAt(page, water.x, water.y);
     await page.mouse.move(pt119.x, pt119.y);
@@ -272,7 +272,7 @@ test.describe("F3 Tier 1: Live Full-Viewport Chart Invariant & Chart Controls", 
     expect(afterExposedVisorPan.dd).not.toBe(beforeWaterCoords.dd);
 
     await selectConsolePosition(page, "Left side");
-    expect(await hitsConsoleAt(page, pt118.x, pt118.y)).toBe(true);
+    await expect.poll(() => hitsConsoleAt(page, pt118.x, pt118.y)).toBe(true);
     await page.mouse.move(water.x, water.y);
     await page.mouse.down();
     await page.mouse.move(water.x - 50, water.y - 40, { steps: 10 });
@@ -530,7 +530,7 @@ test.describe("F3 Tier 2: Deep-Link, Multi-Route, Reduced-Motion Recenter & Non-
       const gripBox = await grip.boundingBox();
       const topRightCtrlBox = await getPrimaryChartControl(page, "maplibregl-ctrl-top-right").boundingBox();
       const readoutBox = await getPrimaryChartControl(page, "depth-readout").boundingBox();
-      const bottomRightBox = await getPrimaryChartControl(page, "maplibregl-ctrl-bottom-right").boundingBox();
+      const bottomRightControls = getPrimaryChartControl(page, "maplibregl-ctrl-bottom-right").locator(":scope > .maplibregl-ctrl");
       const feedbackBox = await page.locator('button[data-feedback-button="true"]').boundingBox();
 
       expect(pillBox).not.toBeNull();
@@ -546,8 +546,13 @@ test.describe("F3 Tier 2: Deep-Link, Multi-Route, Reduced-Motion Recenter & Non-
       }
       if (vp.width === 390) {
         expect(boxesOverlap(feedbackBox!, readoutBox!)).toBe(false);
-        if (bottomRightBox && bottomRightBox.width > 0 && bottomRightBox.height > 0) {
-          expect(boxesOverlap(feedbackBox!, bottomRightBox)).toBe(false);
+        const ctrlCount = await bottomRightControls.count();
+        expect(ctrlCount).toBeGreaterThan(0);
+        for (let i = 0; i < ctrlCount; i++) {
+          const ctrlBox = await bottomRightControls.nth(i).boundingBox();
+          if (ctrlBox && ctrlBox.width > 0 && ctrlBox.height > 0) {
+            expect(boxesOverlap(feedbackBox!, ctrlBox)).toBe(false);
+          }
         }
       }
     }

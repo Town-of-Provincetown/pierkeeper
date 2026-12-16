@@ -127,6 +127,10 @@ town. The `root` project runs at `http://localhost/`. `ROOT_TESTS` in `web/vites
 lists the files of the `root` project. Add a test of a root page (sign-in, the chooser, the
 platform console) to that list. Each file runs in one project only.
 
+The Console V2 Playwright suite (`e2e/console-v2/`) tests the built `web/dist` bundle offline with Chromium SwiftShader WebGL2.
+Build `web` first (`pnpm --filter web build`), then run `pnpm --filter @harbor/e2e exec playwright test --config=playwright.console.config.ts`.
+Typecheck the isolated suite with `pnpm --filter @harbor/e2e exec tsc -p tsconfig.console.json --noEmit`.
+
 ## Toolchain versions
 
 - **Go 1.27.** `backend/go.mod` sets `go 1.27.0` and `toolchain go1.27.4`; the go command

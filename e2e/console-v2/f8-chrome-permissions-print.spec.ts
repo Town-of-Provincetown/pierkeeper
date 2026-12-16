@@ -192,14 +192,15 @@ test.describe("F8 Tier 1: Admin Chrome, Permissions, Superuser Apex, Offsets & E
 
       await clickChartCoord(page, MOORING_COORDS[IDS.mooring114]);
 
+      const panel = page.locator('[data-console-panel="true"]');
       for (const pos of ["Visor", "Half down", "Full down", "Left side"] as const) {
         await selectConsolePosition(page, pos);
         const pillBox = await pill.boundingBox();
-        const shellBox = await shell.boundingBox();
+        const panelBox = await panel.boundingBox();
         expect(pillBox).not.toBeNull();
-        expect(shellBox).not.toBeNull();
+        expect(panelBox).not.toBeNull();
         expect(pillBox!.y).toBeGreaterThanOrEqual(topOffset);
-        expect(shellBox!.y).toBeGreaterThanOrEqual(topOffset);
+        expect(panelBox!.y).toBeGreaterThanOrEqual(topOffset);
 
         const returnBtn = page.getByRole("button", { name: "Return to my account" });
         const btnBox = await returnBtn.boundingBox();

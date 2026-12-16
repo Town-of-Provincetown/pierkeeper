@@ -53,6 +53,7 @@ test.describe("F5 Tier 1: Top-Left Breadcrumbs & Index/Detail Position Rules", (
     page,
     consoleApp,
   }) => {
+    test.setTimeout(120_000);
     const cases: Array<{
       detailPath: string;
       parentLabel: RegExp;

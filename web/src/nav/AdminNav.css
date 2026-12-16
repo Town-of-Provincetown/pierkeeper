@@ -21,6 +21,7 @@
 .tideline-console-sheet :is(a, button):focus-visible {
   outline: 2px solid var(--color-tideline-magenta, #C8197C);
   outline-offset: 2px;
+  transition-property: color, background-color, border-color, text-decoration-color;
 }
 
 @media print {

@@ -1003,4 +1003,29 @@ describe("Console V2 shell in town context", () => {
     fireEvent.pointerUp(grip, { pointerId: 11, pointerType: "mouse", button: 0, clientX: 720, clientY: 220 });
     expect(shell).toHaveAttribute("data-console-position", "full");
   });
+
+  it("opens Console positions menu on touch tap (pointerdown/pointerup without click) after a touch drag and ignores trailing compatibility click", async () => {
+    const { container } = mountConsoleApp("/console/moorings/m-114");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+
+    fireEvent.keyDown(grip, { key: "Home" });
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+
+    // Brisk touch drag to Half down without a synthetic click event.
+    fireEvent.pointerDown(grip, { pointerId: 21, pointerType: "touch", clientX: 720, clientY: 80 });
+    fireEvent.pointerMove(grip, { pointerId: 21, pointerType: "touch", clientX: 720, clientY: 450 });
+    fireEvent.pointerUp(grip, { pointerId: 21, pointerType: "touch", clientX: 720, clientY: 450 });
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    // Next touch tap (pointerdown + pointerup, no browser click) opens the positions menu immediately.
+    fireEvent.pointerDown(grip, { pointerId: 22, pointerType: "touch", clientX: 720, clientY: 450 });
+    fireEvent.pointerUp(grip, { pointerId: 22, pointerType: "touch", clientX: 720, clientY: 450 });
+    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+
+    // Trailing compatibility click on the same tap must not close the menu.
+    fireEvent.click(grip);
+    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+  });
 });

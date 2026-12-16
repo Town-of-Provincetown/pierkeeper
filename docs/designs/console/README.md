@@ -11,6 +11,16 @@ This brief defines the Depth 3 Console V2 shell in `web/src/nav/AppLayout.tsx`, 
 
 | File | Source | Width | State | What it shows |
 | --- | --- | --- | --- | --- |
+| `screens/retracted-desktop.png` | `AppLayout.tsx` | 1440 px | Retracted | Shows the live harbor chart, floating glass top pill, centered Console grip, and apply card. |
+| `screens/visor-desktop.png` | `AppLayout.tsx`, `MooringPage.tsx` | 1440 px | Visor | Shows compact M-114 overview in Visor, top-left breadcrumb, and magenta M-114 selection ring on the chart. |
+| `screens/half-desktop.png` | `AppLayout.tsx`, `MooringPage.tsx` | 1440 px | Half down | Shows the 50% Console sheet, admin sidebar, and M-114 details above the exposed chart. |
+| `screens/left-desktop.png` | `AppLayout.tsx`, `MooringPage.tsx` | 1440 px | Left side | Shows the 300 px left detail panel beside the live harbor chart with the grip on its edge. |
+| `screens/full-desktop.png` | `AppLayout.tsx`, `MooringPage.tsx` | 1440 px | Full down | Shows the full-height Console sheet with background map controls hidden and attribution kept visible. |
+| `screens/placement-desktop.png` | `ChartPlacementBar.tsx`, `MooringPage.tsx` | 1440 px | Live move | Shows the Move mooring water preview marker and bottom placement bar with Confirm and Cancel controls. |
+| `screens/retracted-mobile.png` | `AppLayout.tsx` | 390 px | Mobile Retracted | Shows the narrow floating top pill, centered Console grip, and compact map controls at 390 px. |
+| `screens/visor-mobile.png` | `AppLayout.tsx`, `MooringPage.tsx` | 390 px | Mobile Visor | Shows compact Visor details for M-114 over the touch harbor chart with no horizontal clipping. |
+| `screens/half-mobile.png` | `AppLayout.tsx`, `MooringPage.tsx` | 390 px | Mobile Half down | Shows the Half down sheet with mobile drawer toggle and live chart exposed underneath. |
+| `screens/placement-mobile.png` | `ChartPlacementBar.tsx`, `MooringPage.tsx` | 390 px | Mobile live move | Shows the mobile water preview marker and placement bar clear of the Half down Console sheet. |
 | `screens/console-desktop.png` | `ConsoleNavigationApp.tsx` | 1440 px | Authority Admin | Depth 3 hovering Console sheet over frosted chart (`tideline-veil-desk`), `Provincetown Harbor` + `Console` badge, Chart magenta `+ Issue a permit` action, `×` return to chart button, and Authority sidebar (`Helm Station`, `Manifest`, `Engine Room`). |
 | `screens/console-superuser-desktop.png` | `ConsoleNavigationApp.tsx` | 1440 px | Superuser | Unified Console showing `Platform`, `Compliance`, and `Tracker` sections alongside Authority sections and Option A audit notice. |
 | `screens/console-blocked-desktop.png` | `ConsoleNavigationApp.tsx` | 1440 px | Blocked (Customer) | Guard card (`Blocked from Console`) on `tideline-glass-desk` over `tideline-veil-desk` with `Return to chart` action. |
@@ -103,6 +113,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
+- Dec 16, 2026: added `10` Console V2 desktop (`1440 px`) and phone (`390 px`) screenshots across all positions and live chart moves for issue #834.
 - Dec 16, 2026: added chart selection, empty-water tap rules, unified grip position menu, shared breadcrumbs, compact Visor/Left detail views, `recordDraftStore.ts`, and live `ChartPlacementBar` placement for issue #834.
 - Dec 15, 2026: added the 5-position Console V2 shell (`ConsoleTopPill`, `ConsoleGrip`, `consoleState.tsx`) over `MapFrame` and added `Recenter` for issue #834.
 - Dec 9, 2026: added 18 Compliance desktop and phone screenshots and Compliance design rules for issue #548.
