@@ -1089,3 +1089,283 @@ func TestEvidenceRegressionsAndEdgeCoverage(t *testing.T) {
 		t.Fatalf("MarkEvidenceChecked checker error propagation: want errBoom, got %v", err)
 	}
 }
+
+func TestEvidenceAtomicFinalizationAuditAndFeed(t *testing.T) {
+	t.Parallel()
+	f := setupEvidenceFixture(t)
+
+	uploadFresh := func(owner uuid.UUID, tid *uuid.UUID, name string) uuid.UUID {
+		t.Helper()
+		d, err := f.docSvc.Upload(f.ctx, owner, tid, name, "application/pdf", int64(len("%PDF-1.4 "+name)), "", bytes.NewReader([]byte("%PDF-1.4 "+name)))
+		if err != nil {
+			t.Fatalf("upload %s: %v", name, err)
+		}
+		return d.ID
+	}
+
+	// 1. Unverified submission leaves finalized_at NULL so the owner can soft-delete it,
+	//    and writes an activity_feed row without an admin_audit_log entry for a Customer.
+	docUnverified := uploadFresh(f.customerA1.IdentityID, nil, "unverified-res.pdf")
+	unvEv, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.customerA1, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindResidency,
+		SubjectKind:  documents.SubjectKindPerson,
+		SubjectID:    f.customerA1.MembershipID,
+		DocumentID:   &docUnverified,
+		Issuer:       "Town Clerk",
+		Notes:        "Initial bill",
+	})
+	if err != nil {
+		t.Fatalf("customer unverified create: %v", err)
+	}
+	meta, err := f.docSvc.Meta(f.ctx, docUnverified)
+	if err != nil || meta.FinalizedAt != nil {
+		t.Fatalf("unverified doc must remain unfinalized: meta=%+v err=%v", meta, err)
+	}
+	var custAuditCount int
+	if err := f.superPool.QueryRow(f.ctx, `SELECT count(*) FROM admin_audit_log WHERE tenant_id = $1 AND detail->>'evidenceId' = $2`, f.tenantA, unvEv.ID.String()).Scan(&custAuditCount); err != nil {
+		t.Fatal(err)
+	}
+	if custAuditCount != 0 {
+		t.Fatalf("customer create must not write admin_audit_log, got %d", custAuditCount)
+	}
+	var custFeedCount int
+	if err := f.superPool.QueryRow(f.ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1 AND kind = 'evidence.added' AND detail->>'evidenceId' = $2`, f.tenantA, unvEv.ID.String()).Scan(&custFeedCount); err != nil {
+		t.Fatal(err)
+	}
+	if custFeedCount != 1 {
+		t.Fatalf("customer create must write 1 evidence.added feed row, got %d", custFeedCount)
+	}
+
+	// Soft-deleting the unverified doc succeeds; MarkEvidenceChecked must then refuse with ErrEvidenceSourceUnavailable.
+	if err := f.docSvc.Delete(f.ctx, docUnverified, f.customerA1.IdentityID); err != nil {
+		t.Fatalf("owner delete unverified doc: %v", err)
+	}
+	if _, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, f.adminA, unvEv.ID); !errors.Is(err, documents.ErrEvidenceSourceUnavailable) {
+		t.Fatalf("MarkEvidenceChecked on soft-deleted doc: want ErrEvidenceSourceUnavailable, got %v", err)
+	} else {
+		var fe *documents.FieldError
+		if !errors.As(err, &fe) || fe.Field != "documentId" {
+			t.Fatalf("expected FieldError(documentId), got %v", err)
+		}
+	}
+
+	// Corrupt/empty storage_key or size_bytes <= 0 is refused on MarkEvidenceChecked.
+	docCorrupt := uploadFresh(f.customerA1.IdentityID, nil, "corrupt.pdf")
+	corruptEv, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.customerA1, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindResidency,
+		SubjectKind:  documents.SubjectKindPerson,
+		SubjectID:    f.customerA1.MembershipID,
+		DocumentID:   &docCorrupt,
+	})
+	if err != nil {
+		t.Fatalf("create corruptEv: %v", err)
+	}
+	if _, err := f.superPool.Exec(f.ctx, `UPDATE documents SET size_bytes = 0 WHERE id = $1`, docCorrupt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, f.adminA, corruptEv.ID); !errors.Is(err, documents.ErrEvidenceSourceUnavailable) {
+		t.Fatalf("MarkEvidenceChecked on zero-byte doc: want ErrEvidenceSourceUnavailable, got %v", err)
+	}
+
+	// Soft-deleted insurance policy is refused on MarkEvidenceChecked.
+	var tempPol uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `INSERT INTO insurance_policies (identity_id, insured_name, provider, policy_number) VALUES ($1, 'Temp', 'Mutual', 'TEMP-1') RETURNING id`, f.customerA1.IdentityID).Scan(&tempPol); err != nil {
+		t.Fatal(err)
+	}
+	polEv, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.customerA1, documents.CreateEvidenceInput{
+		EvidenceKind:      documents.EvidenceKindInsurance,
+		SubjectKind:       documents.SubjectKindVessel,
+		SubjectID:         f.vesselA1,
+		InsurancePolicyID: &tempPol,
+	})
+	if err != nil {
+		t.Fatalf("create polEv: %v", err)
+	}
+	if _, err := f.superPool.Exec(f.ctx, `UPDATE insurance_policies SET removed_at = now() WHERE id = $1`, tempPol); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, f.adminA, polEv.ID); !errors.Is(err, documents.ErrEvidenceSourceUnavailable) {
+		t.Fatalf("MarkEvidenceChecked on soft-deleted policy: want ErrEvidenceSourceUnavailable, got %v", err)
+	} else {
+		var fe *documents.FieldError
+		if !errors.As(err, &fe) || fe.Field != "insurancePolicyId" {
+			t.Fatalf("expected FieldError(insurancePolicyId), got %v", err)
+		}
+	}
+
+	// 2. Admin can check an unverified inspection_report uploaded by servicerA (docServ owned by servicerA),
+	//    atomically finalizing docServ so servicerA can no longer delete it.
+	docServFresh := uploadFresh(f.servicerA.IdentityID, nil, "servicer-unverified.pdf")
+	servUnv, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.servicerA, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindInspectionReport,
+		SubjectKind:  documents.SubjectKindMooring,
+		SubjectID:    f.mooringA1,
+		DocumentID:   &docServFresh,
+		Issuer:       "Cape Diver",
+		MarkChecked:  false,
+	})
+	if err != nil {
+		t.Fatalf("servicer unverified create: %v", err)
+	}
+	checkedServ, err := f.evSvc.MarkEvidenceChecked(f.ctx, f.tenantA, f.adminA, servUnv.ID)
+	if err != nil {
+		t.Fatalf("admin MarkEvidenceChecked on servicer submission: %v", err)
+	}
+	if checkedServ.VerificationState != documents.VerificationChecked || checkedServ.CheckedByName == "" || checkedServ.SubmittedByName == "" {
+		t.Fatalf("expected checked state + actor names, got %+v", checkedServ)
+	}
+	if err := f.docSvc.Delete(f.ctx, docServFresh, f.servicerA.IdentityID); !errors.Is(err, documents.ErrFinalized) {
+		t.Fatalf("deleting checked servicer doc: want ErrFinalized, got %v", err)
+	}
+
+	// 3. CreateEvidence(MarkChecked: true) with policyA1 atomically finalizes policyDoc.
+	polChecked, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.adminA, documents.CreateEvidenceInput{
+		EvidenceKind:      documents.EvidenceKindInsurance,
+		SubjectKind:       documents.SubjectKindVessel,
+		SubjectID:         f.vesselA1,
+		InsurancePolicyID: &f.policyA1,
+		Issuer:            "Harbor Mutual",
+		EffectiveOn:       "2026-01-01",
+		ExpiresOn:         "2027-01-01",
+		Notes:             "Verified COI",
+		MarkChecked:       true,
+	})
+	if err != nil {
+		t.Fatalf("admin checked policy evidence: %v", err)
+	}
+	if polChecked.PolicyDocumentID == nil || *polChecked.PolicyDocumentID != f.policyDoc {
+		t.Fatalf("expected PolicyDocumentID=%s, got %+v", f.policyDoc, polChecked.PolicyDocumentID)
+	}
+	if err := f.docSvc.Delete(f.ctx, f.policyDoc, f.customerA1.IdentityID); !errors.Is(err, documents.ErrFinalized) {
+		t.Fatalf("deleting finalized policy certificate: want ErrFinalized, got %v", err)
+	}
+
+	// 4. PreserveIssuer and PreserveNotes keep existing values during partial metadata updates.
+	partialUpd, err := f.evSvc.UpdateEvidenceMetadata(f.ctx, f.tenantA, f.adminA, polChecked.ID, documents.UpdateEvidenceMetadataInput{
+		PreserveIssuer: true,
+		PreserveNotes:  true,
+		ExpiresOn:      "2027-06-01",
+	})
+	if err != nil {
+		t.Fatalf("partial UpdateEvidenceMetadata: %v", err)
+	}
+	if partialUpd.Issuer != "Harbor Mutual" || partialUpd.Notes != "Verified COI" || partialUpd.ExpiresOn == nil || *partialUpd.ExpiresOn != "2027-06-01" {
+		t.Fatalf("partial update did not preserve issuer/notes: %+v", partialUpd)
+	}
+
+	// 5. ReplaceEvidence(MarkChecked: true) finalizes replacement doc, and a failed replace
+	//    against an already-superseded row rolls back without finalizing the candidate doc.
+	docRepl1 := uploadFresh(f.customerA1.IdentityID, nil, "repl-1.pdf")
+	repl1, err := f.evSvc.ReplaceEvidence(f.ctx, f.tenantA, f.adminA, polChecked.ID, documents.ReplaceEvidenceInput{
+		DocumentID:        &docRepl1,
+		InsurancePolicyID: &f.policyA1,
+		Issuer:            "Harbor Mutual Renewed",
+		MarkChecked:       true,
+	})
+	if err != nil {
+		t.Fatalf("ReplaceEvidence: %v", err)
+	}
+	if err := f.docSvc.Delete(f.ctx, docRepl1, f.customerA1.IdentityID); !errors.Is(err, documents.ErrFinalized) {
+		t.Fatalf("deleting finalized replacement doc: want ErrFinalized, got %v", err)
+	}
+	docReplRolledBack := uploadFresh(f.customerA1.IdentityID, nil, "repl-rollback.pdf")
+	if _, err := f.evSvc.ReplaceEvidence(f.ctx, f.tenantA, f.adminA, polChecked.ID, documents.ReplaceEvidenceInput{
+		DocumentID:  &docReplRolledBack,
+		MarkChecked: true,
+	}); !errors.Is(err, documents.ErrEvidenceSuperseded) {
+		t.Fatalf("replace superseded row: want ErrEvidenceSuperseded, got %v", err)
+	}
+	rbMeta, err := f.docSvc.Meta(f.ctx, docReplRolledBack)
+	if err != nil || rbMeta.FinalizedAt != nil {
+		t.Fatalf("failed replace must not finalize doc: meta=%+v err=%v", rbMeta, err)
+	}
+
+	// 6. Superuser without a users row creates checked evidence, records actor_user_id IS NULL
+	//    and actor_identity_id = superIdent in admin_audit_log and activity_feed.
+	docSuper := uploadFresh(f.customerA1.IdentityID, nil, "super-checked.pdf")
+	superEv, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.superuser, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindRegistration,
+		SubjectKind:  documents.SubjectKindVessel,
+		SubjectID:    f.vesselA1,
+		DocumentID:   &docSuper,
+		Issuer:       "USCG",
+		MarkChecked:  true,
+	})
+	if err != nil {
+		t.Fatalf("superuser checked create: %v", err)
+	}
+	if superEv.CheckedByUserID != nil || superEv.CheckedByIdentityID == nil || *superEv.CheckedByIdentityID != f.superuser.IdentityID {
+		t.Fatalf("unexpected superuser attribution: %+v", superEv)
+	}
+	var auditActorUserNull bool
+	var auditActorIdent uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `SELECT actor_user_id IS NULL, actor_identity_id FROM admin_audit_log WHERE tenant_id = $1 AND action = 'evidence.create' AND detail->>'evidenceId' = $2`, f.tenantA, superEv.ID.String()).Scan(&auditActorUserNull, &auditActorIdent); err != nil {
+		t.Fatalf("query superuser audit row: %v", err)
+	}
+	if !auditActorUserNull || auditActorIdent != f.superuser.IdentityID {
+		t.Fatalf("superuser audit attribution mismatch: userNull=%v ident=%s", auditActorUserNull, auditActorIdent)
+	}
+	var feedActorUserNull bool
+	var feedActorIdent uuid.UUID
+	if err := f.superPool.QueryRow(f.ctx, `SELECT actor_user_id IS NULL, actor_identity_id FROM activity_feed WHERE tenant_id = $1 AND kind = 'evidence.added' AND detail->>'evidenceId' = $2`, f.tenantA, superEv.ID.String()).Scan(&feedActorUserNull, &feedActorIdent); err != nil {
+		t.Fatalf("query superuser feed row: %v", err)
+	}
+	if !feedActorUserNull || feedActorIdent != f.superuser.IdentityID {
+		t.Fatalf("superuser feed attribution mismatch: userNull=%v ident=%s", feedActorUserNull, feedActorIdent)
+	}
+
+	// 7. Combined deduplication across ListForAdminVessel, ListForAdminUser, and ListMyEvidence.
+	vesselItems, err := f.docSvc.ListForAdminVessel(f.ctx, f.tenantA, f.vesselA1, false)
+	if err != nil {
+		t.Fatalf("ListForAdminVessel: %v", err)
+	}
+	foundSuper := false
+	foundRepl := false
+	for _, it := range vesselItems {
+		if it.ID == docSuper {
+			foundSuper = true
+			if it.VerificationState != documents.VerificationChecked || len(it.Evidence) != 1 || it.Evidence[0].ID != superEv.ID {
+				t.Fatalf("docSuper combined item mismatch: %+v", it)
+			}
+		}
+		if it.ID == docRepl1 {
+			foundRepl = true
+			if it.VerificationState != documents.VerificationChecked || len(it.Evidence) != 1 || it.Evidence[0].ID != repl1.ID {
+				t.Fatalf("docRepl1 combined item mismatch: %+v", it)
+			}
+		}
+	}
+	if !foundSuper || !foundRepl {
+		t.Fatalf("missing expected items in ListForAdminVessel: foundSuper=%v foundRepl=%v items=%+v", foundSuper, foundRepl, vesselItems)
+	}
+
+	// 8. FieldError validation checks.
+	longIssuer := string(bytes.Repeat([]byte("A"), 201))
+	if _, err := f.evSvc.CreateEvidence(f.ctx, f.tenantA, f.adminA, documents.CreateEvidenceInput{
+		EvidenceKind: documents.EvidenceKindResidency,
+		SubjectKind:  documents.SubjectKindPerson,
+		SubjectID:    f.customerA1.MembershipID,
+		DocumentID:   &f.docA1,
+		Issuer:       longIssuer,
+	}); !errors.Is(err, documents.ErrInvalidEvidenceInput) {
+		t.Fatalf("overlong issuer: got %v", err)
+	} else {
+		var fe *documents.FieldError
+		if !errors.As(err, &fe) || fe.Field != "issuer" {
+			t.Fatalf("expected FieldError(issuer), got %v", err)
+		}
+	}
+	longNotes := string(bytes.Repeat([]byte("N"), 2001))
+	if _, err := f.evSvc.UpdateEvidenceMetadata(f.ctx, f.tenantA, f.adminA, superEv.ID, documents.UpdateEvidenceMetadataInput{
+		PreserveIssuer: true,
+		Notes:          longNotes,
+	}); !errors.Is(err, documents.ErrInvalidEvidenceInput) {
+		t.Fatalf("overlong notes: got %v", err)
+	} else {
+		var fe *documents.FieldError
+		if !errors.As(err, &fe) || fe.Field != "notes" {
+			t.Fatalf("expected FieldError(notes), got %v", err)
+		}
+	}
+}
+

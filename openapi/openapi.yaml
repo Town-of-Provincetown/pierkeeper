@@ -866,7 +866,9 @@ paths:
     get:
       operationId: getAdminVesselDocuments
       summary: Authorized evidence documents referenced for one vessel used in this town (admin)
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: includeSuperseded, required: false, schema: { type: boolean }, description: "when true, include superseded typed evidence history linked to each document" }
       responses:
         "200": { description: documents, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DocumentEvidenceItem" } } } } }
         "400": { description: invalid vessel id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -877,7 +879,9 @@ paths:
     get:
       operationId: getAdminUserDocuments
       summary: Authorized evidence documents referenced for one customer in this town (admin)
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: includeSuperseded, required: false, schema: { type: boolean }, description: "when true, include superseded typed evidence history linked to each document" }
       responses:
         "200": { description: documents, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DocumentEvidenceItem" } } } } }
         "400": { description: invalid customer id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -905,6 +909,91 @@ paths:
         "403": { description: forbidden }
         "413": { description: file too large }
         "415": { description: unsupported file type }
+  /admin/evidence:
+    get:
+      operationId: listAdminEvidence
+      summary: List typed evidence records for one authorized subject in this town (admin)
+      parameters:
+        - { in: query, name: subjectKind, required: true, schema: { $ref: "#/components/schemas/EvidenceSubjectKind" } }
+        - { in: query, name: subjectId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: evidenceKind, required: false, schema: { $ref: "#/components/schemas/EvidenceKind" } }
+        - { in: query, name: includeSuperseded, required: false, schema: { type: boolean } }
+      responses:
+        "200": { description: evidence records, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/EvidenceRecord" } } } } }
+        "400": { description: invalid query parameter, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: subject not found in this town, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      operationId: createAdminEvidence
+      summary: Create or verify typed evidence for a subject in this town (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEvidenceRequest" }
+      responses:
+        "201": { description: evidence created, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: subject not found in this town, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/evidence/{id}:
+    get:
+      operationId: getAdminEvidence
+      summary: Read one typed evidence record in this town (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: evidence record, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    patch:
+      operationId: updateAdminEvidence
+      summary: Update editable metadata on an active typed evidence record (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEvidenceMetadataRequest" }
+      responses:
+        "200": { description: evidence updated, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence is read-only, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/evidence/{id}/check:
+    post:
+      operationId: checkAdminEvidence
+      summary: Mark an active typed evidence record checked and finalize its document (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: evidence checked, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence or unavailable source file, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/evidence/{id}/replace:
+    post:
+      operationId: replaceAdminEvidence
+      summary: Supersede an active typed evidence record with a new record (admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplaceEvidenceRequest" }
+      responses:
+        "201": { description: evidence replaced, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence is read-only, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/users/{id}/vessels:
     get:
       operationId: getAdminUserVessels
@@ -4546,6 +4635,7 @@ paths:
       summary: Authorized evidence documents owned or referenced by the signed-in person
       parameters:
         - { name: archived, in: query, required: false, schema: { type: boolean }, description: "when true, return archived (soft-deleted) documents instead of active ones" }
+        - { name: includeSuperseded, in: query, required: false, schema: { type: boolean }, description: "when true, include superseded typed evidence history linked to each document" }
       responses:
         "200": { description: documents, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DocumentEvidenceItem" } } } } }
         "400": { description: invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -4581,6 +4671,91 @@ paths:
         "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /evidence:
+    get:
+      operationId: listEvidence
+      summary: List typed evidence records for an authorized subject (member, assigned servicer, or admin)
+      parameters:
+        - { in: query, name: subjectKind, required: true, schema: { $ref: "#/components/schemas/EvidenceSubjectKind" } }
+        - { in: query, name: subjectId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: evidenceKind, required: false, schema: { $ref: "#/components/schemas/EvidenceKind" } }
+        - { in: query, name: includeSuperseded, required: false, schema: { type: boolean } }
+      responses:
+        "200": { description: evidence records, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/EvidenceRecord" } } } } }
+        "400": { description: invalid query parameter, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: subject not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      operationId: createEvidence
+      summary: Submit typed evidence for an authorized subject (member, assigned servicer, or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEvidenceRequest" }
+      responses:
+        "201": { description: evidence created, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: subject not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /evidence/{id}:
+    get:
+      operationId: getEvidence
+      summary: Read one authorized typed evidence record (member, assigned servicer, or admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: evidence record, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    patch:
+      operationId: updateEvidence
+      summary: Update editable metadata on an active typed evidence record (member, assigned servicer, or admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEvidenceMetadataRequest" }
+      responses:
+        "200": { description: evidence updated, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence is read-only, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /evidence/{id}/check:
+    post:
+      operationId: checkEvidence
+      summary: Mark an active typed evidence record checked (assigned servicer or admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: evidence checked, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid id, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence or unavailable source file, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /evidence/{id}/replace:
+    post:
+      operationId: replaceEvidence
+      summary: Supersede an active typed evidence record with a new record (member, assigned servicer, or admin)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplaceEvidenceRequest" }
+      responses:
+        "201": { description: evidence replaced, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceRecord" } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: superseded evidence is read-only, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /insurance-policies/mine:
     get:
       operationId: listMyInsurance
@@ -9656,7 +9831,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [upload, profile, vessel, insurance, application, permit]
+          enum: [upload, profile, vessel, insurance, application, permit, evidence]
         label: { type: string }
         recordId: { type: string, format: uuid, nullable: true }
     DocumentEvidenceInsurance:
@@ -9680,7 +9855,7 @@ components:
     DocumentEvidenceItem:
       type: object
       required: [id, filename, contentType, sizeBytes, createdAt, downloadUrl, sources]
-      description: "An authorized uploaded document with deduplicated source references and optional insurance policy metadata."
+      description: "An authorized uploaded document with deduplicated source references, optional insurance policy metadata, and linked typed evidence metadata."
       properties:
         id: { type: string, format: uuid }
         filename: { type: string }
@@ -9693,6 +9868,83 @@ components:
         downloadUrl: { type: string, description: "Tenant-prefixed download URL path for the viewer context." }
         sources: { type: array, items: { $ref: "#/components/schemas/DocumentEvidenceSource" } }
         insurancePolicy: { $ref: "#/components/schemas/DocumentEvidenceInsurance", nullable: true }
+        verificationState:
+          $ref: "#/components/schemas/EvidenceVerificationState"
+          description: "Derived active verification state across linked typed evidence records ('checked' when at least one active record is checked, else 'unverified')."
+        evidence:
+          type: array
+          description: "Typed evidence records linked to this document directly or via its linked insurance policy in the current town."
+          items:
+            $ref: "#/components/schemas/EvidenceRecord"
+    EvidenceKind:
+      type: string
+      enum: [insurance, registration, residency, inspection_report]
+    EvidenceSubjectKind:
+      type: string
+      enum: [person, vessel, mooring, permit, application]
+    EvidenceVerificationState:
+      type: string
+      enum: [unverified, checked]
+    EvidenceRecord:
+      type: object
+      required: [id, evidenceKind, subjectKind, subjectId, issuer, notes, verificationState, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        evidenceKind: { $ref: "#/components/schemas/EvidenceKind" }
+        subjectKind: { $ref: "#/components/schemas/EvidenceSubjectKind" }
+        subjectId: { type: string, format: uuid }
+        documentId: { type: string, format: uuid, nullable: true }
+        downloadUrl: { type: string, nullable: true, description: "Tenant-prefixed download URL path for the viewer context when documentId is set; binary download is authorized separately." }
+        insurancePolicyId: { type: string, format: uuid, nullable: true }
+        issuer: { type: string }
+        effectiveOn: { type: string, nullable: true, description: "YYYY-MM-DD or null when unknown" }
+        expiresOn: { type: string, nullable: true, description: "YYYY-MM-DD or null when unknown" }
+        notes: { type: string }
+        verificationState: { $ref: "#/components/schemas/EvidenceVerificationState" }
+        checkedByUserId: { type: string, format: uuid, nullable: true }
+        checkedByIdentityId: { type: string, format: uuid, nullable: true }
+        checkedByName: { type: string, nullable: true }
+        checkedAt: { type: string, format: date-time, nullable: true }
+        submittedByUserId: { type: string, format: uuid, nullable: true }
+        submittedByIdentityId: { type: string, format: uuid, nullable: true }
+        submittedByName: { type: string, nullable: true }
+        supersededAt: { type: string, format: date-time, nullable: true }
+        supersededById: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateEvidenceRequest:
+      type: object
+      required: [evidenceKind, subjectKind, subjectId]
+      properties:
+        evidenceKind: { $ref: "#/components/schemas/EvidenceKind" }
+        subjectKind: { $ref: "#/components/schemas/EvidenceSubjectKind" }
+        subjectId: { type: string, format: uuid }
+        documentId: { type: string, format: uuid, nullable: true }
+        insurancePolicyId: { type: string, format: uuid, nullable: true }
+        issuer: { type: string, maxLength: 200 }
+        effectiveOn: { type: string, nullable: true, description: "YYYY-MM-DD; omit or null when unknown" }
+        expiresOn: { type: string, nullable: true, description: "YYYY-MM-DD; omit or null when unknown" }
+        notes: { type: string, maxLength: 2000 }
+        markChecked: { type: boolean }
+    UpdateEvidenceMetadataRequest:
+      type: object
+      properties:
+        issuer: { type: string, nullable: true, maxLength: 200 }
+        effectiveOn: { type: string, nullable: true, description: "YYYY-MM-DD; omit to keep existing date" }
+        expiresOn: { type: string, nullable: true, description: "YYYY-MM-DD; omit to keep existing date" }
+        clearEffectiveOn: { type: boolean }
+        clearExpiresOn: { type: boolean }
+        notes: { type: string, nullable: true, maxLength: 2000 }
+    ReplaceEvidenceRequest:
+      type: object
+      properties:
+        documentId: { type: string, format: uuid, nullable: true }
+        insurancePolicyId: { type: string, format: uuid, nullable: true }
+        issuer: { type: string, maxLength: 200 }
+        effectiveOn: { type: string, nullable: true, description: "YYYY-MM-DD" }
+        expiresOn: { type: string, nullable: true, description: "YYYY-MM-DD" }
+        notes: { type: string, maxLength: 2000 }
+        markChecked: { type: boolean }
     InventoryTraitDef:
       type: object
       description: One trait (a typed property) that the units under an inventory root carry.

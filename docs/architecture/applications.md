@@ -987,19 +987,21 @@ drop-down; each item is a link to where the person acts.
   admin-only; both admin emails link to the admin record); web `nav/NotificationBell.test.tsx`
   and the mark-read cases in the two `record/PermitRecord.*.test.tsx`.
 
-### Typed evidence metadata (issue #193; migration 0137)
+### Typed evidence metadata and verification API (issues #193 and #229; migration 0137)
 
 Typed evidence attaches provenance, dates, and verification states to `person`, `vessel`, `mooring`, `permit`, and `application` records.
-See [Typed evidence metadata](./vessels.md#typed-evidence-metadata-issue-193-migration-0137) for the full contract in [`evidence_records`](../../backend/migrations/0137_typed_evidence.up.sql) and [`backend/internal/documents/evidence.go`](../../backend/internal/documents/evidence.go).
+See [Typed evidence metadata](./vessels.md#typed-evidence-metadata-issue-193-migration-0137) for the full contract in [`evidence_records`](../../backend/migrations/0137_typed_evidence.up.sql), [`backend/internal/documents/evidence.go`](../../backend/internal/documents/evidence.go), and [`backend/internal/api/evidence_handlers.go`](../../backend/internal/api/evidence_handlers.go).
 
-- **Roles:** Town `Admin` users verify all four kinds (`insurance`, `registration`, `residency`, and `inspection_report`).
-  Assigned Mooring Servicers (`RoleServicer` / `ServicerAssignmentChecker` seam for `#44`) verify only `inspection_report` rows on assigned moorings.
+- **Roles:** Town `Admin` users and `Superuser` accounts verify all four kinds (`insurance`, `registration`, `residency`, and `inspection_report`).
+  Assigned Mooring Servicers (`RoleServicer` / `ServicerAssignmentChecker` seam for `#44`) verify only `inspection_report` rows on assigned moorings through `/evidence*`.
   `Customer` submissions default to `unverified` and cannot mark evidence `checked`.
+- **HTTP endpoints and compliance separation:** `/admin/evidence*` (`RequireAdmin`) and `/evidence*` (`RequireTenant` and `RequireAuth`) expose list, create, read, check, partial metadata updates, and replacements.
+  Verifying or updating evidence on a `permit` or `application` never changes `permits.status`, `permits.conditional`, or `permit_applications.status`.
 - **Read-only history:** `ReplaceEvidence` links a new row via `superseded_at` and `superseded_by_id` inside one `WithTenantTx`.
-  Superseded rows reject further edits, verification, and replacement (`ErrEvidenceSuperseded`).
-- **Backfill and binary reads:** Migration `0137` keeps existing `documents` and `insurance_policies` rows intact.
-  Ambiguous legacy uploads stay `unverified` instead of receiving automatic approval.
-  Referencing a `document_id` respects owner and town authorization in [`DocumentReferencedInTenant`](../../backend/queries/documents.sql).
+  Superseded rows reject further edits, verification, and replacement (`409` / `ErrEvidenceSuperseded`).
+- **No `#210` backfill needed:** Migration `0137` keeps existing `documents` and `insurance_policies` rows intact.
+  Combined projections (`#229`) surface unbacked legacy uploads as `unverified`, and `POST /admin/evidence` materializes a row lazily when staff checks or corrects one.
+  Referencing a `document_id` respects owner, town, and active-file authorization in [`DocumentReferencedInTenant`](../../backend/queries/documents.sql), and checking evidence finalizes active linked documents atomically.
 
 ### Admin waitlists directory (issue #184, issue #203)
 

@@ -75,6 +75,7 @@ SELECT EXISTS (
   SELECT 1 FROM evidence_records er
   JOIN documents d ON d.id = er.document_id
   WHERE er.document_id = $1::uuid
+    AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
     AND (
       d.identity_id = er.submitted_by_identity_id
@@ -100,6 +101,7 @@ SELECT EXISTS (
   JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
   JOIN documents d ON d.id = ip.document_id AND d.identity_id = ip.identity_id
   WHERE ip.document_id = $1::uuid
+    AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
     AND (
       d.identity_id = er.submitted_by_identity_id
@@ -171,6 +173,29 @@ SELECT id, identity_id, tenant_id, storage_key, original_filename, content_type,
 
 func (q *Queries) GetDocument(ctx context.Context, id uuid.UUID) (Document, error) {
 	row := q.db.QueryRow(ctx, getDocument, id)
+	var i Document
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.TenantID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.ExpiryDate,
+		&i.FinalizedAt,
+		&i.CreatedAt,
+		&i.RemovedAt,
+	)
+	return i, err
+}
+
+const getDocumentForUpdate = `-- name: GetDocumentForUpdate :one
+SELECT id, identity_id, tenant_id, storage_key, original_filename, content_type, size_bytes, expiry_date, finalized_at, created_at, removed_at FROM documents WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetDocumentForUpdate(ctx context.Context, id uuid.UUID) (Document, error) {
+	row := q.db.QueryRow(ctx, getDocumentForUpdate, id)
 	var i Document
 	err := row.Scan(
 		&i.ID,
@@ -346,6 +371,97 @@ WITH refs AS (
     AND d.identity_id = u.identity_id
   WHERE pm.holder_user_id = $1
     AND ptf.field_type = 'document'
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, er.insurance_policy_id AS policy_id
+  FROM evidence_records er
+  JOIN documents d ON d.id = er.document_id
+  WHERE er.document_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      d.identity_id = $2
+      OR d.identity_id = er.submitted_by_identity_id
+      OR d.identity_id = er.checked_by_identity_id
+    )
+    AND (
+      (er.subject_kind = 'person' AND er.subject_id = $1)
+      OR (er.subject_kind = 'vessel' AND EXISTS (
+        SELECT 1 FROM vessels v
+        WHERE v.id = er.subject_id
+          AND v.identity_id = $2
+          AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa
+        WHERE pa.id = er.subject_id AND pa.user_id = $1
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm
+        WHERE pm.id = er.subject_id AND pm.holder_user_id = $1
+      ))
+      OR (er.subject_kind = 'mooring' AND EXISTS (
+        SELECT 1 FROM moorings m
+        WHERE m.id = er.subject_id AND m.owner_user_id = $1
+      ))
+    )
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, ip.id AS policy_id
+  FROM evidence_records er
+  JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+  JOIN documents d ON d.id = ip.document_id AND d.identity_id = ip.identity_id
+  WHERE er.document_id IS NULL
+    AND er.insurance_policy_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND ip.document_id IS NOT NULL
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      ip.identity_id = $2
+      OR d.identity_id = er.submitted_by_identity_id
+      OR d.identity_id = er.checked_by_identity_id
+    )
+    AND (
+      (er.subject_kind = 'person' AND er.subject_id = $1)
+      OR (er.subject_kind = 'vessel' AND EXISTS (
+        SELECT 1 FROM vessels v
+        WHERE v.id = er.subject_id
+          AND v.identity_id = $2
+          AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa
+        WHERE pa.id = er.subject_id AND pa.user_id = $1
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm
+        WHERE pm.id = er.subject_id AND pm.holder_user_id = $1
+      ))
+      OR (er.subject_kind = 'mooring' AND EXISTS (
+        SELECT 1 FROM moorings m
+        WHERE m.id = er.subject_id AND m.owner_user_id = $1
+      ))
+    )
 )
 SELECT
   d.id, d.original_filename, d.content_type, d.size_bytes, d.expiry_date, d.finalized_at, d.created_at, d.removed_at,
@@ -519,6 +635,115 @@ WITH refs AS (
     AND (v.identity_id IS NULL OR d.identity_id = v.identity_id)
   WHERE pa.vessel_id = $1
     AND ptf.field_type = 'document'
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, er.insurance_policy_id AS policy_id
+  FROM evidence_records er
+  JOIN documents d ON d.id = er.document_id
+  WHERE er.document_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      (er.subject_kind = 'vessel' AND er.subject_id = $1 AND EXISTS (
+        SELECT 1 FROM vessels v
+        WHERE v.id = $1
+          AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+          AND (
+            d.identity_id = v.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa
+        JOIN users u ON u.id = pa.user_id
+        WHERE pa.id = er.subject_id
+          AND pa.vessel_id = $1
+          AND (
+            d.identity_id = u.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm
+        JOIN permit_applications pa ON pa.id = pm.application_id
+        JOIN users u ON u.id = pm.holder_user_id
+        WHERE pm.id = er.subject_id
+          AND pa.vessel_id = $1
+          AND (
+            d.identity_id = u.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+    )
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, ip.id AS policy_id
+  FROM evidence_records er
+  JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
+  JOIN documents d ON d.id = ip.document_id AND d.identity_id = ip.identity_id
+  WHERE er.document_id IS NULL
+    AND er.insurance_policy_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND ip.document_id IS NOT NULL
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      (er.subject_kind = 'vessel' AND er.subject_id = $1 AND EXISTS (
+        SELECT 1 FROM vessels v
+        WHERE v.id = $1
+          AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+          AND (
+            ip.identity_id = v.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa
+        JOIN users u ON u.id = pa.user_id
+        WHERE pa.id = er.subject_id
+          AND pa.vessel_id = $1
+          AND (
+            ip.identity_id = u.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm
+        JOIN permit_applications pa ON pa.id = pm.application_id
+        JOIN users u ON u.id = pm.holder_user_id
+        WHERE pm.id = er.subject_id
+          AND pa.vessel_id = $1
+          AND (
+            ip.identity_id = u.identity_id
+            OR d.identity_id = er.submitted_by_identity_id
+            OR d.identity_id = er.checked_by_identity_id
+          )
+      ))
+    )
 )
 SELECT
   d.id, d.original_filename, d.content_type, d.size_bytes, d.expiry_date, d.finalized_at, d.created_at, d.removed_at,
@@ -940,6 +1165,80 @@ WITH refs AS (
     AND d.identity_id = $1
     AND d.removed_at IS NULL
     AND ptf.field_type = 'document'
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, er.insurance_policy_id AS policy_id
+  FROM evidence_records er
+  JOIN documents d ON d.id = er.document_id
+  WHERE er.document_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND d.identity_id = $1
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      (er.subject_kind = 'person' AND EXISTS (
+        SELECT 1 FROM users u WHERE u.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'vessel' AND EXISTS (
+        SELECT 1 FROM vessels v WHERE v.id = er.subject_id AND v.identity_id = $1 AND v.removed_at IS NULL
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa JOIN users u ON u.id = pa.user_id WHERE pa.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm JOIN users u ON u.id = pm.holder_user_id WHERE pm.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'mooring' AND EXISTS (
+        SELECT 1 FROM moorings m JOIN users u ON u.id = m.owner_user_id WHERE m.id = er.subject_id AND u.identity_id = $1
+      ))
+    )
+
+  UNION ALL
+
+  SELECT d.id AS doc_id, 6 AS source_order, 'evidence'::text AS source_kind,
+         CASE er.evidence_kind
+           WHEN 'insurance' THEN 'Insurance evidence'
+           WHEN 'registration' THEN 'Registration evidence'
+           WHEN 'residency' THEN 'Residency evidence'
+           WHEN 'inspection_report' THEN 'Inspection report'
+           ELSE 'Evidence'
+         END::text AS source_label,
+         er.id AS source_record_id, ip.id AS policy_id
+  FROM evidence_records er
+  JOIN insurance_policies ip ON ip.id = er.insurance_policy_id AND ip.identity_id = $1
+  JOIN documents d ON d.id = ip.document_id AND d.identity_id = ip.identity_id
+  WHERE er.document_id IS NULL
+    AND er.insurance_policy_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND ip.document_id IS NOT NULL
+    AND d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
+    AND (
+      (er.subject_kind = 'person' AND EXISTS (
+        SELECT 1 FROM users u WHERE u.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'vessel' AND EXISTS (
+        SELECT 1 FROM vessels v WHERE v.id = er.subject_id AND v.identity_id = $1 AND v.removed_at IS NULL
+      ))
+      OR (er.subject_kind = 'application' AND EXISTS (
+        SELECT 1 FROM permit_applications pa JOIN users u ON u.id = pa.user_id WHERE pa.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'permit' AND EXISTS (
+        SELECT 1 FROM permits pm JOIN users u ON u.id = pm.holder_user_id WHERE pm.id = er.subject_id AND u.identity_id = $1
+      ))
+      OR (er.subject_kind = 'mooring' AND EXISTS (
+        SELECT 1 FROM moorings m JOIN users u ON u.id = m.owner_user_id WHERE m.id = er.subject_id AND u.identity_id = $1
+      ))
+    )
 )
 SELECT
   d.id, d.original_filename, d.content_type, d.size_bytes, d.expiry_date, d.finalized_at, d.created_at, d.removed_at,

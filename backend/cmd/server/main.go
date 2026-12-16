@@ -176,6 +176,7 @@ func main() {
 	spatialsvc := spatial.NewService(store)
 	spatialsvc.SetBlob(blob)
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
+	server.SetEvidence(documents.NewEvidenceService(store))
 	server.SetTestLogin(cfg.TestLogin)
 	server.SharedDevAdmin = cfg.SharedDevAdmin
 	if cfg.SharedDevAdmin {

@@ -121,6 +121,10 @@ var Kinds = map[string]Kind{
 	"document.removed":           major(CategoryVessels),
 	"document.restored":          major(CategoryVessels),
 	"document.downloaded":        major(CategoryVessels), // staff opened a person's document (201 CMR 17.04(4), #10)
+	"evidence.added":             major(CategoryVessels),
+	"evidence.checked":           major(CategoryVessels),
+	"evidence.updated":           major(CategoryVessels),
+	"evidence.replaced":          major(CategoryVessels),
 
 	// people
 	"person.signed_in":          minor(CategoryPeople),

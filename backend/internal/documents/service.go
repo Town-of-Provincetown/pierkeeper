@@ -198,27 +198,43 @@ type EvidenceInsurance struct {
 	AgentEmail          string
 }
 
-// EvidenceItem is a deduplicated document projection with its authorized sources.
+// EvidenceItem is a deduplicated document projection with its authorized sources
+// and linked typed evidence records.
 type EvidenceItem struct {
-	ID              uuid.UUID
-	Filename        string
-	ContentType     string
-	SizeBytes       int64
-	ExpiryDate      *string
-	CreatedAt       time.Time
-	FinalizedAt     *time.Time
-	RemovedAt       *time.Time
-	Sources         []EvidenceSource
-	InsurancePolicy *EvidenceInsurance
+	ID                uuid.UUID
+	Filename          string
+	ContentType       string
+	SizeBytes         int64
+	ExpiryDate        *string
+	CreatedAt         time.Time
+	FinalizedAt       *time.Time
+	RemovedAt         *time.Time
+	Sources           []EvidenceSource
+	InsurancePolicy   *EvidenceInsurance
+	VerificationState VerificationState
+	Evidence          []EvidenceRecord
 }
 
 // ListMyEvidence returns documents owned by identityID with deduplicated sources across their
-// profile, non-removed vessels, insurance policies, and current-town applications and permits.
-func (s *Service) ListMyEvidence(ctx context.Context, tenantID, identityID uuid.UUID) ([]EvidenceItem, error) {
-	var rows []gen.ListMyDocumentEvidenceRow
+// profile, non-removed vessels, insurance policies, current-town applications and permits,
+// and active typed evidence records. Pass includeSuperseded=true to include superseded typed
+// evidence history linked to each returned document.
+func (s *Service) ListMyEvidence(ctx context.Context, tenantID, identityID uuid.UUID, includeSuperseded ...bool) ([]EvidenceItem, error) {
+	incSup := len(includeSuperseded) > 0 && includeSuperseded[0]
+	var (
+		rows   []gen.ListMyDocumentEvidenceRow
+		evRows []gen.ListMyEvidenceRecordsRow
+	)
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
 		var e error
 		rows, e = q.ListMyDocumentEvidence(ctx, identityID)
+		if e != nil {
+			return e
+		}
+		evRows, e = q.ListMyEvidenceRecords(ctx, gen.ListMyEvidenceRecordsParams{
+			IncludeSuperseded: incSup,
+			IdentityID:        identityID,
+		})
 		return e
 	})
 	if err != nil {
@@ -252,7 +268,13 @@ func (s *Service) ListMyEvidence(ctx context.Context, tenantID, identityID uuid.
 			PolicyAgentEmail:          r.PolicyAgentEmail,
 		})
 	}
-	return aggregateEvidenceRows(flat, true), nil
+	items := aggregateEvidenceRows(flat, true)
+	records := make([]EvidenceRecord, 0, len(evRows))
+	for _, r := range evRows {
+		records = append(records, toEvidenceRecordFromMyRow(r))
+	}
+	attachTypedEvidence(items, records)
+	return items, nil
 }
 
 // ListMyArchivedEvidence returns soft-deleted documents owned by identityID with deduplicated
@@ -299,9 +321,14 @@ func (s *Service) ListMyArchivedEvidence(ctx context.Context, tenantID, identity
 }
 
 // ListForAdminUser returns documents authorized for one town member (users.id = memberID)
-// inside WithTenantTx. Returns ErrSubjectNotFound when memberID is missing or in another town.
-func (s *Service) ListForAdminUser(ctx context.Context, tenantID, memberID uuid.UUID) ([]EvidenceItem, error) {
-	var rows []gen.ListAdminUserDocumentEvidenceRow
+// inside WithTenantTx, merged with linked typed evidence records.
+// Returns ErrSubjectNotFound when memberID is missing or in another town.
+func (s *Service) ListForAdminUser(ctx context.Context, tenantID, memberID uuid.UUID, includeSuperseded ...bool) ([]EvidenceItem, error) {
+	incSup := len(includeSuperseded) > 0 && includeSuperseded[0]
+	var (
+		rows   []gen.ListAdminUserDocumentEvidenceRow
+		evRows []gen.ListEvidenceForAdminUserRow
+	)
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
 		u, e := q.GetUserByID(ctx, memberID)
 		if errors.Is(e, pgx.ErrNoRows) {
@@ -310,9 +337,18 @@ func (s *Service) ListForAdminUser(ctx context.Context, tenantID, memberID uuid.
 		if e != nil {
 			return e
 		}
+		identPG := pgtype.UUID{Bytes: u.IdentityID, Valid: true}
 		rows, e = q.ListAdminUserDocumentEvidence(ctx, gen.ListAdminUserDocumentEvidenceParams{
 			MemberID:   u.ID,
-			IdentityID: pgtype.UUID{Bytes: u.IdentityID, Valid: true},
+			IdentityID: identPG,
+		})
+		if e != nil {
+			return e
+		}
+		evRows, e = q.ListEvidenceForAdminUser(ctx, gen.ListEvidenceForAdminUserParams{
+			IncludeSuperseded: incSup,
+			MemberID:          u.ID,
+			IdentityID:        identPG,
 		})
 		return e
 	})
@@ -347,13 +383,24 @@ func (s *Service) ListForAdminUser(ctx context.Context, tenantID, memberID uuid.
 			PolicyAgentEmail:          r.PolicyAgentEmail,
 		})
 	}
-	return aggregateEvidenceRows(flat, false), nil
+	items := aggregateEvidenceRows(flat, false)
+	records := make([]EvidenceRecord, 0, len(evRows))
+	for _, r := range evRows {
+		records = append(records, toEvidenceRecordFromAdminUserRow(r))
+	}
+	attachTypedEvidence(items, records)
+	return items, nil
 }
 
 // ListForAdminVessel returns documents authorized for one vessel used in this town
-// (tenant_vessel_usage). Returns ErrSubjectNotFound when the vessel is missing or unused here.
-func (s *Service) ListForAdminVessel(ctx context.Context, tenantID, vesselID uuid.UUID) ([]EvidenceItem, error) {
-	var rows []gen.ListAdminVesselDocumentEvidenceRow
+// (tenant_vessel_usage), merged with linked typed evidence records.
+// Returns ErrSubjectNotFound when the vessel is missing or unused here.
+func (s *Service) ListForAdminVessel(ctx context.Context, tenantID, vesselID uuid.UUID, includeSuperseded ...bool) ([]EvidenceItem, error) {
+	incSup := len(includeSuperseded) > 0 && includeSuperseded[0]
+	var (
+		rows   []gen.ListAdminVesselDocumentEvidenceRow
+		evRows []gen.ListEvidenceForAdminVesselRow
+	)
 	err := s.store.WithTenantTx(ctx, tenantID, func(q *gen.Queries) error {
 		used, e := q.VesselUsedAtTenant(ctx, pgtype.UUID{Bytes: vesselID, Valid: true})
 		if e != nil {
@@ -368,6 +415,13 @@ func (s *Service) ListForAdminVessel(ctx context.Context, tenantID, vesselID uui
 			return e
 		}
 		rows, e = q.ListAdminVesselDocumentEvidence(ctx, vesselID)
+		if e != nil {
+			return e
+		}
+		evRows, e = q.ListEvidenceForAdminVessel(ctx, gen.ListEvidenceForAdminVesselParams{
+			IncludeSuperseded: incSup,
+			VesselID:          vesselID,
+		})
 		return e
 	})
 	if err != nil {
@@ -401,7 +455,13 @@ func (s *Service) ListForAdminVessel(ctx context.Context, tenantID, vesselID uui
 			PolicyAgentEmail:          r.PolicyAgentEmail,
 		})
 	}
-	return aggregateEvidenceRows(flat, false), nil
+	items := aggregateEvidenceRows(flat, false)
+	records := make([]EvidenceRecord, 0, len(evRows))
+	for _, r := range evRows {
+		records = append(records, toEvidenceRecordFromAdminVesselRow(r))
+	}
+	attachTypedEvidence(items, records)
+	return items, nil
 }
 
 // Delete soft-deletes a document the caller owns, refused once finalized (part of an approved
@@ -538,12 +598,14 @@ func aggregateEvidenceRows(rows []evidenceRow, dropUploadIfReferenced bool) []Ev
 		idx, exists := byID[r.ID]
 		if !exists {
 			item := EvidenceItem{
-				ID:          r.ID,
-				Filename:    r.OriginalFilename,
-				ContentType: r.ContentType,
-				SizeBytes:   r.SizeBytes,
-				CreatedAt:   r.CreatedAt.Time,
-				Sources:     []EvidenceSource{},
+				ID:                r.ID,
+				Filename:          r.OriginalFilename,
+				ContentType:       r.ContentType,
+				SizeBytes:         r.SizeBytes,
+				CreatedAt:         r.CreatedAt.Time,
+				Sources:           []EvidenceSource{},
+				VerificationState: VerificationUnverified,
+				Evidence:          []EvidenceRecord{},
 			}
 			if r.ExpiryDate.Valid {
 				s := r.ExpiryDate.Time.Format("2006-01-02")
@@ -626,6 +688,52 @@ func aggregateEvidenceRows(rows []evidenceRow, dropUploadIfReferenced bool) []Ev
 		}
 	}
 	return out
+}
+
+// attachTypedEvidence merges scoped evidence_records onto deduplicated document projections
+// by document_id, falling back to insurance_policy_id and policy_document_id, and derives
+// each item's VerificationState from active linked records.
+func attachTypedEvidence(items []EvidenceItem, records []EvidenceRecord) {
+	byDocID := make(map[uuid.UUID]int, len(items))
+	byPolicyID := make(map[uuid.UUID]int, len(items))
+	seenEv := make([]map[uuid.UUID]bool, len(items))
+	for i := range items {
+		items[i].VerificationState = VerificationUnverified
+		if items[i].Evidence == nil {
+			items[i].Evidence = []EvidenceRecord{}
+		}
+		byDocID[items[i].ID] = i
+		if items[i].InsurancePolicy != nil {
+			byPolicyID[items[i].InsurancePolicy.ID] = i
+		}
+		seenEv[i] = map[uuid.UUID]bool{}
+	}
+	for _, ev := range records {
+		idx := -1
+		if ev.DocumentID != nil {
+			if i, ok := byDocID[*ev.DocumentID]; ok {
+				idx = i
+			}
+		}
+		if idx < 0 && ev.InsurancePolicyID != nil {
+			if i, ok := byPolicyID[*ev.InsurancePolicyID]; ok {
+				idx = i
+			}
+		}
+		if idx < 0 && ev.PolicyDocumentID != nil {
+			if i, ok := byDocID[*ev.PolicyDocumentID]; ok {
+				idx = i
+			}
+		}
+		if idx < 0 || seenEv[idx][ev.ID] {
+			continue
+		}
+		seenEv[idx][ev.ID] = true
+		items[idx].Evidence = append(items[idx].Evidence, ev)
+		if ev.SupersededAt == nil && ev.VerificationState == VerificationChecked {
+			items[idx].VerificationState = VerificationChecked
+		}
+	}
 }
 
 func derefString(p *string) string {

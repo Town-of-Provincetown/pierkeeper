@@ -71,6 +71,7 @@ type Server struct {
 	profile    *profile.Service
 	ingest     *ingest.Service
 	documents   *documents.Service
+	evidence    *documents.EvidenceService
 	attachments *attachments.Service
 	incidents   *incidents.Service
 	docChecker documents.Checker // set by SetDocumentChecker; nil = document content check is skipped
@@ -122,7 +123,7 @@ func NewServer(store *db.Store, authsvc *auth.Service, sessions *scs.SessionMana
 		stripeV2WebhookSecret = stripeV2WebhookSecrets[0]
 	}
 	attSvc := attachments.NewService(store, nil)
-	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, attachments: attSvc, incidents: incidents.NewService(store, attSvc), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
+	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, evidence: documents.NewEvidenceService(store), attachments: attSvc, incidents: incidents.NewService(store, attSvc), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
 }
 
 func (s *Server) now() time.Time {
@@ -243,6 +244,17 @@ func (s *Server) SetInsuranceExtraction(svc *insurance.Service) { s.extraction =
 
 // SetDocumentChecker configures AI document readability and field-match checking (nil = skipped cleanly).
 func (s *Server) SetDocumentChecker(c documents.Checker) { s.docChecker = c }
+
+// SetEvidence configures the typed evidence service.
+func (s *Server) SetEvidence(e *documents.EvidenceService) { s.evidence = e }
+
+// SetEvidenceServicerChecker configures the Mooring Servicer assignment checker (#44 seam)
+// on the server's typed evidence service.
+func (s *Server) SetEvidenceServicerChecker(c documents.ServicerAssignmentChecker) {
+	if s.evidence != nil {
+		s.evidence.SetServicerChecker(c)
+	}
+}
 
 // SetFeeSheetExtractor configures AI extraction for PDF and photo fee sheets (nil = CSV/XLSX only).
 func (s *Server) SetFeeSheetExtractor(e permits.FeeSheetExtractor) { s.feeSheetExtractor = e }

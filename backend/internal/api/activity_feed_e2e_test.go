@@ -1459,6 +1459,62 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("incident.shared_evidence_downloaded: %+v", it)
 	}
 
+	// Typed evidence actions (#229): add, check, update, replace -> evidence.added/checked/updated/replaced.
+	var evDoc struct {
+		ID string `json:"id"`
+	}
+	rEvUp := uploadTo(admin, "/api/v1/documents", "application/pdf", "walk-residency.pdf", []byte("%PDF-1.4 residency"), nil)
+	if rEvUp.StatusCode != 200 {
+		t.Fatalf("upload walk evidence doc: %d", rEvUp.StatusCode)
+	}
+	decode(t, rEvUp, &evDoc)
+	var evWalk struct {
+		ID string `json:"id"`
+	}
+	rEvAdd := admin.post("/api/v1/admin/evidence", obj(
+		"evidenceKind", "residency",
+		"subjectKind", "person",
+		"subjectId", boss,
+		"documentId", evDoc.ID,
+		"issuer", "Town Clerk",
+		"markChecked", false,
+	))
+	if rEvAdd.StatusCode != 201 {
+		t.Fatalf("create walk evidence: %d", rEvAdd.StatusCode)
+	}
+	decode(t, rEvAdd, &evWalk)
+	if it := newest("evidence.added"); it.Category != "vessels" || it.Prominence != "major" {
+		t.Fatalf("evidence.added: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/evidence/"+evWalk.ID+"/check", nil); r.StatusCode != 200 {
+		t.Fatalf("check walk evidence: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("evidence.checked"); it.Category != "vessels" || it.Prominence != "major" {
+		t.Fatalf("evidence.checked: %+v", it)
+	}
+	if r := admin.patch("/api/v1/admin/evidence/"+evWalk.ID, obj("notes", "Confirmed tax bill")); r.StatusCode != 200 {
+		t.Fatalf("update walk evidence: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("evidence.updated"); it.Category != "vessels" || it.Prominence != "major" {
+		t.Fatalf("evidence.updated: %+v", it)
+	}
+	if r := admin.post("/api/v1/admin/evidence/"+evWalk.ID+"/replace", obj(
+		"documentId", evDoc.ID,
+		"issuer", "Town Clerk Renewed",
+		"markChecked", true,
+	)); r.StatusCode != 201 {
+		t.Fatalf("replace walk evidence: %d", r.StatusCode)
+	} else {
+		r.Body.Close()
+	}
+	if it := newest("evidence.replaced"); it.Category != "vessels" || it.Prominence != "major" {
+		t.Fatalf("evidence.replaced: %+v", it)
+	}
+
 	// ===== Coverage: every catalog kind is written by an activity e2e test, or listed. =====
 	var seen []string
 	rows, err := e.superPool.Query(ctx, `SELECT DISTINCT kind FROM activity_feed WHERE tenant_id=$1`, e.tenantID)

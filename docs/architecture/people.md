@@ -187,13 +187,14 @@ not shown to people.
 A town admin blocks a person with "Block in my towns" and reverses it with "Unblock". The block
 covers every town where the admin holds an admin grant. A confirmation comes first. It names those towns (from `GET /auth/memberships`, role `admin`) and says what a block does. See "Blocking a person" in `auth.md`.
 
-## Authorized document projections (issue #174)
+## Authorized document projections and combined evidence (issues #174 and #229)
 
-`GET /documents/mine` and `GET /admin/users/{id}/documents` return `DocumentEvidenceItem` lists from existing tables (`documents`, `identities.profile_values`, `vessels`, `insurance_policies`, `permit_applications`, and `permits`).
+`GET /documents/mine` and `GET /admin/users/{id}/documents` return `DocumentEvidenceItem` lists from existing tables (`documents`, `identities.profile_values`, `vessels`, `insurance_policies`, `permit_applications`, `permits`, and `evidence_records`).
 
-- `GET /documents/mine` returns active files owned by the caller's identity with deduplicated source labels. `GET /documents/mine?archived=true` returns soft-deleted files owned by the caller's identity, and `POST /documents/{id}/restore` restores an archived file.
-- `GET /admin/users/{id}/documents` checks that `users.id` belongs to the current town inside `WithTenantTx`, or returns `404`. It excludes unreferenced uploads and records from other towns.
-- `DocumentReferencedInTenant` joins `identities` through RLS-forced `users` so `GET /admin/documents/{id}` serves profile documents only for members of the current town.
+- `GET /documents/mine` returns active files owned by the caller's identity with deduplicated source labels, derived `verificationState`, and linked `evidence` rows. `GET /documents/mine?archived=true` returns soft-deleted files owned by the caller's identity, and `POST /documents/{id}/restore` restores an archived file.
+- `GET /admin/users/{id}/documents` checks that `users.id` belongs to the current town inside `WithTenantTx`, or returns `404`. It merges active `evidence_records` rows (or full history with `?includeSuperseded=true`) onto deduplicated files and excludes unreferenced uploads and records from other towns.
+- Staff verify or correct legacy projected files through `POST /admin/evidence`, `POST /admin/evidence/{id}/check`, `PATCH /admin/evidence/{id}`, and `POST /admin/evidence/{id}/replace` without a `#210` backfill migration.
+- `DocumentReferencedInTenant` joins `identities` through RLS-forced `users` and requires `documents.removed_at IS NULL` on `evidence_records` branches. `GET /admin/documents/{id}` serves only active authorized files for the current town.
 
 ## Waitlist positions on Person Details (issue #189)
 

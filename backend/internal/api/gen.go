@@ -1162,34 +1162,34 @@ func (e ComplianceIncidentInputKind) Valid() bool {
 
 // Defines values for ComplianceItemArea.
 const (
-	Devices     ComplianceItemArea = "devices"
-	Evidence    ComplianceItemArea = "evidence"
-	Incidents   ComplianceItemArea = "incidents"
-	Monitoring  ComplianceItemArea = "monitoring"
-	Offboarding ComplianceItemArea = "offboarding"
-	Program     ComplianceItemArea = "program"
-	Providers   ComplianceItemArea = "providers"
-	Training    ComplianceItemArea = "training"
+	ComplianceItemAreaDevices     ComplianceItemArea = "devices"
+	ComplianceItemAreaEvidence    ComplianceItemArea = "evidence"
+	ComplianceItemAreaIncidents   ComplianceItemArea = "incidents"
+	ComplianceItemAreaMonitoring  ComplianceItemArea = "monitoring"
+	ComplianceItemAreaOffboarding ComplianceItemArea = "offboarding"
+	ComplianceItemAreaProgram     ComplianceItemArea = "program"
+	ComplianceItemAreaProviders   ComplianceItemArea = "providers"
+	ComplianceItemAreaTraining    ComplianceItemArea = "training"
 )
 
 // Valid indicates whether the value is a known member of the ComplianceItemArea enum.
 func (e ComplianceItemArea) Valid() bool {
 	switch e {
-	case Devices:
+	case ComplianceItemAreaDevices:
 		return true
-	case Evidence:
+	case ComplianceItemAreaEvidence:
 		return true
-	case Incidents:
+	case ComplianceItemAreaIncidents:
 		return true
-	case Monitoring:
+	case ComplianceItemAreaMonitoring:
 		return true
-	case Offboarding:
+	case ComplianceItemAreaOffboarding:
 		return true
-	case Program:
+	case ComplianceItemAreaProgram:
 		return true
-	case Providers:
+	case ComplianceItemAreaProviders:
 		return true
-	case Training:
+	case ComplianceItemAreaTraining:
 		return true
 	default:
 		return false
@@ -1412,6 +1412,7 @@ func (e DocumentCheckResultStatus) Valid() bool {
 // Defines values for DocumentEvidenceSourceKind.
 const (
 	DocumentEvidenceSourceKindApplication DocumentEvidenceSourceKind = "application"
+	DocumentEvidenceSourceKindEvidence    DocumentEvidenceSourceKind = "evidence"
 	DocumentEvidenceSourceKindInsurance   DocumentEvidenceSourceKind = "insurance"
 	DocumentEvidenceSourceKindPermit      DocumentEvidenceSourceKind = "permit"
 	DocumentEvidenceSourceKindProfile     DocumentEvidenceSourceKind = "profile"
@@ -1423,6 +1424,8 @@ const (
 func (e DocumentEvidenceSourceKind) Valid() bool {
 	switch e {
 	case DocumentEvidenceSourceKindApplication:
+		return true
+	case DocumentEvidenceSourceKindEvidence:
 		return true
 	case DocumentEvidenceSourceKindInsurance:
 		return true
@@ -1451,6 +1454,75 @@ func (e EvidenceAttachmentKind) Valid() bool {
 	case EvidenceAttachmentKindDocument:
 		return true
 	case EvidenceAttachmentKindPhoto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidenceKind.
+const (
+	EvidenceKindInspectionReport EvidenceKind = "inspection_report"
+	EvidenceKindInsurance        EvidenceKind = "insurance"
+	EvidenceKindRegistration     EvidenceKind = "registration"
+	EvidenceKindResidency        EvidenceKind = "residency"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceKind enum.
+func (e EvidenceKind) Valid() bool {
+	switch e {
+	case EvidenceKindInspectionReport:
+		return true
+	case EvidenceKindInsurance:
+		return true
+	case EvidenceKindRegistration:
+		return true
+	case EvidenceKindResidency:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidenceSubjectKind.
+const (
+	EvidenceSubjectKindApplication EvidenceSubjectKind = "application"
+	EvidenceSubjectKindMooring     EvidenceSubjectKind = "mooring"
+	EvidenceSubjectKindPermit      EvidenceSubjectKind = "permit"
+	EvidenceSubjectKindPerson      EvidenceSubjectKind = "person"
+	EvidenceSubjectKindVessel      EvidenceSubjectKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceSubjectKind enum.
+func (e EvidenceSubjectKind) Valid() bool {
+	switch e {
+	case EvidenceSubjectKindApplication:
+		return true
+	case EvidenceSubjectKindMooring:
+		return true
+	case EvidenceSubjectKindPermit:
+		return true
+	case EvidenceSubjectKindPerson:
+		return true
+	case EvidenceSubjectKindVessel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidenceVerificationState.
+const (
+	EvidenceVerificationStateChecked    EvidenceVerificationState = "checked"
+	EvidenceVerificationStateUnverified EvidenceVerificationState = "unverified"
+)
+
+// Valid indicates whether the value is a known member of the EvidenceVerificationState enum.
+func (e EvidenceVerificationState) Valid() bool {
+	switch e {
+	case EvidenceVerificationStateChecked:
+		return true
+	case EvidenceVerificationStateUnverified:
 		return true
 	default:
 		return false
@@ -5404,25 +5476,25 @@ func (e ListPeopleDirectoryParamsResidency) Valid() bool {
 
 // Defines values for SearchPlatformPeopleParamsFilter.
 const (
-	Blocked    SearchPlatformPeopleParamsFilter = "blocked"
-	Locked     SearchPlatformPeopleParamsFilter = "locked"
-	NoPassword SearchPlatformPeopleParamsFilter = "no_password"
-	SuperUsers SearchPlatformPeopleParamsFilter = "super_users"
-	Unverified SearchPlatformPeopleParamsFilter = "unverified"
+	SearchPlatformPeopleParamsFilterBlocked    SearchPlatformPeopleParamsFilter = "blocked"
+	SearchPlatformPeopleParamsFilterLocked     SearchPlatformPeopleParamsFilter = "locked"
+	SearchPlatformPeopleParamsFilterNoPassword SearchPlatformPeopleParamsFilter = "no_password"
+	SearchPlatformPeopleParamsFilterSuperUsers SearchPlatformPeopleParamsFilter = "super_users"
+	SearchPlatformPeopleParamsFilterUnverified SearchPlatformPeopleParamsFilter = "unverified"
 )
 
 // Valid indicates whether the value is a known member of the SearchPlatformPeopleParamsFilter enum.
 func (e SearchPlatformPeopleParamsFilter) Valid() bool {
 	switch e {
-	case Blocked:
+	case SearchPlatformPeopleParamsFilterBlocked:
 		return true
-	case Locked:
+	case SearchPlatformPeopleParamsFilterLocked:
 		return true
-	case NoPassword:
+	case SearchPlatformPeopleParamsFilterNoPassword:
 		return true
-	case SuperUsers:
+	case SearchPlatformPeopleParamsFilterSuperUsers:
 		return true
-	case Unverified:
+	case SearchPlatformPeopleParamsFilterUnverified:
 		return true
 	default:
 		return false
@@ -7743,6 +7815,24 @@ type CreateCustodyTransferRequest struct {
 	TransferredAt *time.Time          `json:"transferredAt,omitempty"`
 }
 
+// CreateEvidenceRequest defines model for CreateEvidenceRequest.
+type CreateEvidenceRequest struct {
+	DocumentId *openapi_types.UUID `json:"documentId,omitempty"`
+
+	// EffectiveOn YYYY-MM-DD; omit or null when unknown
+	EffectiveOn  *string      `json:"effectiveOn,omitempty"`
+	EvidenceKind EvidenceKind `json:"evidenceKind"`
+
+	// ExpiresOn YYYY-MM-DD; omit or null when unknown
+	ExpiresOn         *string             `json:"expiresOn,omitempty"`
+	InsurancePolicyId *openapi_types.UUID `json:"insurancePolicyId,omitempty"`
+	Issuer            *string             `json:"issuer,omitempty"`
+	MarkChecked       *bool               `json:"markChecked,omitempty"`
+	Notes             *string             `json:"notes,omitempty"`
+	SubjectId         openapi_types.UUID  `json:"subjectId"`
+	SubjectKind       EvidenceSubjectKind `json:"subjectKind"`
+}
+
 // CreateIncidentReportShareRequest defines model for CreateIncidentReportShareRequest.
 type CreateIncidentReportShareRequest struct {
 	Note                  *string               `json:"note,omitempty"`
@@ -8055,13 +8145,16 @@ type DocumentEvidenceInsurance struct {
 	VesselName          *string            `json:"vesselName,omitempty"`
 }
 
-// DocumentEvidenceItem An authorized uploaded document with deduplicated source references and optional insurance policy metadata.
+// DocumentEvidenceItem An authorized uploaded document with deduplicated source references, optional insurance policy metadata, and linked typed evidence metadata.
 type DocumentEvidenceItem struct {
 	ContentType string    `json:"contentType"`
 	CreatedAt   time.Time `json:"createdAt"`
 
 	// DownloadUrl Tenant-prefixed download URL path for the viewer context.
 	DownloadUrl string `json:"downloadUrl"`
+
+	// Evidence Typed evidence records linked to this document directly or via its linked insurance policy in the current town.
+	Evidence *[]EvidenceRecord `json:"evidence,omitempty"`
 
 	// ExpiryDate ISO date (YYYY-MM-DD) the document expires, or null
 	ExpiryDate  *string            `json:"expiryDate,omitempty"`
@@ -8070,10 +8163,11 @@ type DocumentEvidenceItem struct {
 	Id          openapi_types.UUID `json:"id"`
 
 	// InsurancePolicy Linked insurance policy metadata when a document serves as a certificate of insurance.
-	InsurancePolicy *DocumentEvidenceInsurance `json:"insurancePolicy,omitempty"`
-	RemovedAt       *time.Time                 `json:"removedAt,omitempty"`
-	SizeBytes       int64                      `json:"sizeBytes"`
-	Sources         []DocumentEvidenceSource   `json:"sources"`
+	InsurancePolicy   *DocumentEvidenceInsurance `json:"insurancePolicy,omitempty"`
+	RemovedAt         *time.Time                 `json:"removedAt,omitempty"`
+	SizeBytes         int64                      `json:"sizeBytes"`
+	Sources           []DocumentEvidenceSource   `json:"sources"`
+	VerificationState *EvidenceVerificationState `json:"verificationState,omitempty"`
 }
 
 // DocumentEvidenceSource An authorized record that references a document.
@@ -8194,6 +8288,48 @@ type EvidenceAttachment struct {
 
 // EvidenceAttachmentKind defines model for EvidenceAttachmentKind.
 type EvidenceAttachmentKind string
+
+// EvidenceKind defines model for EvidenceKind.
+type EvidenceKind string
+
+// EvidenceRecord defines model for EvidenceRecord.
+type EvidenceRecord struct {
+	CheckedAt           *time.Time          `json:"checkedAt,omitempty"`
+	CheckedByIdentityId *openapi_types.UUID `json:"checkedByIdentityId,omitempty"`
+	CheckedByName       *string             `json:"checkedByName,omitempty"`
+	CheckedByUserId     *openapi_types.UUID `json:"checkedByUserId,omitempty"`
+	CreatedAt           time.Time           `json:"createdAt"`
+	DocumentId          *openapi_types.UUID `json:"documentId,omitempty"`
+
+	// DownloadUrl Tenant-prefixed download URL path for the viewer context when documentId is set; binary download is authorized separately.
+	DownloadUrl *string `json:"downloadUrl,omitempty"`
+
+	// EffectiveOn YYYY-MM-DD or null when unknown
+	EffectiveOn  *string      `json:"effectiveOn,omitempty"`
+	EvidenceKind EvidenceKind `json:"evidenceKind"`
+
+	// ExpiresOn YYYY-MM-DD or null when unknown
+	ExpiresOn             *string                   `json:"expiresOn,omitempty"`
+	Id                    openapi_types.UUID        `json:"id"`
+	InsurancePolicyId     *openapi_types.UUID       `json:"insurancePolicyId,omitempty"`
+	Issuer                string                    `json:"issuer"`
+	Notes                 string                    `json:"notes"`
+	SubjectId             openapi_types.UUID        `json:"subjectId"`
+	SubjectKind           EvidenceSubjectKind       `json:"subjectKind"`
+	SubmittedByIdentityId *openapi_types.UUID       `json:"submittedByIdentityId,omitempty"`
+	SubmittedByName       *string                   `json:"submittedByName,omitempty"`
+	SubmittedByUserId     *openapi_types.UUID       `json:"submittedByUserId,omitempty"`
+	SupersededAt          *time.Time                `json:"supersededAt,omitempty"`
+	SupersededById        *openapi_types.UUID       `json:"supersededById,omitempty"`
+	UpdatedAt             time.Time                 `json:"updatedAt"`
+	VerificationState     EvidenceVerificationState `json:"verificationState"`
+}
+
+// EvidenceSubjectKind defines model for EvidenceSubjectKind.
+type EvidenceSubjectKind string
+
+// EvidenceVerificationState defines model for EvidenceVerificationState.
+type EvidenceVerificationState string
 
 // Factor defines model for Factor.
 type Factor struct {
@@ -11578,6 +11714,21 @@ type ReorderAuthorityFactsRequest struct {
 	GroupKey AuthorityFieldGroup  `json:"groupKey"`
 }
 
+// ReplaceEvidenceRequest defines model for ReplaceEvidenceRequest.
+type ReplaceEvidenceRequest struct {
+	DocumentId *openapi_types.UUID `json:"documentId,omitempty"`
+
+	// EffectiveOn YYYY-MM-DD
+	EffectiveOn *string `json:"effectiveOn,omitempty"`
+
+	// ExpiresOn YYYY-MM-DD
+	ExpiresOn         *string             `json:"expiresOn,omitempty"`
+	InsurancePolicyId *openapi_types.UUID `json:"insurancePolicyId,omitempty"`
+	Issuer            *string             `json:"issuer,omitempty"`
+	MarkChecked       *bool               `json:"markChecked,omitempty"`
+	Notes             *string             `json:"notes,omitempty"`
+}
+
 // ReportLine defines model for ReportLine.
 type ReportLine struct {
 	// AgeDays owed lines: days since issued
@@ -13218,6 +13369,20 @@ type UpdateComplianceProgramRequest struct {
 	ResponsibleId *openapi_types.UUID `json:"responsibleId,omitempty"`
 }
 
+// UpdateEvidenceMetadataRequest defines model for UpdateEvidenceMetadataRequest.
+type UpdateEvidenceMetadataRequest struct {
+	ClearEffectiveOn *bool `json:"clearEffectiveOn,omitempty"`
+	ClearExpiresOn   *bool `json:"clearExpiresOn,omitempty"`
+
+	// EffectiveOn YYYY-MM-DD; omit to keep existing date
+	EffectiveOn *string `json:"effectiveOn,omitempty"`
+
+	// ExpiresOn YYYY-MM-DD; omit to keep existing date
+	ExpiresOn *string `json:"expiresOn,omitempty"`
+	Issuer    *string `json:"issuer,omitempty"`
+	Notes     *string `json:"notes,omitempty"`
+}
+
 // UpdateIncidentRequest defines model for UpdateIncidentRequest.
 type UpdateIncidentRequest struct {
 	ActionsTaken          *string               `json:"actionsTaken,omitempty"`
@@ -14071,6 +14236,14 @@ type UploadDepthSurveyMultipartBody struct {
 	VerticalDatum   string             `json:"verticalDatum"`
 }
 
+// ListAdminEvidenceParams defines parameters for ListAdminEvidence.
+type ListAdminEvidenceParams struct {
+	SubjectKind       EvidenceSubjectKind `form:"subjectKind" json:"subjectKind"`
+	SubjectId         openapi_types.UUID  `form:"subjectId" json:"subjectId"`
+	EvidenceKind      *EvidenceKind       `form:"evidenceKind,omitempty" json:"evidenceKind,omitempty"`
+	IncludeSuperseded *bool               `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
+}
+
 // ListGLCodesParams defines parameters for ListGLCodes.
 type ListGLCodesParams struct {
 	// Archived when true, return archived (soft-deleted) entries instead of active entries
@@ -14598,6 +14771,12 @@ type ListAdminsParams struct {
 // ListAdminsParamsRole defines parameters for ListAdmins.
 type ListAdminsParamsRole string
 
+// GetAdminUserDocumentsParams defines parameters for GetAdminUserDocuments.
+type GetAdminUserDocumentsParams struct {
+	// IncludeSuperseded when true, include superseded typed evidence history linked to each document
+	IncludeSuperseded *bool `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
+}
+
 // SetMemberPermissionsJSONBody defines body for SetMemberPermissions for application/json ContentType.
 type SetMemberPermissionsJSONBody struct {
 	Permissions []string `json:"permissions"`
@@ -14661,6 +14840,12 @@ type ListVesselsDirectoryParamsLocation string
 
 // ListVesselsDirectoryParamsCommercial defines parameters for ListVesselsDirectory.
 type ListVesselsDirectoryParamsCommercial string
+
+// GetAdminVesselDocumentsParams defines parameters for GetAdminVesselDocuments.
+type GetAdminVesselDocumentsParams struct {
+	// IncludeSuperseded when true, include superseded typed evidence history linked to each document
+	IncludeSuperseded *bool `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
+}
 
 // DiscardAdminVesselPhotoDraftParams defines parameters for DiscardAdminVesselPhotoDraft.
 type DiscardAdminVesselPhotoDraftParams struct {
@@ -14778,6 +14963,17 @@ type GetCheckoutStatusParams struct {
 type ListMyDocumentsParams struct {
 	// Archived when true, return archived (soft-deleted) documents instead of active ones
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// IncludeSuperseded when true, include superseded typed evidence history linked to each document
+	IncludeSuperseded *bool `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
+}
+
+// ListEvidenceParams defines parameters for ListEvidence.
+type ListEvidenceParams struct {
+	SubjectKind       EvidenceSubjectKind `form:"subjectKind" json:"subjectKind"`
+	SubjectId         openapi_types.UUID  `form:"subjectId" json:"subjectId"`
+	EvidenceKind      *EvidenceKind       `form:"evidenceKind,omitempty" json:"evidenceKind,omitempty"`
+	IncludeSuperseded *bool               `form:"includeSuperseded,omitempty" json:"includeSuperseded,omitempty"`
 }
 
 // SendFeedbackMultipartBody defines body for SendFeedback for multipart/form-data ContentType.
@@ -15068,6 +15264,15 @@ type ConfirmComplianceTrainingJSONRequestBody = ConfirmComplianceTrainingRequest
 
 // UploadDepthSurveyMultipartRequestBody defines body for UploadDepthSurvey for multipart/form-data ContentType.
 type UploadDepthSurveyMultipartRequestBody UploadDepthSurveyMultipartBody
+
+// CreateAdminEvidenceJSONRequestBody defines body for CreateAdminEvidence for application/json ContentType.
+type CreateAdminEvidenceJSONRequestBody = CreateEvidenceRequest
+
+// UpdateAdminEvidenceJSONRequestBody defines body for UpdateAdminEvidence for application/json ContentType.
+type UpdateAdminEvidenceJSONRequestBody = UpdateEvidenceMetadataRequest
+
+// ReplaceAdminEvidenceJSONRequestBody defines body for ReplaceAdminEvidence for application/json ContentType.
+type ReplaceAdminEvidenceJSONRequestBody = ReplaceEvidenceRequest
 
 // SaveFinanceSettingsJSONRequestBody defines body for SaveFinanceSettings for application/json ContentType.
 type SaveFinanceSettingsJSONRequestBody = FinanceSettings
@@ -15501,6 +15706,15 @@ type ReportClientErrorJSONRequestBody = ClientErrorReport
 // CheckDocumentJSONRequestBody defines body for CheckDocument for application/json ContentType.
 type CheckDocumentJSONRequestBody = DocumentCheckRequest
 
+// CreateEvidenceJSONRequestBody defines body for CreateEvidence for application/json ContentType.
+type CreateEvidenceJSONRequestBody = CreateEvidenceRequest
+
+// UpdateEvidenceJSONRequestBody defines body for UpdateEvidence for application/json ContentType.
+type UpdateEvidenceJSONRequestBody = UpdateEvidenceMetadataRequest
+
+// ReplaceEvidenceJSONRequestBody defines body for ReplaceEvidence for application/json ContentType.
+type ReplaceEvidenceJSONRequestBody = ReplaceEvidenceRequest
+
 // SendFeedbackJSONRequestBody defines body for SendFeedback for application/json ContentType.
 type SendFeedbackJSONRequestBody = FeedbackInput
 
@@ -15894,6 +16108,24 @@ type ServerInterface interface {
 	// RestoreDepthSurvey Restore an archived depth survey (admin)
 	// (POST /admin/depth-survey/{id}/restore)
 	RestoreDepthSurvey(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListAdminEvidence List typed evidence records for one authorized subject in this town (admin)
+	// (GET /admin/evidence)
+	ListAdminEvidence(w http.ResponseWriter, r *http.Request, params ListAdminEvidenceParams)
+	// CreateAdminEvidence Create or verify typed evidence for a subject in this town (admin)
+	// (POST /admin/evidence)
+	CreateAdminEvidence(w http.ResponseWriter, r *http.Request)
+	// GetAdminEvidence Read one typed evidence record in this town (admin)
+	// (GET /admin/evidence/{id})
+	GetAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateAdminEvidence Update editable metadata on an active typed evidence record (admin)
+	// (PATCH /admin/evidence/{id})
+	UpdateAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CheckAdminEvidence Mark an active typed evidence record checked and finalize its document (admin)
+	// (POST /admin/evidence/{id}/check)
+	CheckAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ReplaceAdminEvidence Supersede an active typed evidence record with a new record (admin)
+	// (POST /admin/evidence/{id}/replace)
+	ReplaceAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetFinanceSettings The municipality's finance settings — convenience fee (admin)
 	// (GET /admin/finance-settings)
 	GetFinanceSettings(w http.ResponseWriter, r *http.Request)
@@ -16589,7 +16821,7 @@ type ServerInterface interface {
 	DeactivateAdmin(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetAdminUserDocuments Authorized evidence documents referenced for one customer in this town (admin)
 	// (GET /admin/users/{id}/documents)
-	GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminUserDocumentsParams)
 	// GetAdminUserInsurance One user's insurance policies (admin)
 	// (GET /admin/users/{id}/insurance)
 	GetAdminUserInsurance(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -16655,7 +16887,7 @@ type ServerInterface interface {
 	GetAdminVessel(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetAdminVesselDocuments Authorized evidence documents referenced for one vessel used in this town (admin)
 	// (GET /admin/vessels/{id}/documents)
-	GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminVesselDocumentsParams)
 	// GetAdminVesselThread The conversation with the owner about a vessel used at this municipality (admin)
 	// (GET /admin/vessels/{id}/messages)
 	GetAdminVesselThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -16857,6 +17089,24 @@ type ServerInterface interface {
 	// RestoreDocument Restore an archived document owned by the signed-in person
 	// (POST /documents/{id}/restore)
 	RestoreDocument(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListEvidence List typed evidence records for an authorized subject (member, assigned servicer, or admin)
+	// (GET /evidence)
+	ListEvidence(w http.ResponseWriter, r *http.Request, params ListEvidenceParams)
+	// CreateEvidence Submit typed evidence for an authorized subject (member, assigned servicer, or admin)
+	// (POST /evidence)
+	CreateEvidence(w http.ResponseWriter, r *http.Request)
+	// GetEvidence Read one authorized typed evidence record (member, assigned servicer, or admin)
+	// (GET /evidence/{id})
+	GetEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateEvidence Update editable metadata on an active typed evidence record (member, assigned servicer, or admin)
+	// (PATCH /evidence/{id})
+	UpdateEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CheckEvidence Mark an active typed evidence record checked (assigned servicer or admin)
+	// (POST /evidence/{id}/check)
+	CheckEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ReplaceEvidence Supersede an active typed evidence record with a new record (member, assigned servicer, or admin)
+	// (POST /evidence/{id}/replace)
+	ReplaceEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SendFeedback Send feedback about PierKeeper (signed in; tenant optional)
 	// (POST /feedback)
 	SendFeedback(w http.ResponseWriter, r *http.Request)
@@ -17566,6 +17816,42 @@ func (_ Unimplemented) ListArchivedDepthSurveys(w http.ResponseWriter, r *http.R
 // RestoreDepthSurvey Restore an archived depth survey (admin)
 // (POST /admin/depth-survey/{id}/restore)
 func (_ Unimplemented) RestoreDepthSurvey(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminEvidence List typed evidence records for one authorized subject in this town (admin)
+// (GET /admin/evidence)
+func (_ Unimplemented) ListAdminEvidence(w http.ResponseWriter, r *http.Request, params ListAdminEvidenceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAdminEvidence Create or verify typed evidence for a subject in this town (admin)
+// (POST /admin/evidence)
+func (_ Unimplemented) CreateAdminEvidence(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminEvidence Read one typed evidence record in this town (admin)
+// (GET /admin/evidence/{id})
+func (_ Unimplemented) GetAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminEvidence Update editable metadata on an active typed evidence record (admin)
+// (PATCH /admin/evidence/{id})
+func (_ Unimplemented) UpdateAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckAdminEvidence Mark an active typed evidence record checked and finalize its document (admin)
+// (POST /admin/evidence/{id}/check)
+func (_ Unimplemented) CheckAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplaceAdminEvidence Supersede an active typed evidence record with a new record (admin)
+// (POST /admin/evidence/{id}/replace)
+func (_ Unimplemented) ReplaceAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -18941,7 +19227,7 @@ func (_ Unimplemented) DeactivateAdmin(w http.ResponseWriter, r *http.Request, i
 
 // GetAdminUserDocuments Authorized evidence documents referenced for one customer in this town (admin)
 // (GET /admin/users/{id}/documents)
-func (_ Unimplemented) GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminUserDocumentsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19071,7 +19357,7 @@ func (_ Unimplemented) GetAdminVessel(w http.ResponseWriter, r *http.Request, id
 
 // GetAdminVesselDocuments Authorized evidence documents referenced for one vessel used in this town (admin)
 // (GET /admin/vessels/{id}/documents)
-func (_ Unimplemented) GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminVesselDocumentsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19470,6 +19756,42 @@ func (_ Unimplemented) CheckDocument(w http.ResponseWriter, r *http.Request, id 
 // RestoreDocument Restore an archived document owned by the signed-in person
 // (POST /documents/{id}/restore)
 func (_ Unimplemented) RestoreDocument(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListEvidence List typed evidence records for an authorized subject (member, assigned servicer, or admin)
+// (GET /evidence)
+func (_ Unimplemented) ListEvidence(w http.ResponseWriter, r *http.Request, params ListEvidenceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateEvidence Submit typed evidence for an authorized subject (member, assigned servicer, or admin)
+// (POST /evidence)
+func (_ Unimplemented) CreateEvidence(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetEvidence Read one authorized typed evidence record (member, assigned servicer, or admin)
+// (GET /evidence/{id})
+func (_ Unimplemented) GetEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateEvidence Update editable metadata on an active typed evidence record (member, assigned servicer, or admin)
+// (PATCH /evidence/{id})
+func (_ Unimplemented) UpdateEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckEvidence Mark an active typed evidence record checked (assigned servicer or admin)
+// (POST /evidence/{id}/check)
+func (_ Unimplemented) CheckEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplaceEvidence Supersede an active typed evidence record with a new record (member, assigned servicer, or admin)
+// (POST /evidence/{id}/replace)
+func (_ Unimplemented) ReplaceEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22230,6 +22552,196 @@ func (siw *ServerInterfaceWrapper) RestoreDepthSurvey(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreDepthSurvey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminEvidenceParams
+
+	// ------------- Required query parameter "subjectKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "subjectKind", r.URL.Query(), &params.SubjectKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "subjectId", r.URL.Query(), &params.SubjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "evidenceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "evidenceKind", r.URL.Query(), &params.EvidenceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "evidenceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evidenceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminEvidence(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminEvidence(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) CheckAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAdminEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceAdminEvidence operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceAdminEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceAdminEvidence(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28999,8 +29511,24 @@ func (siw *ServerInterfaceWrapper) GetAdminUserDocuments(w http.ResponseWriter, 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminUserDocumentsParams
+
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAdminUserDocuments(w, r, id)
+		siw.Handler.GetAdminUserDocuments(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29666,8 +30194,24 @@ func (siw *ServerInterfaceWrapper) GetAdminVesselDocuments(w http.ResponseWriter
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminVesselDocumentsParams
+
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAdminVesselDocuments(w, r, id)
+		siw.Handler.GetAdminVesselDocuments(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31289,6 +31833,19 @@ func (siw *ServerInterfaceWrapper) ListMyDocuments(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyDocuments(w, r, params)
 	}))
@@ -31343,6 +31900,196 @@ func (siw *ServerInterfaceWrapper) RestoreDocument(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreDocument(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEvidence operation middleware
+func (siw *ServerInterfaceWrapper) ListEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEvidenceParams
+
+	// ------------- Required query parameter "subjectKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "subjectKind", r.URL.Query(), &params.SubjectKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "subjectId", r.URL.Query(), &params.SubjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "evidenceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "evidenceKind", r.URL.Query(), &params.EvidenceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "evidenceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evidenceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeSuperseded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSuperseded", r.URL.Query(), &params.IncludeSuperseded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSuperseded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSuperseded", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEvidence(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateEvidence operation middleware
+func (siw *ServerInterfaceWrapper) CreateEvidence(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateEvidence(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEvidence operation middleware
+func (siw *ServerInterfaceWrapper) GetEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEvidence operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckEvidence operation middleware
+func (siw *ServerInterfaceWrapper) CheckEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckEvidence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceEvidence operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceEvidence(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34010,6 +34757,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/users/{id}/documents", wrapper.GetAdminUserDocuments)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/evidence", wrapper.ListAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/evidence", wrapper.CreateAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/evidence/{id}", wrapper.GetAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/admin/evidence/{id}", wrapper.UpdateAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/evidence/{id}/check", wrapper.CheckAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/evidence/{id}/replace", wrapper.ReplaceAdminEvidence)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/users/{id}/vessels", wrapper.GetAdminUserVessels)
 	})
 	r.Group(func(r chi.Router) {
@@ -34815,6 +35580,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/documents/{id}/check", wrapper.CheckDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/evidence", wrapper.ListEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/evidence", wrapper.CreateEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/evidence/{id}", wrapper.GetEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/evidence/{id}", wrapper.UpdateEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/evidence/{id}/check", wrapper.CheckEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/evidence/{id}/replace", wrapper.ReplaceEvidence)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/insurance-policies/mine", wrapper.ListMyInsurance)
@@ -39074,6 +39857,518 @@ func (response RestoreDepthSurvey404JSONResponse) VisitRestoreDepthSurveyRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminEvidenceRequestObject struct {
+	Params ListAdminEvidenceParams
+}
+
+type ListAdminEvidenceResponseObject interface {
+	VisitListAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type ListAdminEvidence200JSONResponse []EvidenceRecord
+
+func (response ListAdminEvidence200JSONResponse) VisitListAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminEvidence400JSONResponse ErrorResponse
+
+func (response ListAdminEvidence400JSONResponse) VisitListAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminEvidence401JSONResponse ErrorResponse
+
+func (response ListAdminEvidence401JSONResponse) VisitListAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminEvidence403JSONResponse ErrorResponse
+
+func (response ListAdminEvidence403JSONResponse) VisitListAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminEvidence404JSONResponse ErrorResponse
+
+func (response ListAdminEvidence404JSONResponse) VisitListAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminEvidenceRequestObject struct {
+	Body *CreateAdminEvidenceJSONRequestBody
+}
+
+type CreateAdminEvidenceResponseObject interface {
+	VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminEvidence201JSONResponse EvidenceRecord
+
+func (response CreateAdminEvidence201JSONResponse) VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminEvidence400JSONResponse ErrorResponse
+
+func (response CreateAdminEvidence400JSONResponse) VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminEvidence401JSONResponse ErrorResponse
+
+func (response CreateAdminEvidence401JSONResponse) VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminEvidence403JSONResponse ErrorResponse
+
+func (response CreateAdminEvidence403JSONResponse) VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminEvidence404JSONResponse ErrorResponse
+
+func (response CreateAdminEvidence404JSONResponse) VisitCreateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminEvidenceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAdminEvidenceResponseObject interface {
+	VisitGetAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type GetAdminEvidence200JSONResponse EvidenceRecord
+
+func (response GetAdminEvidence200JSONResponse) VisitGetAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminEvidence400JSONResponse ErrorResponse
+
+func (response GetAdminEvidence400JSONResponse) VisitGetAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminEvidence401JSONResponse ErrorResponse
+
+func (response GetAdminEvidence401JSONResponse) VisitGetAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminEvidence403JSONResponse ErrorResponse
+
+func (response GetAdminEvidence403JSONResponse) VisitGetAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminEvidence404JSONResponse ErrorResponse
+
+func (response GetAdminEvidence404JSONResponse) VisitGetAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidenceRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateAdminEvidenceJSONRequestBody
+}
+
+type UpdateAdminEvidenceResponseObject interface {
+	VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type UpdateAdminEvidence200JSONResponse EvidenceRecord
+
+func (response UpdateAdminEvidence200JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidence400JSONResponse ErrorResponse
+
+func (response UpdateAdminEvidence400JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidence401JSONResponse ErrorResponse
+
+func (response UpdateAdminEvidence401JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidence403JSONResponse ErrorResponse
+
+func (response UpdateAdminEvidence403JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidence404JSONResponse ErrorResponse
+
+func (response UpdateAdminEvidence404JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminEvidence409JSONResponse ErrorResponse
+
+func (response UpdateAdminEvidence409JSONResponse) VisitUpdateAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidenceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type CheckAdminEvidenceResponseObject interface {
+	VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type CheckAdminEvidence200JSONResponse EvidenceRecord
+
+func (response CheckAdminEvidence200JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidence400JSONResponse ErrorResponse
+
+func (response CheckAdminEvidence400JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidence401JSONResponse ErrorResponse
+
+func (response CheckAdminEvidence401JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidence403JSONResponse ErrorResponse
+
+func (response CheckAdminEvidence403JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidence404JSONResponse ErrorResponse
+
+func (response CheckAdminEvidence404JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminEvidence409JSONResponse ErrorResponse
+
+func (response CheckAdminEvidence409JSONResponse) VisitCheckAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidenceRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ReplaceAdminEvidenceJSONRequestBody
+}
+
+type ReplaceAdminEvidenceResponseObject interface {
+	VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error
+}
+
+type ReplaceAdminEvidence201JSONResponse EvidenceRecord
+
+func (response ReplaceAdminEvidence201JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidence400JSONResponse ErrorResponse
+
+func (response ReplaceAdminEvidence400JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidence401JSONResponse ErrorResponse
+
+func (response ReplaceAdminEvidence401JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidence403JSONResponse ErrorResponse
+
+func (response ReplaceAdminEvidence403JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidence404JSONResponse ErrorResponse
+
+func (response ReplaceAdminEvidence404JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAdminEvidence409JSONResponse ErrorResponse
+
+func (response ReplaceAdminEvidence409JSONResponse) VisitReplaceAdminEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -51978,7 +53273,8 @@ func (response DeactivateAdmin409JSONResponse) VisitDeactivateAdminResponse(w ht
 }
 
 type GetAdminUserDocumentsRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id     openapi_types.UUID `json:"id"`
+	Params GetAdminUserDocumentsParams
 }
 
 type GetAdminUserDocumentsResponseObject interface {
@@ -53139,7 +54435,8 @@ func (response GetAdminVessel404Response) VisitGetAdminVesselResponse(w http.Res
 }
 
 type GetAdminVesselDocumentsRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id     openapi_types.UUID `json:"id"`
+	Params GetAdminVesselDocumentsParams
 }
 
 type GetAdminVesselDocumentsResponseObject interface {
@@ -56487,6 +57784,518 @@ func (response RestoreDocument404JSONResponse) VisitRestoreDocumentResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEvidenceRequestObject struct {
+	Params ListEvidenceParams
+}
+
+type ListEvidenceResponseObject interface {
+	VisitListEvidenceResponse(w http.ResponseWriter) error
+}
+
+type ListEvidence200JSONResponse []EvidenceRecord
+
+func (response ListEvidence200JSONResponse) VisitListEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEvidence400JSONResponse ErrorResponse
+
+func (response ListEvidence400JSONResponse) VisitListEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEvidence401JSONResponse ErrorResponse
+
+func (response ListEvidence401JSONResponse) VisitListEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEvidence403JSONResponse ErrorResponse
+
+func (response ListEvidence403JSONResponse) VisitListEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEvidence404JSONResponse ErrorResponse
+
+func (response ListEvidence404JSONResponse) VisitListEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEvidenceRequestObject struct {
+	Body *CreateEvidenceJSONRequestBody
+}
+
+type CreateEvidenceResponseObject interface {
+	VisitCreateEvidenceResponse(w http.ResponseWriter) error
+}
+
+type CreateEvidence201JSONResponse EvidenceRecord
+
+func (response CreateEvidence201JSONResponse) VisitCreateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEvidence400JSONResponse ErrorResponse
+
+func (response CreateEvidence400JSONResponse) VisitCreateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEvidence401JSONResponse ErrorResponse
+
+func (response CreateEvidence401JSONResponse) VisitCreateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEvidence403JSONResponse ErrorResponse
+
+func (response CreateEvidence403JSONResponse) VisitCreateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEvidence404JSONResponse ErrorResponse
+
+func (response CreateEvidence404JSONResponse) VisitCreateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvidenceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetEvidenceResponseObject interface {
+	VisitGetEvidenceResponse(w http.ResponseWriter) error
+}
+
+type GetEvidence200JSONResponse EvidenceRecord
+
+func (response GetEvidence200JSONResponse) VisitGetEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvidence400JSONResponse ErrorResponse
+
+func (response GetEvidence400JSONResponse) VisitGetEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvidence401JSONResponse ErrorResponse
+
+func (response GetEvidence401JSONResponse) VisitGetEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvidence403JSONResponse ErrorResponse
+
+func (response GetEvidence403JSONResponse) VisitGetEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvidence404JSONResponse ErrorResponse
+
+func (response GetEvidence404JSONResponse) VisitGetEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidenceRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateEvidenceJSONRequestBody
+}
+
+type UpdateEvidenceResponseObject interface {
+	VisitUpdateEvidenceResponse(w http.ResponseWriter) error
+}
+
+type UpdateEvidence200JSONResponse EvidenceRecord
+
+func (response UpdateEvidence200JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidence400JSONResponse ErrorResponse
+
+func (response UpdateEvidence400JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidence401JSONResponse ErrorResponse
+
+func (response UpdateEvidence401JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidence403JSONResponse ErrorResponse
+
+func (response UpdateEvidence403JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidence404JSONResponse ErrorResponse
+
+func (response UpdateEvidence404JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEvidence409JSONResponse ErrorResponse
+
+func (response UpdateEvidence409JSONResponse) VisitUpdateEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidenceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type CheckEvidenceResponseObject interface {
+	VisitCheckEvidenceResponse(w http.ResponseWriter) error
+}
+
+type CheckEvidence200JSONResponse EvidenceRecord
+
+func (response CheckEvidence200JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidence400JSONResponse ErrorResponse
+
+func (response CheckEvidence400JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidence401JSONResponse ErrorResponse
+
+func (response CheckEvidence401JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidence403JSONResponse ErrorResponse
+
+func (response CheckEvidence403JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidence404JSONResponse ErrorResponse
+
+func (response CheckEvidence404JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckEvidence409JSONResponse ErrorResponse
+
+func (response CheckEvidence409JSONResponse) VisitCheckEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidenceRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ReplaceEvidenceJSONRequestBody
+}
+
+type ReplaceEvidenceResponseObject interface {
+	VisitReplaceEvidenceResponse(w http.ResponseWriter) error
+}
+
+type ReplaceEvidence201JSONResponse EvidenceRecord
+
+func (response ReplaceEvidence201JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidence400JSONResponse ErrorResponse
+
+func (response ReplaceEvidence400JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidence401JSONResponse ErrorResponse
+
+func (response ReplaceEvidence401JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidence403JSONResponse ErrorResponse
+
+func (response ReplaceEvidence403JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidence404JSONResponse ErrorResponse
+
+func (response ReplaceEvidence404JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEvidence409JSONResponse ErrorResponse
+
+func (response ReplaceEvidence409JSONResponse) VisitReplaceEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -61442,6 +63251,24 @@ type StrictServerInterface interface {
 	// RestoreDepthSurvey Restore an archived depth survey (admin)
 	// (POST /admin/depth-survey/{id}/restore)
 	RestoreDepthSurvey(ctx context.Context, request RestoreDepthSurveyRequestObject) (RestoreDepthSurveyResponseObject, error)
+	// ListAdminEvidence List typed evidence records for one authorized subject in this town (admin)
+	// (GET /admin/evidence)
+	ListAdminEvidence(ctx context.Context, request ListAdminEvidenceRequestObject) (ListAdminEvidenceResponseObject, error)
+	// CreateAdminEvidence Create or verify typed evidence for a subject in this town (admin)
+	// (POST /admin/evidence)
+	CreateAdminEvidence(ctx context.Context, request CreateAdminEvidenceRequestObject) (CreateAdminEvidenceResponseObject, error)
+	// GetAdminEvidence Read one typed evidence record in this town (admin)
+	// (GET /admin/evidence/{id})
+	GetAdminEvidence(ctx context.Context, request GetAdminEvidenceRequestObject) (GetAdminEvidenceResponseObject, error)
+	// UpdateAdminEvidence Update editable metadata on an active typed evidence record (admin)
+	// (PATCH /admin/evidence/{id})
+	UpdateAdminEvidence(ctx context.Context, request UpdateAdminEvidenceRequestObject) (UpdateAdminEvidenceResponseObject, error)
+	// CheckAdminEvidence Mark an active typed evidence record checked and finalize its document (admin)
+	// (POST /admin/evidence/{id}/check)
+	CheckAdminEvidence(ctx context.Context, request CheckAdminEvidenceRequestObject) (CheckAdminEvidenceResponseObject, error)
+	// ReplaceAdminEvidence Supersede an active typed evidence record with a new record (admin)
+	// (POST /admin/evidence/{id}/replace)
+	ReplaceAdminEvidence(ctx context.Context, request ReplaceAdminEvidenceRequestObject) (ReplaceAdminEvidenceResponseObject, error)
 	// GetFinanceSettings The municipality's finance settings — convenience fee (admin)
 	// (GET /admin/finance-settings)
 	GetFinanceSettings(ctx context.Context, request GetFinanceSettingsRequestObject) (GetFinanceSettingsResponseObject, error)
@@ -62405,6 +64232,24 @@ type StrictServerInterface interface {
 	// RestoreDocument Restore an archived document owned by the signed-in person
 	// (POST /documents/{id}/restore)
 	RestoreDocument(ctx context.Context, request RestoreDocumentRequestObject) (RestoreDocumentResponseObject, error)
+	// ListEvidence List typed evidence records for an authorized subject (member, assigned servicer, or admin)
+	// (GET /evidence)
+	ListEvidence(ctx context.Context, request ListEvidenceRequestObject) (ListEvidenceResponseObject, error)
+	// CreateEvidence Submit typed evidence for an authorized subject (member, assigned servicer, or admin)
+	// (POST /evidence)
+	CreateEvidence(ctx context.Context, request CreateEvidenceRequestObject) (CreateEvidenceResponseObject, error)
+	// GetEvidence Read one authorized typed evidence record (member, assigned servicer, or admin)
+	// (GET /evidence/{id})
+	GetEvidence(ctx context.Context, request GetEvidenceRequestObject) (GetEvidenceResponseObject, error)
+	// UpdateEvidence Update editable metadata on an active typed evidence record (member, assigned servicer, or admin)
+	// (PATCH /evidence/{id})
+	UpdateEvidence(ctx context.Context, request UpdateEvidenceRequestObject) (UpdateEvidenceResponseObject, error)
+	// CheckEvidence Mark an active typed evidence record checked (assigned servicer or admin)
+	// (POST /evidence/{id}/check)
+	CheckEvidence(ctx context.Context, request CheckEvidenceRequestObject) (CheckEvidenceResponseObject, error)
+	// ReplaceEvidence Supersede an active typed evidence record with a new record (member, assigned servicer, or admin)
+	// (POST /evidence/{id}/replace)
+	ReplaceEvidence(ctx context.Context, request ReplaceEvidenceRequestObject) (ReplaceEvidenceResponseObject, error)
 	// SendFeedback Send feedback about PierKeeper (signed in; tenant optional)
 	// (POST /feedback)
 	SendFeedback(ctx context.Context, request SendFeedbackRequestObject) (SendFeedbackResponseObject, error)
@@ -64795,6 +66640,181 @@ func (sh *strictHandler) RestoreDepthSurvey(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreDepthSurveyResponseObject); ok {
 		if err := validResponse.VisitRestoreDepthSurveyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminEvidence operation middleware
+func (sh *strictHandler) ListAdminEvidence(w http.ResponseWriter, r *http.Request, params ListAdminEvidenceParams) {
+	var request ListAdminEvidenceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminEvidence(ctx, request.(ListAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitListAdminEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminEvidence operation middleware
+func (sh *strictHandler) CreateAdminEvidence(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminEvidenceRequestObject
+
+	var body CreateAdminEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAdminEvidence(ctx, request.(CreateAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitCreateAdminEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminEvidence operation middleware
+func (sh *strictHandler) GetAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAdminEvidenceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminEvidence(ctx, request.(GetAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitGetAdminEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAdminEvidence operation middleware
+func (sh *strictHandler) UpdateAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateAdminEvidenceRequestObject
+
+	request.Id = id
+
+	var body UpdateAdminEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAdminEvidence(ctx, request.(UpdateAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitUpdateAdminEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckAdminEvidence operation middleware
+func (sh *strictHandler) CheckAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CheckAdminEvidenceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckAdminEvidence(ctx, request.(CheckAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitCheckAdminEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceAdminEvidence operation middleware
+func (sh *strictHandler) ReplaceAdminEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ReplaceAdminEvidenceRequestObject
+
+	request.Id = id
+
+	var body ReplaceAdminEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceAdminEvidence(ctx, request.(ReplaceAdminEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceAdminEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceAdminEvidenceResponseObject); ok {
+		if err := validResponse.VisitReplaceAdminEvidenceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -71508,10 +73528,11 @@ func (sh *strictHandler) DeactivateAdmin(w http.ResponseWriter, r *http.Request,
 }
 
 // GetAdminUserDocuments operation middleware
-func (sh *strictHandler) GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (sh *strictHandler) GetAdminUserDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminUserDocumentsParams) {
 	var request GetAdminUserDocumentsRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetAdminUserDocuments(ctx, request.(GetAdminUserDocumentsRequestObject))
@@ -72133,10 +74154,11 @@ func (sh *strictHandler) GetAdminVessel(w http.ResponseWriter, r *http.Request, 
 }
 
 // GetAdminVesselDocuments operation middleware
-func (sh *strictHandler) GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (sh *strictHandler) GetAdminVesselDocuments(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetAdminVesselDocumentsParams) {
 	var request GetAdminVesselDocumentsRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetAdminVesselDocuments(ctx, request.(GetAdminVesselDocumentsRequestObject))
@@ -74029,6 +76051,181 @@ func (sh *strictHandler) RestoreDocument(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreDocumentResponseObject); ok {
 		if err := validResponse.VisitRestoreDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListEvidence operation middleware
+func (sh *strictHandler) ListEvidence(w http.ResponseWriter, r *http.Request, params ListEvidenceParams) {
+	var request ListEvidenceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEvidence(ctx, request.(ListEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEvidenceResponseObject); ok {
+		if err := validResponse.VisitListEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateEvidence operation middleware
+func (sh *strictHandler) CreateEvidence(w http.ResponseWriter, r *http.Request) {
+	var request CreateEvidenceRequestObject
+
+	var body CreateEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateEvidence(ctx, request.(CreateEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateEvidenceResponseObject); ok {
+		if err := validResponse.VisitCreateEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEvidence operation middleware
+func (sh *strictHandler) GetEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetEvidenceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEvidence(ctx, request.(GetEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEvidenceResponseObject); ok {
+		if err := validResponse.VisitGetEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateEvidence operation middleware
+func (sh *strictHandler) UpdateEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateEvidenceRequestObject
+
+	request.Id = id
+
+	var body UpdateEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateEvidence(ctx, request.(UpdateEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateEvidenceResponseObject); ok {
+		if err := validResponse.VisitUpdateEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckEvidence operation middleware
+func (sh *strictHandler) CheckEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CheckEvidenceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckEvidence(ctx, request.(CheckEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckEvidenceResponseObject); ok {
+		if err := validResponse.VisitCheckEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceEvidence operation middleware
+func (sh *strictHandler) ReplaceEvidence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ReplaceEvidenceRequestObject
+
+	request.Id = id
+
+	var body ReplaceEvidenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceEvidence(ctx, request.(ReplaceEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceEvidenceResponseObject); ok {
+		if err := validResponse.VisitReplaceEvidenceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

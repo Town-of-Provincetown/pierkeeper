@@ -35,6 +35,7 @@ func (s *Server) ListMyDocuments(ctx context.Context, req ListMyDocumentsRequest
 	if !ok {
 		return ListMyDocuments401JSONResponse(ErrorResponse{Message: "Sign in to view your documents."}), nil
 	}
+	includeSuperseded := req.Params.IncludeSuperseded != nil && *req.Params.IncludeSuperseded
 	var (
 		items []documents.EvidenceItem
 		err   error
@@ -42,7 +43,7 @@ func (s *Server) ListMyDocuments(ctx context.Context, req ListMyDocumentsRequest
 	if req.Params.Archived != nil && *req.Params.Archived {
 		items, err = s.documents.ListMyArchivedEvidence(ctx, t.ID, id.IdentityID)
 	} else {
-		items, err = s.documents.ListMyEvidence(ctx, t.ID, id.IdentityID)
+		items, err = s.documents.ListMyEvidence(ctx, t.ID, id.IdentityID, includeSuperseded)
 	}
 	if err != nil {
 		return nil, err
@@ -174,7 +175,8 @@ func (s *Server) GetAdminUserDocuments(ctx context.Context, req GetAdminUserDocu
 	if req.Id == uuid.Nil {
 		return GetAdminUserDocuments400JSONResponse(ErrorResponse{Message: "Choose a valid customer.", Field: fieldPtr("id")}), nil
 	}
-	items, err := s.documents.ListForAdminUser(ctx, t.ID, req.Id)
+	includeSuperseded := req.Params.IncludeSuperseded != nil && *req.Params.IncludeSuperseded
+	items, err := s.documents.ListForAdminUser(ctx, t.ID, req.Id, includeSuperseded)
 	if errors.Is(err, documents.ErrSubjectNotFound) {
 		return GetAdminUserDocuments404JSONResponse(ErrorResponse{Message: "Customer not found in this town."}), nil
 	}
@@ -201,7 +203,8 @@ func (s *Server) GetAdminVesselDocuments(ctx context.Context, req GetAdminVessel
 	if req.Id == uuid.Nil {
 		return GetAdminVesselDocuments400JSONResponse(ErrorResponse{Message: "Choose a valid vessel.", Field: fieldPtr("id")}), nil
 	}
-	items, err := s.documents.ListForAdminVessel(ctx, t.ID, req.Id)
+	includeSuperseded := req.Params.IncludeSuperseded != nil && *req.Params.IncludeSuperseded
+	items, err := s.documents.ListForAdminVessel(ctx, t.ID, req.Id, includeSuperseded)
 	if errors.Is(err, documents.ErrSubjectNotFound) {
 		return GetAdminVesselDocuments404JSONResponse(ErrorResponse{Message: "Vessel not found in this town."}), nil
 	}
@@ -222,17 +225,27 @@ func evidenceItemsToAPI(items []documents.EvidenceItem, downloadPrefix string) [
 				RecordId: src.RecordID,
 			})
 		}
+		evList := make([]EvidenceRecord, 0, len(it.Evidence))
+		for _, ev := range it.Evidence {
+			evList = append(evList, evidenceRecordToAPI(ev, downloadPrefix))
+		}
+		vState := EvidenceVerificationState(it.VerificationState)
+		if vState == "" {
+			vState = EvidenceVerificationState(documents.VerificationUnverified)
+		}
 		dto := DocumentEvidenceItem{
-			Id:          it.ID,
-			Filename:    it.Filename,
-			ContentType: it.ContentType,
-			SizeBytes:   it.SizeBytes,
-			ExpiryDate:  it.ExpiryDate,
-			CreatedAt:   it.CreatedAt,
-			FinalizedAt: it.FinalizedAt,
-			RemovedAt:   it.RemovedAt,
-			DownloadUrl: downloadPrefix + it.ID.String(),
-			Sources:     sources,
+			Id:                it.ID,
+			Filename:          it.Filename,
+			ContentType:       it.ContentType,
+			SizeBytes:         it.SizeBytes,
+			ExpiryDate:        it.ExpiryDate,
+			CreatedAt:         it.CreatedAt,
+			FinalizedAt:       it.FinalizedAt,
+			RemovedAt:         it.RemovedAt,
+			DownloadUrl:       downloadPrefix + it.ID.String(),
+			Sources:           sources,
+			VerificationState: &vState,
+			Evidence:          &evList,
 		}
 		if it.InsurancePolicy != nil {
 			p := it.InsurancePolicy

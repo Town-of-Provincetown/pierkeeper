@@ -323,12 +323,12 @@ then it's **finalized** (locked).
   content_type, size_bytes, expiry_date, finalized_at, created_at, removed_at` (migration `0157_soft_delete_documents`). A document is **global** (a
   person uploads once, reuses across municipalities); an HM sees it only via a **usage-link**.
   Stored bytes live in **`storage.Store`** (S3 in prod / filesystem in dev — the same Store as the
-  raster-ingest staging). Queries (`queries/documents.sql`): `InsertDocument`, `GetDocument`,
+  raster-ingest staging). Queries (`queries/documents.sql`): `InsertDocument`, `GetDocument`, `GetDocumentForUpdate`,
   `DeleteDocumentOwned` (owner-scoped soft delete setting `removed_at` with `finalized_at IS NULL AND removed_at IS NULL`, `:execrows`),
   `RestoreDocumentOwned` (owner-scoped restore clearing `removed_at`),
-  `FinalizeDocuments` (lock by id-array), `ListDocumentsByOwner` (active only), `ListMyDocumentEvidence` (active only), `ListMyArchivedDocumentEvidence` (archived only), and **`DocumentReferencedInTenant`**
+  `FinalizeDocuments` (lock by id-array; called on permit grant and when staff checks typed evidence in `#229`), `ListDocumentsByOwner` (active only), `ListMyDocumentEvidence` (active only, merged with `evidence_records`), `ListMyArchivedDocumentEvidence` (archived only), and **`DocumentReferencedInTenant`**
   (the HM usage-link: true iff the doc-id is a value — single or in a multi-file array — in any of
-  the tenant's `permit_applications`/`permits` `field_values`, OR is the certificate of a policy linked to a vessel used at the tenant [0087, see "Insurance certificate reading"]; RLS-scoped, no cross-tenant leak).
+  the tenant's `permit_applications`/`permits` `field_values`, OR is the certificate of a policy linked to a vessel used at the tenant [0087, see "Insurance certificate reading"], OR is an active file linked by an authorized `evidence_records` row in the town; RLS-scoped, no cross-tenant leak).
 - **Service (`internal/documents/service.go`):** `Upload` (25 MB cap → `ErrTooLarge`/413; content-type
   allowlist pdf/jpeg/png/heic/webp → `ErrUnsupported`/415; stages into the Store + inserts the row),
   `Open`/`Meta` (read), `Delete` (owner + not-finalized → sets `removed_at`, keeps blob intact, `ErrFinalized`/409), `Restore` (owner + archived → clears `removed_at`), `Finalize`,
@@ -336,11 +336,11 @@ then it's **finalized** (locked).
   via `WithTenantTx`.
 - **Endpoints:** boater (`RequireAuth`)
   `POST /documents` (multipart `file` + optional `expiryDate` → `Document` JSON; streamed via
-  `MultipartReader`+`MaxBytesReader`), `GET /documents/mine` (`?archived=true` returns archived owner documents), `POST /documents/{id}/restore` (owner restores archived document → `Document`), `GET /documents/{id}` (owner-only stream of active documents, 404 when archived / 403 stranger / 401
+  `MultipartReader`+`MaxBytesReader`), `GET /documents/mine` (`?archived=true` returns archived owner documents; `?includeSuperseded=true` includes superseded evidence history), `POST /documents/{id}/restore` (owner restores archived document → `Document`), `GET /documents/{id}` (owner-only stream of active documents, 404 when archived / 403 stranger / 401
   anon), `DELETE /documents/{id}` (owner soft-deletes until finalized → 204/403/404/409, records `document.removed` / `document.restored` in Logbook). HM (`RequireAdmin`)
   **`GET /admin/documents/{id}`** — streams a document the HM may review **via the usage-link**
   (404, not 403, when unknown OR not referenced at their tenant — never leaks another municipality's
-  files). The `Document` OpenAPI schema is documentary; the field value stored in `field_values` is a
+  files). Typed evidence actions live under `/admin/evidence*` (`RequireAdmin`) and `/evidence*` (`RequireTenant` and `RequireAuth`) and keep binary downloads separately authorized. The `Document` OpenAPI schema is documentary; the field value stored in `field_values` is a
   **doc-id reference** (a single id, or an array when the field allows multiple).
 - **Grant gate + finalize (`internal/applications`, Slice 2 — `grant_documents.go`).** The grant tx
   now refuses unless the holder's submit-required profile is complete AND every **required_to_approve**
