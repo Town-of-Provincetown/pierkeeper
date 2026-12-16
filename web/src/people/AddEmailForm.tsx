@@ -82,7 +82,7 @@ export default function AddEmailForm({
           type={embedded ? "button" : "submit"}
           onClick={embedded ? () => void submit() : undefined}
           disabled={busy}
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-tideline-magenta px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-tideline-magenta px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-10 motion-reduce:transition-none"
         >
           {busy ? "Adding…" : "Add email"}
         </button>

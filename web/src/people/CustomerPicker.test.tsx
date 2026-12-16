@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { CustomerSearch } from "./CustomerPicker";
 import { renderWithProviders, screen } from "../test/renderWithProviders";
 
-const jane = { id: "u-jane", email: "jane@x.test", displayName: "Jane Doe", role: "user", status: "active", emailVerified: true };
-const ice = { id: "u-ice", email: "", phone: "+15085550142", displayName: "Ice Buyer", role: "user", status: "active", emailVerified: false };
-const nameless = { id: "u-nn", email: "", phone: "+15085550199", displayName: "", role: "user", status: "active", emailVerified: false };
+const jane = { id: "u-jane", email: "jane@x.test", displayName: "Jane Doe", role: "user", status: "active", emailVerified: true, canInvite: false };
+const ice = { id: "u-ice", email: "", phone: "+15085550142", displayName: "Ice Buyer", role: "user", status: "active", emailVerified: false, canInvite: false };
+const nameless = { id: "u-nn", email: "", phone: "+15085550199", displayName: "", role: "user", status: "active", emailVerified: false, canInvite: false };
 const users = [jane, ice, nameless];
 
 function mount(onNew?: (v: { email?: string; phone?: string }) => void) {

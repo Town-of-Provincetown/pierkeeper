@@ -1370,3 +1370,276 @@ describe("PersonPage — embedded PersonComposer", () => {
     expect(document.querySelectorAll("form form")).toHaveLength(0);
   });
 });
+
+describe("PersonPage — password setup invitations (#169)", () => {
+  const unclaimedUser = {
+    ...adminUser,
+    email: "maria@x.test",
+    displayName: "Maria Costa",
+    emailVerified: false,
+    canInvite: true,
+  };
+
+  function mountInviteTarget(userPayload: Record<string, unknown>, extraHandlers: Parameters<typeof server.use> = []) {
+    server.use(
+      ...extraHandlers,
+      http.get(`*/api/v1/admin/users/${USER_ID}`, () => HttpResponse.json(userPayload)),
+      http.get(`*/api/v1/admin/users/${USER_ID}/vessels`, () => HttpResponse.json([])),
+      http.get(`*/api/v1/admin/users/${USER_ID}/insurance`, () => HttpResponse.json([])),
+      http.get(`*/api/v1/admin/users/${USER_ID}/profile`, () => HttpResponse.json({ fields: [], values: {} })),
+    );
+    return renderWithProviders(<PersonPage mode="admin" />, {
+      route: `/console/users/${USER_ID}`,
+      path: "/console/users/:id",
+    });
+  }
+
+  it("sends an invitation for an eligible unclaimed person (including cross-town) with loading state, immediate cooldown update, and Logbook refresh", async () => {
+    setViewportWidth(1440);
+    let inviteCalls = 0;
+    let activityCalls = 0;
+    let resolveInvite!: () => void;
+    const inviteGate = new Promise<void>((resolve) => {
+      resolveInvite = resolve;
+    });
+
+    const { user } = mountInviteTarget(
+      {
+        ...unclaimedUser,
+        contactLockedReason:
+          "This person also uses PierKeeper in other towns, so only they can change their contact details.",
+      },
+      [
+        http.get("*/api/v1/admin/activity", () => {
+          activityCalls++;
+          return HttpResponse.json({
+            items:
+              activityCalls > 1
+                ? [logbookItem(42, { summary: "Test Admin sent an invitation to Maria Costa", category: "people", subjectUserId: USER_ID })]
+                : [],
+            latestRecordedAt: new Date().toISOString(),
+          });
+        }),
+        http.post(`*/api/v1/admin/users/${USER_ID}/invite`, async () => {
+          inviteCalls++;
+          await inviteGate;
+          return HttpResponse.json({
+            sent: true,
+            cooldownUntil: "2026-12-16T02:15:00Z",
+          });
+        }),
+      ],
+    );
+
+    const header = await screen.findByRole("banner", { name: "Person overview" });
+    expect(within(header).getByText("No account")).toBeInTheDocument();
+
+    const banner = screen.getByRole("note", { name: "No account" });
+    expect(banner).toHaveTextContent("Maria Costa has no account yet.");
+    expect(banner).toHaveTextContent("maria@x.test");
+    const inviteBtn = within(banner).getByRole("button", { name: "Send an invitation" });
+    expect(inviteBtn).toHaveClass("bg-tideline-magenta");
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+
+    const clickPromise = user.click(inviteBtn);
+    const sendingBtn = await within(banner).findByRole("button", { name: "Sending…" });
+    expect(sendingBtn).toBeDisabled();
+
+    resolveInvite();
+    await clickPromise;
+
+    expect(inviteCalls).toBe(1);
+    expect(await screen.findByText("Invitation sent to maria@x.test.")).toBeInTheDocument();
+    await waitFor(() => expect(banner).toHaveTextContent("Invitation sent."));
+    expect(banner).toHaveTextContent(/Wait 15 minutes before sending another/);
+    expect(within(banner).queryByRole("button", { name: "Send an invitation" })).toBeNull();
+    expect(await screen.findByText("Test Admin sent an invitation to Maria Costa")).toBeInTheDocument();
+  });
+
+  it("offers inline Add email for missing-email people and transitions to cooldown after adding email", async () => {
+    const { user } = mountInviteTarget(
+      {
+        ...unclaimedUser,
+        email: "",
+        phone: "+15085550142",
+        canInvite: false,
+        inviteBlockedReason: "missing_email",
+      },
+      [
+        http.put(`*/api/v1/admin/users/${USER_ID}/contact`, () =>
+          HttpResponse.json({
+            ...unclaimedUser,
+            email: "added@x.test",
+            phone: "+15085550142",
+            canInvite: false,
+            inviteBlockedReason: "cooldown",
+            inviteCooldownUntil: "2026-12-16T02:30:00Z",
+          }),
+        ),
+      ],
+    );
+
+    const banner = await screen.findByRole("note", { name: "No account" });
+    expect(within(banner).queryByRole("button", { name: "Send an invitation" })).toBeNull();
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+
+    await user.type(within(banner).getByLabelText("Email"), "added@x.test");
+    await user.click(within(banner).getByRole("button", { name: "Add email" }));
+
+    await waitFor(() => expect(banner).toHaveTextContent("Invitation sent."));
+    expect(banner).toHaveTextContent("added@x.test");
+    expect(banner).toHaveTextContent(/Wait 15 minutes before sending another/);
+    expect(within(banner).queryByRole("button", { name: "Send an invitation" })).toBeNull();
+  });
+
+  it.each([
+    {
+      label: "cooldown",
+      payload: {
+        ...unclaimedUser,
+        canInvite: false,
+        inviteBlockedReason: "cooldown",
+        inviteCooldownUntil: "2026-12-16T02:45:00Z",
+      },
+      expectedText: /An invitation was already sent to maria@x\.test\..*Wait 15 minutes before sending another/,
+      expectBlockedBanner: false,
+    },
+    {
+      label: "member_deactivated",
+      payload: {
+        ...unclaimedUser,
+        status: "deactivated",
+        canInvite: false,
+        inviteBlockedReason: "member_deactivated",
+      },
+      expectedText: /blocked in Provincetown Harbor\. Unblock them first/i,
+      expectBlockedBanner: true,
+    },
+    {
+      label: "identity_deactivated",
+      payload: {
+        ...unclaimedUser,
+        canInvite: false,
+        inviteBlockedReason: "identity_deactivated",
+      },
+      expectedText: /Cannot send an invitation because this account is deactivated\./,
+      expectBlockedBanner: false,
+    },
+    {
+      label: "login_locked",
+      payload: {
+        ...unclaimedUser,
+        canInvite: false,
+        inviteBlockedReason: "login_locked",
+      },
+      expectedText: /temporarily locked/i,
+      expectBlockedBanner: false,
+    },
+  ])("explains ineligible state $label inline without Send an invitation button", async ({ payload, expectedText, expectBlockedBanner }) => {
+    mountInviteTarget(payload);
+    const banner = await screen.findByRole("note", { name: "No account" });
+    expect(banner).toHaveTextContent(expectedText);
+    expect(within(banner).queryByRole("button", { name: "Send an invitation" })).toBeNull();
+    if (expectBlockedBanner) {
+      expect(screen.getByRole("note", { name: "Blocked account" })).toBeInTheDocument();
+    }
+  });
+
+  it("omits the No account banner and invite action for an already claimed account", async () => {
+    mountInviteTarget({
+      ...adminUser,
+      canInvite: false,
+      inviteBlockedReason: "already_claimed",
+    });
+    await screen.findByRole("banner", { name: "Person overview" });
+    expect(screen.queryByRole("note", { name: "No account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send an invitation" })).toBeNull();
+  });
+
+  it("shows an inline error with Retry on failure and recovers on retry, and handles 429 cooldown", async () => {
+    let attempts = 0;
+    const { user } = mountInviteTarget(unclaimedUser, [
+      http.post(`*/api/v1/admin/users/${USER_ID}/invite`, () => {
+        attempts++;
+        if (attempts === 1) {
+          return HttpResponse.json({ message: "Email delivery failed. Try again." }, { status: 500 });
+        }
+        return HttpResponse.json({ sent: true, cooldownUntil: "2026-12-16T03:00:00Z" });
+      }),
+    ]);
+
+    const banner = await screen.findByRole("note", { name: "No account" });
+    await user.click(within(banner).getByRole("button", { name: "Send an invitation" }));
+
+    const alert = await within(banner).findByRole("alert");
+    expect(alert).toHaveTextContent("Email delivery failed. Try again.");
+    const retryBtn = within(alert).getByRole("button", { name: "Retry" });
+    expect(retryBtn).toHaveClass("min-h-11");
+
+    await user.click(retryBtn);
+    await waitFor(() => expect(attempts).toBe(2));
+    await waitFor(() => expect(banner).toHaveTextContent("Invitation sent."));
+    expect(within(banner).queryByRole("alert")).toBeNull();
+  });
+
+  it("transitions immediately to cooldown state when the server answers 429", async () => {
+    const { user } = mountInviteTarget(unclaimedUser, [
+      http.post(`*/api/v1/admin/users/${USER_ID}/invite`, () =>
+        HttpResponse.json(
+          {
+            message: "An invitation was sent recently. Wait 15 minutes before sending another.",
+            field: "invite",
+            cooldownUntil: "2026-12-16T03:15:00Z",
+          },
+          { status: 429 },
+        ),
+      ),
+    ]);
+
+    const banner = await screen.findByRole("note", { name: "No account" });
+    await user.click(within(banner).getByRole("button", { name: "Send an invitation" }));
+
+    await waitFor(() => expect(banner).toHaveTextContent("An invitation was already sent to maria@x.test."));
+    expect(within(banner).queryByRole("button", { name: "Send an invitation" })).toBeNull();
+  });
+
+  it("keeps 44 px (min-h-11) touch targets at 390 px phone width with zero nested forms, and hides invite controls for non-admin personal view", async () => {
+    setViewportWidth(390);
+    const phoneView = mountInviteTarget(unclaimedUser);
+    const banner = await screen.findByRole("note", { name: "No account" });
+    expect(within(banner).getByRole("button", { name: "Send an invitation" })).toHaveClass(
+      "bg-tideline-magenta",
+      "min-h-11",
+    );
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+    phoneView.unmount();
+
+    // Missing email on 390 px phone width keeps 44 px Add email button.
+    const phoneMissingEmail = mountInviteTarget({
+      ...unclaimedUser,
+      email: "",
+      phone: "+15085550142",
+      canInvite: false,
+      inviteBlockedReason: "missing_email",
+    });
+    const missingBanner = await screen.findByRole("note", { name: "No account" });
+    expect(within(missingBanner).getByRole("button", { name: "Add email" })).toHaveClass(
+      "bg-tideline-magenta",
+      "min-h-11",
+    );
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+    phoneMissingEmail.unmount();
+
+    // Non-admin viewer denied on admin route (403 -> Person not found, no invite control).
+    server.use(
+      http.get("*/api/v1/auth/me", () => HttpResponse.json({ ...defaultMe, role: "user", permissions: [] })),
+      http.get(`*/api/v1/admin/users/${USER_ID}`, () => new HttpResponse(null, { status: 403 })),
+    );
+    renderWithProviders(<PersonPage mode="admin" />, {
+      route: `/console/users/${USER_ID}`,
+      path: "/console/users/:id",
+    });
+    expect(await screen.findByText("Person not found")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send an invitation" })).toBeNull();
+  });
+});

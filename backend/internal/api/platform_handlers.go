@@ -59,10 +59,14 @@ func (s *Server) buildDetail(ctx context.Context, t gen.Tenant) (MunicipalityDet
 	}
 	admins := make([]AdminUser, 0, len(adminRows))
 	for _, r := range adminRows {
-		admins = append(admins, AdminUser{
+		u := AdminUser{
 			Id: r.ID, Email: r.Email, Role: r.Role, Status: r.Status,
 			DisplayName: r.DisplayName, EmailVerified: r.EmailVerifiedAt.Valid,
-		})
+		}
+		applyInviteState(&u, s.auth.EvaluateInviteState(
+			r.Status, r.IdentityStatus, r.HasPassword, r.LoginLockedUntil, r.Email, r.LastInviteSentAt,
+		))
+		admins = append(admins, u)
 	}
 	loc, err := s.platform.GetLocation(ctx, t.ID)
 	if err != nil {

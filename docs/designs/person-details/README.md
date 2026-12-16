@@ -70,3 +70,4 @@ All records in `mockup.html` and `screens/` are synthetic sample data:
 ## 7. Changes
 
 - Dec 8, 2026: created Tideline Person Details design handoff (`mockup.html`, `README.md`, and 8 PNGs in `screens/`) for `#462`.
+- Dec 16, 2026: added `Send an invitation` in the `No account` banner (`#169`) with 15-minute cooldown feedback and inline ineligible messages. Added inline retry on failure and 44 px (`min-h-11`) mobile banner actions.

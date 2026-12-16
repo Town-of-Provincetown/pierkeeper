@@ -67,12 +67,16 @@ func (s *Server) ListAdmins(ctx context.Context, req ListAdminsRequestObject) (L
 	out := make([]AdminUser, 0, len(rows))
 	for _, r := range rows {
 		cnt := int(r.VesselCount)
-		out = append(out, AdminUser{
+		u := AdminUser{
 			Id: r.ID, Email: r.Email, Phone: strPtrIfSet(r.Phone), Role: r.Role, Status: r.Status,
 			DisplayName: r.DisplayName, EmailVerified: r.EmailVerifiedAt.Valid,
 			VesselCount: &cnt, PhotoUpdatedAt: tsPtr(r.PhotoUpdatedAt),
 			TwoFactorKinds: factorKindsOut(kinds[r.ID]),
-		})
+		}
+		applyInviteState(&u, s.auth.EvaluateInviteState(
+			r.Status, r.IdentityStatus, r.HasPassword, r.LoginLockedUntil, r.Email, r.LastInviteSentAt,
+		))
+		out = append(out, u)
 	}
 	return ListAdmins200JSONResponse(out), nil
 }
@@ -107,10 +111,12 @@ func (s *Server) CreateAdmin(ctx context.Context, req CreateAdminRequestObject) 
 			slog.Error("api: grant permissions to new admin", "tenant", tid, "member", created.ID, "err", err)
 		}
 	}
-	return CreateAdmin200JSONResponse(AdminUser{
+	out := AdminUser{
 		Id: created.ID, Email: created.Email, Role: created.Role, Status: created.Status,
 		DisplayName: created.DisplayName, EmailVerified: created.EmailVerified,
-	}), nil
+	}
+	applyInviteState(&out, created.Invite)
+	return CreateAdmin200JSONResponse(out), nil
 }
 
 func (s *Server) GetAdminUser(ctx context.Context, req GetAdminUserRequestObject) (GetAdminUserResponseObject, error) {
@@ -132,11 +138,15 @@ func (s *Server) GetAdminUser(ctx context.Context, req GetAdminUserRequestObject
 	if err != nil {
 		return nil, err
 	}
-	return GetAdminUser200JSONResponse(AdminUser{
+	out := AdminUser{
 		Id: row.ID, Email: row.Email, Phone: strPtrIfSet(row.Phone), Role: row.Role, Status: row.Status,
 		DisplayName: row.DisplayName, EmailVerified: row.EmailVerifiedAt.Valid,
 		PhotoUpdatedAt: tsPtr(row.PhotoUpdatedAt), ContactLockedReason: strPtrIfSet(locked),
-	}), nil
+	}
+	applyInviteState(&out, s.auth.EvaluateInviteState(
+		row.Status, row.IdentityStatus, row.HasPassword, row.LoginLockedUntil, row.Email, row.LastInviteSentAt,
+	))
+	return GetAdminUser200JSONResponse(out), nil
 }
 
 func (s *Server) DeactivateAdmin(ctx context.Context, req DeactivateAdminRequestObject) (DeactivateAdminResponseObject, error) {

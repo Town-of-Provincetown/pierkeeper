@@ -694,6 +694,24 @@ paths:
         "403": { description: forbidden }
         "404": { description: no such person in this town }
         "409": { description: "the email belongs to another account, or only the person can change the contact details (the account is used in other towns, or has a password)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/users/{id}/invite:
+    post:
+      operationId: inviteAdminUser
+      summary: Send a password setup invitation to an eligible person (admin)
+      description: Sends a password setup email to an unclaimed individual in the current town. The server verifies that the town record and identity are active and not login-locked. It also verifies a primary email in identity_emails, no password yet, and no invitation in the last 15 minutes. The server allows unclaimed accounts shared across towns. The response never exposes the token or reset URL and never changes roles.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: invitation sent, content: { application/json: { schema: { $ref: "#/components/schemas/InvitePersonResult" } } } }
+        "400": { description: the person has no email address, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: not authenticated }
+        "403": { description: forbidden }
+        "404": { description: no such person in this town }
+        "409": { description: "the person is not eligible for an invitation (already claimed, blocked in this town, deactivated, or login-locked)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "429": { description: an invitation was sent within the last 15 minutes, content: { application/json: { schema: { $ref: "#/components/schemas/InviteCooldownResponse" } } } }
   /admin/users/{id}/deactivate:
     post:
       operationId: deactivateAdmin
@@ -7256,9 +7274,27 @@ components:
         emails: { type: array, items: { $ref: "#/components/schemas/IdentityEmail" } }
         mergedTownCount: { type: integer }
         movedVesselCount: { type: integer }
+    InviteBlockedReason:
+      type: string
+      enum: [already_claimed, missing_email, member_deactivated, identity_deactivated, login_locked, cooldown]
+      description: "Why an admin cannot send a password setup invitation right now. Omitted when canInvite is true."
+    InvitePersonResult:
+      type: object
+      required: [sent, cooldownUntil]
+      properties:
+        sent: { type: boolean, description: "True when the password setup email was sent." }
+        cooldownUntil: { type: string, format: date-time, description: "When the 15-minute cooldown ends and another invitation may be sent." }
+    InviteCooldownResponse:
+      type: object
+      description: A 429 from inviteAdminUser. It is an ErrorResponse that also carries when the 15-minute cooldown ends.
+      required: [message, cooldownUntil]
+      properties:
+        message: { type: string, description: "human-readable, safe to show the user" }
+        field: { type: string, description: "the field or state that caused the refusal" }
+        cooldownUntil: { type: string, format: date-time, description: "When the 15-minute invitation cooldown ends." }
     AdminUser:
       type: object
-      required: [id, email, role, status, emailVerified]
+      required: [id, email, role, status, emailVerified, canInvite]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, description: "empty when the person has no email" }
@@ -7267,6 +7303,10 @@ components:
         status: { type: string }
         displayName: { type: string, nullable: true }
         emailVerified: { type: boolean }
+        canInvite: { type: boolean, description: "True when an admin can send a password setup invitation now: active town record, active unlocked identity, primary email present, no password set yet, and outside the 15-minute cooldown." }
+        inviteBlockedReason:
+          $ref: "#/components/schemas/InviteBlockedReason"
+        inviteCooldownUntil: { type: string, format: date-time, nullable: true, description: "When the 15-minute invitation cooldown ends. Set when inviteBlockedReason is cooldown." }
         vesselCount: { type: integer, description: "number of vessels this user owns (admin directory)" }
         photoUpdatedAt: { type: string, format: date-time, nullable: true, description: "when the person's profile photo was last set; null = none. The image is GET /admin/users/{id}/photo/image" }
         contactLockedReason: { type: string, description: "Set on the single read GET /admin/users/{id} and on setPersonContact. When not empty, a town admin cannot add an email or change the phone, and this sentence says why. Empty or absent means the admin can." }

@@ -113,6 +113,7 @@ type AdminMembership struct {
 	DisplayName   *string // identity-owned (nil when unset)
 	EmailVerified bool
 	Created       bool // true when the grant made a new record; false when it promoted an existing one
+	Invite        InviteState
 }
 
 // ---------- credential (global identity) ----------
@@ -480,12 +481,21 @@ type idTokenInserter interface {
 
 // issueIdentityToken stores HashToken(raw) in identity_auth_tokens and returns the raw token.
 func (s *Service) issueIdentityToken(ctx context.Context, q idTokenInserter, identityID uuid.UUID, kind string) (string, error) {
+	return s.issueIdentityTokenAt(ctx, q, identityID, kind, s.now().UTC())
+}
+
+// issueIdentityTokenAt stores HashToken(raw) in identity_auth_tokens at createdAt and returns the raw token.
+func (s *Service) issueIdentityTokenAt(ctx context.Context, q idTokenInserter, identityID uuid.UUID, kind string, createdAt time.Time) (string, error) {
 	raw, err := NewToken()
 	if err != nil {
 		return "", err
 	}
 	err = q.InsertIdentityAuthToken(ctx, gen.InsertIdentityAuthTokenParams{
-		IdentityID: identityID, Kind: kind, TokenHash: HashToken(raw), ExpiresAt: s.expiry(),
+		IdentityID: identityID,
+		Kind:       kind,
+		TokenHash:  HashToken(raw),
+		ExpiresAt:  pgtype.Timestamptz{Time: createdAt.Add(tokenTTL), Valid: true},
+		CreatedAt:  pgtype.Timestamptz{Time: createdAt, Valid: true},
 	})
 	if err != nil {
 		return "", err
@@ -592,6 +602,11 @@ func (s *Service) CreateTenantAdmin(ctx context.Context, actor *Identity, tenant
 			}
 			rawToken = raw
 		}
+		invState, e := s.inviteStateForIdentityTx(ctx, q, i, m.Status)
+		if e != nil {
+			return e
+		}
+		out.Invite = invState
 		return nil
 	})
 	if err != nil {
@@ -796,9 +811,8 @@ func (s *Service) expiry() pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: s.now().Add(tokenTTL), Valid: true}
 }
 
-// email sends a verify or set-password link built from base. A tenant id gives the town's
-// brand. With no tenant id (a root flow), the email has the default brand.
-func (s *Service) email(ctx context.Context, tenantID *uuid.UUID, base, to, kind, rawToken string) {
+// sendAuthEmail renders and delivers a verify or set-password email with link tracking disabled.
+func (s *Service) sendAuthEmail(ctx context.Context, brand email.Brand, base, to, kind, rawToken string) error {
 	var subject, path, heading, intro, button string
 	switch kind {
 	case kindVerify:
@@ -810,16 +824,23 @@ func (s *Service) email(ctx context.Context, tenantID *uuid.UUID, base, to, kind
 	}
 	link := s.link(base, path, rawToken)
 	htmlBody, textBody := email.Render(email.Message{
-		Brand:     s.brand(ctx, tenantID),
+		Brand:     brand,
 		Preheader: intro,
 		Heading:   heading,
 		Body:      []string{intro},
 		Button:    &email.Button{Text: button, URL: link},
 	})
-	// NB: no Track — these carry single-use tokens; click-tracking would let inbox scanners
+	// NB: Track is false — these carry single-use tokens; click-tracking would let inbox scanners
 	// consume the link (see Email.Track).
-	msg := Email{To: to, Subject: subject, HTMLBody: htmlBody, TextBody: textBody}
-	if _, err := s.mailer.Send(ctx, msg); err != nil {
+	msg := Email{To: to, Subject: subject, HTMLBody: htmlBody, TextBody: textBody, Track: false}
+	_, err := s.mailer.Send(ctx, msg)
+	return err
+}
+
+// email sends a verify or set-password link built from base. A tenant id gives the town's
+// brand. With no tenant id (a root flow), the email has the default brand.
+func (s *Service) email(ctx context.Context, tenantID *uuid.UUID, base, to, kind, rawToken string) {
+	if err := s.sendAuthEmail(ctx, s.brand(ctx, tenantID), base, to, kind, rawToken); err != nil {
 		// Best-effort: the user can re-request, so the calling action does not fail. The log
 		// line (and so the error report) has the kind of email and the error, never the
 		// recipient or the link.

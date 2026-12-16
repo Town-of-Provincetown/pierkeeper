@@ -7,7 +7,7 @@ import { api } from "../auth/csrf";
 import { useAuth } from "../auth/AuthProvider";
 import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverMessage } from "../lib/apiCall";
-import { money } from "../lib/format";
+import { formatMoment, money } from "../lib/format";
 import { buildRecords, type HMRecord } from "../lib/records";
 import { myApplicationRecord, myPermitRecord } from "../lib/myRecords";
 import { formatWaitingSince, waitlistRank } from "../lib/queueLane";
@@ -114,6 +114,7 @@ const LINK_ACTION_CLASS =
 // The sections render once here; the mode decides only what is added and where links go.
 export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   const asAdmin = mode === "admin";
+  usePageTitle(asAdmin ? "User" : "My account");
   const { id = "" } = useParams();
   const flash = useFlash();
   const { me } = useAuth();
@@ -134,7 +135,17 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   const [recordTab, setRecordTab] = useState<RecordTab | null>(null);
   // Most permits are for a season: typing a year narrows each list to it.
   const [recordYear, setRecordYear] = useState("");
-  usePageTitle(asAdmin ? "User" : "My account");
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteJustSent, setInviteJustSent] = useState(false);
+  const activeIdRef = useRef(id);
+
+  useEffect(() => {
+    activeIdRef.current = id;
+    setInviting(false);
+    setInviteError(null);
+    setInviteJustSent(false);
+  }, [id]);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -254,6 +265,69 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
           : api.POST("/admin/users/{id}/reactivate", path),
       { flash, success: action === "deactivate" ? "Blocked in your towns." : "Unblocked.", onSuccess: reload },
     );
+  }
+
+  async function sendInvitation() {
+    const target = person?.admin;
+    if (!target || inviting) return;
+    const targetId = target.id;
+    setInviting(true);
+    setInviteError(null);
+    try {
+      const { data, error, response } = await api.POST("/admin/users/{id}/invite", {
+        params: { path: { id: targetId } },
+      });
+      if (activeIdRef.current !== targetId) return;
+      if (response.ok && data) {
+        setInviteJustSent(true);
+        setInviteError(null);
+        setPerson((cur) =>
+          cur?.admin && cur.admin.id === targetId
+            ? {
+                ...cur,
+                admin: {
+                  ...cur.admin,
+                  canInvite: false,
+                  inviteBlockedReason: "cooldown",
+                  inviteCooldownUntil: data.cooldownUntil,
+                },
+              }
+            : cur,
+        );
+        flash.success(`Invitation sent to ${target.email}.`);
+        setFeedRevision((n) => n + 1);
+        return;
+      }
+      if (response.status === 429) {
+        const errBody = error as { message?: string; cooldownUntil?: string } | undefined;
+        setInviteJustSent(false);
+        setInviteError(null);
+        setPerson((cur) =>
+          cur?.admin && cur.admin.id === targetId
+            ? {
+                ...cur,
+                admin: {
+                  ...cur.admin,
+                  canInvite: false,
+                  inviteBlockedReason: "cooldown",
+                  inviteCooldownUntil: errBody?.cooldownUntil ?? cur.admin.inviteCooldownUntil ?? null,
+                },
+              }
+            : cur,
+        );
+        return;
+      }
+      const msg = serverMessage(error) ?? "Could not send the invitation. Try again.";
+      setInviteError(msg);
+      if (response.status === 400 || response.status === 409) {
+        void reload();
+      }
+    } catch {
+      if (activeIdRef.current !== targetId) return;
+      setInviteError("Could not send the invitation. Check your connection and try again.");
+    } finally {
+      if (activeIdRef.current === targetId) setInviting(false);
+    }
   }
 
   const back = asAdmin ? { to: "/console/users", label: "People" } : undefined;
@@ -395,28 +469,155 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
   };
   const a = p.admin;
 
-  const handleUpdatedAdminUser = (u: AdminUser) =>
+  const handleUpdatedAdminUser = (u: AdminUser) => {
+    setInviteError(null);
+    if (!a?.email && u.email && u.inviteBlockedReason === "cooldown") {
+      setInviteJustSent(true);
+    }
     setPerson((cur) => (cur ? { ...cur, admin: u, name: personLabel(u), email: u.email || formatPhone(u.phone) } : cur));
+  };
+
+  const isMissingEmail = Boolean(a && (!a.email || a.inviteBlockedReason === "missing_email"));
+  const isUnclaimedWithEmail = Boolean(
+    a &&
+      a.email &&
+      (a.canInvite ||
+        a.inviteBlockedReason === "cooldown" ||
+        a.inviteBlockedReason === "member_deactivated" ||
+        a.inviteBlockedReason === "identity_deactivated" ||
+        a.inviteBlockedReason === "login_locked"),
+  );
 
   const banners: StateBannerItem[] = [];
-  if (a && !a.email) {
+  if (a && isMissingEmail) {
+    let description: StateBannerItem["description"];
+    let tone: StateBannerItem["tone"] = "action";
+    if (a.status !== "active") {
+      tone = "neutral";
+      description = `${p.name} has no email address and is blocked in ${municipalityLabel}. Unblock them and add an email address before sending an invitation.`;
+    } else if (a.inviteBlockedReason === "identity_deactivated") {
+      tone = "neutral";
+      description = "Cannot send an invitation because this account is deactivated.";
+    } else if (a.contactLockedReason) {
+      description = <p>{a.contactLockedReason}</p>;
+    } else {
+      description = (
+        <div className="space-y-3">
+          <p>Add an email address so this person can sign in, view permits, and pay online.</p>
+          <AddEmailForm userId={a.id} idPrefix="banner-add-email" embedded tideline onAdded={handleUpdatedAdminUser} />
+        </div>
+      );
+    }
     banners.push({
       id: "no-account",
-      tone: "action",
+      tone,
       glyphState: "open",
       glyphLabel: "No account",
       role: "note",
       ariaLabel: "No account",
       title: `${p.name} has no account yet.`,
-      description: a.contactLockedReason ? (
-        <p>{a.contactLockedReason}</p>
-      ) : (
-        <div className="space-y-3">
-          <p>Add an email address so this person can sign in, view permits, and pay online.</p>
-          <AddEmailForm userId={a.id} idPrefix="banner-add-email" embedded tideline onAdded={handleUpdatedAdminUser} />
-        </div>
-      ),
+      description,
     });
+  } else if (a && isUnclaimedWithEmail) {
+    if (a.canInvite) {
+      banners.push({
+        id: "no-account",
+        tone: "action",
+        glyphState: "open",
+        glyphLabel: "No account",
+        role: "note",
+        ariaLabel: "No account",
+        title: `${p.name} has no account yet.`,
+        description: (
+          <div className="space-y-2">
+            <p>
+              Send an invitation to <span className="font-medium text-tideline-abyss">{a.email}</span> so {p.name} can
+              set a password, view permits, pay online, and reply to messages.
+            </p>
+            {inviteError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-tideline-magenta/40 bg-tideline-paper px-3 py-2 text-xs text-tideline-abyss"
+              >
+                <span>{inviteError}</span>
+                <button
+                  type="button"
+                  disabled={inviting}
+                  onClick={() => void sendInvitation()}
+                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-tideline-line bg-tideline-paper px-2.5 py-1 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-50 sm:min-h-8 motion-reduce:transition-none"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          </div>
+        ),
+        actions: [
+          {
+            label: inviting ? "Sending…" : "Send an invitation",
+            variant: "primary",
+            disabled: inviting,
+            onClick: () => void sendInvitation(),
+          },
+        ],
+      });
+    } else if (a.inviteBlockedReason === "cooldown") {
+      banners.push({
+        id: "no-account",
+        tone: "info",
+        glyphState: "open",
+        glyphLabel: "No account",
+        role: "note",
+        ariaLabel: "No account",
+        title: inviteJustSent ? "Invitation sent." : `${p.name} has no account yet.`,
+        description: (
+          <p>
+            {inviteJustSent ? "A password setup link was sent to " : "An invitation was already sent to "}
+            <span className="font-medium text-tideline-abyss">{a.email}</span>. Wait 15 minutes before sending another
+            {a.inviteCooldownUntil ? (
+              <>
+                {" "}
+                (available after <span className="tideline-tabular">{formatMoment(a.inviteCooldownUntil)}</span>)
+              </>
+            ) : null}
+            .
+          </p>
+        ),
+      });
+    } else if (a.inviteBlockedReason === "member_deactivated") {
+      banners.push({
+        id: "no-account",
+        tone: "neutral",
+        glyphState: "open",
+        glyphLabel: "No account",
+        role: "note",
+        ariaLabel: "No account",
+        title: `${p.name} has no account yet.`,
+        description: `Cannot send an invitation while ${p.name} is blocked in ${municipalityLabel}. Unblock them first.`,
+      });
+    } else if (a.inviteBlockedReason === "identity_deactivated") {
+      banners.push({
+        id: "no-account",
+        tone: "neutral",
+        glyphState: "open",
+        glyphLabel: "No account",
+        role: "note",
+        ariaLabel: "No account",
+        title: `${p.name} has no account yet.`,
+        description: "Cannot send an invitation because this account is deactivated.",
+      });
+    } else if (a.inviteBlockedReason === "login_locked") {
+      banners.push({
+        id: "no-account",
+        tone: "neutral",
+        glyphState: "open",
+        glyphLabel: "No account",
+        role: "note",
+        ariaLabel: "No account",
+        title: `${p.name} has no account yet.`,
+        description: "Cannot send an invitation while this account is temporarily locked. Try again after the lock expires.",
+      });
+    }
   }
   if (a && a.status !== "active") {
     banners.push({
@@ -485,6 +686,13 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
         state: a.emailVerified ? "held" : "asked_for",
         label: a.emailVerified ? "Email verified" : "Email not verified",
       });
+      if (isUnclaimedWithEmail) {
+        statusGlyphs.push({
+          key: "invite-status",
+          state: "open",
+          label: "No account",
+        });
+      }
     } else {
       statusGlyphs.push({
         key: "email-status",
