@@ -895,4 +895,506 @@ func TestEvidenceCombinedReadsAndVerificationE2E(t *testing.T) {
 	if r := owner.post("/api/v1/evidence/"+lazyEv.Id.String()+"/replace", obj("documentId", docCustUnv)); r.StatusCode != 409 {
 		t.Fatalf("owner REPLACE superseded: want 409, got %d", r.StatusCode)
 	}
+
+	// =========================================================================
+	// 9. Security & integrity regressions (policy pinning, fail-closed certs,
+	//    stranger oracle order, and impersonation document ownership)
+	// =========================================================================
+	t.Run("PolicyCertificateBaitAndSwitch", func(t *testing.T) {
+		// Variant 1a: Create checked evidence with insurancePolicyId -> pins legit COI atomically.
+		// Swapping insurance_policies.document_id later never transfers checked state onto fake COI
+		// and never hides the verified legit COI.
+		docLegit := uploadSimple(owner, "legit-coi-swap.pdf")
+		docFake := uploadSimple(owner, "unreviewed-fake-coi.pdf")
+		var polSwap struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Swap Mutual",
+			"policyNumber", "SW-100",
+			"documentId", docLegit,
+		)), 200, &polSwap)
+		var vesselSwap struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/vessels", obj(
+			"vesselTypeId", kayakTypeID,
+			"name", "Swap Skiff",
+			"lengthFt", 16,
+			"commercial", false,
+			"insurancePolicyId", polSwap.Id,
+		)), 200, &vesselSwap)
+		if _, err := e.superPool.Exec(ctx, `INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2::uuid)`, e.tenantID, vesselSwap.Id); err != nil {
+			t.Fatal(err)
+		}
+
+		var evSwap api.EvidenceRecord
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vesselSwap.Id,
+			"insurancePolicyId", polSwap.Id,
+			"issuer", "Swap Mutual",
+			"markChecked", true,
+		)), 201, &evSwap)
+		if evSwap.DocumentId == nil || evSwap.DocumentId.String() != docLegit {
+			t.Fatalf("checked policy evidence must pin documentId=%s, got %+v", docLegit, evSwap.DocumentId)
+		}
+
+		// Owner swaps policy certificate to an unreviewed file.
+		if r := owner.put("/api/v1/insurance-policies/"+polSwap.Id, obj(
+			"insuredName", "Owner One",
+			"provider", "Swap Mutual",
+			"policyNumber", "SW-100",
+			"documentId", docFake,
+		)); r.StatusCode != 200 {
+			t.Fatalf("swap policy documentId: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+
+		checkBaitAndSwitch := func(label string, items []api.DocumentEvidenceItem) {
+			t.Helper()
+			legitItem, okLegit := findDoc(items, docLegit)
+			if !okLegit {
+				t.Fatalf("%s: verified docLegit vanished after policy swap", label)
+			}
+			if legitItem.FinalizedAt == nil || legitItem.VerificationState == nil || *legitItem.VerificationState != api.EvidenceVerificationState("checked") ||
+				legitItem.Evidence == nil || len(*legitItem.Evidence) != 1 || (*legitItem.Evidence)[0].Id != evSwap.Id {
+				t.Fatalf("%s: docLegit must stay checked and finalized, got %+v", label, legitItem)
+			}
+			fakeItem, okFake := findDoc(items, docFake)
+			if !okFake {
+				t.Fatalf("%s: expected unverified docFake in policy projection", label)
+			}
+			if fakeItem.FinalizedAt != nil || fakeItem.VerificationState == nil || *fakeItem.VerificationState != api.EvidenceVerificationState("unverified") ||
+				fakeItem.Evidence == nil || len(*fakeItem.Evidence) != 0 {
+				t.Fatalf("%s: unreviewed docFake must stay unverified and unfinalized, got %+v", label, fakeItem)
+			}
+		}
+
+		var swapVesselDocs, swapUserDocs, swapMyDocs []api.DocumentEvidenceItem
+		decodeStatus(t, adminPtown.get("/api/v1/admin/vessels/"+vesselSwap.Id+"/documents"), 200, &swapVesselDocs)
+		checkBaitAndSwitch("GET /admin/vessels/{id}/documents", swapVesselDocs)
+		decodeStatus(t, adminPtown.get("/api/v1/admin/users/"+ownerMemberID+"/documents"), 200, &swapUserDocs)
+		checkBaitAndSwitch("GET /admin/users/{id}/documents", swapUserDocs)
+		decodeStatus(t, owner.get("/api/v1/documents/mine"), 200, &swapMyDocs)
+		checkBaitAndSwitch("GET /documents/mine", swapMyDocs)
+
+		if r := adminPtown.get("/api/v1/admin/documents/" + docLegit); r.StatusCode != 200 {
+			t.Fatalf("admin download pinned docLegit: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		if r := owner.del("/api/v1/documents/" + docLegit); r.StatusCode != 409 {
+			t.Fatalf("delete finalized docLegit: want 409, got %d", r.StatusCode)
+		}
+		if r := owner.del("/api/v1/documents/" + docFake); r.StatusCode != 204 {
+			t.Fatalf("delete unreviewed docFake: want 204, got %d", r.StatusCode)
+		}
+
+		// Variant 1b: Unverified policy evidence checked via POST .../check pins documentId too.
+		// When the policy is not attached to vessel.insurance_policy_id, swapping to docFakeCheck
+		// must also prevent admin binary download (404).
+		docLegitCheck := uploadSimple(owner, "legit-coi-check.pdf")
+		docFakeCheck := uploadSimple(owner, "fake-coi-check.pdf")
+		var polSwapCheck struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Check Pin Mutual",
+			"policyNumber", "CP-101",
+			"documentId", docLegitCheck,
+		)), 200, &polSwapCheck)
+		var evUnvCheck api.EvidenceRecord
+		decodeStatus(t, owner.post("/api/v1/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vesselSwap.Id,
+			"insurancePolicyId", polSwapCheck.Id,
+			"issuer", "Check Pin Mutual",
+		)), 201, &evUnvCheck)
+		var evCheckedPin api.EvidenceRecord
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence/"+evUnvCheck.Id.String()+"/check", nil), 200, &evCheckedPin)
+		if evCheckedPin.DocumentId == nil || evCheckedPin.DocumentId.String() != docLegitCheck {
+			t.Fatalf("MarkEvidenceChecked must pin policy documentId=%s, got %+v", docLegitCheck, evCheckedPin.DocumentId)
+		}
+		if r := owner.put("/api/v1/insurance-policies/"+polSwapCheck.Id, obj(
+			"insuredName", "Owner One",
+			"provider", "Check Pin Mutual",
+			"policyNumber", "CP-101",
+			"documentId", docFakeCheck,
+		)); r.StatusCode != 200 {
+			t.Fatalf("swap polSwapCheck documentId: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		if r := adminPtown.get("/api/v1/admin/documents/" + docFakeCheck); r.StatusCode != 404 {
+			t.Fatalf("unlinked swapped docFakeCheck must not authorize admin download: want 404, got %d", r.StatusCode)
+		}
+		var checkPinVesselDocs []api.DocumentEvidenceItem
+		decodeStatus(t, adminPtown.get("/api/v1/admin/vessels/"+vesselSwap.Id+"/documents"), 200, &checkPinVesselDocs)
+		if it, ok := findDoc(checkPinVesselDocs, docLegitCheck); !ok || it.VerificationState == nil || *it.VerificationState != api.EvidenceVerificationState("checked") || it.FinalizedAt == nil {
+			t.Fatalf("docLegitCheck must remain visible, finalized, and checked after swap: ok=%v item=%+v", ok, it)
+		}
+		if _, ok := findDoc(checkPinVesselDocs, docFakeCheck); ok {
+			t.Fatalf("unlinked docFakeCheck must not project via checked policy record")
+		}
+
+		// Variant 2: Policy had document_id = NULL when checked (policy-only).
+		// Owner later attaches docLateFake via PUT /insurance-policies/{id}: docLateFake must stay unverified.
+		var polEmpty struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "No Doc Mutual",
+			"policyNumber", "ND-200",
+		)), 200, &polEmpty)
+		var vesselEmpty struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/vessels", obj(
+			"vesselTypeId", kayakTypeID,
+			"name", "Empty Policy Skiff",
+			"lengthFt", 15,
+			"commercial", false,
+			"insurancePolicyId", polEmpty.Id,
+		)), 200, &vesselEmpty)
+		if _, err := e.superPool.Exec(ctx, `INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2::uuid)`, e.tenantID, vesselEmpty.Id); err != nil {
+			t.Fatal(err)
+		}
+		var evEmptyChecked api.EvidenceRecord
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vesselEmpty.Id,
+			"insurancePolicyId", polEmpty.Id,
+			"issuer", "No Doc Mutual",
+			"markChecked", true,
+		)), 201, &evEmptyChecked)
+		if evEmptyChecked.DocumentId != nil {
+			t.Fatalf("policy-only checked evidence must keep nil documentId, got %+v", evEmptyChecked.DocumentId)
+		}
+
+		docLateFake := uploadSimple(owner, "late-attached-fake.pdf")
+		if r := owner.put("/api/v1/insurance-policies/"+polEmpty.Id, obj(
+			"insuredName", "Owner One",
+			"provider", "No Doc Mutual",
+			"policyNumber", "ND-200",
+			"documentId", docLateFake,
+		)); r.StatusCode != 200 {
+			t.Fatalf("attach docLateFake to checked policy-only policy: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+
+		for name, path := range map[string]string{
+			"vessel": "/api/v1/admin/vessels/" + vesselEmpty.Id + "/documents",
+			"user":   "/api/v1/admin/users/" + ownerMemberID + "/documents",
+		} {
+			var items []api.DocumentEvidenceItem
+			decodeStatus(t, adminPtown.get(path), 200, &items)
+			lateItem, ok := findDoc(items, docLateFake)
+			if !ok {
+				t.Fatalf("%s projection missing docLateFake", name)
+			}
+			if lateItem.FinalizedAt != nil || lateItem.VerificationState == nil || *lateItem.VerificationState != api.EvidenceVerificationState("unverified") ||
+				lateItem.Evidence == nil || len(*lateItem.Evidence) != 0 {
+				t.Fatalf("%s projection: docLateFake must stay unverified, got %+v", name, lateItem)
+			}
+		}
+		var emptyMyDocs []api.DocumentEvidenceItem
+		decodeStatus(t, owner.get("/api/v1/documents/mine"), 200, &emptyMyDocs)
+		if lateItem, ok := findDoc(emptyMyDocs, docLateFake); !ok || lateItem.FinalizedAt != nil ||
+			lateItem.VerificationState == nil || *lateItem.VerificationState != api.EvidenceVerificationState("unverified") ||
+			lateItem.Evidence == nil || len(*lateItem.Evidence) != 0 {
+			t.Fatalf("/documents/mine: docLateFake must stay unverified, got ok=%v item=%+v", ok, lateItem)
+		}
+	})
+
+	t.Run("FailClosedPolicyCertificates", func(t *testing.T) {
+		// 1. Soft-deleted policy certificate -> Check returns 409 (field="insurancePolicyId"),
+		//    Create returns 400 (field="insurancePolicyId").
+		docPolRem := uploadSimple(owner, "pol-rem-cert.pdf")
+		var polRem struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Removed Cert Ins",
+			"policyNumber", "RM-1",
+			"documentId", docPolRem,
+		)), 200, &polRem)
+		var evPolRem api.EvidenceRecord
+		decodeStatus(t, owner.post("/api/v1/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vessel1.Id,
+			"insurancePolicyId", polRem.Id,
+		)), 201, &evPolRem)
+		if r := owner.del("/api/v1/documents/" + docPolRem); r.StatusCode != 204 {
+			t.Fatalf("delete docPolRem: want 204, got %d", r.StatusCode)
+		}
+		var fe api.ErrorResponse
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence/"+evPolRem.Id.String()+"/check", nil), 409, &fe)
+		if fe.Field == nil || *fe.Field != "insurancePolicyId" {
+			t.Fatalf("check removed policy cert: want field=insurancePolicyId, got %+v", fe)
+		}
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vessel1.Id,
+			"insurancePolicyId", polRem.Id,
+			"markChecked", true,
+		)), 400, &fe)
+		if fe.Field == nil || *fe.Field != "insurancePolicyId" {
+			t.Fatalf("create removed policy cert: want field=insurancePolicyId, got %+v", fe)
+		}
+		if r := owner.post("/api/v1/documents/"+docPolRem+"/restore", nil); r.StatusCode != 200 {
+			t.Fatalf("restore docPolRem: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		var stillUnv api.EvidenceRecord
+		decodeStatus(t, adminPtown.get("/api/v1/admin/evidence/"+evPolRem.Id.String()), 200, &stillUnv)
+		if stillUnv.VerificationState != api.EvidenceVerificationState("unverified") {
+			t.Fatalf("evPolRem must stay unverified after failed check and restore, got %+v", stillUnv)
+		}
+
+		// 2. Corrupt 0-byte policy certificate -> Create returns 400 (field="insurancePolicyId"),
+		//    Check returns 409 (field="insurancePolicyId").
+		docPolZero := uploadSimple(owner, "pol-zero-cert.pdf")
+		var polZero struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Zero Byte Ins",
+			"policyNumber", "ZB-1",
+			"documentId", docPolZero,
+		)), 200, &polZero)
+		var evPolZero api.EvidenceRecord
+		decodeStatus(t, owner.post("/api/v1/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vessel1.Id,
+			"insurancePolicyId", polZero.Id,
+		)), 201, &evPolZero)
+		if _, err := e.superPool.Exec(ctx, `UPDATE documents SET size_bytes = 0 WHERE id = $1::uuid`, docPolZero); err != nil {
+			t.Fatal(err)
+		}
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "vessel",
+			"subjectId", vessel1.Id,
+			"insurancePolicyId", polZero.Id,
+			"markChecked", true,
+		)), 400, &fe)
+		if fe.Field == nil || *fe.Field != "insurancePolicyId" {
+			t.Fatalf("create 0-byte policy cert: want field=insurancePolicyId, got %+v", fe)
+		}
+		decodeStatus(t, adminPtown.post("/api/v1/admin/evidence/"+evPolZero.Id.String()+"/check", nil), 409, &fe)
+		if fe.Field == nil || *fe.Field != "insurancePolicyId" {
+			t.Fatalf("check 0-byte policy cert: want field=insurancePolicyId, got %+v", fe)
+		}
+
+		// 3. Cross-town pinned policy certificate -> 403 on Create and Check.
+		var polCrossTown struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Cross Town Ins",
+			"policyNumber", "CT-1",
+			"documentId", docGlouScoped.Id,
+		)), 200, &polCrossTown)
+		if r := adminPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"insurancePolicyId", polCrossTown.Id,
+			"markChecked", true,
+		)); r.StatusCode != 403 {
+			t.Fatalf("create with cross-town pinned policy cert: want 403, got %d", r.StatusCode)
+		}
+		var polSwapCross struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, owner.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Owner One",
+			"provider", "Swap Cross Ins",
+			"policyNumber", "SC-1",
+		)), 200, &polSwapCross)
+		var evSwapCross api.EvidenceRecord
+		decodeStatus(t, owner.post("/api/v1/evidence", obj(
+			"evidenceKind", "insurance",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"insurancePolicyId", polSwapCross.Id,
+		)), 201, &evSwapCross)
+		if r := owner.put("/api/v1/insurance-policies/"+polSwapCross.Id, obj(
+			"insuredName", "Owner One",
+			"provider", "Swap Cross Ins",
+			"policyNumber", "SC-1",
+			"documentId", docGlouScoped.Id,
+		)); r.StatusCode != 200 {
+			t.Fatalf("attach cross-town doc to polSwapCross: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		if r := adminPtown.post("/api/v1/admin/evidence/"+evSwapCross.Id.String()+"/check", nil); r.StatusCode != 403 {
+			t.Fatalf("check with cross-town pinned policy cert: want 403, got %d", r.StatusCode)
+		}
+	})
+
+	t.Run("SameTenantStrangerOracles", func(t *testing.T) {
+		var polStranger struct {
+			Id string `json:"id"`
+		}
+		decodeStatus(t, stranger.post("/api/v1/insurance-policies", obj(
+			"insuredName", "Stranger",
+			"provider", "Stranger Ins",
+			"policyNumber", "STR-1",
+		)), 200, &polStranger)
+
+		// Superseded row: stranger must get 403 (never 409) on PATCH, check, and replace.
+		if r := stranger.patch("/api/v1/evidence/"+lazyEv.Id.String(), obj("notes", "probe")); r.StatusCode != 403 {
+			t.Fatalf("stranger PATCH superseded: want 403, got %d", r.StatusCode)
+		}
+		if r := stranger.post("/api/v1/evidence/"+lazyEv.Id.String()+"/check", nil); r.StatusCode != 403 {
+			t.Fatalf("stranger CHECK superseded: want 403, got %d", r.StatusCode)
+		}
+		if r := stranger.post("/api/v1/evidence/"+lazyEv.Id.String()+"/replace", obj("documentId", docStranger)); r.StatusCode != 403 {
+			t.Fatalf("stranger REPLACE superseded: want 403, got %d", r.StatusCode)
+		}
+		// Active residency row vs active insurance row: stranger passing insurancePolicyId must get 403 (never 400 kind oracle).
+		if r := stranger.post("/api/v1/evidence/"+replacedLazy.Id.String()+"/replace", obj("insurancePolicyId", polStranger.Id)); r.StatusCode != 403 {
+			t.Fatalf("stranger REPLACE residency with policyId: want 403, got %d", r.StatusCode)
+		}
+		if r := stranger.post("/api/v1/evidence/"+polEv.Id.String()+"/replace", obj("insurancePolicyId", polStranger.Id)); r.StatusCode != 403 {
+			t.Fatalf("stranger REPLACE insurance with policyId: want 403, got %d", r.StatusCode)
+		}
+	})
+
+	t.Run("ImpersonationDocumentOwnership", func(t *testing.T) {
+		// Seed a second Town A admin (deputy) to prove cross-admin download and verification work cleanly.
+		deputyHash, err := auth.Hash("deputypw1234")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var deputyIdentID uuid.UUID
+		if err := e.superPool.QueryRow(ctx, `
+			WITH i AS (INSERT INTO identities (password_hash, display_name, status) VALUES ($1, 'Deputy Admin', 'active') RETURNING id),
+			e AS (INSERT INTO identity_emails (identity_id, email, is_primary, verified_at) SELECT id, 'ev-deputy@ptown.test', true, now() FROM i),
+			u AS (INSERT INTO users (tenant_id, identity_id, email, role, status) SELECT $2, id, 'ev-deputy@ptown.test', 'admin', 'active' FROM i)
+			SELECT id FROM i`, deputyHash, e.tenantID).Scan(&deputyIdentID); err != nil {
+			t.Fatalf("seed deputy admin: %v", err)
+		}
+		_ = deputyIdentID
+		deputyPtown := e.client(t, ptown)
+		deputyPtown.ensureCSRF()
+		if r := deputyPtown.post("/api/v1/auth/login", obj("email", "ev-deputy@ptown.test", "password", "deputypw1234")); r.StatusCode != 200 {
+			t.Fatalf("deputy login: %d", r.StatusCode)
+		}
+
+		// Upload a doc owned by the real Superuser before impersonating Boss Admin.
+		docSuperOwn := uploadSimple(superPtown, "super-own.pdf")
+
+		// Look up Boss Admin's identity_id and impersonate Boss Admin as Superuser.
+		var bossIdentID uuid.UUID
+		if err := e.superPool.QueryRow(ctx, `SELECT identity_id FROM users WHERE id = $1`, e.ownerID).Scan(&bossIdentID); err != nil {
+			t.Fatalf("lookup boss identity: %v", err)
+		}
+		superRoot := e.client(t, "")
+		superRoot.ensureCSRF()
+		if r := superRoot.post("/api/v1/auth/login", obj("email", "ev-super@harbor.app", "password", "superadminpw12")); r.StatusCode != 200 {
+			t.Fatalf("super login at root: %d", r.StatusCode)
+		}
+		if r := superRoot.post("/api/v1/admin/platform/people/"+bossIdentID.String()+"/impersonate", obj()); r.StatusCode != 200 {
+			t.Fatalf("impersonate boss admin: %d", r.StatusCode)
+		}
+		impPtown := *superRoot
+		impPtown.base = "http://harbor.app/" + ptown
+
+		// 1. Staff upload for customer via POST /admin/users/{id}/documents succeeds, downloads 200,
+		//    projects in combined reads, and is checkable by Deputy Admin.
+		var docImpCust struct {
+			Id string `json:"id"`
+		}
+		rImpUp := uploadTo(&impPtown, "/api/v1/admin/users/"+ownerMemberID+"/documents", "application/pdf", "imp-cust.pdf", []byte("%PDF-1.4 impcust"), nil)
+		if rImpUp.StatusCode != 200 {
+			t.Fatalf("impersonated staff upload for customer: want 200, got %d", rImpUp.StatusCode)
+		}
+		decode(t, rImpUp, &docImpCust)
+
+		var impCustEv api.EvidenceRecord
+		decodeStatus(t, impPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "residency",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"documentId", docImpCust.Id,
+			"issuer", "Town Clerk",
+			"markChecked", false,
+		)), 201, &impCustEv)
+		if impCustEv.SubmittedByUserId != nil || impCustEv.SubmittedByIdentityId == nil || *impCustEv.SubmittedByIdentityId != superIdentID {
+			t.Fatalf("impersonated create must record real superuser identity and nil user_id, got %+v", impCustEv)
+		}
+		if r := deputyPtown.get("/api/v1/admin/documents/" + docImpCust.Id); r.StatusCode != 200 {
+			t.Fatalf("deputy download impersonated customer doc: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		var impUserDocs []api.DocumentEvidenceItem
+		decodeStatus(t, deputyPtown.get("/api/v1/admin/users/"+ownerMemberID+"/documents"), 200, &impUserDocs)
+		if _, ok := findDoc(impUserDocs, docImpCust.Id); !ok {
+			t.Fatalf("impersonated customer doc missing from /admin/users/{id}/documents")
+		}
+		var checkedImp api.EvidenceRecord
+		decodeStatus(t, deputyPtown.post("/api/v1/admin/evidence/"+impCustEv.Id.String()+"/check", nil), 200, &checkedImp)
+		if checkedImp.VerificationState != api.EvidenceVerificationState("checked") {
+			t.Fatalf("deputy check of impersonated customer evidence failed: %+v", checkedImp)
+		}
+
+		// 2. Superuser's own uploaded document also works cleanly during impersonation because
+		//    submitted_by_identity_id == superIdentID == docSuperOwn.identity_id.
+		var impSuperEv api.EvidenceRecord
+		decodeStatus(t, impPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "residency",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"documentId", docSuperOwn,
+			"markChecked", false,
+		)), 201, &impSuperEv)
+		if r := deputyPtown.get("/api/v1/admin/documents/" + docSuperOwn); r.StatusCode != 200 {
+			t.Fatalf("deputy download superuser-owned doc: want 200, got %d", r.StatusCode)
+		} else {
+			r.Body.Close()
+		}
+		decodeStatus(t, deputyPtown.post("/api/v1/admin/evidence/"+impSuperEv.Id.String()+"/check", nil), 200, &checkedImp)
+
+		// 3. Impersonated Boss Admin's private POST /documents file MUST be refused (403)
+		//    rather than creating an evidence record with a dead 404 downloadUrl and 403 check.
+		docBossPrivate := uploadSimple(&impPtown, "boss-private.pdf")
+		if r := impPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "residency",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"documentId", docBossPrivate,
+			"markChecked", false,
+		)); r.StatusCode != 403 {
+			t.Fatalf("impersonated admin attaching target admin private doc (unverified): want 403, got %d", r.StatusCode)
+		}
+		if r := impPtown.post("/api/v1/admin/evidence", obj(
+			"evidenceKind", "residency",
+			"subjectKind", "person",
+			"subjectId", ownerMemberID,
+			"documentId", docBossPrivate,
+			"markChecked", true,
+		)); r.StatusCode != 403 {
+			t.Fatalf("impersonated admin attaching target admin private doc (checked): want 403, got %d", r.StatusCode)
+		}
+	})
 }

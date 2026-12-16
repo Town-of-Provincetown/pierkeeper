@@ -690,12 +690,12 @@ func aggregateEvidenceRows(rows []evidenceRow, dropUploadIfReferenced bool) []Ev
 	return out
 }
 
-// attachTypedEvidence merges scoped evidence_records onto deduplicated document projections
-// by document_id, falling back to insurance_policy_id and policy_document_id, and derives
-// each item's VerificationState from active linked records.
+// attachTypedEvidence merges scoped evidence_records onto deduplicated document projections.
+// Pinned records (DocumentID != nil) attach only to that document ID.
+// Unpinned unverified policy records attach to the policy's current certificate document.
+// Checked policy-only records (DocumentID == nil) never attach to a later-uploaded document.
 func attachTypedEvidence(items []EvidenceItem, records []EvidenceRecord) {
 	byDocID := make(map[uuid.UUID]int, len(items))
-	byPolicyID := make(map[uuid.UUID]int, len(items))
 	seenEv := make([]map[uuid.UUID]bool, len(items))
 	for i := range items {
 		items[i].VerificationState = VerificationUnverified
@@ -703,9 +703,6 @@ func attachTypedEvidence(items []EvidenceItem, records []EvidenceRecord) {
 			items[i].Evidence = []EvidenceRecord{}
 		}
 		byDocID[items[i].ID] = i
-		if items[i].InsurancePolicy != nil {
-			byPolicyID[items[i].InsurancePolicy.ID] = i
-		}
 		seenEv[i] = map[uuid.UUID]bool{}
 	}
 	for _, ev := range records {
@@ -714,13 +711,7 @@ func attachTypedEvidence(items []EvidenceItem, records []EvidenceRecord) {
 			if i, ok := byDocID[*ev.DocumentID]; ok {
 				idx = i
 			}
-		}
-		if idx < 0 && ev.InsurancePolicyID != nil {
-			if i, ok := byPolicyID[*ev.InsurancePolicyID]; ok {
-				idx = i
-			}
-		}
-		if idx < 0 && ev.PolicyDocumentID != nil {
+		} else if ev.VerificationState != VerificationChecked && ev.PolicyDocumentID != nil {
 			if i, ok := byDocID[*ev.PolicyDocumentID]; ok {
 				idx = i
 			}

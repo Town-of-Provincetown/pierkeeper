@@ -108,7 +108,11 @@ SELECT EXISTS (
   SELECT 1 FROM evidence_records er
   JOIN insurance_policies ip ON ip.id = er.insurance_policy_id
   JOIN documents d ON d.id = ip.document_id AND d.identity_id = ip.identity_id
-  WHERE ip.document_id = $1::uuid
+  WHERE er.document_id IS NULL
+    AND er.insurance_policy_id IS NOT NULL
+    AND er.superseded_at IS NULL
+    AND er.verification_state <> 'checked'
+    AND ip.document_id = $1::uuid
     AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
     AND (
@@ -313,6 +317,7 @@ WITH refs AS (
   WHERE er.document_id IS NULL
     AND er.insurance_policy_id IS NOT NULL
     AND er.superseded_at IS NULL
+    AND er.verification_state <> 'checked'
     AND ip.document_id IS NOT NULL
     AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
@@ -631,6 +636,7 @@ WITH refs AS (
   WHERE er.document_id IS NULL
     AND er.insurance_policy_id IS NOT NULL
     AND er.superseded_at IS NULL
+    AND er.verification_state <> 'checked'
     AND ip.document_id IS NOT NULL
     AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
@@ -827,6 +833,7 @@ WITH refs AS (
   WHERE er.document_id IS NULL
     AND er.insurance_policy_id IS NOT NULL
     AND er.superseded_at IS NULL
+    AND er.verification_state <> 'checked'
     AND ip.document_id IS NOT NULL
     AND d.removed_at IS NULL
     AND (d.tenant_id IS NULL OR d.tenant_id = er.tenant_id)
