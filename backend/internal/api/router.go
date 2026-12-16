@@ -705,6 +705,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/moorings", si.ListMoorings)
 			r.Post("/admin/moorings", si.CreateMooring)
 			r.Get("/admin/moorings/directory", si.ListMooringsDirectory)
+			r.Post("/admin/moorings/directory/export", server.handleExportMooringsDirectoryCSV)
 			r.Get("/admin/moorings/directory/map", si.ListMooringsDirectoryMap)
 			r.Get("/admin/areas/directory", si.ListAreasDirectory)
 			r.Post("/admin/areas/directory/export", server.handleExportAreasDirectoryCSV) // CSV stream: hand-mounted

@@ -6,7 +6,7 @@ generate:
   strict-server: true
 # Multipart streams and CSV exports use hand-mounted handlers.
 output-options:
-  exclude-operation-ids: [uploadAdminCustomerDocument, stageVesselPhotoDraft, stageAdminVesselPhotoDraft, listTowns, listAdminTownsGeoJSON, exportAreasDirectoryCsv, exportInventoryRecordsCsv, exportPeopleDirectoryCsv, exportPermitsDirectoryCsv, exportVesselsDirectoryCsv, exportWaitlistDirectoryCsv]
+  exclude-operation-ids: [uploadAdminCustomerDocument, stageVesselPhotoDraft, stageAdminVesselPhotoDraft, listTowns, listAdminTownsGeoJSON, exportAreasDirectoryCsv, exportInventoryRecordsCsv, exportPeopleDirectoryCsv, exportPermitsDirectoryCsv, exportVesselsDirectoryCsv, exportWaitlistDirectoryCsv, exportMooringsDirectoryCsv]
   # Keep the JSON of the API as it was before oapi-codegen 2.9.0. Since 2.9.0, a nullable
   # optional field has no omitempty, so the answer sends `"field": null` where it left the field
   # out. This template gives omitempty to every optional field again, as 2.8.2 did. All 1985
