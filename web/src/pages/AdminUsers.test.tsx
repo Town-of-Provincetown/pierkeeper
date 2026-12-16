@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { components } from "@harbor/core";
 import AdminUsers from "./AdminUsers";
+import SendSelectedInvoicesPage from "../invoice/SendSelectedInvoicesPage";
 import PersonPage from "../people/PersonPage";
 import { resolveReturnTo } from "../lib/indexUrlState";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
@@ -1031,3 +1032,264 @@ describe("AdminUsers two-factor kinds (#635)", () => {
     expect(screen.getByText(/No two-factor/)).toBeInTheDocument();
   });
 });
+
+describe("AdminUsers selected invoices review (#239)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    setViewportWidth(1440);
+  });
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+    setViewportWidth(ORIGINAL_INNER_WIDTH);
+  });
+
+  it("selects people across pages, reviews invoices on /console/invoices/send-selected, and restores selection on Cancel despite a server activeView preference", async () => {
+    const people: PeopleDirectoryItem[] = Array.from({ length: 27 }, (_, idx) => {
+      const n = String(idx + 1).padStart(2, "0");
+      return makeItem({
+        id: `u-${n}`,
+        displayName: `Boater ${n}`,
+        email: `boater${n}@provincetown.example`,
+        balanceCents: idx < 2 ? 7500 : 0,
+        hasBillingHistory: true,
+        holds:
+          idx === 0
+            ? [
+                {
+                  id: "perm-1",
+                  kind: "permit",
+                  label: "P-1",
+                  permitTypeName: "Mooring",
+                  locationLabel: "M-1",
+                  href: "/console/permits/P-1",
+                },
+              ]
+            : [],
+      });
+    });
+
+    const previewBodies: components["schemas"]["SelectedInvoicesRequest"][] = [];
+    let sendCalls = 0;
+
+    installDirectoryHandlers(() => people, {
+      prefs: [
+        {
+          listKey: "people",
+          schemaVersion: 1,
+          columns: {
+            order: [
+              "name",
+              "residency",
+              "contact",
+              "holds",
+              "vessels",
+              "balance",
+              "account",
+              "twoFactor",
+              "customerSince",
+              "mailingAddress",
+              "preferredContact",
+              "actions",
+            ],
+            hidden: ["customerSince", "mailingAddress", "preferredContact"],
+          },
+          density: "comfortable",
+          activeView: "holders",
+          updatedAt: "2026-12-14T12:00:00Z",
+        },
+      ],
+    });
+
+    server.use(
+      http.post(`${API}/admin/invoices/send-selected/preview`, async ({ request }) => {
+        previewBodies.push(
+          (await request.json()) as components["schemas"]["SelectedInvoicesRequest"],
+        );
+        return HttpResponse.json({
+          scope: "people",
+          eligibleCount: 2,
+          uniqueRecipientCount: 2,
+          totalBalanceCents: 15000,
+          excludedMissingEmailCount: 0,
+          excludedZeroBalanceCount: 0,
+          excludedVoidedCount: 0,
+          skippedRecentlySentCount: 0,
+          skipSentWithinDays: 7,
+          overrideResendWindow: false,
+        });
+      }),
+      http.post(`${API}/admin/invoices/send-selected`, () => {
+        sendCalls += 1;
+        return HttpResponse.json({
+          scope: "people",
+          sent: 2,
+          skipped: 0,
+          failed: 0,
+          notEmailed: 0,
+          excludedZeroBalance: 0,
+          excludedVoided: 0,
+        });
+      }),
+    );
+
+    function LocationProbe() {
+      const loc = useLocation();
+      return <output data-testid="users-loc">{`${loc.pathname}${loc.search}`}</output>;
+    }
+
+    const { user } = renderWithProviders(<AdminUsers />, {
+      route: "/console/users?q=Boater",
+      routes: [
+        {
+          path: "/console/users",
+          element: (
+            <>
+              <AdminUsers />
+              <LocationProbe />
+            </>
+          ),
+        },
+        { path: "/console/invoices/send-selected", element: <SendSelectedInvoicesPage /> },
+      ],
+    });
+
+    // Select Boater 01 on page 1.
+    await user.click(await screen.findByRole("checkbox", { name: "Select Boater 01" }));
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    // Paginate to page 2 and select Boater 26.
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Select Boater 26" }));
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    // Click Send invoices -> navigates to /console/invoices/send-selected with both personIds.
+    await user.click(screen.getByRole("button", { name: "Send invoices" }));
+    expect(
+      await screen.findByRole("button", { name: "Review and send 2 invoices ($150.00)" }),
+    ).toBeEnabled();
+    expect(previewBodies).toHaveLength(1);
+    expect(previewBodies[0]).toEqual({
+      personIds: ["u-01", "u-26"],
+      skipSentWithinDays: 7,
+      overrideResendWindow: false,
+    });
+    expect(sendCalls).toBe(0);
+
+    // Cancel returns to exact URL with selection preserved and without server activeView wiping it.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("checkbox", { name: "Select Boater 26" })).toBeChecked();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    expect(screen.getByTestId("users-loc").textContent).toBe("/console/users?q=Boater&page=2");
+    expect(sendCalls).toBe(0);
+
+    // Clicking back to page 1 confirms Boater 01 is still checked too.
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(await screen.findByRole("checkbox", { name: "Select Boater 01" })).toBeChecked();
+  });
+
+  it("suppresses server activeView preference redirect when Cancel restores selection to bare /console/users", async () => {
+    installDirectoryHandlers(() => [anAdmin, aBoater], {
+      prefs: [
+        {
+          listKey: "people",
+          schemaVersion: 1,
+          columns: {
+            order: [
+              "name",
+              "residency",
+              "contact",
+              "holds",
+              "vessels",
+              "balance",
+              "account",
+              "twoFactor",
+              "customerSince",
+              "mailingAddress",
+              "preferredContact",
+              "actions",
+            ],
+            hidden: ["customerSince", "mailingAddress", "preferredContact"],
+          },
+          density: "comfortable",
+          activeView: "holders",
+          updatedAt: "2026-12-14T12:00:00Z",
+        },
+      ],
+    });
+
+    server.use(
+      http.post(`${API}/admin/invoices/send-selected/preview`, () =>
+        HttpResponse.json({
+          scope: "people",
+          eligibleCount: 1,
+          uniqueRecipientCount: 1,
+          totalBalanceCents: 5000,
+          excludedMissingEmailCount: 0,
+          excludedZeroBalanceCount: 0,
+          excludedVoidedCount: 0,
+          skippedRecentlySentCount: 0,
+          skipSentWithinDays: 7,
+          overrideResendWindow: false,
+        }),
+      ),
+    );
+
+    function LocationProbe() {
+      const loc = useLocation();
+      return <output data-testid="users-loc">{`${loc.pathname}${loc.search}`}</output>;
+    }
+
+    const { user } = renderWithProviders(<AdminUsers />, {
+      route: "/console/users",
+      routes: [
+        {
+          path: "/console/users",
+          element: (
+            <>
+              <AdminUsers />
+              <LocationProbe />
+            </>
+          ),
+        },
+        { path: "/console/invoices/send-selected", element: <SendSelectedInvoicesPage /> },
+      ],
+    });
+
+    // Wait for server preference (holders) to hydrate on first mount, then click All (drops view= from URL).
+    const tablist = await screen.findByRole("tablist", { name: "Saved views" });
+    await waitFor(() =>
+      expect(within(tablist).getByRole("tab", { name: /Holders/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    await user.click(within(tablist).getByRole("tab", { name: /All/ }));
+    await waitFor(() => expect(screen.getByTestId("users-loc").textContent).toBe("/console/users"));
+
+    await user.click(await screen.findByRole("checkbox", { name: "Select Harbor Admin" }));
+    await user.click(screen.getByRole("button", { name: "Send invoices" }));
+    expect(
+      await screen.findByRole("button", { name: "Review and send 1 invoice ($50.00)" }),
+    ).toBeEnabled();
+
+    // Cancel returns to bare /console/users; Trap A guard keeps All view & restored checkbox intact.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("checkbox", { name: "Select Harbor Admin" })).toBeChecked();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByTestId("users-loc").textContent).toBe("/console/users");
+  });
+
+  it("hides selection checkboxes and Send invoices bar at 390px phone width", async () => {
+    setViewportWidth(390);
+    installDirectoryHandlers(() => [anAdmin, aBoater]);
+
+    renderWithProviders(<AdminUsers />, { route: "/console/users", path: "/console/users" });
+
+    expect(await screen.findByRole("link", { name: /Boater Bob/ })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Select / })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send invoices" })).not.toBeInTheDocument();
+  });
+});
+

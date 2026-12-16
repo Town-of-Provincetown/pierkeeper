@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
+import type { PermitInvoiceSelectionMeta } from "../invoice/SendSelectedInvoicesPage";
 import { apiCall, serverMessage } from "../lib/apiCall";
+import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import { formatPeriod, money } from "../lib/format";
 import {
   DirectoryRequestError,
@@ -11,6 +13,7 @@ import {
   useIndexUrlState,
   type IndexUrlConfig,
 } from "../lib/indexUrlState";
+import { useContextSlug } from "../tenant/context";
 import { IndexPage, type IndexPageView } from "../ui/IndexPage";
 import { PermitActions } from "../ui/PermitActions";
 import type { SortableTableColumn } from "../ui/SortableTable";
@@ -129,10 +132,14 @@ function recordHeadline(item: PermitsDirectoryItem): string {
   return "Permit record";
 }
 
-function recordRowLabel(item: PermitsDirectoryItem): string {
+function recordSelectionLabel(item: PermitsDirectoryItem): string {
   const person = item.holderName || item.holderEmail || "Unknown applicant";
   const code = item.permitNumber || item.reference || "";
-  return `Open ${item.permitTypeName}${code ? ` ${code}` : ""} for ${person}`;
+  return `${item.permitTypeName}${code ? ` ${code}` : ""} for ${person}`;
+}
+
+function recordRowLabel(item: PermitsDirectoryItem): string {
+  return `Open ${recordSelectionLabel(item)}`;
 }
 
 function feeSummary(item: PermitsDirectoryItem): string | null {
@@ -330,7 +337,12 @@ export function RecordsRegistry({
   brand: string;
   onMutation?: () => void;
 }) {
+  const navigate = useNavigate();
+  const slug = useContextSlug();
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(PERMITS_URL_CONFIG);
+  const selection = useBulkDirectorySelection<PermitInvoiceSelectionMeta>("permits");
+  const hasRestoredSelectionRef = useRef(selection.hasRestoredSelection);
+  hasRestoredSelectionRef.current = selection.hasRestoredSelection;
 
   const [serverPrefs, setServerPrefs] = useState<TablePreferencePayload | null>(null);
   const [prefsError, setPrefsError] = useState<string | null>(null);
@@ -371,6 +383,7 @@ export function RecordsRegistry({
       setServerPrefs(hydrated);
       if (
         !hasUrlViewRef.current &&
+        !hasRestoredSelectionRef.current &&
         record.activeView &&
         PERMITS_URL_CONFIG.views.includes(record.activeView as ViewKey)
       ) {
@@ -509,6 +522,39 @@ export function RecordsRegistry({
   const { data, loading, error, forbidden, retry } = useAbortableDirectoryFetch(
     fetcher,
     queryParams,
+  );
+
+  useEffect(() => {
+    const items = data?.items;
+    if (!items || items.length === 0) return;
+    selection.rememberRows(
+      items,
+      (item) => item.key,
+      (item) => ({
+        permitId: item.permitId ?? null,
+        applicationId: item.applicationId ?? null,
+        label: recordHeadline(item),
+        holderName: item.holderName || item.holderEmail || "",
+        permitTypeName: item.permitTypeName,
+      }),
+    );
+  }, [data?.items, selection.rememberRows]);
+
+  const handleSendInvoices = useCallback(
+    (ids: readonly string[]) => {
+      if (ids.length === 0) return;
+      const { locationState } = createBulkSelectionHandoff<PermitInvoiceSelectionMeta>({
+        tenantSlug: slug,
+        directory: "permits",
+        action: "send_invoices",
+        selectedRowIds: ids,
+        metaByRowId: selection.getSelectedMeta(ids),
+        returnTo: urlState.returnTo,
+        fallbackReturnTo: "/console/permits?tab=permits",
+      });
+      navigate("/console/invoices/send-selected", { state: locationState });
+    },
+    [navigate, selection.getSelectedMeta, slug, urlState.returnTo],
   );
 
   const handleActionDone = useCallback(() => {
@@ -792,8 +838,20 @@ export function RecordsRegistry({
       meta={data?.meta ?? null}
       columns={columns}
       getRowId={(item) => item.key}
-      getRowLabel={recordRowLabel}
+      getRowLabel={recordSelectionLabel}
       getRowHref={(item) => urlState.getDetailHref(item.href)}
+      selectable
+      selectedIds={selection.selectedIds}
+      onSelectionChange={selection.setSelectedIds}
+      bulkActions={(ids) => (
+        <button
+          type="button"
+          onClick={() => handleSendInvoices(ids)}
+          className="inline-flex min-h-9 items-center justify-center rounded-lg bg-tideline-paper px-3 py-1.5 text-xs font-semibold text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
+        >
+          Send invoices
+        </button>
+      )}
       views={views}
       activeView={urlState.state.view}
       onViewChange={(view) => urlState.setView(view)}

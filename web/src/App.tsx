@@ -76,6 +76,7 @@ import AdminInventory from "./pages/AdminInventory";
 import AdminInventoryTree from "./pages/AdminInventoryTree";
 import AdminInventoryImport from "./pages/AdminInventoryImport";
 import InvoicePage from "./invoice/InvoicePage";
+import SendSelectedInvoicesPage from "./invoice/SendSelectedInvoicesPage";
 import CheckoutReturn from "./pages/CheckoutReturn";
 import MyProfile from "./pages/MyProfile";
 import Apply from "./pages/Apply";
@@ -602,6 +603,15 @@ export default function App() {
             element={
               <RequireAdmin>
                 <PermitRecord mode="admin" />
+              </RequireAdmin>
+            }
+          />
+          {/* Dedicated console review screen for sending open invoices to selected people or permits. */}
+          <Route
+            path="/console/invoices/send-selected"
+            element={
+              <RequireAdmin>
+                <SendSelectedInvoicesPage />
               </RequireAdmin>
             }
           />
