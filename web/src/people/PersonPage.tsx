@@ -176,6 +176,9 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
         record: r,
         needsAction: r.lane === "action",
       }));
+      if (!user.canInvite) {
+        setInviteError(null);
+      }
       setPerson({
         userId: user.id,
         name: personLabel(user),
@@ -263,7 +266,14 @@ export default function PersonPage({ mode }: { mode: "personal" | "admin" }) {
         action === "deactivate"
           ? api.POST("/admin/users/{id}/deactivate", path)
           : api.POST("/admin/users/{id}/reactivate", path),
-      { flash, success: action === "deactivate" ? "Blocked in your towns." : "Unblocked.", onSuccess: reload },
+      {
+        flash,
+        success: action === "deactivate" ? "Blocked in your towns." : "Unblocked.",
+        onSuccess: () => {
+          setInviteError(null);
+          void reload();
+        },
+      },
     );
   }
 
