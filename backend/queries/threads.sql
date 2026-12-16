@@ -174,6 +174,23 @@ WHERE thread_id = sqlc.arg(thread_id)
   AND author_role = sqlc.arg(author_role)
   AND idempotency_key = sqlc.arg(idempotency_key);
 
+-- name: GetStaffMooringMessageByIdempotencyKey :one
+SELECT m.id, m.thread_id, th.holder_user_id, th.awaiting_holder,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS holder_name,
+       COALESCE(ie.email, '')::text AS holder_email,
+       m.author_role, m.author_user_id, m.author_identity_id, m.author_name,
+       m.body, m.asks_reply, m.email_requested, m.email_status, m.created_at
+FROM mooring_messages m
+JOIN mooring_threads th ON th.id = m.thread_id
+JOIN users u ON u.id = th.holder_user_id
+LEFT JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE th.mooring_id = sqlc.arg(mooring_id)
+  AND m.author_role = 'staff'
+  AND m.idempotency_key = sqlc.arg(idempotency_key)
+ORDER BY m.created_at, m.id
+LIMIT 1;
+
 -- name: SetMooringMessageEmailResult :exec
 UPDATE mooring_messages
 SET email_status = sqlc.arg(email_status)

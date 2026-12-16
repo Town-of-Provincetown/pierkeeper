@@ -482,6 +482,70 @@ func (q *Queries) GetPersonThreadRead(ctx context.Context, arg GetPersonThreadRe
 	return read_at, err
 }
 
+const getStaffMooringMessageByIdempotencyKey = `-- name: GetStaffMooringMessageByIdempotencyKey :one
+SELECT m.id, m.thread_id, th.holder_user_id, th.awaiting_holder,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS holder_name,
+       COALESCE(ie.email, '')::text AS holder_email,
+       m.author_role, m.author_user_id, m.author_identity_id, m.author_name,
+       m.body, m.asks_reply, m.email_requested, m.email_status, m.created_at
+FROM mooring_messages m
+JOIN mooring_threads th ON th.id = m.thread_id
+JOIN users u ON u.id = th.holder_user_id
+LEFT JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE th.mooring_id = $1
+  AND m.author_role = 'staff'
+  AND m.idempotency_key = $2
+ORDER BY m.created_at, m.id
+LIMIT 1
+`
+
+type GetStaffMooringMessageByIdempotencyKeyParams struct {
+	MooringID      uuid.UUID `json:"mooring_id"`
+	IdempotencyKey *string   `json:"idempotency_key"`
+}
+
+type GetStaffMooringMessageByIdempotencyKeyRow struct {
+	ID               uuid.UUID          `json:"id"`
+	ThreadID         uuid.UUID          `json:"thread_id"`
+	HolderUserID     uuid.UUID          `json:"holder_user_id"`
+	AwaitingHolder   bool               `json:"awaiting_holder"`
+	HolderName       string             `json:"holder_name"`
+	HolderEmail      string             `json:"holder_email"`
+	AuthorRole       string             `json:"author_role"`
+	AuthorUserID     pgtype.UUID        `json:"author_user_id"`
+	AuthorIdentityID pgtype.UUID        `json:"author_identity_id"`
+	AuthorName       string             `json:"author_name"`
+	Body             string             `json:"body"`
+	AsksReply        bool               `json:"asks_reply"`
+	EmailRequested   *bool              `json:"email_requested"`
+	EmailStatus      *string            `json:"email_status"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) GetStaffMooringMessageByIdempotencyKey(ctx context.Context, arg GetStaffMooringMessageByIdempotencyKeyParams) (GetStaffMooringMessageByIdempotencyKeyRow, error) {
+	row := q.db.QueryRow(ctx, getStaffMooringMessageByIdempotencyKey, arg.MooringID, arg.IdempotencyKey)
+	var i GetStaffMooringMessageByIdempotencyKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.ThreadID,
+		&i.HolderUserID,
+		&i.AwaitingHolder,
+		&i.HolderName,
+		&i.HolderEmail,
+		&i.AuthorRole,
+		&i.AuthorUserID,
+		&i.AuthorIdentityID,
+		&i.AuthorName,
+		&i.Body,
+		&i.AsksReply,
+		&i.EmailRequested,
+		&i.EmailStatus,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertMooringMessage = `-- name: InsertMooringMessage :one
 INSERT INTO mooring_messages (
     tenant_id, thread_id, author_role, author_user_id, author_identity_id,

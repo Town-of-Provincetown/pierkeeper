@@ -1303,3 +1303,136 @@ func TestMooringMessageIdempotencyAndHolderChanges(t *testing.T) {
 		t.Fatalf("expected unavailable for removed mooring, got %q err=%v", status, err)
 	}
 }
+
+func TestMooringStaffIdempotencyAfterHandoffReleaseAndRemoval(t *testing.T) {
+	t.Parallel()
+	mailer := &captureMooringMailer{}
+	ctx, pool, _, svc, _, tidA, _ := seedPhotoFixture(t, mailer)
+
+	adminID, adminIdent := seedMember(ctx, t, pool, tidA, "hm5@ptown.test", "Harbormaster", "admin")
+	holderA, _ := seedMember(ctx, t, pool, tidA, "holdera5@ptown.test", "Holder A", "user")
+	holderB, _ := seedMember(ctx, t, pool, tidA, "holderb5@ptown.test", "Holder B", "user")
+	staff := messaging.Sender{MemberID: &adminID, IdentityID: &adminIdent, Email: "hm5@ptown.test"}
+
+	// 1. Handoff (Holder A -> Holder B) before retry with ExplicitHolderUserID == nil:
+	//    Must return Holder A's original thread/message/photos, create no thread for Holder B,
+	//    and send zero emails to Holder B.
+	mHandoff := seedMooring(ctx, t, pool, tidA, &holderA, "M-HANDOFF-IDEM")
+	draftID := uuid.New()
+	if _, err := svc.StageMooringPhotoDraft(ctx, tidA, mHandoff, draftID, true, adminIdent, &adminID, messaging.MooringPhotoUpload{
+		ContentType: "image/png", Data: testPNGBytes(t, 44, 88, 132),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	handoffOpts := messaging.SendMooringMessageOptions{
+		Body:           "Confidential note for Holder A",
+		AsksReply:      true,
+		PhotoDraftIDs:  []uuid.UUID{draftID},
+		IdempotencyKey: "staff-handoff-key",
+	}
+	thFirst, msgFirst, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mHandoff, handoffOpts)
+	if err != nil {
+		t.Fatalf("initial staff send: %v", err)
+	}
+	svc.WaitThreadEmails()
+	if thFirst.HolderUserID != holderA || thFirst.ID == nil || len(msgFirst.Photos) != 1 {
+		t.Fatalf("unexpected initial send result: thread=%+v msg=%+v", thFirst, msgFirst)
+	}
+	if ems := mailer.emails(); len(ems) != 1 || ems[0].To != "holdera5@ptown.test" {
+		t.Fatalf("expected 1 email to Holder A, got %+v", ems)
+	}
+
+	// Transfer mooring to Holder B before the client retries the exact same request.
+	if _, err := pool.Exec(ctx, `UPDATE moorings SET owner_user_id = $1 WHERE id = $2`, holderB, mHandoff); err != nil {
+		t.Fatal(err)
+	}
+
+	thRetry, msgRetry, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mHandoff, handoffOpts)
+	if err != nil {
+		t.Fatalf("retry after handoff failed: %v", err)
+	}
+	svc.WaitThreadEmails()
+	if thRetry.ID == nil || *thRetry.ID != *thFirst.ID || thRetry.HolderUserID != holderA || msgRetry.ID != msgFirst.ID {
+		t.Fatalf("retry crossed threads/holders: first=(%v,%v,%v) retry=(%v,%v,%v)",
+			*thFirst.ID, thFirst.HolderUserID, msgFirst.ID, thRetry.ID, thRetry.HolderUserID, msgRetry.ID)
+	}
+	if len(msgRetry.Photos) != 1 || msgRetry.Photos[0].ID != msgFirst.Photos[0].ID {
+		t.Fatalf("retry photos mismatch: first=%+v retry=%+v", msgFirst.Photos, msgRetry.Photos)
+	}
+	var holderBThreads, totalMsgs int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mooring_threads WHERE mooring_id = $1 AND holder_user_id = $2`, mHandoff, holderB).Scan(&holderBThreads); err != nil || holderBThreads != 0 {
+		t.Fatalf("retry leaked thread creation for Holder B: count=%d err=%v", holderBThreads, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mooring_messages WHERE idempotency_key = 'staff-handoff-key'`).Scan(&totalMsgs); err != nil || totalMsgs != 1 {
+		t.Fatalf("expected 1 message row, got %d err=%v", totalMsgs, err)
+	}
+	if ems := mailer.emails(); len(ems) != 1 {
+		t.Fatalf("retry after handoff must send 0 extra emails, total=%d (%+v)", len(ems), ems)
+	}
+
+	// 2. Mooring release (owner_user_id = NULL) and soft-removal (removed_at != NULL) before retry:
+	//    Must return Holder A's original thread/message cleanly with 0 extra emails.
+	mRelease := seedMooring(ctx, t, pool, tidA, &holderA, "M-RELEASE-IDEM")
+	relOpts := messaging.SendMooringMessageOptions{
+		Body:           "Note before release and removal",
+		IdempotencyKey: "staff-release-key",
+	}
+	thRelFirst, msgRelFirst, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mRelease, relOpts)
+	if err != nil {
+		t.Fatalf("initial send before release: %v", err)
+	}
+	svc.WaitThreadEmails()
+
+	if _, err := pool.Exec(ctx, `UPDATE moorings SET owner_user_id = NULL, status = 'available' WHERE id = $1`, mRelease); err != nil {
+		t.Fatal(err)
+	}
+	thRelRetry, msgRelRetry, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mRelease, relOpts)
+	if err != nil {
+		t.Fatalf("retry after release failed: %v", err)
+	}
+	if thRelRetry.ID == nil || *thRelRetry.ID != *thRelFirst.ID || thRelRetry.HolderUserID != holderA || msgRelRetry.ID != msgRelFirst.ID || thRelRetry.MooringRemoved || !thRelRetry.CanSend {
+		t.Fatalf("unexpected retry-after-release result: %+v msg=%+v", thRelRetry, msgRelRetry)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE moorings SET removed_at = now() WHERE id = $1`, mRelease); err != nil {
+		t.Fatal(err)
+	}
+	thRemRetry, msgRemRetry, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mRelease, relOpts)
+	if err != nil {
+		t.Fatalf("retry after removal failed: %v", err)
+	}
+	svc.WaitThreadEmails()
+	if thRemRetry.ID == nil || *thRemRetry.ID != *thRelFirst.ID || thRemRetry.HolderUserID != holderA || msgRemRetry.ID != msgRelFirst.ID || !thRemRetry.MooringRemoved || thRemRetry.CanSend {
+		t.Fatalf("unexpected retry-after-removal result: %+v msg=%+v", thRemRetry, msgRemRetry)
+	}
+	if ems := mailer.emails(); len(ems) != 2 {
+		t.Fatalf("expected exactly 2 total emails (1 handoff + 1 release), got %d", len(ems))
+	}
+
+	// 3. claimLink failure logs and falls back cleanly to standard View and reply button.
+	mailer.reset()
+	unclaimedHolder, _ := seedMember(ctx, t, pool, tidA, "unclaimed5@ptown.test", "Unclaimed Holder", "user")
+	if _, err := pool.Exec(ctx, `UPDATE identities SET password_hash = NULL WHERE id = (SELECT identity_id FROM users WHERE id = $1)`, unclaimedHolder); err != nil {
+		t.Fatal(err)
+	}
+	mUnclaimed := seedMooring(ctx, t, pool, tidA, &unclaimedHolder, "M-CLAIM-ERR")
+	svc.SetClaimLinker(func(context.Context, string, string, string) (string, error) {
+		return "", errors.New("token mint failure")
+	})
+	_, claimFallbackMsg, err := svc.SendMooringMessageFromStaffWithOptions(ctx, tidA, staff, mUnclaimed, messaging.SendMooringMessageOptions{
+		Body: "Fallback test",
+	})
+	if err != nil {
+		t.Fatalf("send with failing claimLink: %v", err)
+	}
+	svc.WaitThreadEmails()
+	var emailStatus string
+	if err := pool.QueryRow(ctx, `SELECT email_status FROM mooring_messages WHERE id = $1`, claimFallbackMsg.ID).Scan(&emailStatus); err != nil || emailStatus != "sent" {
+		t.Fatalf("expected sent status on claimLink fallback, got %q err=%v", emailStatus, err)
+	}
+	ems := mailer.emails()
+	if len(ems) != 1 || !ems[0].Track || !strings.Contains(ems[0].HTMLBody, "View and reply") {
+		t.Fatalf("expected tracked View and reply fallback email, got %+v", ems)
+	}
+}
+

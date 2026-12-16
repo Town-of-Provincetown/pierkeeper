@@ -1173,14 +1173,68 @@ func (s *Service) SendMooringMessageFromStaffWithOptions(
 		pending   *pendingMooringEmail
 	)
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		holderID, e := resolveMooringHolderTx(ctx, q, mooringID, opts.ExplicitHolderUserID)
+		mooring, e := q.GetMooringForThread(ctx, mooringID)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return ErrMooringNotFound
+		}
 		if e != nil {
 			return e
 		}
-		mooring, e := q.GetMooringForThread(ctx, mooringID)
-		if errors.Is(e, pgx.ErrNoRows) || (e == nil && mooring.RemovedAt.Valid) {
+
+		// Check idempotency across the mooring before resolving the current holder, checking
+		// removal, validating email choice, or promoting drafts so retries after handoff,
+		// release, or removal return the original holder thread without leaking to a new holder.
+		if idemKey != nil {
+			lockKey := "mooring-msg:" + tid.String() + ":" + mooringID.String() + ":" + ThreadAuthorStaff + ":" + *idemKey
+			if e := q.LockMooringMessageWriter(ctx, lockKey); e != nil {
+				return e
+			}
+			existingMsg, me := q.GetStaffMooringMessageByIdempotencyKey(ctx, gen.GetStaffMooringMessageByIdempotencyKeyParams{
+				MooringID: mooringID, IdempotencyKey: idemKey,
+			})
+			if me != nil && !errors.Is(me, pgx.ErrNoRows) {
+				return me
+			}
+			if me == nil {
+				photos, pe := loadMooringMessagePhotosTx(ctx, q, existingMsg.ID, true)
+				if pe != nil {
+					return pe
+				}
+				thID := existingMsg.ThreadID
+				msgOut = ThreadMessage{
+					ID:               existingMsg.ID,
+					AuthorRole:       existingMsg.AuthorRole,
+					AuthorUserID:     uuidFromPG(existingMsg.AuthorUserID),
+					AuthorIdentityID: uuidFromPG(existingMsg.AuthorIdentityID),
+					AuthorName:       existingMsg.AuthorName,
+					Body:             existingMsg.Body,
+					AsksReply:        existingMsg.AsksReply,
+					EmailRequested:   existingMsg.EmailRequested,
+					EmailStatus:      existingMsg.EmailStatus,
+					Photos:           photos,
+					CreatedAt:        existingMsg.CreatedAt.Time,
+				}
+				threadOut = MooringThread{
+					ID:             &thID,
+					MooringID:      mooringID,
+					MooringLabel:   mooring.Label,
+					HolderUserID:   existingMsg.HolderUserID,
+					HolderName:     existingMsg.HolderName,
+					HolderEmail:    existingMsg.HolderEmail,
+					AwaitingHolder: existingMsg.AwaitingHolder,
+					CanSend:        !mooring.RemovedAt.Valid,
+					EmailAvailable: s.mailer != nil && strings.TrimSpace(existingMsg.HolderEmail) != "",
+					MooringRemoved: mooring.RemovedAt.Valid,
+					Messages:       []ThreadMessage{msgOut},
+				}
+				return nil
+			}
+		}
+
+		if mooring.RemovedAt.Valid {
 			return ErrMooringNotFound
 		}
+		holderID, e := resolveMooringHolderTx(ctx, q, mooringID, opts.ExplicitHolderUserID)
 		if e != nil {
 			return e
 		}
@@ -1189,63 +1243,6 @@ func (s *Service) SendMooringMessageFromStaffWithOptions(
 			return e
 		}
 		available := s.mailer != nil && strings.TrimSpace(holder.Email) != ""
-
-		// Check idempotency before validating email choice or promoting drafts so safe retries
-		// return the original message without duplicating writes, drafts, or outbound emails.
-		if idemKey != nil {
-			lockKey := "mooring-msg:" + tid.String() + ":" + mooringID.String() + ":" + holderID.String() + ":" + ThreadAuthorStaff + ":" + *idemKey
-			if e := q.LockMooringMessageWriter(ctx, lockKey); e != nil {
-				return e
-			}
-			existingThread, te := q.GetMooringThreadByMooringAndHolder(ctx, gen.GetMooringThreadByMooringAndHolderParams{
-				MooringID: mooringID, HolderUserID: holderID,
-			})
-			if te != nil && !errors.Is(te, pgx.ErrNoRows) {
-				return te
-			}
-			if te == nil {
-				existingMsg, me := q.GetMooringMessageByIdempotencyKey(ctx, gen.GetMooringMessageByIdempotencyKeyParams{
-					ThreadID: existingThread.ID, AuthorRole: ThreadAuthorStaff, IdempotencyKey: idemKey,
-				})
-				if me != nil && !errors.Is(me, pgx.ErrNoRows) {
-					return me
-				}
-				if me == nil {
-					photos, pe := loadMooringMessagePhotosTx(ctx, q, existingMsg.ID, true)
-					if pe != nil {
-						return pe
-					}
-					thID := existingThread.ID
-					msgOut = ThreadMessage{
-						ID:               existingMsg.ID,
-						AuthorRole:       existingMsg.AuthorRole,
-						AuthorUserID:     uuidFromPG(existingMsg.AuthorUserID),
-						AuthorIdentityID: uuidFromPG(existingMsg.AuthorIdentityID),
-						AuthorName:       existingMsg.AuthorName,
-						Body:             existingMsg.Body,
-						AsksReply:        existingMsg.AsksReply,
-						EmailRequested:   existingMsg.EmailRequested,
-						EmailStatus:      existingMsg.EmailStatus,
-						Photos:           photos,
-						CreatedAt:        existingMsg.CreatedAt.Time,
-					}
-					threadOut = MooringThread{
-						ID:             &thID,
-						MooringID:      mooringID,
-						MooringLabel:   mooring.Label,
-						HolderUserID:   holderID,
-						HolderName:     holder.Name,
-						HolderEmail:    holder.Email,
-						AwaitingHolder: existingThread.AwaitingHolder,
-						CanSend:        true,
-						EmailAvailable: available,
-						MooringRemoved: false,
-						Messages:       []ThreadMessage{msgOut},
-					}
-					return nil
-				}
-			}
-		}
 
 		if opts.EmailChoice != nil && *opts.EmailChoice && !available {
 			return ErrMooringEmailUnavailable
@@ -1747,7 +1744,10 @@ func (s *Service) notifyHolderMooringMessage(ctx context.Context, tid uuid.UUID,
 	}
 	track := true
 	if unclaimed && s.claimLink != nil && base != "" {
-		if link, e := s.claimLink(ctx, base, toEmail, path); e == nil && link != "" {
+		link, e := s.claimLink(ctx, base, toEmail, path)
+		if e != nil {
+			slog.ErrorContext(ctx, "messaging: mooring claim link", "err", e, "mooring_id", p.mooringID, "thread_id", p.threadID)
+		} else if link != "" {
 			btn = &email.Button{Text: "Set your password and reply", URL: link}
 			track = false
 		}
