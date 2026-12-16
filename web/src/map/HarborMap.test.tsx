@@ -300,13 +300,23 @@ describe("HarborMap baseStyle='chart'", () => {
     ]);
 
     const depth = map.getLayer(layerId("", "depth-raster"));
-    const sonar = map.getLayer(layerId("", "sonar-raster"));
     const townsFill = map.getLayer("towns-fill");
     const moorings = map.getLayer(layerId("", "moorings-pt"));
     expect(depth).toBeTruthy();
-    expect(sonar).toBeTruthy();
+    expect(map.getLayer(layerId("", "sonar-raster"))).toBeUndefined();
+    expect(map.getSource(layerId("", "sonar-tiles"))).toBeUndefined();
     expect(townsFill).toBeTruthy();
     expect(moorings).toBeTruthy();
+
+    // Turning Sonar on adds sonar-raster above the basemap layers.
+    const sonarCb = [...panelCard().querySelectorAll("label")].find((l) => l.textContent === "Sonar")!.querySelector("input") as HTMLInputElement;
+    expect(sonarCb.checked).toBe(false);
+    act(() => {
+      sonarCb.checked = true;
+      sonarCb.dispatchEvent(new Event("change"));
+    });
+    const sonar = map.getLayer(layerId("", "sonar-raster"));
+    expect(sonar).toBeTruthy();
 
     // Raster toggle layers sit underneath towns and harbor overlays.
     expect(map.addedLayers.indexOf("osm")).toBeLessThan(map.addedLayers.indexOf("towns-fill"));
@@ -411,6 +421,65 @@ describe("HarborMap depth legend + layer panel (full)", () => {
       cb.dispatchEvent(new Event("change"));
     });
     await waitFor(() => expect(screen.queryByText(/Intertidal — dries at low tide/)).not.toBeInTheDocument());
+  });
+
+  it("loads sonar imagery only when turned on and resets to off on reload while Depth keeps its state", () => {
+    const bothSurveys = withSurvey({ hasSonarSurvey: true });
+    const layerBox = (label: string) =>
+      [...panelCard().querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input") as HTMLInputElement;
+
+    const { unmount } = render(<HarborMap size="full" data={bothSurveys} brand="#0f172a" />);
+    const map1 = mapMock.last();
+
+    // 1 & 2. Sonar control starts off; depth is on; no sonar source or layer exists yet.
+    expect(layerBox("Depth").checked).toBe(true);
+    expect(layerBox("Sonar").checked).toBe(false);
+    expect(map1.getSource(layerId("", "depth-tiles"))).toBeTruthy();
+    expect(map1.getLayer(layerId("", "depth-raster"))).toBeTruthy();
+    expect(map1.getSource(layerId("", "sonar-tiles"))).toBeUndefined();
+    expect(map1.getLayer(layerId("", "sonar-raster"))).toBeUndefined();
+
+    // 3. Turn sonar on -> requests sonar tiles and adds sonar-raster; does not persist to localStorage.
+    act(() => {
+      layerBox("Sonar").checked = true;
+      layerBox("Sonar").dispatchEvent(new Event("change"));
+    });
+    expect(map1.getSource(layerId("", "sonar-tiles"))?.spec).toEqual({
+      type: "raster",
+      tiles: [`${window.location.origin}/provincetown/api/v1/map/sonar-tiles/{z}/{x}/{y}.png`],
+      tileSize: 256,
+    });
+    expect(map1.getLayer(layerId("", "sonar-raster"))).toBeTruthy();
+    expect(localStorage.getItem("harbor.mapLayerVisibility:provincetown")).toBeNull();
+
+    // 4. Turn sonar off -> removes sonar layer and tile source immediately; Depth stays on.
+    act(() => {
+      layerBox("Sonar").checked = false;
+      layerBox("Sonar").dispatchEvent(new Event("change"));
+    });
+    expect(map1.getLayer(layerId("", "sonar-raster"))).toBeUndefined();
+    expect(map1.getSource(layerId("", "sonar-tiles"))).toBeUndefined();
+    expect(map1.getLayer(layerId("", "depth-raster"))).toBeTruthy();
+
+    // Turn Sonar back on and Depth off before simulated reload.
+    act(() => {
+      layerBox("Sonar").checked = true;
+      layerBox("Sonar").dispatchEvent(new Event("change"));
+      layerBox("Depth").checked = false;
+      layerBox("Depth").dispatchEvent(new Event("change"));
+    });
+    expect(map1.getLayer(layerId("", "sonar-raster"))).toBeTruthy();
+    unmount();
+
+    // 5. Reload -> Sonar starts off again with no sonar source/layer; Depth stays off.
+    mapMock.reset();
+    render(<HarborMap size="full" data={bothSurveys} brand="#0f172a" />);
+    const map2 = mapMock.last();
+    expect(layerBox("Sonar").checked).toBe(false);
+    expect(layerBox("Depth").checked).toBe(false);
+    expect(map2.getSource(layerId("", "sonar-tiles"))).toBeUndefined();
+    expect(map2.getLayer(layerId("", "sonar-raster"))).toBeUndefined();
+    expect(map2.layout.get(layerId("", "depth-raster"))).toEqual({ visibility: "none" });
   });
 });
 
@@ -745,8 +814,42 @@ describe("HarborMap oneMap (the towns on the one map)", () => {
     render(<HarborMap size="full" data={glou} brand="#0f172a" oneMap={one("glou")} />);
     const map = mapMock.last();
     expect(map.getLayer("t:glou:depth-raster")).toBeTruthy();
-    expect(map.getLayer("t:glou:sonar-raster")).toBeTruthy();
+    expect(map.getLayer("t:glou:sonar-raster")).toBeUndefined();
+    expect(map.getSource("t:glou:sonar-tiles")).toBeUndefined();
     expect(map.getLayer("depth-raster")).toBeUndefined();
+
+    const sonarCb = [...panelCard().querySelectorAll("label")].find((l) => l.textContent === "Sonar")!.querySelector("input") as HTMLInputElement;
+    expect(sonarCb.checked).toBe(false);
+    act(() => {
+      sonarCb.checked = true;
+      sonarCb.dispatchEvent(new Event("change"));
+    });
+    expect(map.getLayer("t:glou:sonar-raster")).toBeTruthy();
+    expect(map.getSource("t:glou:sonar-tiles")).toBeTruthy();
+    expect(map.getLayer("sonar-raster")).toBeUndefined();
+  });
+
+  it("removes active sonar when switching towns on oneMap and starts the next town with Sonar off", () => {
+    const ptown = { slug: "ptown", brand: "#0369a1", data: glou };
+    const both = [...harbors, ptown];
+    const { rerender } = render(<HarborMap size="full" data={ptown.data} brand="#0f172a" oneMap={one("ptown", both)} />);
+    const map = mapMock.last();
+    const box = (label: string) =>
+      [...panelCard().querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input") as HTMLInputElement;
+
+    act(() => {
+      box("Sonar").checked = true;
+      box("Sonar").dispatchEvent(new Event("change"));
+    });
+    expect(map.getLayer("t:ptown:sonar-raster")).toBeTruthy();
+    expect(map.getSource("t:ptown:sonar-tiles")).toBeTruthy();
+
+    rerender(<HarborMap size="full" data={glou} brand="#0f172a" oneMap={one("glou", both)} />);
+    expect(map.getLayer("t:ptown:sonar-raster")).toBeUndefined();
+    expect(map.getSource("t:ptown:sonar-tiles")).toBeUndefined();
+    expect(box("Sonar").checked).toBe(false);
+    expect(map.getLayer("t:glou:sonar-raster")).toBeUndefined();
+    expect(map.getSource("t:glou:sonar-tiles")).toBeUndefined();
   });
 
   it("draws every town at full strength at the root, and the other towns faded in a town", () => {
@@ -778,7 +881,7 @@ describe("HarborMap oneMap (the towns on the one map)", () => {
     // No vector layer is added again or removed. The new current town gets its rasters.
     expect(map.addedLayers.filter((id) => !/raster/.test(id))).toEqual(added.filter((id) => !/raster/.test(id)));
     // The town that was current loses its rasters: no switch and no legend act on them now.
-    expect(map.removedLayers).toEqual(["t:ptown:depth-raster", "t:ptown:sonar-raster"]);
+    expect(map.removedLayers).toEqual(["t:ptown:depth-raster"]);
     expect(map.getSource("t:ptown:depth-tiles")).toBeUndefined();
     expect(map.getLayer("t:glou:depth-raster")).toBeTruthy();
   });

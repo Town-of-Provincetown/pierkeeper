@@ -7,6 +7,7 @@ import { loadLayerPrefs } from "./layerPrefs";
 import { circlePolygon } from "../lib/circle";
 import type { MapData, PermitArea } from "./useMapData";
 import { HARBOR_LAYER_NAMES, HARBOR_RASTER_LAYER_NAMES, HARBOR_RASTER_SOURCE_NAMES, HARBOR_SOURCE_NAMES, OWN_PREFIX, layerId, type HarborLayerName, type HarborSourceName } from "./layerIds";
+import { SONAR_RASTER_OPACITY, addSonarRaster, removeSonarRaster } from "./sonarRaster";
 
 // harborLayers draws the harbor on a map: the harbor boundaries, approved waters, restricted
 // areas, mooring fields, moorings (with their swing circles and labels), the survey layers, the
@@ -234,6 +235,7 @@ function permitAreaFeatures(areas: PermitArea[] | undefined): GeoJSON.FeatureCol
 // needs them too, and imports nothing from this file). They are exported here as well.
 export { HARBOR_SOURCE_NAMES, HARBOR_LAYER_NAMES, HARBOR_RASTER_SOURCE_NAMES, HARBOR_RASTER_LAYER_NAMES, OWN_PREFIX, layerId } from "./layerIds";
 export type { HarborSourceName, HarborLayerName } from "./layerIds";
+export { addSonarRaster, removeSonarRaster } from "./sonarRaster";
 
 // The inventory layers a click (and the pointer cursor) responds to (names, see layerId).
 export const INVENTORY_CLICK_LAYERS = ["inventory-units-pt", "inventory-unit-areas-fill", "inventory-groups-pt"] as const satisfies readonly HarborLayerName[];
@@ -462,7 +464,7 @@ const OPACITY: Record<HarborLayerName, Record<string, number>> = {
   "inventory-unit-areas-line": { "line-opacity": 1 },
   "inventory-unit-areas-label": { "text-opacity": 1 },
   "depth-raster": { "raster-opacity": 0.6 },
-  "sonar-raster": { "raster-opacity": 0.85 },
+  "sonar-raster": { "raster-opacity": SONAR_RASTER_OPACITY },
 };
 
 // setHarborStrength changes the opacity of every layer of one harbor (the prefix) that is on the
@@ -560,26 +562,6 @@ function addDepthRaster(map: maplibregl.Map, data: MapData, prefix: string, stre
     // Sit beneath the lowest existing vector overlay so markers/lines render on top.
     const below = (["approved-fill", "harbor-line", "restricted-fill", "mooring-field-fill", "permit-areas-fill", "permit-areas-pt", "eelgrass-line", "mooring-blocks-pt", "moorings-pt"] as const).map(id).find((x) => map.getLayer(x));
     map.addLayer({ id: id("depth-raster"), type: "raster", source: id("depth-tiles"), paint: { "raster-opacity": OPACITY["depth-raster"]["raster-opacity"] * strength } }, below);
-  }
-}
-
-// addSonarRaster adds the server-rendered side-scan sonar imagery tile layer (display-only) when
-// the tenant has a sonar survey. Inserted at the VERY BOTTOM — below depth-raster (so depth's
-// translucent colors read over the imagery when both are on) and below every vector overlay.
-// Added once (guarded). No survey → no layer.
-function addSonarRaster(map: maplibregl.Map, data: MapData, prefix: string, strength: number) {
-  const id = (n: HarborLayerName | HarborSourceName) => layerId(prefix, n);
-  if (!data.settings.hasSonarSurvey) return;
-  if (!map.getSource(id("sonar-tiles")))
-    map.addSource(id("sonar-tiles"), {
-      type: "raster",
-      tiles: [apiUrl("/map/sonar-tiles/{z}/{x}/{y}.png")],
-      tileSize: 256,
-    });
-  if (!map.getLayer(id("sonar-raster"))) {
-    // Below depth-raster if present, else below the lowest vector overlay.
-    const below = (["depth-raster", "approved-fill", "harbor-line", "restricted-fill", "mooring-field-fill", "permit-areas-fill", "permit-areas-pt", "eelgrass-line", "mooring-blocks-pt", "moorings-pt"] as const).map(id).find((x) => map.getLayer(x));
-    map.addLayer({ id: id("sonar-raster"), type: "raster", source: id("sonar-tiles"), paint: { "raster-opacity": OPACITY["sonar-raster"]["raster-opacity"] * strength } }, below);
   }
 }
 
@@ -1034,10 +1016,9 @@ function applyData(map: maplibregl.Map, data: MapData, brand: string, rasters: b
     const hidden = !own ? [] : hiddenInventoryTypeIds(data.inventoryTypes, prefs);
     applyInventoryFilters(map, allTypeIds, hidden, prefix);
   }
-  // Raster backdrops (below the vector overlays). Added last so their beforeId targets (the
-  // lowest overlay) already exist; guarded so each is added once. Depth first, then sonar
-  // (which sits below depth-raster) so depth's translucent colors read over the sonar imagery.
+  // Depth loads with the harbor below the lowest vector overlay. Sonar loads only when the
+  // user turns Sonar on in the layer control, and clears here if the survey disappears.
   if (!rasters) return;
   addDepthRaster(map, data, prefix, strength);
-  addSonarRaster(map, data, prefix, strength);
+  if (!data.settings.hasSonarSurvey) removeSonarRaster(map, prefix);
 }

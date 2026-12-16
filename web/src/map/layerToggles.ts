@@ -3,6 +3,7 @@ import type { MapData } from "./useMapData";
 import { FEATURE_STYLES, STRUCTURE_KIND_COLORS, depthRampGradient, HIDDEN_MOORING_STATUSES, MOORING_STATUS_COLORS } from "./featureStyles";
 import { loadLayerPrefs, saveLayerPref, layerVisible, type LayerPrefs } from "./layerPrefs";
 import { layerId, OWN_PREFIX, type HarborLayerName } from "./layerIds";
+import { addSonarRaster, removeSonarRaster } from "./sonarRaster";
 
 // The mooring layers a "show expired & derelict" filter governs (the dot, its label, and its
 // faint swing circles — so a hidden mooring hides entirely). Names, not ids: see layerId.
@@ -52,6 +53,8 @@ export type ToggleGroup = {
   swatch: { kind: "outline" | "fill" | "dash" | "dot" | "diamond" | "gradient"; color?: string; brand?: boolean };
   // defaultVisible: whether the group starts on when the person has not chosen. Absent = on.
   defaultVisible?: (ctx: { admin: boolean }) => boolean;
+  // persist: whether the browser saves this choice across reloads. Absent = true.
+  persist?: boolean;
 };
 
 // groupDefaultVisible says whether a group starts on for this viewer (before any saved choice).
@@ -76,7 +79,15 @@ export const LAYER_TOGGLE_GROUPS: ToggleGroup[] = [
   // The inventory (what residents can apply for) is not one group: each tree gets its own row,
   // after Moorings. See inventoryTreeRows below.
   { key: "depth", label: "Depth", layers: ["depth-raster"], present: (d) => d.settings.hasDepthSurvey === true, swatch: { kind: "gradient" } },
-  { key: "sonar", label: "Sonar", layers: ["sonar-raster"], present: (d) => d.settings.hasSonarSurvey === true, swatch: { kind: "fill", color: "#64748b" } },
+  {
+    key: "sonar",
+    label: "Sonar",
+    layers: ["sonar-raster"],
+    present: (d) => d.settings.hasSonarSurvey === true,
+    swatch: { kind: "fill", color: "#64748b" },
+    defaultVisible: () => false,
+    persist: false,
+  },
   { key: "eelgrass", label: "Eelgrass", layers: ["eelgrass-line"], present: (d) => fcCount(d.eelgrass) > 0, swatch: { kind: "outline", color: FEATURE_STYLES.eelgrass.color } },
   { key: "mooring-blocks", label: "Mooring blocks", layers: ["mooring-blocks-pt"], present: (d) => fcCount(d.mooringBlocks) > 0, swatch: { kind: "dot", color: FEATURE_STYLES["mooring-block"].color } },
 ];
@@ -250,11 +261,11 @@ const LAYERS_ICON =
 
 // addLayerToggles mounts a "Map layers" panel (one row per data-bearing layer group, each
 // with a color swatch + checkbox) as a MapLibre control in the top-right control stack,
-// styled to match the app's overlay cards. Toggling a checkbox flips every layer in its
-// group via setLayoutProperty(visibility); all groups start visible. The panel is
-// COLLAPSIBLE — a small layers-icon button expands it; it starts collapsed on narrow
-// (mobile) viewports so it doesn't crowd the screen. onDepthToggle bridges the Depth
-// checkbox state to React so the depth legend shows only while Depth is on.
+// styled to match the app's overlay cards. Most groups start visible; Sonar starts off and
+// loads tiles only when selected. The panel is COLLAPSIBLE — a small layers-icon button
+// expands it; it starts collapsed on narrow (mobile) viewports so it doesn't crowd the
+// screen. onDepthToggle bridges the Depth checkbox state to React so the depth legend shows
+// only while Depth is on.
 // newToggleGroups returns the groups that now have data but have no row yet, in catalog order.
 // The control calls it when the data changes, so a layer whose data arrives late (the
 // inventory) still gets its row. Pure, so it is unit-tested.
@@ -362,12 +373,21 @@ export function addLayerToggles(
   wrap.appendChild(rowsBox);
   const shown = new Set<string>();
   let admin = opts.admin ?? false;
+  let hasSonar = opts.data.settings.hasSonarSurvey === true;
+  let sonarCheckbox: HTMLInputElement | null = null;
 
   // Keep catalog order: a late row goes before the first row that comes after it. The spatial
   // permit-type rows sit right after Moorings, in the order they arrive.
   const mooringsAt = LAYER_TOGGLE_GROUPS.findIndex((x) => x.key === "moorings");
   const order = (k: string | undefined) => (k?.startsWith(PERMIT_TYPE_KEY_PREFIX) ? mooringsAt + 0.5 : LAYER_TOGGLE_GROUPS.findIndex((x) => x.key === k));
-  const makeRow = (key: string, label: string, swatch: ToggleGroup["swatch"], checked: boolean, onChange: (on: boolean) => void) => {
+  const makeRow = (
+    key: string,
+    label: string,
+    swatch: ToggleGroup["swatch"],
+    checked: boolean,
+    onChange: (on: boolean) => void,
+    persist = true,
+  ): HTMLInputElement => {
     shown.add(key);
     const row = document.createElement("label");
     row.style.display = "flex";
@@ -385,7 +405,7 @@ export function addLayerToggles(
     cb.style.accentColor = brand;
     cb.onchange = () => {
       onChange(cb.checked);
-      saveLayerPref(key, cb.checked);
+      if (persist) saveLayerPref(key, cb.checked);
     };
 
     const text = document.createElement("span");
@@ -398,12 +418,19 @@ export function addLayerToggles(
     row.dataset.key = key;
     const next = Array.from(rowsBox.children).find((el) => order((el as HTMLElement).dataset.key) > order(key));
     rowsBox.insertBefore(row, next ?? null);
+    return cb;
   };
 
   const addRow = (g: ToggleGroup) => {
-    // Restore the group's saved visibility (persisted per-browser), else its default.
-    const visible = layerVisible(loadLayerPrefs(), g.key, groupDefaultVisible(g, admin));
+    const persist = g.persist !== false;
+    // Restore the group's saved visibility when persisted; otherwise use its default.
+    const visible = persist ? layerVisible(loadLayerPrefs(), g.key, groupDefaultVisible(g, admin)) : groupDefaultVisible(g, admin);
     const applyVisibility = (vis: boolean) => {
+      if (g.key === "sonar") {
+        if (vis && hasSonar) addSonarRaster(map, prefix);
+        else removeSonarRaster(map, prefix);
+        return;
+      }
       const v = vis ? "visible" : "none";
       for (const name of g.layers) {
         const id = layerId(prefix, name);
@@ -411,10 +438,11 @@ export function addLayerToggles(
       }
       if (g.key === "depth") opts.onDepthToggle?.(vis);
     };
-    // Apply the restored state to the map up front (layers are added visible by applyData;
-    // this hides any the user had turned off, and seeds the depth legend's on/off state).
+    // Apply the initial state to the map up front (vector and depth layers start visible, so
+    // this hides any layer the user turned off and seeds the depth legend state).
     applyVisibility(visible);
-    makeRow(g.key, g.label, g.swatch, visible, applyVisibility);
+    const cb = makeRow(g.key, g.label, g.swatch, visible, applyVisibility, persist);
+    if (g.key === "sonar") sonarCheckbox = cb;
   };
 
   // The spatial permit types the person turned off. Each starts on unless a saved choice says otherwise.
@@ -508,6 +536,11 @@ export function addLayerToggles(
     },
     refresh(data: MapData, nowAdmin?: boolean) {
       if (nowAdmin !== undefined) admin = nowAdmin;
+      hasSonar = data.settings.hasSonarSurvey === true;
+      if (!hasSonar && sonarCheckbox?.checked) {
+        sonarCheckbox.checked = false;
+        removeSonarRaster(map, prefix);
+      }
       for (const g of newToggleGroups(data, shown)) addRow(g);
       addPermitTypeRows(data);
       mount();

@@ -386,11 +386,10 @@ turns features on with props and never adds a source, a layer, a marker or a con
   (a `SonarTileHasContent` EXISTS guard); apex/no-survey → 404/204. Tiles are memoized in the shared
   **`tileCache`** (key generalized to **`tenantID|layer|z|x|y`** so depth + sonar coexist), cleared
   per-tenant on sonar ingest/delete. `GET /map` `settings` carries **`hasSonarSurvey`** (bool; drives
-  the toggle). **Web:** `addSonarRaster` (`map/harborLayers.ts`) adds a MapLibre raster source `sonar-tiles` (tile URL from
-  `apiUrl("/map/sonar-tiles/{z}/{x}/{y}.png")` in `lib/appBase.ts`) + layer
-  `sonar-raster` at the **very bottom** (below `depth-raster` + all vectors, `raster-opacity 0.85`);
-  a **"Sonar"** layer-toggle group (`layerToggles.ts`, present when `hasSonarSurvey`, persisted
-  per-browser like the others, slate `fill` swatch — **off-able**, all-visible by default); the
+  the toggle). **Web:** `addSonarRaster` and `removeSonarRaster` live in `map/sonarRaster.ts`.
+  The **"Sonar"** toggle in `layerToggles.ts` appears when `hasSonarSurvey` is true, starts off on every load, and does not save to browser storage.
+  When the user turns Sonar on, `addSonarRaster` adds source `sonar-tiles` (from `apiUrl("/map/sonar-tiles/{z}/{x}/{y}.png")`) and layer `sonar-raster` below `depth-raster` (`raster-opacity 0.85`).
+  When the user turns Sonar off, `removeSonarRaster` removes `sonar-raster` and `sonar-tiles`, so the browser sends no sonar tile requests; the
   `AdminHarbor` "Survey data" panel gains a **Sonar** uploader (file + name) + **Remove sonar** (no
   datum/offset — it's imagery). The uploader is **async**: POST → 202 `IngestJob`, then the panel
   **polls `GET /admin/sonar-survey/job`** (`pollSonarJob`, every 2 s) showing an **"Ingesting… N of M

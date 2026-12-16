@@ -240,10 +240,14 @@ describe("one row per spatial permit type", () => {
     expect(permitAreaRows({ ...data(), permitAreas: undefined })).toEqual([]);
   });
 
-  it("no longer has a single Available group", () => {
+  it("no longer has a single Available group and defaults Sonar to off", () => {
     expect(LAYER_TOGGLE_GROUPS.map((g) => g.key)).not.toContain("available");
     expect(presentToggleGroups(data()).map((g) => g.key)).toEqual(["moorings"]);
-    expect(LAYER_TOGGLE_GROUPS.every((g) => groupDefaultVisible(g, true) && groupDefaultVisible(g, false))).toBe(true);
+    for (const g of LAYER_TOGGLE_GROUPS) {
+      const expected = g.key !== "sonar";
+      expect(groupDefaultVisible(g, true)).toBe(expected);
+      expect(groupDefaultVisible(g, false)).toBe(expected);
+    }
   });
 
   it("hides only permit types with a saved choice to hide them", () => {
@@ -434,3 +438,89 @@ describe("rows added after the map loads", () => {
     expect(lastFilter(setFilter, layerId("", "moorings-pt"))).toBeNull();
   });
 });
+
+describe("Sonar toggle lazy loading", () => {
+  const sonarData = (extra?: Partial<MapData["settings"]>): MapData => ({
+    settings: { ...baseSettings, hasDepthSurvey: true, hasSonarSurvey: true, ...extra },
+    restrictedAreas: {},
+    moorings: {},
+    mooringFields: {},
+  });
+
+  const panelControls = (m: FakeMap) => m.controls[0].element!;
+  const checkbox = (root: HTMLElement, label: string) =>
+    Array.from(root.querySelectorAll("label")).find((l) => l.textContent === label)!.querySelector("input") as HTMLInputElement;
+
+  beforeEach(() => localStorage.clear());
+
+  it("starts off without adding sonar-tiles or sonar-raster, even with stale localStorage", () => {
+    saveLayerPref("sonar", true);
+    const m = new FakeMap({});
+    m.addSource("depth-tiles", {});
+    m.addLayer({ id: "depth-raster", type: "raster", source: "depth-tiles" });
+
+    addLayerToggles(m as unknown as maplibregl.Map, { data: sonarData() });
+
+    const root = panelControls(m);
+    const depthCb = checkbox(root, "Depth");
+    const sonarCb = checkbox(root, "Sonar");
+    expect(depthCb.checked).toBe(true);
+    expect(sonarCb.checked).toBe(false);
+    expect(m.getSource("sonar-tiles")).toBeUndefined();
+    expect(m.getLayer("sonar-raster")).toBeUndefined();
+    expect(m.getLayer("depth-raster")).toBeTruthy();
+  });
+
+  it("adds sonar-tiles and sonar-raster when turned on, removes both when turned off, and never persists sonar", () => {
+    const m = new FakeMap({});
+    m.addSource("t:glou:depth-tiles", {});
+    m.addLayer({ id: "t:glou:depth-raster", type: "raster", source: "t:glou:depth-tiles" });
+
+    addLayerToggles(m as unknown as maplibregl.Map, { data: sonarData(), prefix: "t:glou:" });
+
+    const root = panelControls(m);
+    const depthCb = checkbox(root, "Depth");
+    const sonarCb = checkbox(root, "Sonar");
+
+    // Turn Sonar on -> adds source and layer under the active prefix, without writing localStorage.
+    sonarCb.checked = true;
+    sonarCb.dispatchEvent(new Event("change"));
+    expect(m.getSource("t:glou:sonar-tiles")?.spec).toEqual({
+      type: "raster",
+      tiles: [`${window.location.origin}/provincetown/api/v1/map/sonar-tiles/{z}/{x}/{y}.png`],
+      tileSize: 256,
+    });
+    expect(m.getLayer("t:glou:sonar-raster")).toBeTruthy();
+    expect(localStorage.getItem("harbor.mapLayerVisibility:provincetown")).toBeNull();
+
+    // Depth keeps persisting to localStorage independently.
+    depthCb.checked = false;
+    depthCb.dispatchEvent(new Event("change"));
+    expect(m.layout.get("t:glou:depth-raster")).toEqual({ visibility: "none" });
+    expect(JSON.parse(localStorage.getItem("harbor.mapLayerVisibility:provincetown")!)).toEqual({ depth: false });
+
+    // Turn Sonar off -> removes layer and source immediately; Depth preference stays intact.
+    sonarCb.checked = false;
+    sonarCb.dispatchEvent(new Event("change"));
+    expect(m.getLayer("t:glou:sonar-raster")).toBeUndefined();
+    expect(m.getSource("t:glou:sonar-tiles")).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem("harbor.mapLayerVisibility:provincetown")!)).toEqual({ depth: false });
+  });
+
+  it("unchecks Sonar and removes its source and layer if refresh reports hasSonarSurvey false", () => {
+    const m = new FakeMap({});
+    const toggles = addLayerToggles(m as unknown as maplibregl.Map, { data: sonarData() });
+    const sonarCb = checkbox(panelControls(m), "Sonar");
+
+    sonarCb.checked = true;
+    sonarCb.dispatchEvent(new Event("change"));
+    expect(m.getLayer("sonar-raster")).toBeTruthy();
+    expect(m.getSource("sonar-tiles")).toBeTruthy();
+
+    toggles.refresh(sonarData({ hasSonarSurvey: false }));
+    expect(sonarCb.checked).toBe(false);
+    expect(m.getLayer("sonar-raster")).toBeUndefined();
+    expect(m.getSource("sonar-tiles")).toBeUndefined();
+  });
+});
+

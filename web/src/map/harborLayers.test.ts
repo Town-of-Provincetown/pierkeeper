@@ -5,6 +5,8 @@ import { OTHER_TOWN_FADE } from "./featureStyles";
 import {
   renderHarborLayers,
   removeHarborLayers,
+  addSonarRaster,
+  removeSonarRaster,
   setHarborStrength,
   setHarbor3D,
   setMooringCircleOverlaps,
@@ -115,6 +117,13 @@ describe("harbor layer ids", () => {
   it("with the prefix \"\" keeps the ids the town's own map always had", () => {
     const m = new FakeMap({});
     renderHarborLayers(asMap(m), harbor("m1"), "#000");
+    // Sonar loads only when the user turns it on, so initial render skips sonar-raster and sonar-tiles.
+    expect(m.getLayer("sonar-raster")).toBeUndefined();
+    expect(m.getSource("sonar-tiles")).toBeUndefined();
+    expect(m.getLayer("depth-raster")).toBeTruthy();
+    expect(m.getSource("depth-tiles")).toBeTruthy();
+
+    addSonarRaster(asMap(m), "");
     // The literal list: a change to any of these ids is a change to every existing map.
     expect([...m.layers.keys()].sort()).toEqual(
       [
@@ -151,6 +160,7 @@ describe("harbor layer ids", () => {
   it("removeHarborLayers with the prefix \"\" also removes the rasters", () => {
     const m = new FakeMap({});
     renderHarborLayers(asMap(m), harbor("m1"), "#000");
+    addSonarRaster(asMap(m), "");
     removeHarborLayers(asMap(m), "");
     expect(ids(m)).toEqual([]);
   });
@@ -577,3 +587,71 @@ describe("setObservedPositionLayer", () => {
     expect(JSON.stringify(m.getSource("moorings")?.data)).toBe(mooringsBefore);
   });
 });
+
+describe("addSonarRaster and removeSonarRaster", () => {
+  const beforeCalls = (m: FakeMap) => {
+    const calls = new Map<string, string | undefined>();
+    const add = m.addLayer.bind(m);
+    m.addLayer = ((layer: Record<string, unknown>, before?: string) => {
+      calls.set(String(layer.id), before);
+      add(layer);
+    }) as typeof m.addLayer;
+    return calls;
+  };
+
+  it("places sonar-raster below depth-raster when depth exists and below approved-fill when depth is absent", () => {
+    const withDepth = new FakeMap({});
+    const beforeWithDepth = beforeCalls(withDepth);
+    renderHarborLayers(asMap(withDepth), harbor("m1"), "#000");
+    addSonarRaster(asMap(withDepth), "", 0.5);
+
+    expect(beforeWithDepth.get("sonar-raster")).toBe("depth-raster");
+    expect(withDepth.getSource("sonar-tiles")?.spec).toEqual({
+      type: "raster",
+      tiles: [`${window.location.origin}/provincetown/api/v1/map/sonar-tiles/{z}/{x}/{y}.png`],
+      tileSize: 256,
+    });
+    expect(withDepth.getLayer("sonar-raster")?.paint).toEqual({ "raster-opacity": 0.85 * 0.5 });
+
+    const noDepth = new FakeMap({});
+    const beforeNoDepth = beforeCalls(noDepth);
+    const dataNoDepth: MapData = { ...harbor("m1"), settings: { ...harbor("m1").settings, hasDepthSurvey: false } };
+    renderHarborLayers(asMap(noDepth), dataNoDepth, "#000");
+    addSonarRaster(asMap(noDepth));
+    expect(beforeNoDepth.get("sonar-raster")).toBe("approved-fill");
+  });
+
+  it("supports prefixed towns, is idempotent, and removes layer before source", () => {
+    const m = new FakeMap({});
+    addSonarRaster(asMap(m), "t:glou:");
+    addSonarRaster(asMap(m), "t:glou:");
+    expect(m.addedLayers).toEqual(["t:glou:sonar-raster"]);
+    expect(m.getSource("t:glou:sonar-tiles")).toBeTruthy();
+
+    removeSonarRaster(asMap(m), "t:glou:");
+    expect(m.removedLayers).toEqual(["t:glou:sonar-raster"]);
+    expect(m.getLayer("t:glou:sonar-raster")).toBeUndefined();
+    expect(m.getSource("t:glou:sonar-tiles")).toBeUndefined();
+
+    // Removing again when absent is a safe no-op.
+    removeSonarRaster(asMap(m), "t:glou:");
+    expect(m.removedLayers).toEqual(["t:glou:sonar-raster"]);
+  });
+
+  it("keeps active sonar on data refresh when hasSonarSurvey stays true, and removes it when false", () => {
+    const m = new FakeMap({});
+    const data = harbor("m1");
+    renderHarborLayers(asMap(m), data, "#000");
+    addSonarRaster(asMap(m), "");
+    expect(m.getLayer("sonar-raster")).toBeTruthy();
+
+    renderHarborLayers(asMap(m), { ...data }, "#000");
+    expect(m.getLayer("sonar-raster")).toBeTruthy();
+    expect(m.getSource("sonar-tiles")).toBeTruthy();
+
+    renderHarborLayers(asMap(m), { ...data, settings: { ...data.settings, hasSonarSurvey: false } }, "#000");
+    expect(m.getLayer("sonar-raster")).toBeUndefined();
+    expect(m.getSource("sonar-tiles")).toBeUndefined();
+  });
+});
+
