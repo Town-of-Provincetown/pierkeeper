@@ -104,7 +104,7 @@ export function parseConsoleDetailRoute(pathname: string): SelectedConsoleRecord
     const id = safeDecode(parts[2]);
     switch (section) {
       case "moorings":
-        return { kind: "mooring", id, label: id, route: clean };
+        return id === "log-inspections" ? null : { kind: "mooring", id, label: id, route: clean };
       case "users":
         return { kind: "person", id, label: id, route: clean };
       case "vessels":
@@ -122,7 +122,7 @@ export function parseConsoleDetailRoute(pathname: string): SelectedConsoleRecord
       case "messages":
         return id === "new" || id === "people" ? null : { kind: "message", id, label: id, route: clean };
       case "invoices":
-        return { kind: "invoice", id, label: id, route: clean };
+        return id === "send-selected" ? null : { kind: "invoice", id, label: id, route: clean };
       case "permit-types":
         return { kind: "permit_type", id, label: id, route: clean };
       case "vessel-types":

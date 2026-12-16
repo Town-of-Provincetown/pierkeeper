@@ -804,6 +804,9 @@ describe("Console V2 shell in town context", () => {
       label: "m-1",
       route: "/console/moorings/m-1",
     });
+    expect(parseConsoleDetailRoute("/console/moorings/log-inspections")).toBeNull();
+    expect(parseConsoleDetailRoute("/console/invoices/inv-1")?.kind).toBe("invoice");
+    expect(parseConsoleDetailRoute("/console/invoices/send-selected")).toBeNull();
     expect(parseConsoleDetailRoute("/console/vessels/new")).toBeNull();
     expect(parseConsoleDetailRoute("/console/authorities/compare")).toBeNull();
     expect(parseConsoleDetailRoute("/console/tracker/42")?.kind).toBe("tracker");
