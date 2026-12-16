@@ -1066,6 +1066,140 @@ type MooringPositionCheck struct {
 	CreatedAt            pgtype.Timestamptz `json:"created_at"`
 }
 
+type MooringTackleIdempotencyKey struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	Operation      string             `json:"operation"`
+	IdempotencyKey string             `json:"idempotency_key"`
+	RequestHash    string             `json:"request_hash"`
+	TackleItemID   uuid.UUID          `json:"tackle_item_id"`
+	MooringID      pgtype.UUID        `json:"mooring_id"`
+	ResultVersion  int32              `json:"result_version"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type MooringTackleItem struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	Version               int32              `json:"version"`
+	AnchorType            *string            `json:"anchor_type"`
+	AnchorWeight          *float64           `json:"anchor_weight"`
+	AnchorWeightUnit      *string            `json:"anchor_weight_unit"`
+	BuoyType              *string            `json:"buoy_type"`
+	BuoySize              *float64           `json:"buoy_size"`
+	BuoySizeUnit          *string            `json:"buoy_size_unit"`
+	BuoyColor             *string            `json:"buoy_color"`
+	BottomChainSize       *float64           `json:"bottom_chain_size"`
+	BottomChainSizeUnit   *string            `json:"bottom_chain_size_unit"`
+	BottomChainLength     *float64           `json:"bottom_chain_length"`
+	BottomChainLengthUnit *string            `json:"bottom_chain_length_unit"`
+	TopChainSize          *float64           `json:"top_chain_size"`
+	TopChainSizeUnit      *string            `json:"top_chain_size_unit"`
+	TopChainLength        *float64           `json:"top_chain_length"`
+	TopChainLengthUnit    *string            `json:"top_chain_length_unit"`
+	PennantMaterial       *string            `json:"pennant_material"`
+	PennantSize           *float64           `json:"pennant_size"`
+	PennantSizeUnit       *string            `json:"pennant_size_unit"`
+	PennantLength         *float64           `json:"pennant_length"`
+	PennantLengthUnit     *string            `json:"pennant_length_unit"`
+	SwivelSize            *float64           `json:"swivel_size"`
+	SwivelSizeUnit        *string            `json:"swivel_size_unit"`
+	SwivelSpec            *string            `json:"swivel_spec"`
+	ReportDocumentID      pgtype.UUID        `json:"report_document_id"`
+	Notes                 string             `json:"notes"`
+	EffectiveAt           pgtype.Timestamptz `json:"effective_at"`
+	RecordedAt            pgtype.Timestamptz `json:"recorded_at"`
+	RecordedByUserID      pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID  pgtype.UUID        `json:"recorded_by_identity_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MooringTackleOwnership struct {
+	ID                        uuid.UUID          `json:"id"`
+	TenantID                  uuid.UUID          `json:"tenant_id"`
+	TackleItemID              uuid.UUID          `json:"tackle_item_id"`
+	OwnerKind                 string             `json:"owner_kind"`
+	OwnerUserID               pgtype.UUID        `json:"owner_user_id"`
+	OwnerOrganizationRecordID pgtype.UUID        `json:"owner_organization_record_id"`
+	StartedAt                 pgtype.Timestamptz `json:"started_at"`
+	EndedAt                   pgtype.Timestamptz `json:"ended_at"`
+	RecordedAt                pgtype.Timestamptz `json:"recorded_at"`
+	EndedRecordedAt           pgtype.Timestamptz `json:"ended_recorded_at"`
+	SourceKind                string             `json:"source_kind"`
+	SourceRef                 *string            `json:"source_ref"`
+	EndReason                 *string            `json:"end_reason"`
+	ReportDocumentID          pgtype.UUID        `json:"report_document_id"`
+	Notes                     string             `json:"notes"`
+	RecordedByUserID          pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID      pgtype.UUID        `json:"recorded_by_identity_id"`
+	EndedByUserID             pgtype.UUID        `json:"ended_by_user_id"`
+	EndedByIdentityID         pgtype.UUID        `json:"ended_by_identity_id"`
+	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MooringTacklePlacement struct {
+	ID                   uuid.UUID          `json:"id"`
+	TenantID             uuid.UUID          `json:"tenant_id"`
+	TackleItemID         uuid.UUID          `json:"tackle_item_id"`
+	MooringID            uuid.UUID          `json:"mooring_id"`
+	StartedAt            pgtype.Timestamptz `json:"started_at"`
+	EndedAt              pgtype.Timestamptz `json:"ended_at"`
+	RecordedAt           pgtype.Timestamptz `json:"recorded_at"`
+	EndedRecordedAt      pgtype.Timestamptz `json:"ended_recorded_at"`
+	SourceKind           string             `json:"source_kind"`
+	SourceRef            *string            `json:"source_ref"`
+	EndReason            *string            `json:"end_reason"`
+	ReportDocumentID     pgtype.UUID        `json:"report_document_id"`
+	Notes                string             `json:"notes"`
+	RecordedByUserID     pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID pgtype.UUID        `json:"recorded_by_identity_id"`
+	EndedByUserID        pgtype.UUID        `json:"ended_by_user_id"`
+	EndedByIdentityID    pgtype.UUID        `json:"ended_by_identity_id"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MooringTackleRevision struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	TackleItemID          uuid.UUID          `json:"tackle_item_id"`
+	Version               int32              `json:"version"`
+	AnchorType            *string            `json:"anchor_type"`
+	AnchorWeight          *float64           `json:"anchor_weight"`
+	AnchorWeightUnit      *string            `json:"anchor_weight_unit"`
+	BuoyType              *string            `json:"buoy_type"`
+	BuoySize              *float64           `json:"buoy_size"`
+	BuoySizeUnit          *string            `json:"buoy_size_unit"`
+	BuoyColor             *string            `json:"buoy_color"`
+	BottomChainSize       *float64           `json:"bottom_chain_size"`
+	BottomChainSizeUnit   *string            `json:"bottom_chain_size_unit"`
+	BottomChainLength     *float64           `json:"bottom_chain_length"`
+	BottomChainLengthUnit *string            `json:"bottom_chain_length_unit"`
+	TopChainSize          *float64           `json:"top_chain_size"`
+	TopChainSizeUnit      *string            `json:"top_chain_size_unit"`
+	TopChainLength        *float64           `json:"top_chain_length"`
+	TopChainLengthUnit    *string            `json:"top_chain_length_unit"`
+	PennantMaterial       *string            `json:"pennant_material"`
+	PennantSize           *float64           `json:"pennant_size"`
+	PennantSizeUnit       *string            `json:"pennant_size_unit"`
+	PennantLength         *float64           `json:"pennant_length"`
+	PennantLengthUnit     *string            `json:"pennant_length_unit"`
+	SwivelSize            *float64           `json:"swivel_size"`
+	SwivelSizeUnit        *string            `json:"swivel_size_unit"`
+	SwivelSpec            *string            `json:"swivel_spec"`
+	ReportDocumentID      pgtype.UUID        `json:"report_document_id"`
+	Notes                 string             `json:"notes"`
+	SourceKind            string             `json:"source_kind"`
+	SourceRef             *string            `json:"source_ref"`
+	EffectiveAt           pgtype.Timestamptz `json:"effective_at"`
+	RecordedAt            pgtype.Timestamptz `json:"recorded_at"`
+	RecordedByUserID      pgtype.UUID        `json:"recorded_by_user_id"`
+	RecordedByIdentityID  pgtype.UUID        `json:"recorded_by_identity_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+}
+
 type MooringTenureHistory struct {
 	ID                   uuid.UUID          `json:"id"`
 	TenantID             uuid.UUID          `json:"tenant_id"`

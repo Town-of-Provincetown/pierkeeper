@@ -1267,6 +1267,71 @@ func (q *Queries) MergeMoveMooringPositionChecksUsers(ctx context.Context, arg M
 	return err
 }
 
+const mergeMoveMooringTackleItemsUser = `-- name: MergeMoveMooringTackleItemsUser :exec
+
+UPDATE mooring_tackle_items SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1
+`
+
+type MergeMoveMooringTackleItemsUserParams struct {
+	RecordedByUserID   pgtype.UUID `json:"recorded_by_user_id"`
+	RecordedByUserID_2 pgtype.UUID `json:"recorded_by_user_id_2"`
+}
+
+// Mooring tackle (0179): reassign users(id) FKs before deleting the secondary town user.
+func (q *Queries) MergeMoveMooringTackleItemsUser(ctx context.Context, arg MergeMoveMooringTackleItemsUserParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringTackleItemsUser, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
+const mergeMoveMooringTackleOwnershipsUsers = `-- name: MergeMoveMooringTackleOwnershipsUsers :exec
+UPDATE mooring_tackle_ownerships
+SET owner_user_id = CASE WHEN owner_user_id = $1 THEN $2 ELSE owner_user_id END,
+    recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE owner_user_id = $1 OR recorded_by_user_id = $1 OR ended_by_user_id = $1
+`
+
+type MergeMoveMooringTackleOwnershipsUsersParams struct {
+	OwnerUserID   pgtype.UUID `json:"owner_user_id"`
+	OwnerUserID_2 pgtype.UUID `json:"owner_user_id_2"`
+}
+
+func (q *Queries) MergeMoveMooringTackleOwnershipsUsers(ctx context.Context, arg MergeMoveMooringTackleOwnershipsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringTackleOwnershipsUsers, arg.OwnerUserID, arg.OwnerUserID_2)
+	return err
+}
+
+const mergeMoveMooringTacklePlacementsUsers = `-- name: MergeMoveMooringTacklePlacementsUsers :exec
+UPDATE mooring_tackle_placements
+SET recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE recorded_by_user_id = $1 OR ended_by_user_id = $1
+`
+
+type MergeMoveMooringTacklePlacementsUsersParams struct {
+	RecordedByUserID   pgtype.UUID `json:"recorded_by_user_id"`
+	RecordedByUserID_2 pgtype.UUID `json:"recorded_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveMooringTacklePlacementsUsers(ctx context.Context, arg MergeMoveMooringTacklePlacementsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringTacklePlacementsUsers, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
+const mergeMoveMooringTackleRevisionsUser = `-- name: MergeMoveMooringTackleRevisionsUser :exec
+UPDATE mooring_tackle_revisions SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1
+`
+
+type MergeMoveMooringTackleRevisionsUserParams struct {
+	RecordedByUserID   pgtype.UUID `json:"recorded_by_user_id"`
+	RecordedByUserID_2 pgtype.UUID `json:"recorded_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveMooringTackleRevisionsUser(ctx context.Context, arg MergeMoveMooringTackleRevisionsUserParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringTackleRevisionsUser, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
 const mergeMoveMooringThreads = `-- name: MergeMoveMooringThreads :exec
 UPDATE mooring_threads
 SET holder_user_id = $1
@@ -1790,6 +1855,70 @@ type MergeMoveTenantIdentityRefsMooringPositionChecksParams struct {
 
 func (q *Queries) MergeMoveTenantIdentityRefsMooringPositionChecks(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringPositionChecksParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringPositionChecks, arg.AdoptedByIdentityID, arg.AdoptedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsMooringTackleItems = `-- name: MergeMoveTenantIdentityRefsMooringTackleItems :exec
+
+UPDATE mooring_tackle_items SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringTackleItemsParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+// Mooring tackle (0179): reassign RLS-forced *_identity_id columns in town T.
+func (q *Queries) MergeMoveTenantIdentityRefsMooringTackleItems(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringTackleItemsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringTackleItems, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsMooringTackleOwnerships = `-- name: MergeMoveTenantIdentityRefsMooringTackleOwnerships :exec
+UPDATE mooring_tackle_ownerships
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringTackleOwnershipsParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsMooringTackleOwnerships(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringTackleOwnershipsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringTackleOwnerships, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsMooringTacklePlacements = `-- name: MergeMoveTenantIdentityRefsMooringTacklePlacements :exec
+UPDATE mooring_tackle_placements
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringTacklePlacementsParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsMooringTacklePlacements(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringTacklePlacementsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringTacklePlacements, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsMooringTackleRevisions = `-- name: MergeMoveTenantIdentityRefsMooringTackleRevisions :exec
+UPDATE mooring_tackle_revisions SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringTackleRevisionsParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsMooringTackleRevisions(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringTackleRevisionsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringTackleRevisions, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
 	return err
 }
 

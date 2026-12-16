@@ -1806,6 +1806,18 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		func() error {
 			return q.MergeMoveOrganizationTownRecordsCreatedByUser(ctx, gen.MergeMoveOrganizationTownRecordsCreatedByUserParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
 		},
+		func() error {
+			return q.MergeMoveMooringTackleItemsUser(ctx, gen.MergeMoveMooringTackleItemsUserParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveMooringTackleRevisionsUser(ctx, gen.MergeMoveMooringTackleRevisionsUserParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveMooringTacklePlacementsUsers(ctx, gen.MergeMoveMooringTacklePlacementsUsersParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveMooringTackleOwnershipsUsers(ctx, gen.MergeMoveMooringTackleOwnershipsUsersParams{OwnerUserID: sPG, OwnerUserID_2: pPG})
+		},
 	)
 }
 
@@ -1889,6 +1901,18 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsOrganizationTownRecords(ctx, gen.MergeMoveTenantIdentityRefsOrganizationTownRecordsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTackleItems(ctx, gen.MergeMoveTenantIdentityRefsMooringTackleItemsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTackleRevisions(ctx, gen.MergeMoveTenantIdentityRefsMooringTackleRevisionsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTacklePlacements(ctx, gen.MergeMoveTenantIdentityRefsMooringTacklePlacementsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTackleOwnerships(ctx, gen.MergeMoveTenantIdentityRefsMooringTackleOwnershipsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
 		},
 	)
 }

@@ -37,7 +37,8 @@ SELECT * FROM documents WHERE identity_id = $1 AND removed_at IS NULL ORDER BY c
 -- a multi-file array), OR it is the certificate of an insurance policy linked to a vessel used at
 -- this tenant, OR it is in a vessel's field_values used here, OR it is in a town member's
 -- identities.profile_values (joined via RLS-forced users so non-members cannot be accessed), OR it
--- is referenced by an authorized evidence_records row in this tenant.
+-- is referenced by an authorized evidence_records, mooring_inspections, or mooring tackle row
+-- in this tenant.
 SELECT EXISTS (
   SELECT 1 FROM permit_applications pa
   JOIN users u ON u.id = pa.user_id
@@ -141,6 +142,59 @@ SELECT EXISTS (
         SELECT 1 FROM permits pm
         JOIN users u ON u.id = pm.holder_user_id
         WHERE pm.mooring_id = m.id AND u.identity_id = d.identity_id
+      )
+    )
+  UNION ALL
+  SELECT 1 FROM (
+    SELECT mti.tenant_id, mti.id AS tackle_item_id, mti.recorded_by_identity_id AS actor_identity_id, NULL::uuid AS ended_actor_identity_id
+    FROM mooring_tackle_items mti
+    WHERE mti.report_document_id = $1::uuid
+    UNION ALL
+    SELECT mtr.tenant_id, mtr.tackle_item_id, mtr.recorded_by_identity_id, NULL::uuid
+    FROM mooring_tackle_revisions mtr
+    WHERE mtr.report_document_id = $1::uuid
+    UNION ALL
+    SELECT mtp.tenant_id, mtp.tackle_item_id, mtp.recorded_by_identity_id, mtp.ended_by_identity_id
+    FROM mooring_tackle_placements mtp
+    WHERE mtp.report_document_id = $1::uuid
+    UNION ALL
+    SELECT mto.tenant_id, mto.tackle_item_id, mto.recorded_by_identity_id, mto.ended_by_identity_id
+    FROM mooring_tackle_ownerships mto
+    WHERE mto.report_document_id = $1::uuid
+  ) tr
+  JOIN documents d ON d.id = $1::uuid
+  WHERE d.removed_at IS NULL
+    AND (d.tenant_id IS NULL OR d.tenant_id = tr.tenant_id)
+    AND (
+      d.identity_id = tr.actor_identity_id
+      OR d.identity_id = tr.ended_actor_identity_id
+      OR EXISTS (
+        SELECT 1 FROM mooring_tackle_ownerships mto
+        JOIN users u ON u.tenant_id = mto.tenant_id AND u.id = mto.owner_user_id
+        WHERE mto.tenant_id = tr.tenant_id
+          AND mto.tackle_item_id = tr.tackle_item_id
+          AND u.identity_id = d.identity_id
+      )
+      OR EXISTS (
+        SELECT 1 FROM mooring_tackle_placements mtp
+        JOIN moorings m ON m.tenant_id = mtp.tenant_id AND m.id = mtp.mooring_id
+        WHERE mtp.tenant_id = tr.tenant_id
+          AND mtp.tackle_item_id = tr.tackle_item_id
+          AND (
+            (m.owner_user_id IS NOT NULL AND EXISTS (
+              SELECT 1 FROM users u WHERE u.tenant_id = m.tenant_id AND u.id = m.owner_user_id AND u.identity_id = d.identity_id
+            ))
+            OR EXISTS (
+              SELECT 1 FROM permits pm
+              JOIN users u ON u.tenant_id = pm.tenant_id AND u.id = pm.holder_user_id
+              WHERE pm.tenant_id = m.tenant_id AND pm.mooring_id = m.id AND u.identity_id = d.identity_id
+            )
+            OR EXISTS (
+              SELECT 1 FROM mooring_tenure_history mth
+              JOIN users u ON u.tenant_id = mth.tenant_id AND u.id = mth.holder_user_id
+              WHERE mth.tenant_id = m.tenant_id AND mth.mooring_id = m.id AND u.identity_id = d.identity_id
+            )
+          )
       )
     )
 ) AS referenced;

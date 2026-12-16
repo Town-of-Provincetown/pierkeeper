@@ -1209,3 +1209,184 @@ func TestMerge_MooringPhotoDraftsAndOverlappingIdempotency(t *testing.T) {
 	}
 }
 
+
+func TestMerge_PreservesMooringTackleHistory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newMergeFixture(t)
+
+	primary, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "tackle-primary@x.test", "correcthorse1", "Primary Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondary, err := f.svc.Register(ctx, &f.tenantA, "http://harbor.app/ptown", "tackle-secondary@x.test", "correcthorse1", "Secondary Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	primaryUserA, err := f.svc.GetOrCreateMembership(ctx, f.tenantA, "tackle-primary@x.test", "Primary Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondaryUserA, err := f.svc.GetOrCreateMembership(ctx, f.tenantA, "tackle-secondary@x.test", "Secondary Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Give secondary a membership in tenantB too (Case A: primary is not in tenantB).
+	var secUserB uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO users (tenant_id, identity_id, email, role, status)
+		VALUES ($1, $2, 'tackle-secondary@x.test', 'user', 'active')
+		RETURNING id`, f.tenantB, secondary.IdentityID).Scan(&secUserB); err != nil {
+		t.Fatal(err)
+	}
+
+	var mooringA, mooringB uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO moorings (tenant_id, geom, status, physical_state, label)
+		VALUES ($1, ST_SetSRID(ST_MakePoint(-70.18, 42.05), 4326), 'available', 'set_in_service', 'M-T1')
+		RETURNING id`, f.tenantA).Scan(&mooringA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO moorings (tenant_id, geom, status, physical_state, label)
+		VALUES ($1, ST_SetSRID(ST_MakePoint(-70.20, 42.06), 4326), 'available', 'set_in_service', 'M-T2')
+		RETURNING id`, f.tenantB).Scan(&mooringB); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed tackle items, revisions, placements, and ownerships referencing secondary user and identity in tenantA,
+	// plus actor identity refs in tenantB.
+	var itemA, revA, placementA, ownershipA, itemB, placementB uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_items (tenant_id, anchor_type, anchor_weight, anchor_weight_unit, recorded_by_user_id, recorded_by_identity_id)
+		VALUES ($1, 'Mushroom', 400, 'lb', $2, $3)
+		RETURNING id`, f.tenantA, secondaryUserA, secondary.IdentityID).Scan(&itemA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_revisions (tenant_id, tackle_item_id, version, anchor_type, recorded_by_user_id, recorded_by_identity_id)
+		VALUES ($1, $2, 1, 'Mushroom', $3, $4)
+		RETURNING id`, f.tenantA, itemA, secondaryUserA, secondary.IdentityID).Scan(&revA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_placements (
+			tenant_id, tackle_item_id, mooring_id, ended_recorded_at, end_reason,
+			recorded_by_user_id, recorded_by_identity_id, ended_by_user_id, ended_by_identity_id
+		)
+		VALUES ($1, $2, $3, now(), 'removed', $4, $5, $4, $5)
+		RETURNING id`, f.tenantA, itemA, mooringA, secondaryUserA, secondary.IdentityID).Scan(&placementA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_ownerships (
+			tenant_id, tackle_item_id, owner_kind, owner_user_id,
+			ended_recorded_at, end_reason,
+			recorded_by_user_id, recorded_by_identity_id, ended_by_user_id, ended_by_identity_id
+		)
+		VALUES ($1, $2, 'person', $3, now(), 'sold', $3, $4, $3, $4)
+		RETURNING id`, f.tenantA, itemA, secondaryUserA, secondary.IdentityID).Scan(&ownershipA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.superPool.Exec(ctx, `
+		INSERT INTO mooring_tackle_ownerships (
+			tenant_id, tackle_item_id, owner_kind, owner_user_id,
+			recorded_by_user_id, recorded_by_identity_id
+		)
+		VALUES ($1, $2, 'person', $3, $3, $4)`, f.tenantA, itemA, secondaryUserA, secondary.IdentityID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_items (tenant_id, recorded_by_user_id, recorded_by_identity_id)
+		VALUES ($1, $2, $3)
+		RETURNING id`, f.tenantB, secUserB, secondary.IdentityID).Scan(&itemB); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.superPool.QueryRow(ctx, `
+		INSERT INTO mooring_tackle_placements (tenant_id, tackle_item_id, mooring_id, recorded_by_user_id, recorded_by_identity_id)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id`, f.tenantB, itemB, mooringB, secUserB, secondary.IdentityID).Scan(&placementB); err != nil {
+		t.Fatal(err)
+	}
+
+	// Execute account merge: primary absorbs secondary.
+	st, err := f.svc.StartMerge(ctx, primary.IdentityID, &f.tenantA, "tackle-secondary@x.test", "email")
+	if err != nil {
+		t.Fatalf("StartMerge: %v", err)
+	}
+	ver, err := f.svc.VerifyMerge(ctx, primary.IdentityID, st.ChallengeToken, extractMergeCode(f.mailer.last().TextBody))
+	if err != nil {
+		t.Fatalf("VerifyMerge: %v", err)
+	}
+	if _, err := f.svc.ExecuteMerge(ctx, primary.IdentityID, ver.MergeToken, map[string]string{"full_name": "primary"}); err != nil {
+		t.Fatalf("ExecuteMerge: %v", err)
+	}
+
+	// Verify secondaryUserA was deleted cleanly without violating ON DELETE NO ACTION.
+	var secRemaining int
+	if err := f.superPool.QueryRow(ctx, `SELECT count(*) FROM users WHERE id = $1`, secondaryUserA).Scan(&secRemaining); err != nil {
+		t.Fatal(err)
+	}
+	if secRemaining != 0 {
+		t.Fatalf("expected secondaryUserA to be deleted, found %d", secRemaining)
+	}
+
+	// Verify all tenantA user and identity FKs moved to primary, and both ownership intervals survived.
+	var itemRecUser, itemRecIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_user_id, recorded_by_identity_id FROM mooring_tackle_items WHERE id = $1`, itemA).Scan(&itemRecUser, &itemRecIdent); err != nil {
+		t.Fatal(err)
+	}
+	if itemRecUser != primaryUserA || itemRecIdent != primary.IdentityID {
+		t.Fatalf("itemA actors = (%s, %s), want (%s, %s)", itemRecUser, itemRecIdent, primaryUserA, primary.IdentityID)
+	}
+
+	var revRecUser, revRecIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_user_id, recorded_by_identity_id FROM mooring_tackle_revisions WHERE id = $1`, revA).Scan(&revRecUser, &revRecIdent); err != nil {
+		t.Fatal(err)
+	}
+	if revRecUser != primaryUserA || revRecIdent != primary.IdentityID {
+		t.Fatalf("revA actors = (%s, %s), want (%s, %s)", revRecUser, revRecIdent, primaryUserA, primary.IdentityID)
+	}
+
+	var plRecU, plEndU, plRecI, plEndI uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_user_id, ended_by_user_id, recorded_by_identity_id, ended_by_identity_id FROM mooring_tackle_placements WHERE id = $1`, placementA).Scan(&plRecU, &plEndU, &plRecI, &plEndI); err != nil {
+		t.Fatal(err)
+	}
+	if plRecU != primaryUserA || plEndU != primaryUserA || plRecI != primary.IdentityID || plEndI != primary.IdentityID {
+		t.Fatalf("placementA actors mismatch: %s %s %s %s", plRecU, plEndU, plRecI, plEndI)
+	}
+
+	var ownCount int
+	if err := f.superPool.QueryRow(ctx, `
+		SELECT count(*) FROM mooring_tackle_ownerships
+		WHERE tackle_item_id = $1 AND owner_user_id = $2 AND recorded_by_user_id = $2 AND recorded_by_identity_id = $3`,
+		itemA, primaryUserA, primary.IdentityID).Scan(&ownCount); err != nil {
+		t.Fatal(err)
+	}
+	if ownCount != 2 {
+		t.Fatalf("expected both ownership intervals reassigned to primary user/identity, got %d", ownCount)
+	}
+	var endedOwnU, endedOwnI uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT ended_by_user_id, ended_by_identity_id FROM mooring_tackle_ownerships WHERE id = $1`, ownershipA).Scan(&endedOwnU, &endedOwnI); err != nil {
+		t.Fatal(err)
+	}
+	if endedOwnU != primaryUserA || endedOwnI != primary.IdentityID {
+		t.Fatalf("ownershipA ended actors = (%s, %s), want (%s, %s)", endedOwnU, endedOwnI, primaryUserA, primary.IdentityID)
+	}
+
+	// Verify tenantB identity refs also moved to primaryIdentity while preserving secUserB.
+	var itemBUser, itemBIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_user_id, recorded_by_identity_id FROM mooring_tackle_items WHERE id = $1`, itemB).Scan(&itemBUser, &itemBIdent); err != nil {
+		t.Fatal(err)
+	}
+	if itemBUser != secUserB || itemBIdent != primary.IdentityID {
+		t.Fatalf("itemB actors = (%s, %s), want (%s, %s)", itemBUser, itemBIdent, secUserB, primary.IdentityID)
+	}
+	var plBUser, plBIdent uuid.UUID
+	if err := f.superPool.QueryRow(ctx, `SELECT recorded_by_user_id, recorded_by_identity_id FROM mooring_tackle_placements WHERE id = $1`, placementB).Scan(&plBUser, &plBIdent); err != nil {
+		t.Fatal(err)
+	}
+	if plBUser != secUserB || plBIdent != primary.IdentityID {
+		t.Fatalf("placementB actors = (%s, %s), want (%s, %s)", plBUser, plBIdent, secUserB, primary.IdentityID)
+	}
+}
