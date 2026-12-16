@@ -1,0 +1,2602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Mooring Tackle Inline Edit · Tideline Design Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("../../../web/src/tideline/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("../../../web/src/tideline/fonts/GeistMono-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --tl-abyss: #0D1B1E;
+      --tl-magenta: #C8197C;
+      --tl-magenta-hover: #A8146A;
+      --tl-slate: #3F5157;
+      --tl-muted: #5F7075;
+      --tl-paper: #FBFCFB;
+      --tl-fog: #EDF0EF;
+      --tl-line: #D9E0E0;
+      --tl-border-strong: #C6D0D1;
+      --tl-shoal: #D2E4EB;
+      --tl-deep: #F6F9F9;
+      --tl-land: #E8EAE4;
+      --tl-town: #0369A1;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tideline-mono {
+      font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .tideline-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wrap-anywhere {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tideline-veil-task {
+      background-color: rgba(237, 240, 239, 0.34);
+      -webkit-backdrop-filter: blur(10px) saturate(0.75);
+      backdrop-filter: blur(10px) saturate(0.75);
+    }
+
+    .tideline-glass-task {
+      background-color: rgba(251, 252, 251, 0.90);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 10px 30px rgba(13, 27, 30, 0.12);
+    }
+
+    .tideline-veil-desk {
+      background-color: rgba(251, 252, 251, 0.65);
+      -webkit-backdrop-filter: blur(24px) saturate(0.65);
+      backdrop-filter: blur(24px) saturate(0.65);
+    }
+
+    .tideline-glass-desk {
+      background-color: rgba(251, 252, 251, 0.94);
+      -webkit-backdrop-filter: blur(26px);
+      backdrop-filter: blur(26px);
+      border: 1px solid var(--tl-line);
+      color: var(--tl-abyss);
+      box-shadow: 0 12px 36px rgba(13, 27, 30, 0.14);
+    }
+
+    .tideline-hatch-magenta {
+      background: repeating-linear-gradient(135deg, #F6E3EE 0 6px, #FBF0F6 6px 12px);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+    }
+
+    .tideline-hatch-neutral {
+      background: repeating-linear-gradient(135deg, #E6EBEA 0 6px, #F1F4F3 6px 12px);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: rgba(251, 252, 251, 0.96);
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: rgba(237, 240, 239, 0.96);
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .tideline-glass-task,
+      .tideline-glass-desk {
+        background-color: var(--tl-paper);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .tideline-veil-task,
+      .tideline-veil-desk {
+        background-color: var(--tl-fog);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .tl-focus:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 2px;
+    }
+
+    .tl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 13px;
+      min-height: 36px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .tl-btn-sm {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tl-btn-primary {
+      background-color: var(--tl-magenta);
+      border: 1px solid var(--tl-magenta);
+      color: var(--tl-paper);
+    }
+
+    .tl-btn-primary:hover:not(:disabled) {
+      background-color: var(--tl-magenta-hover);
+      border-color: var(--tl-magenta-hover);
+    }
+
+    .tl-btn-secondary {
+      background-color: var(--tl-paper);
+      border: 1px solid var(--tl-border-strong);
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .tl-btn-secondary:hover:not(:disabled) {
+      background-color: var(--tl-fog);
+      border-color: var(--tl-slate);
+    }
+
+    .tl-btn-danger-outline {
+      background-color: var(--tl-paper);
+      border: 1px solid #EBC3DA;
+      color: var(--tl-magenta-hover);
+      font-weight: 500;
+    }
+
+    .tl-btn-danger-outline:hover:not(:disabled) {
+      background-color: #FBF0F6;
+      border-color: var(--tl-magenta);
+    }
+
+    .tl-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tl-link {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-size: inherit;
+      text-align: left;
+    }
+
+    .tl-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    .tl-input, .tl-select, .tl-textarea {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background-color: var(--tl-paper);
+      color: var(--tl-abyss);
+      font-size: 13px;
+      padding: 6px 10px;
+      min-height: 36px;
+    }
+
+    .tl-textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .tl-input-error {
+      border-color: var(--tl-magenta);
+      background-color: #FBF0F6;
+    }
+
+    .tl-input:focus-visible, .tl-select:focus-visible, .tl-textarea:focus-visible {
+      outline: 2px solid var(--tl-magenta);
+      outline-offset: 1px;
+    }
+
+    /* 390 px Dock-first 44 px minimum touch targets */
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm,
+    .is-phone .tl-touch,
+    .is-phone .tl-input,
+    .is-phone .tl-select,
+    .is-phone .filter-pill,
+    .is-phone .report-link {
+      min-height: 44px;
+    }
+
+    .is-phone .tl-btn,
+    .is-phone .tl-btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .is-phone .tl-btn-icon,
+    .is-phone .phone-sticky-bar .tl-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .is-phone .tl-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      max-width: 100%;
+      padding: 4px 0;
+    }
+
+    /* Prototype Toolbar */
+    .proto-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+    }
+
+    .proto-toolbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .proto-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      border-radius: 8px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .proto-seg button {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .proto-seg button.active {
+      background: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    /* Shell Chrome */
+    .chart-backdrop-fixed {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .desk-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 18px 28px 28px;
+    }
+
+    .desk-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .desk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: rgba(251, 252, 251, 0.96);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      box-shadow: 0 1px 3px rgba(13, 27, 30, 0.08);
+    }
+
+    .desk-sheet {
+      max-width: 1360px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border-top: 3px solid var(--tl-abyss);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .task-veil {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 20px 28px 32px;
+    }
+
+    .task-sheet {
+      max-width: 1180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .console-header, .resident-header {
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .console-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .console-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-heading {
+      margin: 0 0 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--tl-muted);
+    }
+
+    .sidebar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--tl-slate);
+      cursor: pointer;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(237, 240, 239, 0.7);
+      color: var(--tl-abyss);
+    }
+
+    .sidebar-item.active {
+      background: var(--tl-fog);
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .sidebar-badge {
+      border-radius: 999px;
+      background: var(--tl-magenta);
+      color: var(--tl-paper);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      background: rgba(237, 240, 239, 0.58);
+      padding: 24px;
+    }
+
+    .main-pane-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    /* DetailsLayout (1/3 left Column A, 2/3 right Column B on desktop) */
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.88fr);
+      gap: 22px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .details-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .is-phone .details-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .is-phone .details-col {
+      gap: 16px;
+    }
+
+    /* FactsBox */
+    .facts-box {
+      width: 100%;
+      min-width: 0;
+      border-radius: 16px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 236px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .is-phone .facts-box {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .facts-left-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .is-phone .facts-left-wrap {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mooring-thumb-col {
+      width: 108px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .is-phone .mooring-thumb-col {
+      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mooring-thumb {
+      width: 108px;
+      height: 108px;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      overflow: hidden;
+      background: var(--tl-shoal);
+      flex-shrink: 0;
+    }
+
+    .is-phone .mooring-thumb {
+      width: 84px;
+      height: 84px;
+    }
+
+    .facts-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .facts-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .facts-h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--tl-abyss);
+    }
+
+    .is-phone .facts-h1 {
+      font-size: 19px;
+    }
+
+    .facts-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .facts-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr) minmax(0, 0.82fr);
+      gap: 9px 14px;
+      font-size: 12.5px;
+      padding-top: 8px;
+      border-top: 1px solid var(--tl-line);
+    }
+
+    .is-phone .facts-dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .facts-dl > div {
+      min-width: 0;
+    }
+
+    .facts-dl dt {
+      font-size: 11px;
+      color: var(--tl-muted);
+      font-weight: 500;
+      margin-bottom: 1px;
+    }
+
+    .facts-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .mini-chart-figure {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .mini-chart-frame {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      overflow: hidden;
+      background: var(--tl-deep);
+    }
+
+    /* DetailsCard */
+    .card-section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-heading {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+    }
+
+    .card-box {
+      border-radius: 14px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .is-phone .card-box {
+      padding: 14px;
+    }
+
+    /* Pills & Badges */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--tl-slate);
+      white-space: nowrap;
+    }
+
+    .state-pill-open {
+      background: var(--tl-paper);
+      border-color: var(--tl-border-strong);
+      color: var(--tl-slate);
+    }
+
+    .state-pill-action {
+      border-color: rgba(200, 25, 124, 0.32);
+      background: rgba(200, 25, 124, 0.08);
+      color: var(--tl-magenta);
+      font-weight: 600;
+    }
+
+    /* TackleBox Components */
+    .tackle-diagram-card {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .tackle-diagram-caption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      padding: 8px 11px;
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+
+    .not-to-scale-tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 4px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-fog);
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+    }
+
+    .tackle-summary {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .tackle-summary-title {
+      margin: 0 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--tl-muted);
+    }
+
+    .tackle-summary-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .tackle-summary-list li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+      border-bottom: 1px dotted var(--tl-line);
+      padding-bottom: 3px;
+    }
+
+    .tackle-summary-key {
+      color: var(--tl-muted);
+      flex-shrink: 0;
+    }
+
+    .tackle-summary-val {
+      color: var(--tl-abyss);
+      font-weight: 500;
+      text-align: right;
+    }
+
+    .tackle-summary-unknown {
+      color: var(--tl-slate);
+      font-weight: 500;
+      text-align: right;
+    }
+
+    .inspection-reuse-strip {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inspection-reuse-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+    }
+
+    /* Inline FormShell Sections inside TackleBox */
+    .edit-section-block {
+      border-top: 1px solid var(--tl-line);
+      padding-top: 14px;
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .edit-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+    }
+
+    .edit-section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+    }
+
+    .spec-group {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spec-group-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tl-abyss);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .is-phone .field-row-2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .value-unit-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 58px;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .value-unit-row .tl-input,
+    .value-unit-row .tl-select {
+      padding: 6px 7px;
+      font-size: 12.5px;
+    }
+
+    .is-phone .value-unit-row {
+      grid-template-columns: minmax(0, 1fr) 74px;
+      gap: 8px;
+    }
+
+    .is-phone .value-unit-row .tl-input,
+    .is-phone .value-unit-row .tl-select {
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .form-field label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--tl-slate);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--tl-muted);
+      margin: 0;
+    }
+
+    .form-error {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tl-magenta-hover);
+      margin: 0;
+    }
+
+    .date-clear-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    /* SaveStatus Bar */
+    .save-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 8px 11px;
+      font-size: 12px;
+    }
+
+    .save-status-saved {
+      color: var(--tl-abyss);
+      font-weight: 600;
+    }
+
+    .save-status-pending {
+      color: var(--tl-slate);
+      font-weight: 500;
+    }
+
+    .save-status-error {
+      color: var(--tl-magenta-hover);
+      font-weight: 600;
+    }
+
+    /* Inline Notice & Frosted Action Sub-panel */
+    .inline-notice {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inline-notice-info {
+      border: 1px solid var(--tl-line);
+      border-left: 3px solid var(--tl-slate);
+      background: var(--tl-paper);
+      color: var(--tl-abyss);
+    }
+
+    .inline-task-subpanel {
+      border-radius: 10px;
+      border-left: 3px solid var(--tl-magenta);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .is-phone .action-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .is-phone .action-row .tl-btn {
+      width: 100%;
+    }
+
+    .report-row {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .report-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--tl-abyss);
+      font-weight: 600;
+      font-size: 12.5px;
+      text-decoration: underline;
+      text-decoration-color: var(--tl-border-strong);
+      text-underline-offset: 3px;
+    }
+
+    .report-link:hover {
+      color: var(--tl-magenta-hover);
+      text-decoration-color: var(--tl-magenta-hover);
+    }
+
+    /* Read-only details list & Logbook */
+    .compact-dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      font-size: 12.5px;
+    }
+
+    .is-phone .compact-dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .compact-dl dt {
+      font-size: 11px;
+      color: var(--tl-muted);
+      font-weight: 500;
+    }
+
+    .compact-dl dd {
+      margin: 0;
+      color: var(--tl-abyss);
+      font-weight: 500;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-pill {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      color: var(--tl-slate);
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--tl-abyss);
+      border-color: var(--tl-abyss);
+      color: var(--tl-paper);
+    }
+
+    .log-day-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tl-muted);
+      margin: 12px 0 6px;
+    }
+
+    .log-day-heading:first-child {
+      margin-top: 0;
+    }
+
+    .log-entry {
+      padding: 9px 0;
+      border-top: 1px solid var(--tl-line);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-entry:first-of-type {
+      border-top: 0;
+      padding-top: 2px;
+    }
+
+    .record-row {
+      border-radius: 10px;
+      border: 1px solid var(--tl-line);
+      background: var(--tl-deep);
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Phone Shell */
+    .phone-frame-outer {
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      background: var(--tl-fog);
+      min-height: calc(100vh - 54px);
+    }
+
+    .phone-frame-outer.chromeless {
+      padding: 0;
+      min-height: 100vh;
+      display: block;
+    }
+
+    .phone-device {
+      width: 390px;
+      max-width: 100%;
+      background: var(--tl-fog);
+      border: 6px solid var(--tl-abyss);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(13, 27, 30, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chromeless .phone-device {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: 100vh;
+    }
+
+    .phone-sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      border-bottom: 1px solid var(--tl-line);
+      background: var(--tl-paper);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .phone-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .viewer-footer {
+      border-top: 1px solid var(--tl-line);
+      background: var(--tl-fog);
+      padding: 11px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--tl-muted);
+    }
+
+    .is-phone .viewer-footer {
+      padding: 12px 14px;
+    }
+
+    .cap-chip {
+      border-radius: 999px;
+      border: 1px solid var(--tl-border-strong);
+      background: var(--tl-paper);
+      padding: 2px 9px;
+      font-size: 11.5px;
+      color: var(--tl-slate);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var C = {
+        abyss: "#0D1B1E",
+        magenta: "#C8197C",
+        magentaHover: "#A8146A",
+        slate: "#3F5157",
+        muted: "#5F7075",
+        paper: "#FBFCFB",
+        fog: "#EDF0EF",
+        line: "#D9E0E0",
+        strong: "#C6D0D1",
+        shoal: "#D2E4EB",
+        deep: "#F6F9F9",
+        land: "#E8EAE4"
+      };
+
+      var params = new URLSearchParams(window.location.search || "");
+      var qViewport = params.get("viewport");
+      var qState = params.get("state");
+      var qChrome = params.get("chrome");
+
+      var validStates = ["edit", "view", "error", "denied"];
+      var initState = validStates.indexOf(qState) >= 0 ? qState : "edit";
+
+      var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+      function esc(val) {
+        return String(val == null ? "" : val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatIsoDay(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Unknown";
+        var parts = iso.split("-");
+        var y = parts[0];
+        var m = parseInt(parts[1], 10) - 1;
+        var d = parseInt(parts[2], 10);
+        if (m < 0 || m > 11 || !d) return "Unknown";
+        return MONTHS[m] + " " + d + ", " + y;
+      }
+
+      function buildInitialSpec(isError) {
+        return {
+          anchorType: "Mushroom",
+          anchorWeight: "500",
+          anchorUnit: "lb",
+          buoySpec: "18 in ball · white, blue band",
+          bottomChainSize: "1",
+          bottomChainSizeUnit: "in",
+          bottomChainLength: isError ? "-12" : "30",
+          bottomChainLengthUnit: "ft",
+          topChainSize: "5/8",
+          topChainSizeUnit: "in",
+          topChainLength: "15",
+          topChainLengthUnit: "ft",
+          pennantMaterial: "Nylon",
+          pennantSize: "3/4",
+          pennantSizeUnit: "in",
+          pennantLength: "16",
+          pennantLengthUnit: "ft",
+          swivelSize: "",
+          swivelUnit: "in",
+          swivelSpec: ""
+        };
+      }
+
+      function buildInitialLog() {
+        return [
+          {
+            day: "OCT 21, 2026",
+            time: "7:40 AM",
+            category: "position",
+            text: "Recorded position check: buoy sits 4 ft from permitted point",
+            actor: "Admin · Dana Reyes",
+            tag: "On position"
+          },
+          {
+            day: "SEP 28, 2026",
+            time: "2:24 PM",
+            category: "tackle",
+            text: "Recorded tackle ownership transfer from Robert Silva to Maria Costa",
+            actor: "Admin · Dana Reyes",
+            tag: "Tackle ownership"
+          },
+          {
+            day: "JUN 1, 2025",
+            time: "11:30 AM",
+            category: "inspections",
+            text: "Logged passing mooring inspection; next inspection due Jun 1, 2027",
+            actor: "Flyer's Mooring Service",
+            tag: "Pass"
+          },
+          {
+            day: "MAY 12, 2019",
+            time: "9:00 AM",
+            category: "tackle",
+            text: "Placed mushroom anchor tackle at mooring M-114",
+            actor: "Flyer's Mooring Service",
+            tag: "Placement"
+          }
+        ];
+      }
+
+      var state = {
+        viewport: (qViewport === "phone" || qViewport === "desktop") ? qViewport : "desktop",
+        mode: initState,
+        hideChrome: qChrome === "0",
+        physicalState: "set_in_service",
+        spec: buildInitialSpec(initState === "error"),
+        placement: {
+          mooringCode: "M-114",
+          fieldName: "Field B",
+          startedOn: "2019-05-12",
+          subPanel: "none",
+          targetMooring: "M-115 · Field B",
+          actionDate: "",
+          statusNote: ""
+        },
+        ownership: {
+          ownerKind: "person",
+          ownerName: "Maria Costa",
+          startedOn: initState === "error" ? "2027-02-01" : "2026-09-28",
+          note: "Bought from Robert Silva"
+        },
+        saveStatus: initState === "error" ? "error" : "saved",
+        saveError: initState === "error" ? "Could not save tackle changes. Fix the highlighted fields and retry." : "",
+        fieldErrors: initState === "error" ? {
+          bottomChainLength: "Enter a chain length greater than zero.",
+          ownershipStartedOn: "Effective ownership date cannot be in the future."
+        } : {},
+        reportDenied: initState === "error",
+        logFilter: "all",
+        logEntries: buildInitialLog(),
+        bannerMessage: ""
+      };
+
+      var saveTimer = null;
+
+      function displayAnchor() {
+        var parts = [];
+        if (state.spec.anchorType && state.spec.anchorType !== "Unknown") parts.push(state.spec.anchorType);
+        if (state.spec.anchorWeight.trim()) parts.push(state.spec.anchorWeight.trim() + " " + state.spec.anchorUnit);
+        return parts.length ? parts.join(" · ") : "Unknown";
+      }
+
+      function displayBuoy() {
+        return state.spec.buoySpec.trim() || "Unknown";
+      }
+
+      function displayChain(size, sizeUnit, length, lengthUnit) {
+        var s = size.trim();
+        var l = length.trim();
+        if (!s && !l) return "Unknown";
+        if (s && l) return s + " " + sizeUnit + " × " + l + " " + lengthUnit;
+        if (s) return s + " " + sizeUnit + " · length Unknown";
+        return "size Unknown · " + l + " " + lengthUnit;
+      }
+
+      function displayPennant() {
+        var parts = [];
+        if (state.spec.pennantSize.trim()) parts.push(state.spec.pennantSize.trim() + " " + state.spec.pennantSizeUnit);
+        if (state.spec.pennantMaterial && state.spec.pennantMaterial !== "Unknown") parts.push(state.spec.pennantMaterial.toLowerCase());
+        var left = parts.join(" ");
+        var len = state.spec.pennantLength.trim() ? (state.spec.pennantLength.trim() + " " + state.spec.pennantLengthUnit) : "";
+        if (left && len) return left + " · " + len;
+        if (left) return left + " · length Unknown";
+        if (len) return len;
+        return "Unknown";
+      }
+
+      function displaySwivel() {
+        var parts = [];
+        if (state.spec.swivelSize.trim()) parts.push(state.spec.swivelSize.trim() + " " + state.spec.swivelUnit);
+        if (state.spec.swivelSpec.trim()) parts.push(state.spec.swivelSpec.trim());
+        return parts.length ? parts.join(" · ") : "Unknown";
+      }
+
+      function displayOwner() {
+        if (state.ownership.ownerKind === "unknown") return "Unknown";
+        if (state.ownership.ownerKind === "town") return "Town of Provincetown";
+        return state.ownership.ownerName.trim() || "Unknown";
+      }
+
+      function validateDraft() {
+        var errors = {};
+        var bLen = state.spec.bottomChainLength.trim();
+        if (bLen && (isNaN(Number(bLen)) || Number(bLen) <= 0)) {
+          errors.bottomChainLength = "Enter a chain length greater than zero.";
+        }
+        var aWt = state.spec.anchorWeight.trim();
+        if (aWt && (isNaN(Number(aWt)) || Number(aWt) <= 0)) {
+          errors.anchorWeight = "Enter an anchor weight greater than zero.";
+        }
+        var tLen = state.spec.topChainLength.trim();
+        if (tLen && (isNaN(Number(tLen)) || Number(tLen) <= 0)) {
+          errors.topChainLength = "Enter a chain length greater than zero.";
+        }
+        var pLen = state.spec.pennantLength.trim();
+        if (pLen && (isNaN(Number(pLen)) || Number(pLen) <= 0)) {
+          errors.pennantLength = "Enter a pennant length greater than zero.";
+        }
+        if (state.ownership.startedOn && state.ownership.startedOn > "2026-12-16") {
+          errors.ownershipStartedOn = "Effective ownership date cannot be in the future.";
+        }
+        return errors;
+      }
+
+      function triggerAutosave(immediate) {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        var errors = validateDraft();
+        if (Object.keys(errors).length > 0) {
+          state.fieldErrors = errors;
+          state.saveStatus = "error";
+          state.saveError = "Could not save tackle changes. Fix the highlighted fields and retry.";
+          render();
+          return;
+        }
+        state.fieldErrors = {};
+        state.saveError = "";
+        state.saveStatus = immediate ? "saving" : "pending";
+        render();
+
+        saveTimer = setTimeout(function () {
+          state.saveStatus = "saving";
+          render();
+          saveTimer = setTimeout(function () {
+            state.saveStatus = "saved";
+            state.saveError = "";
+            if (state.mode === "error") {
+              state.mode = "edit";
+              state.reportDenied = false;
+            }
+            render();
+          }, 120);
+        }, immediate ? 40 : 180);
+      }
+
+      function renderPierKeeperMark() {
+        return '<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" style="display:block;flex-shrink:0">' +
+          '<defs><linearGradient id="pk-grad-tackle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" /><stop offset="1" stop-color="#0284c7" /></linearGradient></defs>' +
+          '<rect width="64" height="64" rx="14" fill="url(#pk-grad-tackle)" />' +
+          '<path d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z" fill="#ffffff" />' +
+          '<circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />' +
+          '<g fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round">' +
+          '<path d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.95" />' +
+          '<path d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0" opacity="0.7" />' +
+          '</g></svg>';
+      }
+
+      function renderGlyphSvg(kind, size) {
+        var s = size || 14;
+        if (kind === "held") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="held" data-shape="dot" style="flex-shrink:0"><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+        }
+        if (kind === "open") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="open" data-shape="open-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        if (kind === "asked_for") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="asked_for" data-shape="halo-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="' + C.magenta + '" fill-opacity="0.18" /><circle cx="10" cy="10" r="6" fill="' + C.magenta + '" /></svg>';
+        }
+        if (kind === "offered") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="offered" data-shape="thick-ring" style="flex-shrink:0"><circle cx="10" cy="10" r="4.8" fill="' + C.paper + '" stroke="' + C.magenta + '" stroke-width="2.4" /></svg>';
+        }
+        if (kind === "in_grace") {
+          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="in_grace" data-shape="half-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="5.2" fill="' + C.paper + '" /><path d="M 10 4.8 A 5.2 5.2 0 0 0 10 15.2 Z" fill="' + C.abyss + '" /><circle cx="10" cy="10" r="5.2" fill="none" stroke="' + C.abyss + '" stroke-width="1.6" /></svg>';
+        }
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false" data-state="lapses_soon" data-shape="ringed-dot" style="flex-shrink:0"><circle cx="10" cy="10" r="8.8" fill="' + C.fog + '" stroke="' + C.magenta + '" stroke-width="1.6" /><circle cx="10" cy="10" r="6" fill="' + C.abyss + '" /></svg>';
+      }
+
+      function renderChartBackdropSvg() {
+        return '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block" aria-hidden="true">' +
+          '<rect width="1440" height="900" fill="#F6F9F9" />' +
+          '<path d="M-40 160 C210 120 390 210 560 155 C720 105 940 70 1180 145 C1320 190 1420 150 1490 130 L1490 -40 L-40 -40 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<path d="M-60 720 C160 660 310 590 500 650 C710 715 880 580 1120 620 C1280 648 1390 710 1490 680 L1490 940 L-60 940 Z" fill="#D2E4EB" opacity="0.78" />' +
+          '<g stroke="#D9E0E0" stroke-width="1" opacity="0.75">' +
+          '<line x1="240" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="480" y2="900" />' +
+          '<line x1="720" y1="0" x2="720" y2="900" /><line x1="960" y1="0" x2="960" y2="900" />' +
+          '<line x1="1200" y1="0" x2="1200" y2="900" /><line x1="0" y1="300" x2="1440" y2="300" /><line x1="0" y1="600" x2="1440" y2="600" />' +
+          '</g>' +
+          '<path d="M-30 -20 L510 -20 C470 48 415 88 330 96 C260 102 225 148 165 170 C95 196 40 245 -30 265 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1.5" />' +
+          '<circle cx="880" cy="480" r="5" fill="#C8197C" /><circle cx="880" cy="480" r="12" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.65" />' +
+          '</svg>';
+      }
+
+      function renderBuoyThumbSvg() {
+        return '<svg viewBox="0 0 108 108" width="100%" height="100%" aria-hidden="true" style="display:block">' +
+          '<rect width="108" height="46" fill="#F6F9F9" />' +
+          '<rect y="46" width="108" height="62" fill="#D2E4EB" />' +
+          '<path d="M0 46 Q27 41 54 46 T108 46" fill="none" stroke="#3F5157" stroke-width="1.3" opacity="0.55" />' +
+          '<line x1="54" y1="60" x2="54" y2="108" stroke="#3F5157" stroke-width="2" stroke-dasharray="3 2" />' +
+          '<circle cx="54" cy="46" r="17" fill="#FBFCFB" stroke="#0D1B1E" stroke-width="2" />' +
+          '<rect x="37" y="42" width="34" height="8" fill="#0D1B1E" />' +
+          '<text x="54" y="48.5" text-anchor="middle" fill="#FBFCFB" font-family="Geist Mono, monospace" font-size="7.5" font-weight="600">M-114</text>' +
+          '</svg>';
+      }
+
+      function renderMiniChartSvg() {
+        return '<svg viewBox="0 0 236 124" width="100%" height="124" aria-hidden="true" style="display:block">' +
+          '<rect width="236" height="124" fill="#F6F9F9" />' +
+          '<path d="M0 0 L68 0 C58 30 44 48 22 60 L0 70 Z" fill="#E8EAE4" stroke="#D9E0E0" stroke-width="1" />' +
+          '<path d="M40 124 C74 88 122 92 164 66 C192 48 214 38 236 32 L236 124 Z" fill="#D2E4EB" opacity="0.72" />' +
+          '<g stroke="#D9E0E0" stroke-width="0.9">' +
+          '<line x1="78" y1="0" x2="78" y2="124" /><line x1="158" y1="0" x2="158" y2="124" />' +
+          '<line x1="0" y1="62" x2="236" y2="62" />' +
+          '</g>' +
+          '<circle cx="122" cy="64" r="24" fill="#D2E4EB" fill-opacity="0.45" stroke="#3F5157" stroke-width="1.2" stroke-dasharray="3 2.5" />' +
+          '<circle cx="122" cy="64" r="5" fill="#C8197C" />' +
+          '<circle cx="122" cy="64" r="10" fill="none" stroke="#C8197C" stroke-width="1.4" opacity="0.45" />' +
+          '<circle cx="64" cy="48" r="3.5" fill="#0D1B1E" />' +
+          '<circle cx="184" cy="44" r="3.5" fill="#0D1B1E" />' +
+          '<circle cx="176" cy="96" r="3.5" fill="#FBFCFB" stroke="#0D1B1E" stroke-width="1.4" />' +
+          '<text x="122" y="34" text-anchor="middle" fill="#0D1B1E" font-family="Geist Mono, monospace" font-size="9.5" font-weight="600">M-114</text>' +
+          '<text x="64" y="40" text-anchor="middle" fill="#5F7075" font-family="Geist Mono, monospace" font-size="8.5">M-113</text>' +
+          '<text x="184" y="36" text-anchor="middle" fill="#5F7075" font-family="Geist Mono, monospace" font-size="8.5">M-115</text>' +
+          '<text x="176" y="111" text-anchor="middle" fill="#5F7075" font-family="Geist Mono, monospace" font-size="8.5">M-117</text>' +
+          '</svg>';
+      }
+
+      function renderTackleSchematicSvg() {
+        var buoyText = displayBuoy();
+        var pennantText = displayPennant();
+        var topChainText = displayChain(state.spec.topChainSize, state.spec.topChainSizeUnit, state.spec.topChainLength, state.spec.topChainLengthUnit);
+        var swivelText = displaySwivel();
+        var bottomChainText = displayChain(state.spec.bottomChainSize, state.spec.bottomChainSizeUnit, state.spec.bottomChainLength, state.spec.bottomChainLengthUnit);
+        var anchorText = displayAnchor();
+        var swivelUnknown = swivelText === "Unknown";
+
+        function truncateLabel(text, max) {
+          return text.length > max ? text.slice(0, max - 1) + "…" : text;
+        }
+
+        return '<svg viewBox="0 0 340 252" width="100%" role="img" aria-label="Water-column tackle schematic, not to scale, showing buoy, pennant, top chain, swivel, bottom chain, and anchor" style="display:block">' +
+          /* Air / MHW / Shoal water / Seabed bands using exact Tideline tokens */
+          '<rect x="0" y="0" width="340" height="32" fill="#FBFCFB" />' +
+          '<rect x="0" y="32" width="340" height="28" fill="#F6F9F9" />' +
+          '<rect x="0" y="60" width="340" height="146" fill="#D2E4EB" />' +
+          '<rect x="0" y="206" width="340" height="46" fill="#E8EAE4" />' +
+
+          /* Waterline markers (MHW and MLLW) placed cleanly left of hardware */
+          '<line x1="0" y1="32" x2="122" y2="32" stroke="#5F7075" stroke-width="1" stroke-dasharray="3 3" />' +
+          '<text x="8" y="24" fill="#5F7075" font-family="Geist, sans-serif" font-size="9" font-weight="600">MHW</text>' +
+          '<line x1="0" y1="60" x2="122" y2="60" stroke="#3F5157" stroke-width="1.3" />' +
+          '<text x="8" y="75" fill="#3F5157" font-family="Geist, sans-serif" font-size="9" font-weight="600">MLLW</text>' +
+          '<text x="8" y="87" fill="#5F7075" font-family="Geist, sans-serif" font-size="9">11 ft</text>' +
+          '<line x1="0" y1="206" x2="340" y2="206" stroke="#C6D0D1" stroke-width="1.4" />' +
+
+          /* Subtle divider between water diagram and callout column */
+          '<line x1="122" y1="0" x2="122" y2="252" stroke="#D9E0E0" stroke-width="1" />' +
+          '<rect x="123" y="0" width="217" height="252" fill="#FBFCFB" fill-opacity="0.90" />' +
+
+          /* Small vessel bow silhouette at top left */
+          '<path d="M8 34 L38 34 L33 44 L8 44 Z" fill="#FBFCFB" stroke="#3F5157" stroke-width="1.2" />' +
+
+          /* Pennant curve from vessel bow to buoy eye */
+          '<path d="M38 38 Q56 60 80 62" fill="none" stroke="#3F5157" stroke-width="2" stroke-linecap="round" />' +
+
+          /* Buoy floating at surface */
+          '<circle cx="80" cy="45" r="11.5" fill="#FBFCFB" stroke="#0D1B1E" stroke-width="1.8" />' +
+          '<rect x="69" y="42" width="22" height="5.5" fill="#0D1B1E" />' +
+          '<circle cx="80" cy="60" r="2.5" fill="#FBFCFB" stroke="#0D1B1E" stroke-width="1.4" />' +
+
+          /* Top chain */
+          '<line x1="80" y1="63" x2="80" y2="120" stroke="#0D1B1E" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" />' +
+
+          /* Swivel */
+          '<rect x="74" y="123" width="12" height="18" rx="6" fill="' + (swivelUnknown ? "#FBFCFB" : "#EDF0EF") + '" stroke="' + (swivelUnknown ? "#5F7075" : "#0D1B1E") + '" stroke-width="1.6"' + (swivelUnknown ? ' stroke-dasharray="2.5 2"' : '') + ' />' +
+          '<circle cx="80" cy="132" r="2" fill="' + (swivelUnknown ? "#5F7075" : "#0D1B1E") + '" />' +
+
+          /* Bottom chain (heavier gauge) */
+          '<path d="M80 142 C80 162 84 180 80 204" fill="none" stroke="#0D1B1E" stroke-width="3.4" stroke-dasharray="6 3" stroke-linecap="round" />' +
+
+          /* Mushroom anchor embedded in seabed */
+          '<line x1="80" y1="204" x2="80" y2="219" stroke="#0D1B1E" stroke-width="2.4" />' +
+          '<path d="M64 219 Q80 233 96 219 Z" fill="#0D1B1E" />' +
+          '<text x="8" y="236" fill="#5F7075" font-family="Geist, sans-serif" font-size="9">Seabed</text>' +
+
+          /* Leader lines + 6 ordered labels (Buoy -> Pennant -> Top chain -> Swivel -> Bottom chain -> Anchor) */
+          '<g stroke="#D9E0E0" stroke-width="1">' +
+          '<line x1="92" y1="44" x2="132" y2="26" />' +
+          '<line x1="62" y1="58" x2="132" y2="66" />' +
+          '<line x1="83" y1="96" x2="132" y2="104" />' +
+          '<line x1="88" y1="132" x2="132" y2="142" />' +
+          '<line x1="85" y1="174" x2="132" y2="180" />' +
+          '<line x1="96" y1="220" x2="132" y2="220" />' +
+          '</g>' +
+
+          /* 1. Buoy */
+          '<text x="136" y="22" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">1 · Buoy</text>' +
+          '<text x="136" y="36" fill="#3F5157" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(buoyText, 31)) + '</text>' +
+
+          /* 2. Pennant */
+          '<text x="136" y="61" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">2 · Pennant</text>' +
+          '<text x="136" y="75" fill="#3F5157" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(pennantText, 31)) + '</text>' +
+
+          /* 3. Top chain */
+          '<text x="136" y="99" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">3 · Top chain</text>' +
+          '<text x="136" y="113" fill="#3F5157" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(topChainText, 31)) + '</text>' +
+
+          /* 4. Swivel */
+          '<text x="136" y="137" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">4 · Swivel</text>' +
+          '<text x="136" y="151" fill="' + (swivelUnknown ? "#5F7075" : "#3F5157") + '" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(swivelText, 31)) + '</text>' +
+
+          /* 5. Bottom chain */
+          '<text x="136" y="175" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">5 · Bottom chain</text>' +
+          '<text x="136" y="189" fill="' + (state.fieldErrors.bottomChainLength ? "#A8146A" : "#3F5157") + '" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(bottomChainText, 31)) + '</text>' +
+
+          /* 6. Anchor */
+          '<text x="136" y="214" fill="#0D1B1E" font-family="Geist, sans-serif" font-size="10.5" font-weight="600">6 · Anchor</text>' +
+          '<text x="136" y="228" fill="#3F5157" font-family="Geist, sans-serif" font-size="10.5">' + esc(truncateLabel(anchorText, 31)) + '</text>' +
+          '</svg>';
+      }
+
+      function renderToolbar() {
+        function btn(act, val, label, active) {
+          return '<button type="button" data-action="' + act + '" data-val="' + val + '" class="tl-focus ' + (active ? "active" : "") + '">' + esc(label) + '</button>';
+        }
+        return '<div class="proto-toolbar" role="region" aria-label="Mockup controls"><div class="proto-toolbar-inner">' +
+          '<div class="proto-group"><span class="proto-label">Viewport</span><div class="proto-seg">' +
+          btn("set-viewport", "desktop", "Desktop (1440 px)", state.viewport === "desktop") +
+          btn("set-viewport", "phone", "Phone (390 px)", state.viewport === "phone") +
+          '</div></div>' +
+          '<div class="proto-group"><span class="proto-label">State</span><div class="proto-seg">' +
+          btn("set-state", "edit", "Inline edit", state.mode === "edit") +
+          btn("set-state", "view", "Read-only", state.mode === "view") +
+          btn("set-state", "error", "Error & retry", state.mode === "error") +
+          btn("set-state", "denied", "Denied (403)", state.mode === "denied") +
+          '</div></div>' +
+          '</div></div>';
+      }
+
+      function renderSaveStatusHtml() {
+        if (state.saveStatus === "pending") {
+          return '<span role="status" aria-live="polite" aria-atomic="true" class="save-status-pending">Changes waiting to be saved</span>';
+        }
+        if (state.saveStatus === "saving") {
+          return '<span role="status" aria-live="polite" aria-atomic="true" class="save-status-pending">Saving…</span>';
+        }
+        if (state.saveStatus === "error") {
+          return '<span role="status" aria-live="polite" aria-atomic="true" class="save-status-error">' + esc(state.saveError || "Could not save changes.") + '</span>';
+        }
+        return '<span role="status" aria-live="polite" aria-atomic="true" class="save-status-saved">Saved ✓</span>';
+      }
+
+      function renderFactsBox() {
+        return '<header class="facts-box" aria-label="Mooring overview">' +
+          '<div class="facts-left-wrap">' +
+            '<div class="mooring-thumb-col">' +
+              '<div class="mooring-thumb">' + renderBuoyThumbSvg() + '</div>' +
+              '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-photo">+ Add photos</button>' +
+            '</div>' +
+            '<div class="facts-body">' +
+              '<div class="facts-title-row">' +
+                '<div>' +
+                  '<h1 class="facts-h1">Mooring <span class="tideline-mono">M-114</span></h1>' +
+                  '<div style="font-size:12.5px;color:' + C.slate + '">Field B · Resident mooring</div>' +
+                '</div>' +
+                '<div class="action-row">' +
+                  '<button type="button" class="tl-btn tl-btn-primary tl-focus" data-action="focus-inspection">Log inspection</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="facts-pills">' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Assigned · <span class="tideline-mono">2026-0042</span></span></span>' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Physical: Set in service</span></span>' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Inspection: Current</span></span>' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span class="tideline-tabular">On position · 4 ft</span></span>' +
+              '</div>' +
+              '<dl class="facts-dl">' +
+                '<div><dt>Coordinates</dt><dd class="tideline-mono wrap-anywhere">42°02.874\' N, 070°11.012\' W</dd></div>' +
+                '<div><dt>Depth at MLLW</dt><dd class="tideline-tabular">11 ft (surveyed)</dd></div>' +
+                '<div><dt>Rated capacity</dt><dd class="tideline-tabular">30 ft LOA</dd></div>' +
+                '<div><dt>Permit holder</dt><dd><button type="button" class="tl-link tl-focus" data-action="noop-holder">Maria Costa</button> · Blue Heron</dd></div>' +
+                '<div><dt>Next inspection due</dt><dd class="tideline-tabular">Jun 1, 2027</dd></div>' +
+                '<div><dt>Tackle owner</dt><dd class="wrap-anywhere">' + esc(displayOwner()) + '</dd></div>' +
+              '</dl>' +
+            '</div>' +
+          '</div>' +
+          '<figure class="mini-chart-figure">' +
+            '<div class="mini-chart-frame">' + renderMiniChartSvg() + '</div>' +
+            '<figcaption style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:' + C.muted + '">' +
+              '<span>Field B · swing circle</span>' +
+              '<button type="button" class="tl-link tl-focus" style="font-size:12px" data-action="noop-chart">Open chart →</button>' +
+            '</figcaption>' +
+          '</figure>' +
+        '</header>';
+      }
+
+      function renderTackleBox() {
+        var isEditing = state.mode === "edit" || state.mode === "error";
+        var isError = state.saveStatus === "error";
+
+        var summaryRows = [
+          { k: "Buoy", v: displayBuoy() },
+          { k: "Pennant", v: displayPennant() },
+          { k: "Top chain", v: displayChain(state.spec.topChainSize, state.spec.topChainSizeUnit, state.spec.topChainLength, state.spec.topChainLengthUnit) },
+          { k: "Swivel", v: displaySwivel() },
+          { k: "Bottom chain", v: displayChain(state.spec.bottomChainSize, state.spec.bottomChainSizeUnit, state.spec.bottomChainLength, state.spec.bottomChainLengthUnit) },
+          { k: "Anchor", v: displayAnchor() }
+        ];
+
+        var summaryHtml = '<div class="tackle-summary" role="region" aria-label="Tackle water-column text summary">' +
+          '<p class="tackle-summary-title">Water-column summary (surface to seabed)</p>' +
+          '<ul class="tackle-summary-list">' +
+          summaryRows.map(function (r) {
+            var isUnk = r.v === "Unknown";
+            return '<li><span class="tackle-summary-key">' + esc(r.k) + '</span>' +
+              '<span class="' + (isUnk ? "tackle-summary-unknown" : "tackle-summary-val") + ' tideline-tabular wrap-anywhere">' + esc(r.v) + '</span></li>';
+          }).join("") +
+          '</ul></div>';
+
+        var inspectionStrip = '<div class="inspection-reuse-strip">' +
+          '<div class="inspection-reuse-top">' +
+            '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Inspection: Current</span></span>' +
+            '<span class="tideline-tabular" style="font-size:12px;font-weight:600;color:' + C.abyss + '">Next due Jun 1, 2027</span>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:' + C.slate + '">' +
+            '<span>Last checked Jun 1, 2025 · Flyer\'s Mooring Service</span>' +
+            '<button type="button" class="tl-link tl-focus" data-action="focus-inspection">Log inspection →</button>' +
+          '</div>' +
+          '<p class="form-hint">Inspection logging stays in the main mooring header and Logbook controls.</p>' +
+        '</div>';
+
+        var reportHtml = state.reportDenied
+          ? '<div class="inline-notice tideline-hatch-magenta" role="alert">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">' +
+                renderGlyphSvg("lapses_soon", 14) +
+                '<strong>Linked inspection report unavailable</strong>' +
+              '</div>' +
+              '<span>You do not have permission to open this linked report file. Ask an Admin to attach an authorized file.</span>' +
+            '</div>'
+          : '<div class="report-row">' +
+              '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">' +
+                '<span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:' + C.muted + '">Authorized gear report</span>' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Admin access</span></span>' +
+              '</div>' +
+              '<a href="#report-preview" class="report-link tl-focus wrap-anywhere" data-action="noop-report">M114-mooring-tackle-inspection-2025.pdf</a>' +
+              '<span style="font-size:11.5px;color:' + C.muted + '" class="tideline-tabular">PDF · 612 KB · Uploaded Jun 1, 2025 · Flyer\'s Mooring Service</span>' +
+            '</div>';
+
+        var bodyHtml = '';
+
+        if (!isEditing) {
+          bodyHtml = '<dl class="compact-dl" style="margin-top:12px">' +
+            '<div><dt>Placement</dt><dd><span class="tideline-mono">' + esc(state.placement.mooringCode) + '</span> · ' + esc(state.placement.fieldName) + '</dd></div>' +
+            '<div><dt>Placed date</dt><dd class="tideline-tabular">' + esc(formatIsoDay(state.placement.startedOn)) + '</dd></div>' +
+            '<div><dt>Tackle owner</dt><dd class="wrap-anywhere">' + esc(displayOwner()) + '</dd></div>' +
+            '<div><dt>Owner since</dt><dd class="tideline-tabular">' + esc(formatIsoDay(state.ownership.startedOn)) + '</dd></div>' +
+          '</dl>' +
+          '<div class="inline-notice inline-notice-info" style="margin-top:12px">' +
+            '<strong>Permit expiry never transfers tackle ownership.</strong>' +
+            '<span>The owner keeps the tackle until staff record a sale or removal.</span>' +
+          '</div>' +
+          '<div style="margin-top:12px">' + reportHtml + '</div>';
+        } else {
+          /* Embedded FormShell group (<div role="group"> — zero nested <form>) */
+          var moveSubPanel = '';
+          if (state.placement.subPanel === "move") {
+            moveSubPanel = '<div class="inline-task-subpanel tideline-glass-task" role="group" aria-label="Move tackle to another mooring">' +
+              '<div class="edit-section-head">' +
+                '<strong style="font-size:12.5px">Move tackle to another mooring</strong>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="close-placement-sub">Cancel</button>' +
+              '</div>' +
+              '<p class="form-hint">Moving tackle ends this placement and starts a new placement. Mooring <span class="tideline-mono">M-114</span> keeps its identity and history.</p>' +
+              '<div class="form-field">' +
+                '<label for="move-target-mooring">Destination mooring</label>' +
+                '<select id="move-target-mooring" class="tl-select tl-focus" data-bind="placement.targetMooring">' +
+                  '<option value="M-115 · Field B"' + (state.placement.targetMooring === "M-115 · Field B" ? " selected" : "") + '>M-115 · Field B (Available)</option>' +
+                  '<option value="M-119 · Field B"' + (state.placement.targetMooring === "M-119 · Field B" ? " selected" : "") + '>M-119 · Field B (Available)</option>' +
+                  '<option value="M-202 · Outer Harbor"' + (state.placement.targetMooring === "M-202 · Outer Harbor" ? " selected" : "") + '>M-202 · Outer Harbor (Available)</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-field">' +
+                '<label for="move-date">Effective move date (optional)</label>' +
+                '<input id="move-date" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(state.placement.actionDate) + '" data-bind="placement.actionDate" />' +
+                '<p class="form-hint">Leave blank if the exact move date is unknown.</p>' +
+              '</div>' +
+              '<div class="action-row">' +
+                '<button type="button" class="tl-btn tl-btn-primary tl-btn-sm tl-focus" data-action="confirm-move">Confirm move</button>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="close-placement-sub">Cancel</button>' +
+              '</div>' +
+            '</div>';
+          } else if (state.placement.subPanel === "remove") {
+            moveSubPanel = '<div class="inline-task-subpanel tideline-glass-task" role="group" aria-label="Remove tackle from mooring">' +
+              '<div class="edit-section-head">' +
+                '<strong style="font-size:12.5px">Remove tackle from mooring</strong>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="close-placement-sub">Cancel</button>' +
+              '</div>' +
+              '<p class="form-hint">Removing tackle ends its placement on <span class="tideline-mono">M-114</span>. The mooring record and tackle ownership stay intact.</p>' +
+              '<div class="form-field">' +
+                '<label for="remove-date">Removal date (optional)</label>' +
+                '<input id="remove-date" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(state.placement.actionDate) + '" data-bind="placement.actionDate" />' +
+                '<p class="form-hint">Leave blank if the removal date is unknown.</p>' +
+              '</div>' +
+              '<div class="action-row">' +
+                '<button type="button" class="tl-btn tl-btn-primary tl-btn-sm tl-focus" data-action="confirm-remove">Confirm removal</button>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="close-placement-sub">Cancel</button>' +
+              '</div>' +
+            '</div>';
+          }
+
+          var topStatusBar = isError
+            ? '<div class="inline-notice tideline-hatch-magenta" role="alert" style="margin-bottom:4px">' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">' +
+                  '<div style="display:flex;align-items:center;gap:6px">' + renderGlyphSvg("lapses_soon", 14) + '<strong>Save failed · draft kept</strong></div>' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="retry-tackle">Retry</button>' +
+                '</div>' +
+                '<span role="status" aria-live="polite" aria-atomic="true">' + esc(state.saveError) + ' Unsaved values remain below.</span>' +
+              '</div>'
+            : '<div class="save-status-bar">' +
+                renderSaveStatusHtml() +
+                '<span style="font-size:11.5px;color:' + C.muted + '">Autosaves each change</span>' +
+              '</div>';
+
+          bodyHtml = topStatusBar +
+
+            '<div role="group" aria-label="Edit tackle specifications, placement, and ownership">' +
+
+              /* Section 1: Gear specifications */
+              '<div class="edit-section-block">' +
+                '<div class="edit-section-head">' +
+                  '<h3 class="edit-section-title">Gear specifications</h3>' +
+                  '<span style="font-size:11.5px;color:' + C.muted + '">Blank saves as Unknown</span>' +
+                '</div>' +
+
+                /* Anchor */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Anchor</span><span style="font-weight:500;color:' + C.muted + '">' + esc(displayAnchor()) + '</span></div>' +
+                  '<div class="field-row-2">' +
+                    '<div class="form-field">' +
+                      '<label for="anchor-type">Type</label>' +
+                      '<select id="anchor-type" class="tl-select tl-focus" data-bind="spec.anchorType">' +
+                        ['Mushroom', 'Granite block', 'Helix', 'Pyramid', 'Unknown'].map(function (o) {
+                          return '<option value="' + o + '"' + (state.spec.anchorType === o ? ' selected' : '') + '>' + o + '</option>';
+                        }).join("") +
+                      '</select>' +
+                    '</div>' +
+                    '<div class="form-field">' +
+                      '<label for="anchor-weight">Weight</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="anchor-weight" type="text" inputmode="decimal" class="tl-input tideline-tabular tl-focus' + (state.fieldErrors.anchorWeight ? ' tl-input-error' : '') + '" value="' + esc(state.spec.anchorWeight) + '" placeholder="Unknown" data-bind="spec.anchorWeight"' + (state.fieldErrors.anchorWeight ? ' aria-invalid="true"' : '') + ' />' +
+                        '<select aria-label="Anchor weight unit" class="tl-select tl-focus" data-bind="spec.anchorUnit">' +
+                          '<option value="lb"' + (state.spec.anchorUnit === "lb" ? " selected" : "") + '>lb</option>' +
+                          '<option value="kg"' + (state.spec.anchorUnit === "kg" ? " selected" : "") + '>kg</option>' +
+                        '</select>' +
+                      '</div>' +
+                      (state.fieldErrors.anchorWeight ? '<p class="form-error">' + esc(state.fieldErrors.anchorWeight) + '</p>' : '') +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+
+                /* Buoy */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Buoy</span><span style="font-weight:500;color:' + C.muted + '">Surface mark</span></div>' +
+                  '<div class="form-field">' +
+                    '<label for="buoy-spec">Size, color, and markings</label>' +
+                    '<input id="buoy-spec" type="text" class="tl-input tl-focus" value="' + esc(state.spec.buoySpec) + '" placeholder="Unknown" data-bind="spec.buoySpec" />' +
+                  '</div>' +
+                '</div>' +
+
+                /* Bottom chain */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Bottom chain</span><span style="font-weight:500;color:' + C.muted + '">Heavy chain</span></div>' +
+                  '<div class="field-row-2">' +
+                    '<div class="form-field">' +
+                      '<label for="bottom-chain-size">Size</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="bottom-chain-size" type="text" class="tl-input tideline-tabular tl-focus" value="' + esc(state.spec.bottomChainSize) + '" placeholder="Unknown" data-bind="spec.bottomChainSize" />' +
+                        '<select aria-label="Bottom chain size unit" class="tl-select tl-focus" data-bind="spec.bottomChainSizeUnit">' +
+                          '<option value="in"' + (state.spec.bottomChainSizeUnit === "in" ? " selected" : "") + '>in</option>' +
+                          '<option value="mm"' + (state.spec.bottomChainSizeUnit === "mm" ? " selected" : "") + '>mm</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="form-field">' +
+                      '<label for="bottom-chain-length">Length</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="bottom-chain-length" type="text" inputmode="decimal" class="tl-input tideline-tabular tl-focus' + (state.fieldErrors.bottomChainLength ? ' tl-input-error' : '') + '" value="' + esc(state.spec.bottomChainLength) + '" placeholder="Unknown" data-bind="spec.bottomChainLength"' + (state.fieldErrors.bottomChainLength ? ' aria-invalid="true"' : '') + ' />' +
+                        '<select aria-label="Bottom chain length unit" class="tl-select tl-focus" data-bind="spec.bottomChainLengthUnit">' +
+                          '<option value="ft"' + (state.spec.bottomChainLengthUnit === "ft" ? " selected" : "") + '>ft</option>' +
+                          '<option value="m"' + (state.spec.bottomChainLengthUnit === "m" ? " selected" : "") + '>m</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  (state.fieldErrors.bottomChainLength ? '<p class="form-error" role="alert">' + esc(state.fieldErrors.bottomChainLength) + '</p>' : '') +
+                '</div>' +
+
+                /* Top chain */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Top chain</span><span style="font-weight:500;color:' + C.muted + '">Riser chain</span></div>' +
+                  '<div class="field-row-2">' +
+                    '<div class="form-field">' +
+                      '<label for="top-chain-size">Size</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="top-chain-size" type="text" class="tl-input tideline-tabular tl-focus" value="' + esc(state.spec.topChainSize) + '" placeholder="Unknown" data-bind="spec.topChainSize" />' +
+                        '<select aria-label="Top chain size unit" class="tl-select tl-focus" data-bind="spec.topChainSizeUnit">' +
+                          '<option value="in"' + (state.spec.topChainSizeUnit === "in" ? " selected" : "") + '>in</option>' +
+                          '<option value="mm"' + (state.spec.topChainSizeUnit === "mm" ? " selected" : "") + '>mm</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="form-field">' +
+                      '<label for="top-chain-length">Length</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="top-chain-length" type="text" inputmode="decimal" class="tl-input tideline-tabular tl-focus' + (state.fieldErrors.topChainLength ? ' tl-input-error' : '') + '" value="' + esc(state.spec.topChainLength) + '" placeholder="Unknown" data-bind="spec.topChainLength"' + (state.fieldErrors.topChainLength ? ' aria-invalid="true"' : '') + ' />' +
+                        '<select aria-label="Top chain length unit" class="tl-select tl-focus" data-bind="spec.topChainLengthUnit">' +
+                          '<option value="ft"' + (state.spec.topChainLengthUnit === "ft" ? " selected" : "") + '>ft</option>' +
+                          '<option value="m"' + (state.spec.topChainLengthUnit === "m" ? " selected" : "") + '>m</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  (state.fieldErrors.topChainLength ? '<p class="form-error" role="alert">' + esc(state.fieldErrors.topChainLength) + '</p>' : '') +
+                '</div>' +
+
+                /* Pennant */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Pennant</span><span style="font-weight:500;color:' + C.muted + '">Mooring line</span></div>' +
+                  '<div class="form-field">' +
+                    '<label for="pennant-material">Material</label>' +
+                    '<select id="pennant-material" class="tl-select tl-focus" data-bind="spec.pennantMaterial">' +
+                      ['Nylon', 'Polyester', 'Dyneema', 'Unknown'].map(function (o) {
+                        return '<option value="' + o + '"' + (state.spec.pennantMaterial === o ? ' selected' : '') + '>' + o + '</option>';
+                      }).join("") +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="field-row-2">' +
+                    '<div class="form-field">' +
+                      '<label for="pennant-size">Diameter</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="pennant-size" type="text" class="tl-input tideline-tabular tl-focus" value="' + esc(state.spec.pennantSize) + '" placeholder="Unknown" data-bind="spec.pennantSize" />' +
+                        '<select aria-label="Pennant diameter unit" class="tl-select tl-focus" data-bind="spec.pennantSizeUnit">' +
+                          '<option value="in"' + (state.spec.pennantSizeUnit === "in" ? " selected" : "") + '>in</option>' +
+                          '<option value="mm"' + (state.spec.pennantSizeUnit === "mm" ? " selected" : "") + '>mm</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="form-field">' +
+                      '<label for="pennant-length">Length</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="pennant-length" type="text" inputmode="decimal" class="tl-input tideline-tabular tl-focus' + (state.fieldErrors.pennantLength ? ' tl-input-error' : '') + '" value="' + esc(state.spec.pennantLength) + '" placeholder="Unknown" data-bind="spec.pennantLength"' + (state.fieldErrors.pennantLength ? ' aria-invalid="true"' : '') + ' />' +
+                        '<select aria-label="Pennant length unit" class="tl-select tl-focus" data-bind="spec.pennantLengthUnit">' +
+                          '<option value="ft"' + (state.spec.pennantLengthUnit === "ft" ? " selected" : "") + '>ft</option>' +
+                          '<option value="m"' + (state.spec.pennantLengthUnit === "m" ? " selected" : "") + '>m</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  (state.fieldErrors.pennantLength ? '<p class="form-error" role="alert">' + esc(state.fieldErrors.pennantLength) + '</p>' : '') +
+                '</div>' +
+
+                /* Swivel (intentionally absent by default to demonstrate Unknown fallback) */
+                '<div class="spec-group">' +
+                  '<div class="spec-group-label"><span>Swivel</span><span style="font-weight:500;color:' + C.muted + '">' + esc(displaySwivel()) + '</span></div>' +
+                  '<div class="field-row-2">' +
+                    '<div class="form-field">' +
+                      '<label for="swivel-size">Size</label>' +
+                      '<div class="value-unit-row">' +
+                        '<input id="swivel-size" type="text" class="tl-input tideline-tabular tl-focus" value="' + esc(state.spec.swivelSize) + '" placeholder="Unknown" data-bind="spec.swivelSize" />' +
+                        '<select aria-label="Swivel size unit" class="tl-select tl-focus" data-bind="spec.swivelUnit">' +
+                          '<option value="in"' + (state.spec.swivelUnit === "in" ? " selected" : "") + '>in</option>' +
+                          '<option value="mm"' + (state.spec.swivelUnit === "mm" ? " selected" : "") + '>mm</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="form-field">' +
+                      '<label for="swivel-spec">Type or note</label>' +
+                      '<input id="swivel-spec" type="text" class="tl-input tl-focus" value="' + esc(state.spec.swivelSpec) + '" placeholder="Unknown" data-bind="spec.swivelSpec" />' +
+                    '</div>' +
+                  '</div>' +
+                  '<p class="form-hint">Absent measurements stay Unknown and never default to zero.</p>' +
+                '</div>' +
+              '</div>' +
+
+              /* Section 2: Placement */
+              '<div class="edit-section-block">' +
+                '<div class="edit-section-head">' +
+                  '<h3 class="edit-section-title">Placement</h3>' +
+                  '<span class="state-pill"><span class="tideline-mono">' + esc(state.placement.mooringCode) + '</span> · ' + esc(state.placement.fieldName) + '</span>' +
+                '</div>' +
+                (state.placement.statusNote ? '<div class="inline-notice inline-notice-info">' + esc(state.placement.statusNote) + '</div>' : '') +
+                '<div class="form-field">' +
+                  '<label for="placement-start">Effective placement date (optional)</label>' +
+                  '<div class="date-clear-row">' +
+                    '<input id="placement-start" type="date" class="tl-input tideline-tabular tl-focus" value="' + esc(state.placement.startedOn) + '" data-bind="placement.startedOn" />' +
+                    '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-placement-date">Unknown</button>' +
+                  '</div>' +
+                  '<p class="form-hint">Current date: <span class="tideline-tabular">' + esc(formatIsoDay(state.placement.startedOn)) + '</span>. Leave blank if unknown.</p>' +
+                '</div>' +
+                '<div class="action-row">' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="open-move">Move to another mooring</button>' +
+                  '<button type="button" class="tl-btn tl-btn-danger-outline tl-btn-sm tl-focus" data-action="open-remove">Remove tackle</button>' +
+                '</div>' +
+                moveSubPanel +
+              '</div>' +
+
+              /* Section 3: Ownership */
+              '<div class="edit-section-block">' +
+                '<div class="edit-section-head">' +
+                  '<h3 class="edit-section-title">Ownership</h3>' +
+                  '<span style="font-size:11.5px;color:' + C.muted + '">Separate from permit</span>' +
+                '</div>' +
+                '<div class="inline-notice inline-notice-info">' +
+                  '<strong>Permit expiry never transfers tackle ownership.</strong>' +
+                  '<span>Ending a permit leaves the tackle owner unchanged until staff record a transfer or removal.</span>' +
+                '</div>' +
+                '<div class="form-field">' +
+                  '<label for="owner-kind">Owner type</label>' +
+                  '<select id="owner-kind" class="tl-select tl-focus" data-bind="ownership.ownerKind">' +
+                    '<option value="person"' + (state.ownership.ownerKind === "person" ? " selected" : "") + '>Person</option>' +
+                    '<option value="organization"' + (state.ownership.ownerKind === "organization" ? " selected" : "") + '>Organization</option>' +
+                    '<option value="town"' + (state.ownership.ownerKind === "town" ? " selected" : "") + '>Town</option>' +
+                    '<option value="unknown"' + (state.ownership.ownerKind === "unknown" ? " selected" : "") + '>Unknown</option>' +
+                  '</select>' +
+                '</div>' +
+                (state.ownership.ownerKind === "person" || state.ownership.ownerKind === "organization"
+                  ? '<div class="form-field">' +
+                      '<label for="owner-name">' + (state.ownership.ownerKind === "organization" ? "Organization name" : "Owner name") + '</label>' +
+                      '<input id="owner-name" type="text" class="tl-input tl-focus" value="' + esc(state.ownership.ownerName) + '" placeholder="Search town records" data-bind="ownership.ownerName" />' +
+                    '</div>'
+                  : '') +
+                '<div class="form-field">' +
+                  '<label for="ownership-start">Effective ownership date (optional)</label>' +
+                  '<div class="date-clear-row">' +
+                    '<input id="ownership-start" type="date" class="tl-input tideline-tabular tl-focus' + (state.fieldErrors.ownershipStartedOn ? ' tl-input-error' : '') + '" value="' + esc(state.ownership.startedOn) + '" data-bind="ownership.startedOn"' + (state.fieldErrors.ownershipStartedOn ? ' aria-invalid="true"' : '') + ' />' +
+                    '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="clear-ownership-date">Unknown</button>' +
+                  '</div>' +
+                  (state.fieldErrors.ownershipStartedOn
+                    ? '<p class="form-error" role="alert">' + esc(state.fieldErrors.ownershipStartedOn) + '</p>'
+                    : '<p class="form-hint">Current date: <span class="tideline-tabular">' + esc(formatIsoDay(state.ownership.startedOn)) + '</span>. Leave blank if unknown.</p>') +
+                '</div>' +
+                '<div class="form-field">' +
+                  '<label for="ownership-note">Transfer note (optional)</label>' +
+                  '<input id="ownership-note" type="text" class="tl-input tl-focus" value="' + esc(state.ownership.note) + '" placeholder="Bill of sale or transfer note" data-bind="ownership.note" />' +
+                '</div>' +
+              '</div>' +
+
+              /* Section 4: Authorized report link */
+              '<div class="edit-section-block">' +
+                '<div class="edit-section-head">' +
+                  '<h3 class="edit-section-title">Gear and inspection report</h3>' +
+                '</div>' +
+                reportHtml +
+              '</div>' +
+
+              /* Footer with SaveStatus + Done (NO Save button) */
+              '<div class="edit-section-block" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+                renderSaveStatusHtml() +
+                '<div class="action-row">' +
+                  (isError ? '<button type="button" class="tl-btn tl-btn-primary tl-btn-sm tl-focus" data-action="retry-tackle">Retry</button>' : '') +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-focus" data-action="done-tackle">Done</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        return '<section class="card-section" aria-labelledby="tackle-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="tackle-heading" class="card-heading">Tackle</h2>' +
+            (isEditing
+              ? '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="done-tackle">Done</button>'
+              : '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="edit-tackle">Edit</button>') +
+          '</div>' +
+          '<div class="card-box">' +
+            '<div class="tackle-diagram-card">' +
+              renderTackleSchematicSvg() +
+              '<div class="tackle-diagram-caption">' +
+                '<span class="not-to-scale-tag">Not to scale</span>' +
+                '<span class="tideline-tabular">MLLW depth 11 ft · Swing 79 ft</span>' +
+              '</div>' +
+            '</div>' +
+            summaryHtml +
+            inspectionStrip +
+            bodyHtml +
+          '</div>' +
+        '</section>';
+      }
+
+      function renderMooringDetailsCard() {
+        return '<section class="card-section" aria-labelledby="mooring-details-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="mooring-details-heading" class="card-heading">Mooring details</h2>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:12px">' +
+            '<div class="form-field">' +
+              '<label for="mooring-physical-state">Physical state</label>' +
+              '<select id="mooring-physical-state" class="tl-select tl-focus" data-bind="physicalState">' +
+                '<option value="unknown"' + (state.physicalState === "unknown" ? " selected" : "") + '>Unknown</option>' +
+                '<option value="planned"' + (state.physicalState === "planned" ? " selected" : "") + '>Planned</option>' +
+                '<option value="set_in_service"' + (state.physicalState === "set_in_service" ? " selected" : "") + '>Set in service</option>' +
+                '<option value="out_of_water"' + (state.physicalState === "out_of_water" ? " selected" : "") + '>Out of water</option>' +
+                '<option value="damaged"' + (state.physicalState === "damaged" ? " selected" : "") + '>Damaged</option>' +
+                '<option value="derelict"' + (state.physicalState === "derelict" ? " selected" : "") + '>Derelict</option>' +
+                '<option value="removed"' + (state.physicalState === "removed" ? " selected" : "") + '>Removed</option>' +
+              '</select>' +
+              '<span style="font-size:11.5px;color:' + C.abyss + ';font-weight:500">Saved ✓</span>' +
+            '</div>' +
+            '<dl class="compact-dl">' +
+              '<div><dt>Permit status</dt><dd>Assigned</dd></div>' +
+              '<div><dt>Use class</dt><dd>Resident</dd></div>' +
+              '<div><dt>Reserved radius</dt><dd class="tideline-tabular">86 ft</dd></div>' +
+              '<div><dt>Transient use</dt><dd>Unknown</dd></div>' +
+            '</dl>' +
+          '</div>' +
+        '</section>';
+      }
+
+      function renderRightColumn() {
+        var filteredLogs = state.logEntries.filter(function (entry) {
+          return state.logFilter === "all" || entry.category === state.logFilter;
+        });
+
+        var groupedDays = [];
+        filteredLogs.forEach(function (entry) {
+          var last = groupedDays[groupedDays.length - 1];
+          if (!last || last.day !== entry.day) {
+            groupedDays.push({ day: entry.day, entries: [entry] });
+          } else {
+            last.entries.push(entry);
+          }
+        });
+
+        var logHtml = groupedDays.map(function (group) {
+          return '<h3 class="log-day-heading tideline-tabular">' + esc(group.day) + '</h3>' +
+            group.entries.map(function (e) {
+              return '<div class="log-entry">' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px">' +
+                  '<strong style="font-size:13px;color:' + C.abyss + '"><span class="tideline-tabular" style="font-weight:500;color:' + C.muted + ';margin-right:8px">' + esc(e.time) + '</span>' + esc(e.text) + '</strong>' +
+                  '<span class="state-pill">' + esc(e.tag) + '</span>' +
+                '</div>' +
+                '<span style="font-size:12px;color:' + C.slate + '">' + esc(e.actor) + '</span>' +
+              '</div>';
+            }).join("");
+        }).join("");
+
+        return '<section class="card-section" aria-labelledby="permits-tenure-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="permits-tenure-heading" class="card-heading">Permits &amp; tenure</h2>' +
+            '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-permit">View permit →</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-direction:column;gap:8px">' +
+            '<div class="record-row">' +
+              '<div style="min-width:0">' +
+                '<div style="font-weight:600;color:' + C.abyss + '">Mooring permit <span class="tideline-mono">2026-0042</span> · Maria Costa</div>' +
+                '<div style="font-size:12px;color:' + C.slate + '" class="tideline-tabular">Sep 28, 2026 – Sep 27, 2027 · Vessel: Blue Heron (23 ft)</div>' +
+              '</div>' +
+              '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span>Active</span></span>' +
+            '</div>' +
+            '<div class="record-row">' +
+              '<div style="min-width:0">' +
+                '<div style="font-weight:500;color:' + C.slate + '">Former holder · Robert Silva</div>' +
+                '<div style="font-size:12px;color:' + C.muted + '" class="tideline-tabular">Ended Aug 30, 2026 · Surrendered</div>' +
+              '</div>' +
+              '<span class="state-pill state-pill-open">Former</span>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        '<section class="card-section" aria-labelledby="position-checks-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="position-checks-heading" class="card-heading">Position checks</h2>' +
+            '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-pos">Record position check</button>' +
+          '</div>' +
+          '<div class="card-box" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+            '<div style="min-width:0">' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">' +
+                '<span class="state-pill">' + renderGlyphSvg("held", 14) + '<span class="tideline-tabular">On position · 4 ft off</span></span>' +
+                '<span style="font-size:12px;color:' + C.muted + '" class="tideline-tabular">Oct 21, 2026 · Dana Reyes</span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:' + C.slate + '">Observed <span class="tideline-mono">42.04791, -70.18352</span> · Tolerance 32.8 ft</div>' +
+            '</div>' +
+            '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-map">Inspect on map</button>' +
+          '</div>' +
+        '</section>' +
+
+        '<section class="card-section" aria-labelledby="logbook-heading">' +
+          '<div class="card-header-row">' +
+            '<h2 id="logbook-heading" class="card-heading">Logbook · Mooring activity</h2>' +
+            '<div class="filter-pills" role="group" aria-label="Filter mooring logbook">' +
+              ['all', 'tackle', 'inspections', 'position'].map(function (f) {
+                var label = f === "all" ? "All" : (f.charAt(0).toUpperCase() + f.slice(1));
+                return '<button type="button" class="filter-pill tl-focus' + (state.logFilter === f ? ' active' : '') + '" data-action="set-log-filter" data-val="' + f + '">' + label + '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div class="card-box">' + logHtml + '</div>' +
+        '</section>';
+      }
+
+      function renderConsoleSidebar() {
+        function navItem(label, active, badge) {
+          return '<li><button type="button" class="sidebar-item tl-focus' + (active ? ' active' : '') + '">' +
+            '<span>' + esc(label) + '</span>' +
+            (badge ? '<span class="sidebar-badge tideline-tabular">' + badge + '</span>' : '') +
+          '</button></li>';
+        }
+        return '<aside class="console-sidebar" aria-label="Console navigation">' +
+          '<div><h2 class="sidebar-heading">Helm Station</h2><ul class="sidebar-list">' +
+            navItem("Logbook", false) +
+            navItem("Review Applications", false, "2") +
+            navItem("Messages", false, "1") +
+            navItem("Issue a permit", false) +
+            navItem("Sell", false) +
+          '</ul></div>' +
+          '<div><h2 class="sidebar-heading">Manifest</h2><ul class="sidebar-list">' +
+            navItem("People", false) +
+            navItem("Vessels", false) +
+            navItem("Moorings", true) +
+            navItem("Areas", false) +
+            navItem("Waitlists", false) +
+            navItem("Permits & applications", false) +
+            navItem("Accounting", false) +
+          '</ul></div>' +
+          '<div><h2 class="sidebar-heading">Engine Room</h2><ul class="sidebar-list">' +
+            navItem("Harbor settings", false) +
+            navItem("Finances", false) +
+            navItem("Permits", false) +
+            navItem("Applicant fields", false) +
+          '</ul></div>' +
+        '</aside>';
+      }
+
+      function renderDeniedView() {
+        var card = '<div style="max-width:740px;margin:24px auto 0;display:flex;flex-direction:column;gap:14px">' +
+          '<a href="#chart" class="tl-link tl-focus" data-action="noop-chart">← Back to harbor chart</a>' +
+          '<div class="card-box" style="padding:22px 24px;display:flex;flex-direction:column;gap:12px">' +
+            '<div><span class="state-pill state-pill-action">' + renderGlyphSvg("lapses_soon", 14) + '<span><span class="tideline-mono">403</span> · Permission required</span></span></div>' +
+            '<h1 class="facts-h1">Access denied</h1>' +
+            '<p style="margin:0;color:' + C.slate + '">Mooring tackle details and edit controls require Provincetown Harbor Admin permission. Return to the harbor chart to view public harbor information.</p>' +
+            '<div class="action-row" style="padding-top:4px">' +
+              '<button type="button" class="tl-btn tl-btn-primary tl-focus" data-action="noop-chart">← Back to harbor chart</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+        var footer = '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">Visitor or unauthorized Customer (<span class="tideline-mono">403</span>)</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            '<span class="cap-chip">public harbor chart only</span>' +
+            '<span class="cap-chip">no admin mooring access</span>' +
+          '</div>' +
+        '</footer>';
+
+        if (state.viewport === "phone") {
+          return '<div class="phone-frame-outer is-phone' + (state.hideChrome ? ' chromeless' : '') + '">' +
+            '<div class="phone-device">' +
+              '<div class="phone-sticky-bar">' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">← Chart</button>' +
+                '<strong style="font-size:13.5px">Provincetown Harbor</strong>' +
+                '<span style="width:44px"></span>' +
+              '</div>' +
+              '<div class="phone-content">' + card + '</div>' +
+              footer +
+            '</div></div>';
+        }
+
+        return '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="task-veil tideline-veil-task">' +
+            '<div class="task-sheet tideline-glass-task">' +
+              '<header class="resident-header">' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  renderPierKeeperMark() +
+                  '<strong style="font-size:14px">Provincetown Harbor</strong>' +
+                  '<span style="color:' + C.line + '">|</span>' +
+                  '<span style="font-size:12.5px;color:' + C.slate + '">Harbor chart</span>' +
+                '</div>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">Back to harbor chart</button>' +
+              '</header>' +
+              '<main class="main-pane" style="min-height:360px">' + card + '</main>' +
+              footer +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderMainContent() {
+        var topNotice = state.bannerMessage
+          ? '<div class="inline-notice inline-notice-info" role="status" style="flex-direction:row;align-items:center;justify-content:space-between">' +
+              '<span>' + esc(state.bannerMessage) + '</span>' +
+              '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="dismiss-banner">×</button>' +
+            '</div>'
+          : '';
+
+        return topNotice +
+          renderFactsBox() +
+          '<div class="details-grid" data-details-grid="two-column">' +
+            '<div class="details-col" data-details-column="left">' +
+              renderMooringDetailsCard() +
+              renderTackleBox() +
+            '</div>' +
+            '<div class="details-col" data-details-column="right">' +
+              renderRightColumn() +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderAdminShell() {
+        var footer = '<footer class="viewer-footer">' +
+          '<span>Seen as <strong style="color:' + C.abyss + '">Provincetown Admin</strong></span>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            '<span class="cap-chip">edit tackle specifications</span>' +
+            '<span class="cap-chip">move or remove tackle</span>' +
+            '<span class="cap-chip">admin report access</span>' +
+            '<span class="cap-chip">audit history logged</span>' +
+          '</div>' +
+        '</footer>';
+
+        if (state.viewport === "phone") {
+          return '<div class="phone-frame-outer is-phone' + (state.hideChrome ? ' chromeless' : '') + '">' +
+            '<div class="phone-device">' +
+              '<div class="phone-sticky-bar">' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-back">← Moorings</button>' +
+                '<strong style="font-size:13.5px" class="tideline-mono">M-114</strong>' +
+                '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">Map</button>' +
+              '</div>' +
+              '<main class="phone-content">' + renderMainContent() + '</main>' +
+              footer +
+            '</div>' +
+          '</div>';
+        }
+
+        return '<div class="chart-backdrop-fixed">' + renderChartBackdropSvg() + '</div>' +
+          '<div class="desk-veil tideline-veil-desk">' +
+            '<div class="desk-pill-wrap">' +
+              '<div class="desk-pill">Depth 3 · Desk over frozen chart · Click frosted margin or × to return to chart</div>' +
+            '</div>' +
+            '<div class="desk-sheet tideline-glass-desk">' +
+              '<header class="console-header">' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  renderPierKeeperMark() +
+                  '<span style="width:9px;height:9px;border-radius:999px;background:var(--tl-town);display:inline-block" aria-hidden="true"></span>' +
+                  '<strong style="font-size:14px">Provincetown Harbor</strong>' +
+                  '<span style="border-radius:6px;background:var(--tl-abyss);color:var(--tl-paper);padding:2px 7px;font-size:10.5px;font-weight:700;letter-spacing:0.06em">CONSOLE</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:10px">' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-issue">+ Issue a permit</button>' +
+                  '<span style="font-size:12.5px;color:' + C.slate + '">Dana Reyes</span>' +
+                  '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-btn-icon tl-focus" aria-label="Return to chart" data-action="noop-chart">×</button>' +
+                '</div>' +
+              '</header>' +
+              '<div class="console-body">' +
+                renderConsoleSidebar() +
+                '<main class="main-pane">' +
+                  '<div class="main-pane-inner">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+                      '<a href="#moorings" class="tl-link tl-focus" style="font-size:13px;color:' + C.slate + '" data-action="noop-back">← Moorings</a>' +
+                      '<button type="button" class="tl-btn tl-btn-secondary tl-btn-sm tl-focus" data-action="noop-chart">Open map →</button>' +
+                    '</div>' +
+                    renderMainContent() +
+                  '</div>' +
+                '</main>' +
+              '</div>' +
+              footer +
+            '</div>' +
+          '</div>';
+      }
+
+      function render() {
+        var activeEl = document.activeElement;
+        var activeId = activeEl && activeEl.id ? activeEl.id : null;
+        var selStart = activeEl && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
+        var selEnd = activeEl && typeof activeEl.selectionEnd === "number" ? activeEl.selectionEnd : null;
+
+        var app = document.getElementById("app");
+        var html = (state.hideChrome ? "" : renderToolbar()) +
+          (state.mode === "denied" ? renderDeniedView() : renderAdminShell());
+        app.innerHTML = html;
+
+        if (activeId) {
+          var restored = document.getElementById(activeId);
+          if (restored) {
+            restored.focus();
+            if (selStart !== null && typeof restored.setSelectionRange === "function") {
+              try { restored.setSelectionRange(selStart, selEnd); } catch (e) {}
+            }
+          }
+        }
+      }
+
+      function setByPath(path, val) {
+        var parts = path.split(".");
+        if (parts.length === 1) {
+          state[parts[0]] = val;
+        } else if (parts.length === 2) {
+          state[parts[0]][parts[1]] = val;
+        }
+      }
+
+      document.addEventListener("click", function (ev) {
+        var el = ev.target.closest("[data-action]");
+        if (!el) return;
+        var act = el.getAttribute("data-action");
+        var val = el.getAttribute("data-val");
+
+        if (act === "set-viewport") {
+          state.viewport = val;
+          render();
+          return;
+        }
+        if (act === "set-state") {
+          state.mode = val;
+          if (val === "error") {
+            state.spec = buildInitialSpec(true);
+            state.ownership.startedOn = "2027-02-01";
+            state.saveStatus = "error";
+            state.saveError = "Could not save tackle changes. Fix the highlighted fields and retry.";
+            state.fieldErrors = {
+              bottomChainLength: "Enter a chain length greater than zero.",
+              ownershipStartedOn: "Effective ownership date cannot be in the future."
+            };
+            state.reportDenied = true;
+          } else if (val === "edit" || val === "view") {
+            state.spec = buildInitialSpec(false);
+            state.ownership.startedOn = "2026-09-28";
+            state.saveStatus = "saved";
+            state.saveError = "";
+            state.fieldErrors = {};
+            state.reportDenied = false;
+            state.placement.subPanel = "none";
+          }
+          render();
+          return;
+        }
+        if (act === "edit-tackle") {
+          state.mode = "edit";
+          render();
+          return;
+        }
+        if (act === "done-tackle") {
+          state.mode = "view";
+          state.placement.subPanel = "none";
+          render();
+          return;
+        }
+        if (act === "retry-tackle") {
+          if (state.fieldErrors.bottomChainLength || state.fieldErrors.ownershipStartedOn) {
+            state.spec.bottomChainLength = "30";
+            state.ownership.startedOn = "2026-09-28";
+          }
+          state.reportDenied = false;
+          triggerAutosave(true);
+          return;
+        }
+        if (act === "clear-placement-date") {
+          state.placement.startedOn = "";
+          triggerAutosave(true);
+          return;
+        }
+        if (act === "clear-ownership-date") {
+          state.ownership.startedOn = "";
+          triggerAutosave(true);
+          return;
+        }
+        if (act === "open-move") {
+          state.placement.subPanel = state.placement.subPanel === "move" ? "none" : "move";
+          render();
+          return;
+        }
+        if (act === "open-remove") {
+          state.placement.subPanel = state.placement.subPanel === "remove" ? "none" : "remove";
+          render();
+          return;
+        }
+        if (act === "close-placement-sub") {
+          state.placement.subPanel = "none";
+          render();
+          return;
+        }
+        if (act === "confirm-move") {
+          var targetCode = state.placement.targetMooring.split(" · ")[0];
+          state.placement.statusNote = "Moved tackle to " + targetCode + ". Mooring M-114 kept its history.";
+          state.placement.subPanel = "none";
+          state.logEntries.unshift({
+            day: "DEC 16, 2026",
+            time: "9:48 AM",
+            category: "tackle",
+            text: "Moved tackle from M-114 to " + targetCode + " (effective date: " + formatIsoDay(state.placement.actionDate) + ")",
+            actor: "Admin · Dana Reyes",
+            tag: "Placement"
+          });
+          triggerAutosave(true);
+          return;
+        }
+        if (act === "confirm-remove") {
+          state.placement.statusNote = "Removed tackle from M-114. Mooring identity and tackle ownership stay unchanged.";
+          state.placement.subPanel = "none";
+          state.logEntries.unshift({
+            day: "DEC 16, 2026",
+            time: "9:50 AM",
+            category: "tackle",
+            text: "Removed tackle from M-114 (effective date: " + formatIsoDay(state.placement.actionDate) + ")",
+            actor: "Admin · Dana Reyes",
+            tag: "Placement"
+          });
+          triggerAutosave(true);
+          return;
+        }
+        if (act === "set-log-filter") {
+          state.logFilter = val;
+          render();
+          return;
+        }
+        if (act === "focus-inspection") {
+          state.bannerMessage = "Inspection logging opens in the existing Mooring Details inspection controls.";
+          render();
+          return;
+        }
+        if (act === "dismiss-banner") {
+          state.bannerMessage = "";
+          render();
+          return;
+        }
+        if (act && act.indexOf("noop-") === 0) {
+          ev.preventDefault();
+        }
+      });
+
+      document.addEventListener("input", function (ev) {
+        var bind = ev.target.getAttribute("data-bind");
+        if (!bind) return;
+        setByPath(bind, ev.target.value);
+        if (bind.indexOf("placement.actionDate") === 0) {
+          return;
+        }
+        triggerAutosave(false);
+      });
+
+      document.addEventListener("change", function (ev) {
+        var bind = ev.target.getAttribute("data-bind");
+        if (!bind) return;
+        setByPath(bind, ev.target.value);
+        if (bind === "ownership.ownerKind") {
+          if (state.ownership.ownerKind === "organization") {
+            state.ownership.ownerName = "Flyer's Mooring Service";
+          } else if (state.ownership.ownerKind === "person" && !state.ownership.ownerName) {
+            state.ownership.ownerName = "Maria Costa";
+          }
+        }
+        if (bind.indexOf("placement.targetMooring") === 0 || bind.indexOf("placement.actionDate") === 0) {
+          render();
+          return;
+        }
+        triggerAutosave(true);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
