@@ -175,7 +175,7 @@ func (q *Queries) GetIdentityByEmail(ctx context.Context, email string) (GetIden
 }
 
 const getIdentityByID = `-- name: GetIdentityByID :one
-SELECT i.id, COALESCE(ie.email, '')::text AS email, COALESCE(i.phone, '')::text AS phone, i.password_hash, ie.verified_at AS email_verified_at, i.display_name, i.status, i.is_platform_admin, i.photo_updated_at, i.admin_navigation_order
+SELECT i.id, COALESCE(ie.email, '')::text AS email, COALESCE(i.phone, '')::text AS phone, i.password_hash, ie.verified_at AS email_verified_at, i.display_name, i.status, i.is_platform_admin, i.photo_updated_at, i.admin_navigation_order, i.login_locked_until
 FROM identities i
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 WHERE i.id = $1
@@ -192,6 +192,7 @@ type GetIdentityByIDRow struct {
 	IsPlatformAdmin      bool               `json:"is_platform_admin"`
 	PhotoUpdatedAt       pgtype.Timestamptz `json:"photo_updated_at"`
 	AdminNavigationOrder []string           `json:"admin_navigation_order"`
+	LoginLockedUntil     pgtype.Timestamptz `json:"login_locked_until"`
 }
 
 func (q *Queries) GetIdentityByID(ctx context.Context, id uuid.UUID) (GetIdentityByIDRow, error) {
@@ -208,6 +209,7 @@ func (q *Queries) GetIdentityByID(ctx context.Context, id uuid.UUID) (GetIdentit
 		&i.IsPlatformAdmin,
 		&i.PhotoUpdatedAt,
 		&i.AdminNavigationOrder,
+		&i.LoginLockedUntil,
 	)
 	return i, err
 }
@@ -342,6 +344,26 @@ func (q *Queries) GetIdentityProfileValues(ctx context.Context, id uuid.UUID) ([
 	return profile_values, err
 }
 
+const getLatestSetPasswordToken = `-- name: GetLatestSetPasswordToken :one
+SELECT id, created_at
+FROM identity_auth_tokens
+WHERE identity_id = $1 AND kind = 'set_password'
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetLatestSetPasswordTokenRow struct {
+	ID        uuid.UUID          `json:"id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) GetLatestSetPasswordToken(ctx context.Context, identityID uuid.UUID) (GetLatestSetPasswordTokenRow, error) {
+	row := q.db.QueryRow(ctx, getLatestSetPasswordToken, identityID)
+	var i GetLatestSetPasswordTokenRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
+}
+
 const getMembership = `-- name: GetMembership :one
 
 SELECT u.id, u.tenant_id, u.identity_id, COALESCE(ie.email, '')::text AS email, u.role, u.status, u.permissions
@@ -474,8 +496,8 @@ func (q *Queries) InsertEmailChangeToken(ctx context.Context, arg InsertEmailCha
 }
 
 const insertIdentityAuthToken = `-- name: InsertIdentityAuthToken :exec
-INSERT INTO identity_auth_tokens (identity_id, kind, token_hash, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO identity_auth_tokens (identity_id, kind, token_hash, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertIdentityAuthTokenParams struct {
@@ -483,6 +505,7 @@ type InsertIdentityAuthTokenParams struct {
 	Kind       string             `json:"kind"`
 	TokenHash  string             `json:"token_hash"`
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
 func (q *Queries) InsertIdentityAuthToken(ctx context.Context, arg InsertIdentityAuthTokenParams) error {
@@ -491,6 +514,7 @@ func (q *Queries) InsertIdentityAuthToken(ctx context.Context, arg InsertIdentit
 		arg.Kind,
 		arg.TokenHash,
 		arg.ExpiresAt,
+		arg.CreatedAt,
 	)
 	return err
 }

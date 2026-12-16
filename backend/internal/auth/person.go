@@ -47,6 +47,7 @@ type PersonResult struct {
 	EmailVerified   bool
 	ExistingAccount bool // the email already had an account in another town; the record here is new
 	Created         bool // this call made the record in this town
+	Invite          InviteState
 }
 
 // CreatePerson adds a person to the town tid in ONE tenant transaction: it finds or creates the
@@ -171,6 +172,11 @@ func (s *Service) CreatePerson(ctx context.Context, actor *Identity, tid uuid.UU
 			}
 			rawToken = raw
 		}
+		invState, e := s.inviteStateForIdentityTx(ctx, q, ident, out.Status)
+		if e != nil {
+			return e
+		}
+		out.Invite = invState
 		return nil
 	})
 	if err != nil {

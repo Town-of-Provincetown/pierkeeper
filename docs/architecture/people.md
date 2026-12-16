@@ -237,3 +237,12 @@ The town `People` page at `/console/users` (`web/src/pages/AdminUsers.tsx`, `Ten
 - **Email and schema-pending invariants:** Directory queries read emails from coalesced `identity_emails` (never `users.email` or `identities.email`). Unpaged `GET /api/v1/admin/users` stays unchanged for customer and audience pickers. `residency`, `preferredContact`, and `organizations` remain empty-safe schema-pending placeholders until `#168` lands.
 - **Tests:** `backend/internal/api/directory_people_e2e_test.go` and `web/src/pages/AdminUsers.test.tsx`.
 
+## Password setup invitations (issue #169)
+
+An Admin sends a password setup invitation from Person Details (`web/src/people/PersonPage.tsx`) to an eligible unclaimed person.
+
+- **Contract (`openapi/openapi.yaml`):** `AdminUser` exposes `canInvite`, optional `inviteBlockedReason`, and optional `inviteCooldownUntil`. `POST /api/v1/admin/users/{id}/invite` sends the email and returns `{ sent, cooldownUntil }`.
+- **Banner states:** The `No account` banner (`web/src/tideline/StateBanner.tsx`) shows `Send an invitation` when `canInvite` is `true`. It shows inline `Add email` (`web/src/people/AddEmailForm.tsx`) when the person has no email address.
+- **Ineligible states:** The banner explains cooldown waits, town blocks, deactivated accounts, and login locks inline. Claimed accounts do not show the `No account` banner. Organizations never use `/admin/users/{id}/invite`.
+- **Feedback:** After a send succeeds, the page shows the 15-minute cooldown state immediately and refreshes the embedded Logbook. When a send fails, the page shows an inline alert with `Retry`.
+- **Tests:** [`backend/internal/auth/person_invite_test.go`](../../backend/internal/auth/person_invite_test.go), [`backend/internal/api/person_invite_e2e_test.go`](../../backend/internal/api/person_invite_e2e_test.go), and [`web/src/people/PersonPage.admin.test.tsx`](../../web/src/people/PersonPage.admin.test.tsx).

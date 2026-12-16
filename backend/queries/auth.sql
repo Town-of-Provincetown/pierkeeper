@@ -3,13 +3,33 @@
 -- (migration 0054 dropped the dead users credential/profile columns).
 
 -- name: GetUserByID :one
--- A membership + the identity-owned display_name/email_verified.
+-- A membership + the identity-owned display_name/email_verified + invite eligibility fields.
 SELECT u.id, u.tenant_id, u.identity_id, COALESCE(ie.email, '')::text AS email, u.role, u.status,
-       COALESCE(i.phone, '')::text AS phone, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at
+       COALESCE(i.phone, '')::text AS phone, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE u.id = $1;
+
+-- name: GetUserForInvite :one
+-- Locks the identity row so parallel invite requests serialize before checking the 15-minute cooldown.
+-- Runs inside WithTenantTx so RLS confines u.id to the current town.
+SELECT u.id, u.tenant_id, u.identity_id, COALESCE(ie.email, '')::text AS email, u.role, u.status,
+       i.display_name, i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE u.id = $1
+FOR UPDATE OF i;
 
 -- name: CreateMembership :one
 -- The unified-identity membership insert: links a global identity to a tenant. email is
@@ -32,10 +52,19 @@ UPDATE users SET status = 'deactivated' WHERE id = $1 AND status <> 'deactivated
 UPDATE users SET status = 'active' WHERE id = $1 AND status <> 'active';
 
 -- name: ListTenantAdmins :many
-SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, u.created_at
+SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, u.created_at,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE u.role = 'admin' ORDER BY u.created_at;
 
 -- name: ListTenantUsers :many
@@ -44,11 +73,20 @@ WHERE u.role = 'admin' ORDER BY u.created_at;
 -- identity; the vessel count is the person's identity's (global) vessels.
 SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at, u.created_at,
        COALESCE(i.phone, '')::text AS phone,
-       COALESCE(vc.cnt, 0)::int AS vessel_count
+       COALESCE(vc.cnt, 0)::int AS vessel_count,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 LEFT JOIN (SELECT identity_id, count(*) AS cnt FROM vessels GROUP BY identity_id) vc ON vc.identity_id = u.identity_id
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE (sqlc.arg(role)::text = 'all' OR u.role = sqlc.arg(role)::text)
 ORDER BY u.created_at;
 

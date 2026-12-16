@@ -81,6 +81,7 @@ func (s *Server) createIndividual(ctx context.Context, id *auth.Identity, tid uu
 		Id: res.ID, Email: res.Email, Phone: strPtrIfSet(res.Phone), Role: res.Role, Status: res.Status,
 		DisplayName: &name, EmailVerified: res.EmailVerified,
 	}
+	applyInviteState(&person, res.Invite)
 	return CreatePerson200JSONResponse(CreatePersonResult{
 		RecordKind:      CreatePersonResultRecordKindIndividual,
 		ExistingAccount: res.ExistingAccount,
@@ -211,6 +212,19 @@ func toAPILookupItems(rows []auth.OrganizationLookupItem) []OrganizationLookupIt
 	return out
 }
 
+// applyInviteState copies server-computed invitation eligibility onto an AdminUser response.
+func applyInviteState(u *AdminUser, st auth.InviteState) {
+	u.CanInvite = st.CanInvite
+	if st.BlockedReason != "" {
+		reason := InviteBlockedReason(st.BlockedReason)
+		u.InviteBlockedReason = &reason
+	}
+	if st.CooldownUntil != nil {
+		until := st.CooldownUntil.UTC()
+		u.InviteCooldownUntil = &until
+	}
+}
+
 // SetPersonContact adds an email to a person who has none, or changes the phone (admin). It
 // answers with the person as the list shows them.
 func (s *Server) SetPersonContact(ctx context.Context, req SetPersonContactRequestObject) (SetPersonContactResponseObject, error) {
@@ -244,9 +258,54 @@ func (s *Server) SetPersonContact(ctx context.Context, req SetPersonContactReque
 	if err != nil {
 		return nil, err
 	}
-	return SetPersonContact200JSONResponse(AdminUser{
+	out := AdminUser{
 		Id: row.ID, Email: row.Email, Phone: strPtrIfSet(row.Phone), Role: row.Role, Status: row.Status,
 		DisplayName: row.DisplayName, EmailVerified: row.EmailVerifiedAt.Valid, PhotoUpdatedAt: tsPtr(row.PhotoUpdatedAt),
 		ContactLockedReason: strPtrIfSet(locked),
+	}
+	applyInviteState(&out, s.auth.EvaluateInviteState(
+		row.Status, row.IdentityStatus, row.HasPassword, row.LoginLockedUntil, row.Email, row.LastInviteSentAt,
+	))
+	return SetPersonContact200JSONResponse(out), nil
+}
+
+// InviteAdminUser sends a password setup invitation to an eligible unclaimed person in the
+// current town (admin). Eligibility and the 15-minute cooldown are rechecked server-side.
+func (s *Server) InviteAdminUser(ctx context.Context, req InviteAdminUserRequestObject) (InviteAdminUserResponseObject, error) {
+	id, ok := auth.IdentityFrom(ctx)
+	if !ok {
+		return InviteAdminUser401Response{}, nil
+	}
+	if !id.IsAdminHere() {
+		return InviteAdminUser403Response{}, nil
+	}
+	tid, ok := adminTenant(ctx)
+	if !ok {
+		return InviteAdminUser404Response{}, nil
+	}
+	res, err := s.auth.InvitePerson(ctx, id, tid, baseFrom(ctx), req.Id)
+	if errors.Is(err, auth.ErrMemberNotFound) {
+		return InviteAdminUser404Response{}, nil
+	}
+	if ce, ok := errors.AsType[*auth.InviteCooldownError](err); ok {
+		return InviteAdminUser429JSONResponse(InviteCooldownResponse{
+			Message:       ce.Error(),
+			Field:         fieldPtr("invite"),
+			CooldownUntil: ce.Until.UTC(),
+		}), nil
+	}
+	if pe, ok := errors.AsType[*auth.PersonError](err); ok {
+		body := ErrorResponse{Message: pe.Message, Field: fieldPtr(pe.Field)}
+		if pe.Status == 409 {
+			return InviteAdminUser409JSONResponse(body), nil
+		}
+		return InviteAdminUser400JSONResponse(body), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return InviteAdminUser200JSONResponse(InvitePersonResult{
+		Sent:          res.Sent,
+		CooldownUntil: res.CooldownUntil.UTC(),
 	}), nil
 }

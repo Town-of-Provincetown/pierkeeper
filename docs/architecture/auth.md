@@ -559,6 +559,17 @@ the `AdminUser`.
 - The person page (`web/src/people/PersonContactSection.tsx`) shows the phone, edits it in
   place with `useAutosave` and `SaveStatus`, and shows "Add email" (`AddEmailForm`) for a person with no email.
 
+### Inviting an eligible person (issue #169)
+
+`POST /admin/users/{id}/invite` (`InviteAdminUser`, `Service.InvitePerson` in [`backend/internal/auth/person_invite.go`](../../backend/internal/auth/person_invite.go)) requires `RequireAdmin` and runs inside `WithTenantTx`.
+
+- **Server eligibility checks:** The server locks the `identities` row with `GetUserForInvite` (`FOR UPDATE OF i`). It verifies that the person exists in the current town and that `users.status` and `identities.status` are `active`. It also checks that `login_locked_until` is not active, a primary email exists in `identity_emails`, and `password_hash` is `NULL`.
+- **Cross-town unclaimed emails:** The server allows an eligible unclaimed email that appears in another town. Contact locks (`contactLockedReason`) do not block invitations.
+- **15-minute cooldown:** The server checks `GetLatestSetPasswordToken` after acquiring the row lock. A repeat request within 15 minutes returns `429` (`InviteCooldownResponse`) with `cooldownUntil`. Concurrent requests wait on the row lock so the server sends only one email.
+- **Token and mail safety:** The server issues a `set_password` token in `identity_auth_tokens` and sends the email through `email.Render` with `Track: false`. The response and logs never expose the token or reset URL, and the call never changes roles.
+- **Failure rollback:** When mail delivery fails, the server logs with `slog.ErrorContext` (without recipient or token) and rolls back the transaction. The database keeps no token, cooldown, audit row, or Logbook row.
+- **Audit and Logbook:** Each sent invitation writes `member.invited` to `admin_audit_log` and `activity_feed` (inside `feed.Guard`).
+
 ## Agent API keys (issues #305, #423)
 
 External agents use scoped bearer keys (`pkt_…`) in `Authorization: Bearer <token>` at the platform root only.

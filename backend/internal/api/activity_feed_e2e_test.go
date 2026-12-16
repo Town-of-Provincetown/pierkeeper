@@ -841,6 +841,16 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("change phone: %d", r.StatusCode)
 	}
 	has("member.contact", "major", "staff", "Boss Admin changed the phone of Pat Phone")
+	var invitee struct {
+		Person struct {
+			Id string `json:"id"`
+		} `json:"person"`
+	}
+	decode(t, admin.post("/api/v1/admin/people", obj("displayName", "Ida Invite", "email", "ida.invite@x.test")), &invitee)
+	if r := admin.post("/api/v1/admin/users/"+invitee.Person.Id+"/invite", nil); r.StatusCode != 200 {
+		t.Fatalf("invite person: %d", r.StatusCode)
+	}
+	has("member.invited", "major", "staff", "Boss Admin sent an invitation to Ida Invite")
 
 	// An organization added through POST /admin/people writes organization.created to the Logbook.
 	var orgCreated struct {

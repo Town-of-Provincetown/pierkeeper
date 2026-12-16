@@ -2243,6 +2243,36 @@ func (e InventoryTraitDefInputFieldType) Valid() bool {
 	}
 }
 
+// Defines values for InviteBlockedReason.
+const (
+	AlreadyClaimed      InviteBlockedReason = "already_claimed"
+	Cooldown            InviteBlockedReason = "cooldown"
+	IdentityDeactivated InviteBlockedReason = "identity_deactivated"
+	LoginLocked         InviteBlockedReason = "login_locked"
+	MemberDeactivated   InviteBlockedReason = "member_deactivated"
+	MissingEmail        InviteBlockedReason = "missing_email"
+)
+
+// Valid indicates whether the value is a known member of the InviteBlockedReason enum.
+func (e InviteBlockedReason) Valid() bool {
+	switch e {
+	case AlreadyClaimed:
+		return true
+	case Cooldown:
+		return true
+	case IdentityDeactivated:
+		return true
+	case LoginLocked:
+		return true
+	case MemberDeactivated:
+		return true
+	case MissingEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvoiceStatus.
 const (
 	InvoiceStatusOpen     InvoiceStatus = "open"
@@ -6207,6 +6237,9 @@ type AdminPersonMessageInput struct {
 
 // AdminUser defines model for AdminUser.
 type AdminUser struct {
+	// CanInvite True when an admin can send a password setup invitation now: active town record, active unlocked identity, primary email present, no password set yet, and outside the 15-minute cooldown.
+	CanInvite bool `json:"canInvite"`
+
 	// ContactLockedReason Set on the single read GET /admin/users/{id} and on setPersonContact. When not empty, a town admin cannot add an email or change the phone, and this sentence says why. Empty or absent means the admin can.
 	ContactLockedReason *string `json:"contactLockedReason,omitempty"`
 	DisplayName         *string `json:"displayName,omitempty"`
@@ -6215,6 +6248,12 @@ type AdminUser struct {
 	Email         string             `json:"email"`
 	EmailVerified bool               `json:"emailVerified"`
 	Id            openapi_types.UUID `json:"id"`
+
+	// InviteBlockedReason Why an admin cannot send a password setup invitation right now. Omitted when canInvite is true.
+	InviteBlockedReason *InviteBlockedReason `json:"inviteBlockedReason,omitempty"`
+
+	// InviteCooldownUntil When the 15-minute invitation cooldown ends. Set when inviteBlockedReason is cooldown.
+	InviteCooldownUntil *time.Time `json:"inviteCooldownUntil,omitempty"`
 
 	// Phone E.164 (+15085550142); null or empty when the person has no phone
 	Phone *string `json:"phone,omitempty"`
@@ -9505,6 +9544,30 @@ type InventoryTree struct {
 	// Root A node of the inventory tree. A group holds other nodes; only a unit holds a permit.
 	Root      InventoryNode       `json:"root"`
 	TraitDefs []InventoryTraitDef `json:"traitDefs"`
+}
+
+// InviteBlockedReason Why an admin cannot send a password setup invitation right now. Omitted when canInvite is true.
+type InviteBlockedReason string
+
+// InviteCooldownResponse A 429 from inviteAdminUser. It is an ErrorResponse that also carries when the 15-minute cooldown ends.
+type InviteCooldownResponse struct {
+	// CooldownUntil When the 15-minute invitation cooldown ends.
+	CooldownUntil time.Time `json:"cooldownUntil"`
+
+	// Field the field or state that caused the refusal
+	Field *string `json:"field,omitempty"`
+
+	// Message human-readable, safe to show the user
+	Message string `json:"message"`
+}
+
+// InvitePersonResult defines model for InvitePersonResult.
+type InvitePersonResult struct {
+	// CooldownUntil When the 15-minute cooldown ends and another invitation may be sent.
+	CooldownUntil time.Time `json:"cooldownUntil"`
+
+	// Sent True when the password setup email was sent.
+	Sent bool `json:"sent"`
 }
 
 // Invoice defines model for Invoice.
@@ -16818,6 +16881,9 @@ type ServerInterface interface {
 	// GetAdminUserInsurance One user's insurance policies (admin)
 	// (GET /admin/users/{id}/insurance)
 	GetAdminUserInsurance(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// InviteAdminUser Send a password setup invitation to an eligible person (admin)
+	// (POST /admin/users/{id}/invite)
+	InviteAdminUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetMemberPermissions The permissions of a person, with the catalog and which ones the viewer may change (admin)
 	// (GET /admin/users/{id}/permissions)
 	GetMemberPermissions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -19179,6 +19245,12 @@ func (_ Unimplemented) GetAdminUserDocuments(w http.ResponseWriter, r *http.Requ
 // GetAdminUserInsurance One user's insurance policies (admin)
 // (GET /admin/users/{id}/insurance)
 func (_ Unimplemented) GetAdminUserInsurance(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InviteAdminUser Send a password setup invitation to an eligible person (admin)
+// (POST /admin/users/{id}/invite)
+func (_ Unimplemented) InviteAdminUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29339,6 +29411,32 @@ func (siw *ServerInterfaceWrapper) GetAdminUserInsurance(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// InviteAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) InviteAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMemberPermissions operation middleware
 func (siw *ServerInterfaceWrapper) GetMemberPermissions(w http.ResponseWriter, r *http.Request) {
 
@@ -34278,6 +34376,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/admin/users/{id}/contact", wrapper.SetPersonContact)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{id}/invite", wrapper.InviteAdminUser)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/users/{id}/deactivate", wrapper.DeactivateAdmin)
@@ -52465,6 +52566,94 @@ func (response GetAdminUserInsurance403Response) VisitGetAdminUserInsuranceRespo
 	return nil
 }
 
+type InviteAdminUserRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type InviteAdminUserResponseObject interface {
+	VisitInviteAdminUserResponse(w http.ResponseWriter) error
+}
+
+type InviteAdminUser200JSONResponse InvitePersonResult
+
+func (response InviteAdminUser200JSONResponse) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAdminUser400JSONResponse ErrorResponse
+
+func (response InviteAdminUser400JSONResponse) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAdminUser401Response struct {
+}
+
+func (response InviteAdminUser401Response) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type InviteAdminUser403Response struct {
+}
+
+func (response InviteAdminUser403Response) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type InviteAdminUser404Response struct {
+}
+
+func (response InviteAdminUser404Response) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type InviteAdminUser409JSONResponse ErrorResponse
+
+func (response InviteAdminUser409JSONResponse) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAdminUser429JSONResponse InviteCooldownResponse
+
+func (response InviteAdminUser429JSONResponse) VisitInviteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMemberPermissionsRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -62516,6 +62705,9 @@ type StrictServerInterface interface {
 	// GetAdminUserInsurance One user's insurance policies (admin)
 	// (GET /admin/users/{id}/insurance)
 	GetAdminUserInsurance(ctx context.Context, request GetAdminUserInsuranceRequestObject) (GetAdminUserInsuranceResponseObject, error)
+	// InviteAdminUser Send a password setup invitation to an eligible person (admin)
+	// (POST /admin/users/{id}/invite)
+	InviteAdminUser(ctx context.Context, request InviteAdminUserRequestObject) (InviteAdminUserResponseObject, error)
 	// GetMemberPermissions The permissions of a person, with the catalog and which ones the viewer may change (admin)
 	// (GET /admin/users/{id}/permissions)
 	GetMemberPermissions(ctx context.Context, request GetMemberPermissionsRequestObject) (GetMemberPermissionsResponseObject, error)
@@ -71953,6 +72145,32 @@ func (sh *strictHandler) GetAdminUserInsurance(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminUserInsuranceResponseObject); ok {
 		if err := validResponse.VisitGetAdminUserInsuranceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteAdminUser operation middleware
+func (sh *strictHandler) InviteAdminUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request InviteAdminUserRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InviteAdminUser(ctx, request.(InviteAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteAdminUserResponseObject); ok {
+		if err := validResponse.VisitInviteAdminUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

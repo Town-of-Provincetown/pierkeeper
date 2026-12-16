@@ -175,6 +175,8 @@ func auditSentence(action, actor, member string, d map[string]any) string {
 			}
 			return actor + " changed the phone of " + member
 		}
+	case "member.invited":
+		return actor + " sent an invitation to " + member
 	case "member.deactivated":
 		return actor + " blocked " + member
 	case "member.reactivated":

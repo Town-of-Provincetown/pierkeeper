@@ -24,7 +24,7 @@ SET failed_login_attempts = $2, login_window_started_at = $3, login_locked_until
 WHERE id = $1;
 
 -- name: GetIdentityByID :one
-SELECT i.id, COALESCE(ie.email, '')::text AS email, COALESCE(i.phone, '')::text AS phone, i.password_hash, ie.verified_at AS email_verified_at, i.display_name, i.status, i.is_platform_admin, i.photo_updated_at, i.admin_navigation_order
+SELECT i.id, COALESCE(ie.email, '')::text AS email, COALESCE(i.phone, '')::text AS phone, i.password_hash, ie.verified_at AS email_verified_at, i.display_name, i.status, i.is_platform_admin, i.photo_updated_at, i.admin_navigation_order, i.login_locked_until
 FROM identities i
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 WHERE i.id = $1;
@@ -118,8 +118,15 @@ LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 WHERE u.identity_id = $1 AND u.tenant_id = $2;
 
 -- name: InsertIdentityAuthToken :exec
-INSERT INTO identity_auth_tokens (identity_id, kind, token_hash, expires_at)
-VALUES ($1, $2, $3, $4);
+INSERT INTO identity_auth_tokens (identity_id, kind, token_hash, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5);
+
+-- name: GetLatestSetPasswordToken :one
+SELECT id, created_at
+FROM identity_auth_tokens
+WHERE identity_id = $1 AND kind = 'set_password'
+ORDER BY created_at DESC
+LIMIT 1;
 
 -- name: ConsumeIdentityAuthToken :one
 UPDATE identity_auth_tokens SET consumed_at = now()

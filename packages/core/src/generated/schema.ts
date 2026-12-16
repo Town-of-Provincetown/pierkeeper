@@ -809,6 +809,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a password setup invitation to an eligible person (admin)
+         * @description Sends a password setup email to an unclaimed individual in the current town. The server verifies that the town record and identity are active and not login-locked. It also verifies a primary email in identity_emails, no password yet, and no invitation in the last 15 minutes. The server allows unclaimed accounts shared across towns. The response never exposes the token or reset URL and never changes roles.
+         */
+        post: operations["inviteAdminUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}/deactivate": {
         parameters: {
             query?: never;
@@ -7545,6 +7565,32 @@ export interface components {
             mergedTownCount: number;
             movedVesselCount: number;
         };
+        /**
+         * @description Why an admin cannot send a password setup invitation right now. Omitted when canInvite is true.
+         * @enum {string}
+         */
+        InviteBlockedReason: "already_claimed" | "missing_email" | "member_deactivated" | "identity_deactivated" | "login_locked" | "cooldown";
+        InvitePersonResult: {
+            /** @description True when the password setup email was sent. */
+            sent: boolean;
+            /**
+             * Format: date-time
+             * @description When the 15-minute cooldown ends and another invitation may be sent.
+             */
+            cooldownUntil: string;
+        };
+        /** @description A 429 from inviteAdminUser. It is an ErrorResponse that also carries when the 15-minute cooldown ends. */
+        InviteCooldownResponse: {
+            /** @description human-readable, safe to show the user */
+            message: string;
+            /** @description the field or state that caused the refusal */
+            field?: string;
+            /**
+             * Format: date-time
+             * @description When the 15-minute invitation cooldown ends.
+             */
+            cooldownUntil: string;
+        };
         AdminUser: {
             /** Format: uuid */
             id: string;
@@ -7556,6 +7602,14 @@ export interface components {
             status: string;
             displayName?: string | null;
             emailVerified: boolean;
+            /** @description True when an admin can send a password setup invitation now: active town record, active unlocked identity, primary email present, no password set yet, and outside the 15-minute cooldown. */
+            canInvite: boolean;
+            inviteBlockedReason?: components["schemas"]["InviteBlockedReason"];
+            /**
+             * Format: date-time
+             * @description When the 15-minute invitation cooldown ends. Set when inviteBlockedReason is cooldown.
+             */
+            inviteCooldownUntil?: string | null;
             /** @description number of vessels this user owns (admin directory) */
             vesselCount?: number;
             /**
@@ -16390,6 +16444,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    inviteAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description invitation sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePersonResult"];
+                };
+            };
+            /** @description the person has no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such person in this town */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the person is not eligible for an invitation (already claimed, blocked in this town, deactivated, or login-locked) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description an invitation was sent within the last 15 minutes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCooldownResponse"];
                 };
             };
         };

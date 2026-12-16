@@ -176,30 +176,43 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 const getUserByID = `-- name: GetUserByID :one
 
 SELECT u.id, u.tenant_id, u.identity_id, COALESCE(ie.email, '')::text AS email, u.role, u.status,
-       COALESCE(i.phone, '')::text AS phone, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at
+       COALESCE(i.phone, '')::text AS phone, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE u.id = $1
 `
 
 type GetUserByIDRow struct {
-	ID              uuid.UUID          `json:"id"`
-	TenantID        uuid.UUID          `json:"tenant_id"`
-	IdentityID      uuid.UUID          `json:"identity_id"`
-	Email           string             `json:"email"`
-	Role            string             `json:"role"`
-	Status          string             `json:"status"`
-	Phone           string             `json:"phone"`
-	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
-	DisplayName     *string            `json:"display_name"`
-	PhotoUpdatedAt  pgtype.Timestamptz `json:"photo_updated_at"`
+	ID               uuid.UUID          `json:"id"`
+	TenantID         uuid.UUID          `json:"tenant_id"`
+	IdentityID       uuid.UUID          `json:"identity_id"`
+	Email            string             `json:"email"`
+	Role             string             `json:"role"`
+	Status           string             `json:"status"`
+	Phone            string             `json:"phone"`
+	EmailVerifiedAt  pgtype.Timestamptz `json:"email_verified_at"`
+	DisplayName      *string            `json:"display_name"`
+	PhotoUpdatedAt   pgtype.Timestamptz `json:"photo_updated_at"`
+	IdentityStatus   string             `json:"identity_status"`
+	HasPassword      bool               `json:"has_password"`
+	LoginLockedUntil pgtype.Timestamptz `json:"login_locked_until"`
+	LastInviteSentAt pgtype.Timestamptz `json:"last_invite_sent_at"`
 }
 
 // Tenant memberships (users) run inside WithTenantTx, so RLS scopes them to the current tenant.
 // The credential, verification, display_name + global profile live on the joined identity
 // (migration 0054 dropped the dead users credential/profile columns).
-// A membership + the identity-owned display_name/email_verified.
+// A membership + the identity-owned display_name/email_verified + invite eligibility fields.
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
@@ -214,6 +227,53 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.EmailVerifiedAt,
 		&i.DisplayName,
 		&i.PhotoUpdatedAt,
+		&i.IdentityStatus,
+		&i.HasPassword,
+		&i.LoginLockedUntil,
+		&i.LastInviteSentAt,
+	)
+	return i, err
+}
+
+const getUserForInvite = `-- name: GetUserForInvite :one
+SELECT u.id, u.tenant_id, u.identity_id, COALESCE(ie.email, '')::text AS email, u.role, u.status,
+       i.display_name, i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE u.id = $1
+FOR UPDATE OF i
+`
+
+type GetUserForInviteRow struct {
+	ID               uuid.UUID          `json:"id"`
+	TenantID         uuid.UUID          `json:"tenant_id"`
+	IdentityID       uuid.UUID          `json:"identity_id"`
+	Email            string             `json:"email"`
+	Role             string             `json:"role"`
+	Status           string             `json:"status"`
+	DisplayName      *string            `json:"display_name"`
+	IdentityStatus   string             `json:"identity_status"`
+	HasPassword      bool               `json:"has_password"`
+	LoginLockedUntil pgtype.Timestamptz `json:"login_locked_until"`
+}
+
+// Locks the identity row so parallel invite requests serialize before checking the 15-minute cooldown.
+// Runs inside WithTenantTx so RLS confines u.id to the current town.
+func (q *Queries) GetUserForInvite(ctx context.Context, id uuid.UUID) (GetUserForInviteRow, error) {
+	row := q.db.QueryRow(ctx, getUserForInvite, id)
+	var i GetUserForInviteRow
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.IdentityID,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.DisplayName,
+		&i.IdentityStatus,
+		&i.HasPassword,
+		&i.LoginLockedUntil,
 	)
 	return i, err
 }
@@ -558,21 +618,34 @@ func (q *Queries) ListPeopleDirectoryWaitlists(ctx context.Context, userIds []uu
 }
 
 const listTenantAdmins = `-- name: ListTenantAdmins :many
-SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, u.created_at
+SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, u.created_at,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE u.role = 'admin' ORDER BY u.created_at
 `
 
 type ListTenantAdminsRow struct {
-	ID              uuid.UUID          `json:"id"`
-	Email           string             `json:"email"`
-	Role            string             `json:"role"`
-	Status          string             `json:"status"`
-	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
-	DisplayName     *string            `json:"display_name"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	ID               uuid.UUID          `json:"id"`
+	Email            string             `json:"email"`
+	Role             string             `json:"role"`
+	Status           string             `json:"status"`
+	EmailVerifiedAt  pgtype.Timestamptz `json:"email_verified_at"`
+	DisplayName      *string            `json:"display_name"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	IdentityStatus   string             `json:"identity_status"`
+	HasPassword      bool               `json:"has_password"`
+	LoginLockedUntil pgtype.Timestamptz `json:"login_locked_until"`
+	LastInviteSentAt pgtype.Timestamptz `json:"last_invite_sent_at"`
 }
 
 func (q *Queries) ListTenantAdmins(ctx context.Context) ([]ListTenantAdminsRow, error) {
@@ -592,6 +665,10 @@ func (q *Queries) ListTenantAdmins(ctx context.Context) ([]ListTenantAdminsRow, 
 			&i.EmailVerifiedAt,
 			&i.DisplayName,
 			&i.CreatedAt,
+			&i.IdentityStatus,
+			&i.HasPassword,
+			&i.LoginLockedUntil,
+			&i.LastInviteSentAt,
 		); err != nil {
 			return nil, err
 		}
@@ -606,26 +683,39 @@ func (q *Queries) ListTenantAdmins(ctx context.Context) ([]ListTenantAdminsRow, 
 const listTenantUsers = `-- name: ListTenantUsers :many
 SELECT u.id, COALESCE(ie.email, '')::text AS email, u.role, u.status, ie.verified_at AS email_verified_at, i.display_name, i.photo_updated_at, u.created_at,
        COALESCE(i.phone, '')::text AS phone,
-       COALESCE(vc.cnt, 0)::int AS vessel_count
+       COALESCE(vc.cnt, 0)::int AS vessel_count,
+       i.status AS identity_status, (COALESCE(i.password_hash, '') <> '')::bool AS has_password, i.login_locked_until,
+       last_invite.created_at AS last_invite_sent_at
 FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 LEFT JOIN (SELECT identity_id, count(*) AS cnt FROM vessels GROUP BY identity_id) vc ON vc.identity_id = u.identity_id
+LEFT JOIN LATERAL (
+  SELECT t.created_at
+  FROM identity_auth_tokens t
+  WHERE t.identity_id = i.id AND t.kind = 'set_password'
+  ORDER BY t.created_at DESC
+  LIMIT 1
+) last_invite ON true
 WHERE ($1::text = 'all' OR u.role = $1::text)
 ORDER BY u.created_at
 `
 
 type ListTenantUsersRow struct {
-	ID              uuid.UUID          `json:"id"`
-	Email           string             `json:"email"`
-	Role            string             `json:"role"`
-	Status          string             `json:"status"`
-	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
-	DisplayName     *string            `json:"display_name"`
-	PhotoUpdatedAt  pgtype.Timestamptz `json:"photo_updated_at"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	Phone           string             `json:"phone"`
-	VesselCount     int32              `json:"vessel_count"`
+	ID               uuid.UUID          `json:"id"`
+	Email            string             `json:"email"`
+	Role             string             `json:"role"`
+	Status           string             `json:"status"`
+	EmailVerifiedAt  pgtype.Timestamptz `json:"email_verified_at"`
+	DisplayName      *string            `json:"display_name"`
+	PhotoUpdatedAt   pgtype.Timestamptz `json:"photo_updated_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	Phone            string             `json:"phone"`
+	VesselCount      int32              `json:"vessel_count"`
+	IdentityStatus   string             `json:"identity_status"`
+	HasPassword      bool               `json:"has_password"`
+	LoginLockedUntil pgtype.Timestamptz `json:"login_locked_until"`
+	LastInviteSentAt pgtype.Timestamptz `json:"last_invite_sent_at"`
 }
 
 // All tenant users (RLS-scoped), optionally filtered by role, with a global vessel count.
@@ -651,6 +741,10 @@ func (q *Queries) ListTenantUsers(ctx context.Context, role string) ([]ListTenan
 			&i.CreatedAt,
 			&i.Phone,
 			&i.VesselCount,
+			&i.IdentityStatus,
+			&i.HasPassword,
+			&i.LoginLockedUntil,
+			&i.LastInviteSentAt,
 		); err != nil {
 			return nil, err
 		}
