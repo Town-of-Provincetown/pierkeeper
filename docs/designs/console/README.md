@@ -9,10 +9,10 @@ This brief defines the Depth 3 Console V2 shell in `web/src/nav/AppLayout.tsx`, 
 
 ### Interactive studies from December 15
 
-Download either HTML file and open it in a browser. These studies show how the design evolved. Use this V2 brief for implementation.
+Both studies open in your browser through [HTML Preview](https://htmlpreview.github.io/), a third-party service. Use sample data only. Use this V2 brief for implementation.
 
-- [Console on the chart](../console-on-chart/mockup.html) · Select M-115 to open Visor, then drag the Console grip to move the panel over the chart. [Design notes and screenshots](../console-on-chart/README.md) · [Interaction video (WebM)](../console-on-chart/Tideline-Console.webm)
-- [Earlier chart-panel study](../chart-panel/mockup.html) · Select **Compare** to try the panel alternatives from [#831](https://github.com/Town-of-Provincetown/pierkeeper/issues/831). [Design notes and screenshots](../chart-panel/README.md)
+- [Console on the chart](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/console-on-chart/mockup.html) · Select M-115 to open Visor, then drag the Console grip to move the panel over the chart. [Design notes and screenshots](../console-on-chart/README.md) · [Interaction video (WebM)](../console-on-chart/Tideline-Console.webm)
+- [Earlier chart-panel study](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/chart-panel/mockup.html) · Select **Compare** to try the panel alternatives from [#831](https://github.com/Town-of-Provincetown/pierkeeper/issues/831). [Design notes and screenshots](../chart-panel/README.md)
 
 ## 1. The screens
 

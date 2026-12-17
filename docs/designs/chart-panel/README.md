@@ -6,7 +6,9 @@
 
 # Staff tools over the harbor chart
 
-Open [the mockup](./mockup.html) in a browser. The dark bar at the bottom controls the demonstration.
+**[Try the interactive mockup](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/chart-panel/mockup.html)** via HTML Preview, a third-party service. Use sample data only.
+
+The dark bar at the bottom controls the demonstration.
 Select **Compare** to see the alternatives. Select a picture to try that version.
 
 1. Select **Entry**. Try the attached tab or the dedicated button.

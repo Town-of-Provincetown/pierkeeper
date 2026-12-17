@@ -6,7 +6,9 @@
 
 # One Console over one chart
 
-Open the [mockup](./mockup.html) in a browser. Start with the Console in the menu bar. Watch the mooring markers as you move the Console.
+**[Try the interactive mockup](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/console-on-chart/mockup.html)** via HTML Preview, a third-party service. Use sample data only.
+
+Start with the Console in the menu bar. Watch the mooring markers as you move the Console.
 
 1. Select **M-115** on the chart. The glass Console extends from the menu pill to **Visor**.
 2. Click empty water. Visor retracts and clears the selection.
