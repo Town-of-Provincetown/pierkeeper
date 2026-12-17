@@ -7,6 +7,13 @@
 
 This brief defines the Depth 3 Console V2 shell in `web/src/nav/AppLayout.tsx`, `ConsoleTopPill.tsx`, `ConsoleGrip.tsx`, `consoleState.tsx`, `recordDraftStore.ts`, `ChartPlacementBar.tsx`, and `AdminNav.tsx`.
 
+### Interactive studies from December 15
+
+Download either HTML file and open it in a browser. These studies show how the design evolved. Use this V2 brief for implementation.
+
+- [Console on the chart](../console-on-chart/mockup.html) · Select M-115 to open Visor, then drag the Console grip to move the panel over the chart. [Design notes and screenshots](../console-on-chart/README.md) · [Interaction video (WebM)](../console-on-chart/Tideline-Console.webm)
+- [Earlier chart-panel study](../chart-panel/mockup.html) · Select **Compare** to try the panel alternatives from [#831](https://github.com/Town-of-Provincetown/pierkeeper/issues/831). [Design notes and screenshots](../chart-panel/README.md)
+
 ## 1. The screens
 
 | File | Source | Width | State | What it shows |
