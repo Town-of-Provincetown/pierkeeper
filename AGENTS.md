@@ -24,6 +24,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
+   For finance changes, complete the [human review and finance checks](docs/prod-launch-checklist.md#finance-changes-during-alpha) before a push or merge into `development`.
 4. **Push to development.** Target development for every task PR. Only Promote Alpha advances staging. Rebase task work on `origin/development` and push the finished commit to `development`.
    Never force-push a shared branch. Never use `--no-verify`.
 5. **Watch Promote Alpha.** Railway deploys development. Automation advances staging and production after each successful deployment and health check.
@@ -197,5 +198,5 @@ Read the file for an area before you change that area.
 | `docs/design-system/` | How the UI looks, reads and behaves |
 | `docs/designs/<feature>/` | One design brief for each page or feature |
 | `docs/superpowers/` | Specs and plans |
-| `docs/prod-launch-checklist.md` | The checks before a release |
+| [Finance launch checklist](docs/prod-launch-checklist.md) | Human validation before integration and finance checks after deployment |
 | `docs/security/` | Security program draft, control assessment and incident procedure; adoption and evidence remain open |
