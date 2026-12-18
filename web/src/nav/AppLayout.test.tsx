@@ -83,7 +83,7 @@ describe("resident bar", () => {
     const header = bar.closest("header")!;
     expect(header).toHaveClass("tideline-glass-place", "fixed", "inset-x-3", "rounded-2xl");
     expect(header).not.toHaveClass("ocean-bar");
-    expect(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" })).toBeInTheDocument();
+    expect(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ })).toBeInTheDocument();
     const brandLink = within(bar).getByRole("link", { name: "Provincetown Harbor" });
     expect(brandLink).toHaveAttribute("href", "/");
     expect(brandLink).toHaveClass("sm:max-w-56");
@@ -95,7 +95,7 @@ describe("resident bar", () => {
     app("/explore");
     const exploreBar = (await screen.findAllByRole("navigation", { name: "Main" })).at(-1)!;
     expect(exploreBar.closest("header")).toHaveClass("tideline-glass-place");
-    expect(within(exploreBar).getByRole("combobox", { name: "Search harbors, towns, or moorings" })).toBeInTheDocument();
+    expect(within(exploreBar).getByRole("combobox", { name: /^Search harbors, towns/ })).toBeInTheDocument();
   });
 
   it("renders the Tideline Paper ResidentBar inside a Glass Task sheet on Customer routes", async () => {
@@ -117,7 +117,7 @@ describe("resident bar", () => {
     const backdropWrapper = document.querySelector('[data-chart-backdrop-wrapper="1"]') as HTMLElement;
     expect(backdropWrapper).toHaveClass("z-0");
     expect(backdropWrapper.style.backgroundColor).toBe("");
-    expect(within(bar).queryByRole("combobox", { name: "Search harbors, towns, or moorings" })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole("combobox", { name: /^Search harbors, towns/ })).not.toBeInTheDocument();
     expect(within(bar).getByRole("link", { name: "Provincetown Harbor" })).toHaveAttribute("href", "/");
     await within(bar).findByRole("link", { name: "My permits" });
     expect(membershipsCalls).toBe(0);
@@ -1145,23 +1145,35 @@ describe("Authority Logo in ResidentBar and AdminBar", () => {
     fallbackView.unmount();
   });
 
-  it("renders the Universal search pill for signed-in users in ResidentBar and AdminBar at 1440 px and 390 px", async () => {
+  it("renders one search box, and no second Universal search pill, in the Main and Admin bars at 1440 px and 390 px (#843)", async () => {
     const prevWidth = window.innerWidth;
     try {
       for (const width of [1440, 390]) {
         Object.defineProperty(window, "innerWidth", { value: width, writable: true, configurable: true });
         window.dispatchEvent(new Event("resize"));
 
+        // Over the chart, the one search box finds places and records.
+        const chart = app("/");
+        const chartBar = await screen.findByRole("navigation", { name: "Main" });
+        expect(await within(chartBar).findAllByRole("combobox")).toHaveLength(1);
+        // The record groups join once the signed-in person is known.
+        await waitFor(() =>
+          expect(within(chartBar).getByRole("combobox")).toHaveAccessibleName(/people, vessels, slips, or permits$/),
+        );
+        expect(within(chartBar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
+        chart.unmount();
+
+        // A page bar with no chart keeps its one record search pill.
         const resident = app("/applications");
         const mainBar = await screen.findByRole("navigation", { name: "Main" });
-        const residentPill = await within(mainBar).findByRole("button", { name: "Universal search" });
-        expect(residentPill).toHaveClass("min-h-11");
+        expect(await within(mainBar).findByRole("button", { name: "Universal search" })).toHaveClass("min-h-11");
+        expect(within(mainBar).queryByRole("combobox")).not.toBeInTheDocument();
         resident.unmount();
 
         const admin = app("/console/users");
         const adminBar = await screen.findByRole("navigation", { name: "Admin" });
-        const adminPill = await within(adminBar).findByRole("button", { name: "Universal search" });
-        expect(adminPill).toHaveClass("min-h-11");
+        expect(await within(adminBar).findAllByRole("combobox")).toHaveLength(1);
+        expect(within(adminBar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
         admin.unmount();
       }
     } finally {

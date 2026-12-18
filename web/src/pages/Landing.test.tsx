@@ -132,7 +132,7 @@ describe("Landing", () => {
     expect(mapMock.last().getLayer("towns-dots")).toBeUndefined();
     expect(mapMock.last().getLayer("towns-hover-glow")).toBeTruthy();
 
-    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
+    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
     await user.type(search, "Prov");
     await user.click(within(bar).getByRole("option", { name: /Provincetown/i }));
 

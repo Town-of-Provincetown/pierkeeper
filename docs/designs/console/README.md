@@ -49,7 +49,7 @@ Console V2 keeps one live `MapFrame` full-viewport chart mounted underneath `/` 
 1. The outer shell sets `.tideline-surface` (`#EDF0EF` ground, `#0D1B1E` ink) and `.tideline-type` (`Geist` `13.5px`).
 2. `ImpersonationBar` renders at the top when active, and `--console-top-offset` subtracts `--env-banner-h` and `--impersonation-bar-h`.
 3. `ConsoleTopPill` (`data-console-pill="true"`, `.tideline-glass-place`) stays anchored at the top across all five positions and shows `data-console-selection-actions="true"` when retracted with a selected record.
-4. `ConsoleGrip` (`button[data-console-grip="true"]`) has no menu (#843). A click opens or retracts the Console. A pointer drag moves the tab and the top panel with the pointer and snaps on release. `ConsolePositionButtons` (`role="group"`, **Console position**) in the right column of `ConsoleTopPill` choose `Retracted`, `Visor`, `Half down`, `Full down`, `Left side` or `Right side` with one click, as in `docs/designs/console-on-chart/`.
+4. `ConsoleGrip` (`button[data-console-grip="true"]`) has no menu (#843). A click opens or retracts the Console. A pointer drag moves the tab and the top panel with the pointer and snaps on release. `ConsolePositionButtons` (`role="group"`, **Console position**) in the right column of `ConsoleTopPill` choose `Retracted`, `Visor`, `Half down`, `Full down`, `Left side` or `Right side` with one click, as in `docs/designs/console-on-chart/`. The menu button at the left of `ConsoleTopPill` opens `AdminSidebar` in every position. `Half down` and `Full down` show it as a column from 768 px. The other positions show it as a drawer from the left edge, or from the right edge in `Right side`. One search box on the left (`ChartSearch` with `records`) finds places on the chart and records.
 5. `Full down` (`data-console-full="true"`) adds a soft fog scrim over the live chart and hides interactive chart controls and `ChartPlacementBar`.
 6. The `<Outlet />` pane scrolls inside the `.tideline-glass-desk` sheet and clears print chrome for CG-2554. (V1 `#349` previously used static `ChartBackdrop`, `.tideline-veil-desk`, and `AdminBar`.)
 
@@ -120,6 +120,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
+- Dec 18, 2026: merged the chart search and the record search into one search box on the left of the top bar. Added the admin menu as a drawer in `Retracted`, `Visor`, `Left side` and `Right side`. It slides out from the right in `Right side`. Issue #843, second change.
 - Dec 18, 2026: moved the position choice to one-click buttons at the top right, removed the grip menu, made the drag follow the pointer, widened `Left side` to 40%, and added `Right side` for issue #843. The screenshots above show the earlier layout.
 - Dec 16, 2026: added `10` Console V2 desktop (`1440 px`) and phone (`390 px`) screenshots across all positions and live chart moves for issue #834.
 - Dec 16, 2026: added chart selection, empty-water tap rules, unified grip position menu, shared breadcrumbs, compact Visor/Left detail views, `recordDraftStore.ts`, and live `ChartPlacementBar` placement for issue #834.

@@ -193,7 +193,7 @@ describe("the landing page over the one map", () => {
     expect(heading).toHaveFocus();
     const bar = screen.getByRole("navigation", { name: "Main" });
     expect(bar.closest("header")).toHaveClass("tideline-glass-place");
-    expect(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" })).toBeInTheDocument();
+    expect(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ })).toBeInTheDocument();
     expect(await within(bar).findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=%2Fexplore");
     expect(within(bar).getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/register?next=%2Fexplore");
     expect(screen.queryByRole("heading", { name: "Towns of New England" })).not.toBeInTheDocument();
@@ -356,7 +356,7 @@ describe("the landing page over the one map", () => {
     signedIn = true;
     start("/");
     const bar = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" })).toBeInTheDocument();
+    expect(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Explore the harbors/ })).toBeNull();
     const map = await theMap();
     expect(map.interactive).toBe(true);
@@ -367,7 +367,7 @@ describe("the landing page over the one map", () => {
     signedIn = true;
     start("/explore");
     const bar = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" })).toBeInTheDocument();
+    expect(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ })).toBeInTheDocument();
     expect((await theMap()).interactive).toBe(true);
   });
 
@@ -412,7 +412,7 @@ describe("the landing page over the one map", () => {
     await waitFor(() => expect(map.getSource("towns")?.data).toEqual(exploreTowns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
+    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
     await user.click(search);
 
     const listbox = within(bar).getByRole("listbox", { name: "Your towns and active harbors" });
@@ -492,7 +492,7 @@ describe("the landing page over the one map", () => {
     await waitFor(() => expect(map.getSource("towns")?.data).toEqual(towns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
+    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
     await user.type(search, "MacMillan");
 
     await user.click(await within(bar).findByRole("option", { name: /MacMillan Harbor/i }));
@@ -506,7 +506,7 @@ describe("the landing page over the one map", () => {
     const second = start("/explore");
     await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(towns));
     const bar2 = screen.getByRole("navigation", { name: "Main" });
-    await second.user.type(within(bar2).getByRole("combobox", { name: "Search harbors, towns, or moorings" }), "M-101");
+    await second.user.type(within(bar2).getByRole("combobox", { name: /^Search harbors, towns/ }), "M-101");
     await second.user.click(await within(bar2).findByRole("option", { name: /M-101/i }));
     await waitFor(() => expect(currentSlug()).toBe("provincetown"));
     expect(window.location.pathname).toBe("/provincetown/");

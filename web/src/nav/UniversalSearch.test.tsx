@@ -147,7 +147,7 @@ beforeEach(() => {
   server.use(http.get("*/api/v1/admin/applications/open-count", () => HttpResponse.json({ count: 0 })));
 });
 
-describe("UniversalSearch", () => {
+describe("UniversalSearch and the one top-bar search box", () => {
   it("stays hidden for anonymous visitors", async () => {
     server.use(loggedOutMeHandler);
     renderShell("/applications");
@@ -156,7 +156,7 @@ describe("UniversalSearch", () => {
     expect(within(bar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
   });
 
-  it("opens via the ResidentBar pill and Cmd/Ctrl+K, shows grouped results with emergency chip, and supports keyboard navigation", async () => {
+  it("finds records in the one top-bar search box, shows grouped results with emergency chip, and supports keyboard navigation (#843)", async () => {
     const queries: string[] = [];
     server.use(
       http.get("*/api/v1/search", ({ request }) => {
@@ -166,51 +166,54 @@ describe("UniversalSearch", () => {
       }),
     );
 
-    const { user } = renderShell("/applications");
+    const { user } = renderShell("/");
     const bar = await screen.findByRole("navigation", { name: "Main" });
-    const pill = await within(bar).findByRole("button", { name: "Universal search" });
-    expect(pill).toHaveAttribute("aria-keyshortcuts", "Meta+k Control+k");
-
-    // Open by clicking the pill
-    await user.click(pill);
-    const dialog = await screen.findByRole("dialog", { name: "Universal search" });
-    const input = within(dialog).getByRole("combobox", {
-      name: "Search people, vessels, moorings, slips, or permits",
+    const input = await within(bar).findByRole("combobox", {
+      name: "Search harbors, towns, moorings, people, vessels, slips, or permits",
     });
+    expect(input).toHaveAttribute("aria-keyshortcuts", "Meta+k Control+k");
+    // The top bar has one search box only.
+    expect(within(bar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
+    expect(within(bar).getAllByRole("combobox")).toHaveLength(1);
 
     await user.type(input, "555-0142");
     await waitFor(() => expect(queries).toContain("555-0142"));
+    const listbox = screen.getByRole("listbox", { name: "Matching towns, harbors, moorings, and records" });
 
-    // All five groups render
-    expect(await within(dialog).findByRole("group", { name: "People" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Vessels" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Moorings" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Slips" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Permits" })).toBeInTheDocument();
+    // All five record groups render
+    expect(await within(listbox).findByRole("group", { name: "People" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("group", { name: "Vessels" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("group", { name: "Mooring records" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("group", { name: "Slips" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("group", { name: "Permits" })).toBeInTheDocument();
 
     // Emergency contact phone chip + authorized contact summary render in the person row
-    const emergencyLink = within(dialog).getByRole("link", { name: /Emergency.*Sam Shore.*\(508\) 555-0199/ });
+    const emergencyLink = within(listbox).getByRole("link", { name: /Emergency.*Sam Shore.*\(508\) 555-0199/ });
     expect(emergencyLink).toHaveAttribute("href", "tel:+15085550199");
-    expect(within(dialog).getByText(/Authorized: Pat Mate \(First Mate\)/)).toBeInTheDocument();
+    expect(within(listbox).getByText(/Authorized: Pat Mate \(First Mate\)/)).toBeInTheDocument();
 
-    // Keyboard navigation: ArrowDown selects the second option (Kestrel), Enter navigates directly
-    const options = within(dialog).getAllByRole("option");
+    // Keyboard navigation: two ArrowDown presses select the second option (Kestrel), Enter opens it
+    const options = within(listbox).getAllByRole("option");
+    await user.keyboard("{ArrowDown}");
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{ArrowDown}");
     expect(options[1]).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { name: "Admin vessel detail" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Universal search" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: /records/ })).not.toBeInTheDocument();
 
-    // Re-open with Ctrl+K and close with Escape without dismissing the Customer sheet
+    // Ctrl+K moves focus to the one search box; Escape closes its list
+    const box = screen.getByRole("combobox", { name: /^Search harbors, towns/ });
+    await user.click(screen.getByRole("heading", { name: "Admin vessel detail" }));
     await user.keyboard("{Control>}k{/Control}");
-    expect(await screen.findByRole("dialog", { name: "Universal search" })).toBeInTheDocument();
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute("aria-expanded", "true");
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Universal search" })).not.toBeInTheDocument();
+    expect(box).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("heading", { name: "Admin vessel detail" })).toBeInTheDocument();
   });
 
-  it("opens in AdminBar and runs the role-scoped quick action button", async () => {
+  it("runs the role-scoped quick action button from the one search box in the Console bar", async () => {
     server.use(
       http.get("*/api/v1/search", () =>
         HttpResponse.json({
@@ -225,23 +228,22 @@ describe("UniversalSearch", () => {
 
     const { user } = renderShell("/console/users");
     const bar = await screen.findByRole("navigation", { name: "Admin" });
-    const pill = await within(bar).findByRole("button", { name: "Universal search" });
+    const input = await within(bar).findByRole("combobox", { name: /^Search harbors, towns/ });
+    expect(within(bar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
 
-    // Open with Meta+K
+    // Meta+K moves focus to the box
     await user.keyboard("{Meta>}k{/Meta}");
-    const dialog = await screen.findByRole("dialog", { name: "Universal search" });
-    const input = within(dialog).getByRole("combobox", {
-      name: "Search people, vessels, moorings, slips, or permits",
-    });
+    expect(input).toHaveFocus();
 
     await user.type(input, "Alice");
-    const quickBtn = await within(dialog).findByRole("button", { name: "Issue a permit" });
+    const listbox = screen.getByRole("listbox", { name: /records/ });
+    const quickBtn = await within(listbox).findByRole("button", { name: "Issue a permit" });
     expect(quickBtn).toHaveClass("bg-tideline-magenta");
 
     await user.click(quickBtn);
     expect(await screen.findByRole("heading", { name: "Issue permit page" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Universal search" })).not.toBeInTheDocument();
-    expect(pill).toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: /records/ })).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
   });
 
   it("shows Customer quick actions for customer-scoped results and reports search errors inline", async () => {
@@ -292,19 +294,19 @@ describe("UniversalSearch", () => {
     expect(await screen.findByRole("heading", { name: "Apply page" })).toBeInTheDocument();
   });
 
-  it("works in root Console AdminBar for Superusers", async () => {
+  it("works in the root Console bar for Superusers and reports record search errors inline", async () => {
     server.use(
       http.get("*/api/v1/auth/me", () =>
         HttpResponse.json({ ...defaultMe, role: "", realm: "platform", isPlatformAdmin: true, displayName: "Ops Super" }),
       ),
+      http.get("*/api/v1/search", () => HttpResponse.json({ message: "Search unavailable" }, { status: 500 })),
     );
     const { user } = renderShell("/console/authorities", { apex: true });
     const bar = await screen.findByRole("navigation", { name: "Admin" });
-    const pill = await within(bar).findByRole("button", { name: "Universal search" });
-    await user.click(pill);
-    const dialog = await screen.findByRole("dialog", { name: "Universal search" });
-    expect(within(dialog).getByText(/Type a name, partial phone number/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Close search" }));
-    expect(screen.queryByRole("dialog", { name: "Universal search" })).not.toBeInTheDocument();
+    const input = await within(bar).findByRole("combobox", { name: /^Search harbors, towns/ });
+    expect(within(bar).queryByRole("button", { name: "Universal search" })).not.toBeInTheDocument();
+    await user.type(input, "zzz");
+    const listbox = screen.getByRole("listbox", { name: /records/ });
+    expect(await within(listbox).findByText("Could not search records.")).toBeInTheDocument();
   });
 });
