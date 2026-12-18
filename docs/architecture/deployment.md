@@ -159,7 +159,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, and the [branch configuration](../../.railway/railway.ts).
   Railway uses the `development` branch for `dev`, `staging` for `staging` and `production` for `production`.
-  The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
+  The health check uses `/api/v1/health`. In development, `GITHUB_SYNC_DISABLED` disables the [scheduled job that synchronizes the issue tracker with GitHub](../../backend/cmd/server/main.go). Railway still deploys application changes from the `development` branch.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
   that omits `env`/`source` CLAIMS them, and the first migration dry-run planned "16 to
