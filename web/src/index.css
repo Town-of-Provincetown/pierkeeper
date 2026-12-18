@@ -633,25 +633,3 @@
   display: none;
   pointer-events: none;
 }
-
-/* The admin menu drawer in the Console positions other than Half and Full (#843).
-   It slides out from the left edge, or from the right edge in Right side. */
-@keyframes tideline-admin-menu-in-left {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
-@keyframes tideline-admin-menu-in-right {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-[data-admin-menu-placement="left"].tideline-admin-menu-drawer {
-  animation: tideline-admin-menu-in-left 180ms ease-out;
-}
-[data-admin-menu-placement="right"].tideline-admin-menu-drawer {
-  animation: tideline-admin-menu-in-right 180ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tideline-admin-menu-drawer {
-    animation: none !important;
-  }
-}

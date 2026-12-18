@@ -104,14 +104,12 @@ export function ResidentBar({ floating = false, onCloseToChart }: { floating?: b
             onSelectHarbor={selectHarbor}
             onSelectMooring={selectMooring}
             memberships={me ? memberships?.municipalities : undefined}
-            records={!!me}
             className="min-w-0 flex-1 lg:max-w-md"
           />
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {/* Over the chart, the one ChartSearch box also finds records (#843). */}
-          {!floating && <UniversalSearch />}
+          <UniversalSearch compactOnMobile={floating} />
           {/* Show unpaid balance across all viewport widths with a direct link to Payments. */}
           {owed && (
             <Link

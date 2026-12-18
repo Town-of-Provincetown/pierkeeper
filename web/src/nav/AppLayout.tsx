@@ -410,11 +410,8 @@ function AppLayoutShell({
   const gripRef = useRef<HTMLButtonElement>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
 
-  // A new Console position closes the menu drawer: Half and Full show the menu as a column.
-  useEffect(() => setDrawerOpen(false), [position, setDrawerOpen]);
-
   useEffect(() => {
-    if (!drawerOpen && !customerSheet && !(consoleEnabled && area === "admin" && position !== "retracted")) {
+    if (!customerSheet && !(consoleEnabled && area === "admin" && position !== "retracted")) {
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -531,8 +528,6 @@ function AppLayoutShell({
   const showFloatingBarAttr = floatingBar || (consoleChartActive && position !== "full");
   const showConsoleShell = consoleEnabled && (area === "admin" || floatingBar);
   const showUnifiedTopPill = floatingBar || showConsoleShell;
-  // Half and Full hold the admin menu as a column in the panel. The other positions use a drawer.
-  const menuInPanel = area === "admin" && (position === "half" || position === "full");
 
   return (
     <div
@@ -568,22 +563,6 @@ function AppLayoutShell({
         area === "resident" && <ResidentBar key="resident-bar" floating={false} />
       )}
       {showConsoleShell && <ConsoleGrip key="console-grip" gripRef={gripRef} shellRef={shellRef} />}
-      {consoleEnabled && !menuInPanel && drawerOpen && (
-        <div
-          key="admin-menu-drawer"
-          data-admin-menu-drawer={position === "right" ? "right" : "left"}
-          className="fixed inset-x-0 bottom-0 top-[calc(var(--console-top-offset,0px)+4.25rem)] z-[32] print:hidden"
-        >
-          <AdminSidebar
-            drawerOpen
-            placement={position === "right" ? "right" : "left"}
-            onCloseDrawer={() => {
-              setDrawerOpen(false);
-              drawerToggleRef.current?.focus({ preventScroll: true });
-            }}
-          />
-        </div>
-      )}
       {consoleChartActive && <ChartPlacementBar key="chart-placement-bar" />}
 
       {area === "admin" ? (

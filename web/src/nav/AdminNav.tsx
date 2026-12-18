@@ -107,17 +107,13 @@ export function AdminBar({
 }
 
 // AdminSidebar groups operations, records and configuration inside the Console sheet.
-// placement "panel" is the column in Half and Full (a drawer below 768px). placement "left" and "right"
-// is the same menu as a drawer that slides out from that edge in the other Console positions (#843).
 // Authority groups need a municipality; Platform, Compliance, and Tracker show for Superusers everywhere.
 export function AdminSidebar({
   drawerOpen,
   onCloseDrawer,
-  placement = "panel",
 }: {
   drawerOpen: boolean;
   onCloseDrawer?: () => void;
-  placement?: "panel" | "left" | "right";
 }) {
   const tenant = useTenant();
   const { me } = useAuth();
@@ -187,22 +183,15 @@ export function AdminSidebar({
           type="button"
           aria-label="Close admin menu"
           onClick={onCloseDrawer}
-          className={`absolute inset-0 z-10 bg-tideline-abyss/20 print:hidden ${placement === "panel" ? "md:hidden" : ""}`}
+          className="absolute inset-0 z-10 bg-tideline-abyss/20 md:hidden print:hidden"
         />
       )}
       <aside
         id="admin-sidebar"
         aria-label="Admin pages"
-        data-admin-menu-placement={placement}
-        className={
-          placement === "panel"
-            ? `${
-                drawerOpen ? "flex" : "hidden"
-              } print:hidden absolute inset-y-0 left-0 z-20 w-60 shrink-0 flex-col overflow-hidden border-r border-tideline-line bg-tideline-paper p-3 shadow-lg md:static md:flex md:bg-tideline-paper/60 md:shadow-none`
-            : `${drawerOpen ? "flex" : "hidden"} tideline-admin-menu-drawer print:hidden absolute inset-y-0 ${
-                placement === "right" ? "right-0 border-l" : "left-0 border-r"
-              } z-20 w-60 max-w-[85vw] shrink-0 flex-col overflow-hidden border-tideline-line bg-tideline-paper p-3 shadow-lg`
-        }
+        className={`${
+          drawerOpen ? "flex" : "hidden"
+        } print:hidden absolute inset-y-0 left-0 z-20 w-60 shrink-0 flex-col overflow-hidden border-r border-tideline-line bg-tideline-paper p-3 shadow-lg md:static md:flex md:bg-tideline-paper/60 md:shadow-none`}
       >
         {/* Only once the signed-in person is known: the links depend on their permissions, and
             the key remounts the menu for another person. Rendering it before /auth/me answered

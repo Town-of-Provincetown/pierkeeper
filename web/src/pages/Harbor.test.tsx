@@ -157,7 +157,7 @@ describe("Harbor map page", () => {
     await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(towns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
+    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
     await user.type(search, "Prov");
     await user.click(within(bar).getByRole("option", { name: /Provincetown/i }));
 
@@ -224,7 +224,7 @@ describe("Harbor map page", () => {
     await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(towns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    await user.type(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ }), "Truro");
+    await user.type(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" }), "Truro");
     await user.click(within(bar).getByRole("option", { name: /Truro/i }));
 
     const sheet = await screen.findByRole("region", { name: "Truro" });
@@ -319,7 +319,7 @@ describe("Harbor map page", () => {
     await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(towns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    await user.click(within(bar).getByRole("combobox", { name: /^Search harbors, towns/ }));
+    await user.click(within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" }));
     expect(within(bar).queryByRole("group", { name: "Your towns" })).not.toBeInTheDocument();
     const activeGroup = within(bar).getByRole("group", { name: "Active on PierKeeper" });
     expect(within(activeGroup).getAllByRole("option").map((el) => el.textContent)).toEqual([
@@ -392,7 +392,7 @@ describe("Harbor map page", () => {
     await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(towns));
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
+    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
     await user.click(search);
 
     const yourGroup = await within(bar).findByRole("group", { name: "Your towns" });
@@ -548,7 +548,7 @@ describe("Harbor map page, ?mooring=", () => {
     const map = mapMock.last();
 
     const bar = screen.getByRole("navigation", { name: "Main" });
-    const search = within(bar).getByRole("combobox", { name: /^Search harbors, towns/ });
+    const search = within(bar).getByRole("combobox", { name: "Search harbors, towns, or moorings" });
 
     // Pick a harbor in the current town: flies smoothly without leaving /provincetown/.
     await user.type(search, "MacMillan");

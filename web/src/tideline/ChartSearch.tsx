@@ -3,13 +3,6 @@ import type { components } from "@harbor/core";
 import { clientFor } from "../auth/csrf";
 import { reportError } from "../lib/errorReporter";
 import { MOORING_STATUS_COLORS, MOORING_STATUS_LABELS, type MooringStatus } from "../map/featureStyles";
-import {
-  RecordGroups,
-  RecordOptionRow,
-  useOpenRecord,
-  useRecordSearch,
-  type RecordOption,
-} from "../nav/recordSearch";
 import { TIDELINE_COLORS } from "./tokens";
 
 export type ChartSearchHarbor = components["schemas"]["ChartSearchHarbor"];
@@ -29,11 +22,6 @@ export interface ChartSearchProps {
   onSelectHarbor?: (harbor: ChartSearchHarbor) => void;
   onSelectMooring?: (mooring: ChartSearchMooring) => void;
   memberships?: readonly ChartSearchMembership[];
-  /**
-   * Also searches the signed-in person's records (people, vessels, moorings, slips and permits), so the
-   * top bar needs only this one search box (#843). Cmd/Ctrl+K then moves focus to this box.
-   */
-  records?: boolean;
   className?: string;
 }
 
@@ -51,19 +39,7 @@ type SearchOption =
   | {
       kind: "mooring";
       mooring: ChartSearchMooring;
-    }
-  | {
-      kind: "record";
-      record: RecordOption;
     };
-
-const RECORD_GROUP_LABELS: Record<RecordOption["kind"], string> = {
-  person: "People",
-  vessel: "Vessels",
-  mooring: "Mooring records",
-  slip: "Slips",
-  permit: "Permits",
-};
 
 const MAX_RESULTS = 12;
 const SEARCH_DEBOUNCE_MS = 150;
@@ -189,7 +165,6 @@ export function ChartSearch({
   onSelectHarbor,
   onSelectMooring,
   memberships,
-  records = false,
   className,
 }: ChartSearchProps) {
   const [query, setQuery] = useState("");
@@ -203,7 +178,6 @@ export function ChartSearch({
   const [remoteError, setRemoteError] = useState(false);
 
   const searchWrapRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
   const listboxId = useId();
   const yourTownsHeadingId = `${listboxId}-your-towns`;
@@ -215,7 +189,6 @@ export function ChartSearch({
   const trimmedQuery = query.trim();
   const lowerQuery = trimmedQuery.toLowerCase();
   const isEmptyQuery = lowerQuery.length === 0;
-  const recordSearch = useRecordSearch(query, records);
 
   useEffect(() => {
     const seq = ++requestSeqRef.current;
@@ -298,17 +271,9 @@ export function ChartSearch({
     [remoteResults.moorings],
   );
 
-  const chartOptions = useMemo<SearchOption[]>(
+  const searchOptions = useMemo<SearchOption[]>(
     () => [...townSearchOptions, ...harborSearchOptions, ...mooringSearchOptions],
     [townSearchOptions, harborSearchOptions, mooringSearchOptions],
-  );
-  const recordOptions = useMemo<SearchOption[]>(
-    () => (records && !isEmptyQuery ? recordSearch.options.map((record) => ({ kind: "record", record })) : []),
-    [records, isEmptyQuery, recordSearch.options],
-  );
-  const searchOptions = useMemo<SearchOption[]>(
-    () => [...chartOptions, ...recordOptions],
-    [chartOptions, recordOptions],
   );
 
   const visibleOptions = useMemo<SearchOption[]>(
@@ -329,33 +294,7 @@ export function ChartSearch({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
-  // With records, Cmd/Ctrl+K moves focus to this one search box.
-  useEffect(() => {
-    if (!records) return;
-    const onKeyDown = (ev: globalThis.KeyboardEvent) => {
-      if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "k") {
-        ev.preventDefault();
-        inputRef.current?.focus();
-        setDropdownOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [records]);
-
-  const clearSearch = () => {
-    setDropdownOpen(false);
-    setActiveIndex(-1);
-    setQuery("");
-  };
-  const openRecord = useOpenRecord();
-
   const selectOption = (option: SearchOption) => {
-    if (option.kind === "record") {
-      clearSearch();
-      openRecord(option.record.item.to, option.record.item.tenantSlug);
-      return;
-    }
     if (option.kind === "town") {
       onSelectTown(option.feature);
     } else if (option.kind === "harbor") {
@@ -370,8 +309,6 @@ export function ChartSearch({
 
   const handleKeyDown = (ev: KeyboardEvent<HTMLInputElement>) => {
     if (ev.key === "Escape") {
-      // An open list takes the first Escape, so the Console sheet behind it stays open.
-      if (isDropdownOpen) ev.stopPropagation();
       setDropdownOpen(false);
       setActiveIndex(-1);
       return;
@@ -407,22 +344,6 @@ export function ChartSearch({
     const rowClass = `flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C] ${
       selected ? "bg-[#0D1B1E]/10" : "hover:bg-[#0D1B1E]/6"
     }`;
-
-    if (option.kind === "record") {
-      return (
-        <RecordOptionRow
-          key={`record-${option.record.kind}-${option.record.item.id}`}
-          opt={option.record}
-          rowId={`${listboxId}-opt-${index}`}
-          selected={selected}
-          onHover={() => setActiveIndex(index)}
-          onOpen={(to, tenantSlug) => {
-            clearSearch();
-            openRecord(to, tenantSlug);
-          }}
-        />
-      );
-    }
 
     if (option.kind === "harbor") {
       const { harbor } = option;
@@ -572,7 +493,6 @@ export function ChartSearch({
           <path d="m20 20-3.5-3.5" />
         </svg>
         <input
-          ref={inputRef}
           type="search"
           value={query}
           onChange={(ev) => {
@@ -584,13 +504,12 @@ export function ChartSearch({
           onClick={() => setDropdownOpen(true)}
           onKeyDown={handleKeyDown}
           role="combobox"
-          aria-label={records ? "Search harbors, towns, moorings, people, vessels, slips, or permits" : "Search harbors, towns, or moorings"}
-          aria-keyshortcuts={records ? "Meta+k Control+k" : undefined}
+          aria-label="Search harbors, towns, or moorings"
           aria-expanded={isDropdownOpen}
           aria-controls={listboxId}
           aria-autocomplete="list"
           aria-activedescendant={activeOptionId}
-          placeholder={records ? "Search harbors, moorings, people, vessels, permits" : "Search a harbor, town, or mooring"}
+          placeholder="Search a harbor, town, or mooring"
           className="min-w-0 flex-1 bg-transparent text-sm text-[#0D1B1E] placeholder:text-[#3F5157]/80 focus:outline-none"
         />
       </div>
@@ -599,16 +518,8 @@ export function ChartSearch({
         <div
           id={listboxId}
           role="listbox"
-          aria-label={
-            isEmptyQuery
-              ? "Your towns and active harbors"
-              : records
-                ? "Matching towns, harbors, moorings, and records"
-                : "Matching towns, harbors, and moorings"
-          }
-          className={`absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 ${
-            records ? "max-h-[min(70dvh,34rem)] sm:min-w-[26rem]" : "max-h-72"
-          } overflow-y-auto rounded-2xl border border-tideline-line bg-tideline-paper p-1.5 text-tideline-abyss shadow-[0_10px_30px_rgba(13,27,30,0.16)]`}
+          aria-label={isEmptyQuery ? "Your towns and active harbors" : "Matching towns, harbors, and moorings"}
+          className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-40 max-h-72 overflow-y-auto rounded-2xl border border-tideline-line bg-tideline-paper p-1.5 text-tideline-abyss shadow-[0_10px_30px_rgba(13,27,30,0.16)]"
         >
           {isEmptyQuery ? (
             visibleOptions.length === 0 ? (
@@ -648,7 +559,7 @@ export function ChartSearch({
               </>
             )
           ) : searchOptions.length === 0 ? (
-            searchingRemote || (records && recordSearch.loading) ? (
+            searchingRemote ? (
               <p role="status" className="px-3 py-2.5 text-sm text-[#3F5157]">
                 Searching…
               </p>
@@ -656,15 +567,9 @@ export function ChartSearch({
               <p className="px-3 py-2.5 text-sm text-[#A8146A]">
                 Could not search harbors and moorings.
               </p>
-            ) : records && recordSearch.error ? (
-              <p className="px-3 py-2.5 text-sm text-[#A8146A]">
-                Could not search records.
-              </p>
             ) : (
               <p className="px-3 py-2.5 text-sm text-[#3F5157]">
-                {records
-                  ? "No harbors, towns, moorings, or records match that search."
-                  : "No harbors, towns, or moorings match that search."}
+                No harbors, towns, or moorings match that search.
               </p>
             )
           ) : (
@@ -721,30 +626,9 @@ export function ChartSearch({
                   )}
                 </div>
               )}
-              {recordOptions.length > 0 && (
-                <RecordGroups
-                  options={recordOptions.map((o) => (o as Extract<SearchOption, { kind: "record" }>).record)}
-                  idPrefix={`${listboxId}-records`}
-                  startIndex={chartOptions.length}
-                  labels={RECORD_GROUP_LABELS}
-                  headingClassName="px-3 pt-1.5 pb-1 text-xs font-semibold text-[#3F5157]"
-                  separate={chartOptions.length > 0}
-                  renderOption={(record, index) => renderOption({ kind: "record", record }, index)}
-                />
-              )}
-              {records && recordSearch.loading && recordOptions.length === 0 && (
-                <p role="status" className="px-3 py-2 text-xs text-[#3F5157]">
-                  Searching records…
-                </p>
-              )}
               {remoteError && (
                 <p className="px-3 py-2 text-xs text-[#A8146A]">
                   Could not search harbors and moorings.
-                </p>
-              )}
-              {records && recordSearch.error && (
-                <p className="px-3 py-2 text-xs text-[#A8146A]">
-                  Could not search records.
                 </p>
               )}
             </>

@@ -1070,67 +1070,6 @@ describe("Console V2 shell in town context", () => {
     );
   });
 
-  it("opens the admin menu as a drawer from the left in Left side and Retracted, and from the right in Right side (#843)", async () => {
-    setViewport(1440, 900);
-    const { container, user } = mountConsoleApp("/console/moorings/m-114");
-    await screen.findByRole("heading", { name: "Mooring M-114" });
-    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
-    const region = screen.getByRole("group", { name: "Console position" });
-    const bar = screen.getByRole("navigation", { name: "Admin" });
-
-    // Half: the menu is a column in the panel, and the toggle shows only below 768 px.
-    expect(screen.getByRole("complementary", { name: "Admin pages" })).toHaveAttribute(
-      "data-admin-menu-placement",
-      "panel",
-    );
-    expect(within(bar).getByRole("button", { name: "Open admin menu" })).toHaveClass("md:hidden");
-
-    // Left side: the toggle shows at every width and opens the drawer from the left edge.
-    await user.click(within(region).getByRole("button", { name: "Left side" }));
-    expect(shell).toHaveAttribute("data-console-position", "left");
-    expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
-    const toggle = within(bar).getByRole("button", { name: "Open admin menu" });
-    expect(toggle).not.toHaveClass("md:hidden");
-    await user.click(toggle);
-    let menu = screen.getByRole("complementary", { name: "Admin pages" });
-    expect(menu).toHaveAttribute("data-admin-menu-placement", "left");
-    expect(menu).toHaveClass("left-0", "tideline-admin-menu-drawer");
-    expect(container.querySelector('[data-admin-menu-drawer="left"]')).not.toBeNull();
-    expect(within(bar).getByRole("button", { name: "Close admin menu" })).toHaveAttribute("aria-expanded", "true");
-
-    // Escape closes the drawer first and keeps the Console in Left side.
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
-    expect(shell).toHaveAttribute("data-console-position", "left");
-
-    // Right side: the same menu slides out from the right edge.
-    await user.click(within(region).getByRole("button", { name: "Right side" }));
-    await user.click(within(bar).getByRole("button", { name: "Open admin menu" }));
-    menu = screen.getByRole("complementary", { name: "Admin pages" });
-    expect(menu).toHaveAttribute("data-admin-menu-placement", "right");
-    expect(menu).toHaveClass("right-0", "border-l");
-    expect(container.querySelector('[data-admin-menu-drawer="right"]')).not.toBeNull();
-
-    // A new position closes the drawer. In Retracted the menu is still one click away.
-    await user.click(within(region).getByRole("button", { name: "Retracted" }));
-    expect(shell).toHaveAttribute("data-console-position", "retracted");
-    expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Open admin menu" }));
-    expect(screen.getByRole("complementary", { name: "Admin pages" })).toHaveAttribute(
-      "data-admin-menu-placement",
-      "left",
-    );
-    await user.click(screen.getAllByRole("button", { name: "Close admin menu" })[0]);
-    expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
-  });
-
-  it("keeps the admin menu drawer CSS: slide from each edge, and no motion for reduced motion", () => {
-    const css = readFileSync(resolve(__dirname, "../index.css"), "utf8");
-    expect(css).toContain('[data-admin-menu-placement="left"].tideline-admin-menu-drawer');
-    expect(css).toContain("animation: tideline-admin-menu-in-right 180ms ease-out;");
-    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*{\s*\.tideline-admin-menu-drawer\s*{\s*animation: none !important;/);
-  });
-
   it("moves the tab with the pointer during a drag and snaps to Right side", async () => {
     setViewport(1440, 900);
     const { container } = mountConsoleApp("/console/moorings/m-114");

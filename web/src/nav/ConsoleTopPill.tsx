@@ -18,6 +18,7 @@ import { ConsolePositionButtons } from "./ConsolePositionButtons";
 import { CountBadge } from "./CountBadge";
 import { NotificationBell } from "./NotificationBell";
 import { AccountMenu, MenuIcon } from "./ResidentBar";
+import { UniversalSearch } from "./UniversalSearch";
 import {
   ACCOUNT_LINKS,
   RESIDENT_LINKS,
@@ -59,11 +60,9 @@ export function ConsoleTopPill({
   useEffect(() => setMobileOpen(false), [pathname, area, position]);
 
   const isAdminView = consoleEnabled && area === "admin";
-  // The admin menu is in every Console position (#843). In Half and Full it is a column in the panel at
-  // 768px and wider, so the toggle shows only below 768px there. In the other positions it is a drawer.
-  const menuInPanel = isAdminView && (position === "half" || position === "full");
-  const showDrawerToggle = consoleEnabled;
+  const showDrawerToggle = isAdminView && (position === "half" || position === "full");
   const showSelectionActions = consoleEnabled && position === "retracted" && selectedRecord !== null;
+  const showChartSearch = !isAdminView && (!consoleEnabled || position === "retracted");
 
   const links: NavItem[] =
     tenant && !isAdminView ? [...RESIDENT_LINKS, ...(me ? RESIDENT_SIGNED_IN_LINKS : [])] : [];
@@ -125,10 +124,7 @@ export function ConsoleTopPill({
               aria-expanded={drawerOpen}
               aria-controls="admin-sidebar"
               aria-label={drawerOpen ? "Close admin menu" : "Open admin menu"}
-              data-admin-menu-toggle="true"
-              className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-tideline-abyss hover:bg-tideline-abyss/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta${
-                menuInPanel ? " md:hidden" : ""
-              }`}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-tideline-abyss hover:bg-tideline-abyss/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta md:hidden"
             >
               <MenuIcon open={drawerOpen} />
             </button>
@@ -174,16 +170,16 @@ export function ConsoleTopPill({
             </div>
           )}
 
-          {/* One search box on the left does all searches: the chart and, when signed in, the records (#843). */}
-          <ChartSearch
-            towns={towns}
-            onSelectTown={selectTown}
-            onSelectHarbor={selectHarbor}
-            onSelectMooring={selectMooring}
-            memberships={me ? memberships?.municipalities : undefined}
-            records={!!me}
-            className="min-w-0 flex-1 lg:max-w-md"
-          />
+          {showChartSearch && (
+            <ChartSearch
+              towns={towns}
+              onSelectTown={selectTown}
+              onSelectHarbor={selectHarbor}
+              onSelectMooring={selectMooring}
+              memberships={me ? memberships?.municipalities : undefined}
+              className="min-w-0 flex-1 lg:max-w-md"
+            />
+          )}
 
           {showSelectionActions && selectedRecord && (
             <div
@@ -233,6 +229,8 @@ export function ConsoleTopPill({
         {consoleEnabled && <div aria-hidden="true" data-console-grip-slot="true" className="hidden lg:block" />}
 
         <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2 lg:min-w-0">
+          <UniversalSearch compactOnMobile />
+
           {owed && (
             <Link
               to="/account/payments"
