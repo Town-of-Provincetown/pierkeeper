@@ -1,11 +1,17 @@
 # Finance module — production launch checklist
 
-A living checklist of everything that must be validated before (and right after) each
-finance push to production. **Keep this current: every slice adds its items here in the
-same change that builds them** (AGENTS.md convention #12 applies to this file too).
+Update this checklist in the same change as each finance feature. See [convention 12](../AGENTS.md#non-negotiable-conventions).
 
-Promotion flow (documented in AGENTS.md → Deployment): push `staging` → validate below →
-push `master` → verify prod.
+## Finance changes during Alpha
+
+The [Alpha release procedure](process/git-and-release.md) promotes application changes automatically from `development` through staging to production. Promotion does not wait for a person to approve staging.
+
+1. Before a push or merge into `development`, have a person validate the finance change. Complete section B and the applicable checks for the feature.
+2. Use a [review environment](architecture/deployment.md#pr-review-environments-internalpreviewdb) for checks it supports. Record the reviewer, commit, environment and results in the [verification record](process/lifecycle.md#verification-review-environment-staging-or-github-commit).
+3. If a required check fails or cannot run on the candidate, stop before it enters `development`. Ask the maintainer how to complete the check.
+4. After deployment, verify the commit on staging and repeat the applicable staging checks. Complete section C immediately after production deployment.
+
+**Preview limits.** Stripe and Postmark send webhooks to staging. A standard preview cannot verify payment settlement through a webhook or email tracking. A staging result for a different commit cannot verify the candidate.
 
 **Two Stripe accounts are in play** — don't mix them up:
 | Environment | Account | Key |
@@ -39,13 +45,11 @@ console's **Compliance Overview** (`/console/compliance`), alongside the
 - [ ] Review open adoption, provider, training, device, monitoring, and drill items on the **Compliance Overview** (`/console/compliance`).
 - [ ] Keep `EMAIL_CAPTURE_ENDPOINT` unset on all deployed environments. Verify that production configuration rejects capture opt-ins.
 - [ ] Use approved test recipients for deployed email tests; confirm provider delivery before testing account recovery.
-- [ ] Complete `scripts/check.sh`, manual security scans (`ci.yml`), and the normal staging approval process before production promotion.
+- [ ] Run `scripts/check.sh` and the manual security scans in [CI](../.github/workflows/ci.yml) before the change enters `development`.
 
 Closing issue #10 is not a compliance claim. Do not publish a compliance claim until every item on the Compliance Overview is complete and counsel agrees.
 
-## A. Staging validation — slices 1+2 (GL registry, Connect, invoices) — BEFORE the next prod push
-
-Human validation (Arel), on staging:
+## A. Human validation for the GL registry, Connect and invoices (slices 1 and 2)
 
 - [ ] **Finances page** (`/admin/finances`): GL registry lists `4000-MOORING`; add a code
       via the add-row; rename one and confirm the permit-type builder shows the new text.
@@ -107,12 +111,12 @@ Human validation (Arel), on staging:
       (New invoice → boater + GL-coded lines); record a check payment (invoice flips paid,
       lines stamped); void an open invoice; resend an email.
 
-## B. Prod push preflight — every finance push
+## B. Before each finance change enters `development`
 
-- [ ] Full gate green on the exact merge commit (`go test ./... -timeout 1500s` — the
+- [ ] Full gate green on the exact candidate commit (`go test ./... -timeout 1500s` — the
       `internal/ingest` `TestOverviewRenderE2E` failure is a known local-GDAL issue, not a
       blocker; `pnpm --filter web test` + `build`).
-- [ ] Staging deployed the same commit and section-A (or the current slice's) validation done.
+- [ ] A person completed section A or the applicable feature checks on this commit and recorded the results.
 - [ ] Migrations reviewed for prod data: 0061 (GL seed + FK swap), 0062, 0063 (invoice
       backfill wraps any existing owed charges — expected on prod: Provincetown's real
       owed charges become open invoices; verify counts after deploy), 0064, and 0065
@@ -124,7 +128,7 @@ Human validation (Arel), on staging:
       identify the Sessions in Stripe and expire/refund/reconcile them first. The migration
       intentionally refuses that ambiguous cutover. A 0064 rollback also refuses any
       session-less pending attempt; resolve or fail it before dropping its recovery fields.
-- [ ] **GL code on every active product (the town's rule).** Before promoting: on each
+- [ ] **GL code on every active product (the town's rule).** For each
       production municipality, find active permit types on the `UNASSIGNED` placeholder or an
       inactive GL code (the permit-type list shows "Needs a GL code"), and give each a real
       GL code. Until then, the next save of such a type is refused. Run as superuser to list
@@ -134,9 +138,9 @@ Human validation (Arel), on staging:
       SELECT t.slug, pt.name, g.code, g.active FROM permit_types pt JOIN gl_codes g ON g.id=pt.gl_code_id JOIN tenants t ON t.id=pt.tenant_id WHERE pt.active AND (NOT g.active OR upper(g.code)='UNASSIGNED');
       ```
 
-      The result must be empty before the push.
+      The result must be empty before the change enters `development`.
 
-## C. Prod verification — immediately AFTER the next prod push
+## C. Verify production immediately after deployment
 
 - [ ] `curl https://pierkeeper.com/api/v1/health` → 200; tenant host loads.
 - [ ] **Live Stripe v1 webhook config**: the endpoint at
@@ -175,8 +179,7 @@ Human validation (Arel), on staging:
 - [ ] **Connect platform profile completed in the LIVE dashboard** (Stripe requires the
       platform questionnaire/branding before live Accounts v2 merchants can be created —
       the first real "Connect bank account" click fails politely until then).
-- [ ] **Restricted key permissions** (`rk_live…`) — **now required for the next push**,
-      which includes slice 3a: **Accounts v2 (read/write)**,
+- [ ] **Restricted key permissions** (`rk_live…`) — required for slice 3a before the change enters `development`: **Accounts v2 (read/write)**,
       **Account Sessions (write)**, **Checkout Sessions (read/write)**, **Refunds (write)**. A 403 from Stripe on Connect or
       Pay-online means the key is too narrow.
 - [ ] Decide who at the town completes embedded onboarding (real EIN + bank details) and
@@ -268,7 +271,7 @@ aren't payable (that's the correct behavior, and worth confirming).
       invoice and confirm the form offers **only** "US bank account" (Link may still appear;
       Stripe cannot exclude it). A Stripe **400 naming `excluded_payment_method_types`**
       means an identifier in `excludedMethodsFor` is wrong: checkout would be fully broken,
-      so exercise both methods on staging before any prod push.
+      so test both methods before the change enters `development`. Repeat both tests on staging.
 - [ ] **Link is present, not excluded:** Link appearing is expected and correct — it is not
       an excludable type and settles like the card behind it.
 - [ ] **Stripe notification banner:** `/admin/finances` → open bank setup → Stripe's own
@@ -498,7 +501,7 @@ the full preview-environment architecture and demo-data rules.
       addresses; staging ignores it, and PR environments inherit it to create passwordless
       platform admin accounts). Do not set `PREVIEW_SEED_FROM_URL`: staging has no public TCP
       proxy, and previews seed demo data only from `backend/seed/seed.sql` via `previewdb.Seed`.
-- [ ] Open a test PR into staging. Confirm its environment deploys, `/migrate` seeds the four
+- [ ] Open a test PR against `development`. Confirm its environment deploys, `/migrate` seeds the four
       demo municipalities (`provincetown`, `gloucester`, `truro`, `wellfleet`), and
       `https://web-harbormaster-pr-<N>.up.railway.app/provincetown` loads the Provincetown map.
 - [ ] Make the staging-only smoke account: create an account on
