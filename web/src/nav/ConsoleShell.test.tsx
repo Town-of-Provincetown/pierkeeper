@@ -19,6 +19,7 @@ import { GitHubSyncStatus } from "../tracker/GitHubPanel";
 import { AppLayout } from "./AppLayout";
 import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 import { resolveSnapTarget } from "./ConsoleGrip";
+import { mooringsFromMapData, visibleBounds } from "./ConsoleInView";
 
 const HARBOR_DATA: MapData = {
   settings: {
@@ -359,7 +360,7 @@ describe("Console V2 shell in town context", () => {
     expect(container.querySelector('[data-console-selection-actions="true"]')).toBeNull();
   });
 
-  it("disables detail-only positions when unselected, guards attempts to Half down, and transitions Visor -> Half down when navigating to an index", async () => {
+  it("never disables a position: without a record, Visor and the side positions list the moorings in view (#843)", async () => {
     const { container, user, unmount } = mountConsoleApp("/console/permits");
     await screen.findByRole("heading", { name: "Permits queue" });
 
@@ -367,17 +368,36 @@ describe("Console V2 shell in town context", () => {
     expect(shell).toHaveAttribute("data-console-position", "half");
     expect(container.querySelector('[data-console-selection-actions="true"]')).toBeNull();
 
-    // Visor, Left side and Right side are disabled, and their titles say to select a record first.
+    // Every position button is enabled, with no record selected.
     const grip = screen.getByRole("button", { name: "Console" });
     const positions = screen.getByRole("group", { name: "Console position" });
-    for (const name of ["Visor", "Left side", "Right side"]) {
-      const btn = within(positions).getByRole("button", { name });
-      expect(btn).toBeDisabled();
-      expect(btn).toHaveAttribute("title", `${name}: select a record first`);
+    for (const btn of within(positions).getAllByRole("button")) {
+      expect(btn).toBeEnabled();
+      expect(btn.getAttribute("title")).not.toMatch(/select a record/);
     }
     expect(within(positions).getByRole("button", { name: "Half down" })).toHaveAttribute("aria-pressed", "true");
 
-    // Keyboard navigation on grip respects selection gating.
+    // Visor without a record shows the moorings in view, and keeps the page mounted but hidden.
+    await user.click(within(positions).getByRole("button", { name: "Visor" }));
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+    const inView = await screen.findByRole("region", { name: "In view on the chart" });
+    expect(within(inView).getByRole("status")).toHaveTextContent(/moorings? in view/);
+    expect(screen.getByRole("heading", { name: "Permits queue", hidden: true })).not.toBeVisible();
+
+    // Left side and Right side list the same view.
+    await user.click(within(positions).getByRole("button", { name: "Left side" }));
+    expect(shell).toHaveAttribute("data-console-position", "left");
+    expect(screen.getByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
+    await user.click(within(positions).getByRole("button", { name: "Right side" }));
+    expect(shell).toHaveAttribute("data-console-position", "right");
+    expect(screen.getByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
+
+    // Half down shows the page again.
+    await user.click(within(positions).getByRole("button", { name: "Half down" }));
+    expect(screen.queryByRole("region", { name: "In view on the chart" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Permits queue" })).toBeVisible();
+
+    // Keyboard: a click target without a record still opens Half; ArrowLeft opens Left side.
     grip.focus();
     await user.keyboard("{Home}");
     expect(shell).toHaveAttribute("data-console-position", "retracted");
@@ -390,7 +410,7 @@ describe("Console V2 shell in town context", () => {
     await user.keyboard("{ArrowUp}");
     expect(shell).toHaveAttribute("data-console-position", "retracted");
     await user.keyboard("{ArrowLeft}");
-    expect(shell).toHaveAttribute("data-console-position", "half");
+    expect(shell).toHaveAttribute("data-console-position", "left");
     unmount();
 
     // On a detail route in Visor, clicking an index link in the sidebar transitions Visor -> Half down.
@@ -761,11 +781,12 @@ describe("Console V2 shell in town context", () => {
     expect(actions).toHaveClass("overflow-hidden");
     expect(within(actions).getByText("MOORING-2026-LONGLABEL")).toHaveClass("truncate", "max-w-24");
 
-    // Open to Visor, then clear selection via selectRecord(null) -> immediately transitions to Half down.
+    // Open to Visor, then clear selection via selectRecord(null): Visor stays and lists the moorings in view (#843).
     await user.click(within(actions).getByRole("button", { name: "Open" }));
     expect(shell).toHaveAttribute("data-console-position", "visor");
     await user.click(screen.getByRole("button", { name: "Clear active record" }));
-    expect(shell).toHaveAttribute("data-console-position", "half");
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+    expect(screen.getByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
     unmount();
 
     // Detail route at desktop in Visor, clicking + Issue a permit in ConsoleTopPill -> Half down.
@@ -838,7 +859,7 @@ describe("Console V2 shell in town context", () => {
     // From a side position, a pull to the middle returns to Half down, not to the other side.
     expect(at(700, 450, 576, "left")).toBe("half");
     expect(at(700, 450, 864, "right")).toBe("half");
-    // A side needs a selected record.
+    // With hasSelectedRecord false the snap keeps Half. The grip passes true for every position (#843).
     expect(
       resolveSnapTarget({
         clientX: 1300,
@@ -1011,10 +1032,11 @@ describe("Console V2 shell in town context", () => {
     expect(grip).not.toHaveAttribute("aria-haspopup");
     expect(shell).toHaveAttribute("data-console-position", "full");
 
-    // 8. Mid-drag Escape cancels drag preview without changing Console position.
+    // 8. Mid-drag Escape cancels drag preview without changing Console position. The top band is Visor,
+    // with or without a record (#843).
     fireEvent.pointerDown(grip, { pointerId: 11, pointerType: "mouse", button: 0, clientX: 720, clientY: 450 });
     fireEvent.pointerMove(grip, { pointerId: 11, pointerType: "mouse", button: 0, clientX: 720, clientY: 220 });
-    expect(shell).toHaveAttribute("data-console-preview", "half");
+    expect(shell).toHaveAttribute("data-console-preview", "visor");
     await user.keyboard("{Escape}");
     expect(shell).not.toHaveAttribute("data-console-preview");
     expect(shell).toHaveAttribute("data-console-position", "full");
@@ -1129,6 +1151,92 @@ describe("Console V2 shell in town context", () => {
     expect(css).toContain('[data-admin-menu-placement="left"].tideline-admin-menu-drawer');
     expect(css).toContain("animation: tideline-admin-menu-in-right 180ms ease-out;");
     expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*{\s*\.tideline-admin-menu-drawer\s*{\s*animation: none !important;/);
+  });
+
+  it("lists the moorings in view by status, opens one in place, and returns to the list (#843)", async () => {
+    server.use(
+      http.get("*/api/v1/map", () =>
+        HttpResponse.json({
+          ...HARBOR_DATA,
+          moorings: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [-70.1845, 42.0584] },
+                properties: { id: "m-114", label: "M-114", status: "assigned", holderName: "Alice Marina", vesselName: "Kestrel" },
+              },
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [-70.1844, 42.0583] },
+                properties: { id: "m-115", label: "M-115", status: "available" },
+              },
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [-70.1843, 42.0582] },
+                properties: { id: "m-12", label: "M-12", status: "applied_for", permitNumber: "PT-2026-12" },
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const { container, user } = mountConsoleApp("/console/permits");
+    await screen.findByRole("heading", { name: "Permits queue" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const positions = screen.getByRole("group", { name: "Console position" });
+
+    await user.click(within(positions).getByRole("button", { name: "Left side" }));
+    const region = await screen.findByRole("region", { name: "In view on the chart" });
+    const list = await within(region).findByRole("list", { name: "Moorings in view" });
+    // Sorted by label in number order, with holder, vessel and permit on the second line.
+    const rows = within(list).getAllByRole("button");
+    expect(rows.map((r) => r.querySelector(".tideline-mono")?.textContent)).toEqual(["M-12", "M-114", "M-115"]);
+    expect(within(list).getByText("Alice Marina · Kestrel")).toBeInTheDocument();
+    expect(within(list).getByText("PT-2026-12")).toBeInTheDocument();
+
+    // Status chips count the moorings in view; Applied for comes first because it needs action.
+    const chips = within(region).getByRole("group", { name: "Filter by status" });
+    const chipNames = within(chips).getAllByRole("button").map((b) => b.textContent);
+    expect(chipNames).toEqual(["All 3", "Applied for 1", "Available 1", "Assigned 1"]);
+    await user.click(within(chips).getByRole("button", { name: /Available/ }));
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    await user.click(within(chips).getByRole("button", { name: /^All/ }));
+
+    // The text filter matches the holder, the vessel and the permit.
+    await user.type(within(region).getByRole("searchbox", { name: "Filter moorings in view" }), "kestrel");
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+
+    // A row opens the record in Left side, with a way back to the list.
+    await user.click(within(list).getByRole("button", { name: /M-114/ }));
+    expect(await screen.findByRole("heading", { name: "Mooring M-114" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "left");
+    expect(screen.queryByRole("region", { name: "In view on the chart" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "In view on the chart" }));
+    expect(await screen.findByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "left");
+  });
+
+  it("reads moorings from the chart data and keeps only the part of the chart beside the panel", () => {
+    const moorings = mooringsFromMapData({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", geometry: { type: "Point", coordinates: [-70.2, 42] }, properties: { id: "a", label: "A-1", status: "assigned" } },
+        { type: "Feature", geometry: { type: "Polygon", coordinates: [] }, properties: { id: "b" } },
+        { type: "Feature", geometry: { type: "Point", coordinates: [-70.1, 42] }, properties: { label: "no id" } },
+      ],
+    });
+    expect(moorings).toEqual([{ id: "a", label: "A-1", status: "assigned", lng: -70.2, lat: 42 }]);
+    expect(mooringsFromMapData(null)).toEqual([]);
+
+    const view = { zoom: 14, bounds: [0, 0, 10, 8] as [number, number, number, number] };
+    expect(visibleBounds(view, "left", 1440)).toEqual([4, 0, 10, 8]);
+    expect(visibleBounds(view, "right", 1440)).toEqual([0, 0, 6, 8]);
+    expect(visibleBounds(view, "visor", 1440)).toEqual([0, 0, 10, 6]);
+    expect(visibleBounds(view, "half", 1440)).toEqual([0, 0, 10, 8]);
+    // Below 768 px a side panel covers 72% of the width, at most 300 px.
+    expect(visibleBounds(view, "left", 390)[0]).toBeCloseTo(7.2);
+    expect(visibleBounds(view, "left", 600)[0]).toBeCloseTo(5);
   });
 
   it("moves the tab with the pointer during a drag and snaps to Right side", async () => {

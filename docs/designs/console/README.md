@@ -120,6 +120,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
+- Dec 18, 2026: removed the gray-out of `Visor`, `Left side` and `Right side`. Without a record, these positions list the moorings in view on the chart (`ConsoleInView`), with status counts and filters. Issue #843, third change.
 - Dec 18, 2026: merged the chart search and the record search into one search box on the left of the top bar. Added the admin menu as a drawer in `Retracted`, `Visor`, `Left side` and `Right side`. It slides out from the right in `Right side`. Issue #843, second change.
 - Dec 18, 2026: moved the position choice to one-click buttons at the top right, removed the grip menu, made the drag follow the pointer, widened `Left side` to 40%, and added `Right side` for issue #843. The screenshots above show the earlier layout.
 - Dec 16, 2026: added `10` Console V2 desktop (`1440 px`) and phone (`390 px`) screenshots across all positions and live chart moves for issue #834.

@@ -180,7 +180,8 @@ export function ConsoleGrip({
     setAnnouncement(`Console ${CONSOLE_POSITION_LABELS[next]}.`);
   };
 
-  const toggle = () => choosePosition(gripTogglePosition(position, canUseDetailPosition));
+  // A click opens Visor for a selected record, and Half otherwise.
+  const toggle = () => choosePosition(gripTogglePosition(position, hasSelectedRecord));
 
   const snapTarget = (clientX: number, clientY: number, startX: number) =>
     resolveSnapTarget({
@@ -190,7 +191,8 @@ export function ConsoleGrip({
       viewportW: window.innerWidth || 1024,
       viewportH: window.innerHeight || 768,
       topOffsetPx: readTopOffsetPx(shellRef.current),
-      hasSelectedRecord,
+      // Every position is a drop target, with or without a record (#843).
+      hasSelectedRecord: canUseDetailPosition,
       currentPosition: position,
     });
 
@@ -287,7 +289,7 @@ export function ConsoleGrip({
         e.preventDefault();
         const next: ConsolePosition =
           position === "retracted"
-            ? canUseDetailPosition
+            ? hasSelectedRecord
               ? "visor"
               : "half"
             : position === "visor" || isSidePosition(position)
@@ -302,7 +304,7 @@ export function ConsoleGrip({
           position === "full"
             ? "half"
             : position === "half"
-              ? canUseDetailPosition
+              ? hasSelectedRecord
                 ? "visor"
                 : "retracted"
               : "retracted";

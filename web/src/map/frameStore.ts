@@ -86,6 +86,9 @@ export type FrameSnapshot = {
 // The map never remounts, and its DOM size stays constant across `/` and `/console/*` transitions. A page registers with a token; only the
 // last token that set options can clear them, so the registration of a page that leaves in the
 // same commit as the page that arrives does not clear the new options.
+/** The view of the one map: its zoom and its box [west, south, east, north]. */
+export type FrameView = { zoom: number; bounds: [number, number, number, number] };
+
 export class FrameStore {
   readonly host: HTMLElement;
   private park: HTMLElement | null = null;
@@ -105,6 +108,30 @@ export class FrameStore {
     this.host.style.position = "absolute";
     this.host.style.inset = "0";
   }
+
+  // The view of the one map after each move: its zoom and its box [west, south, east, north]. The
+  // Console lists the records in this view (#843). It has its own listeners: a move renders only
+  // the readers of the view, not the map.
+  private view: FrameView | null = null;
+  private viewListeners = new Set<() => void>();
+  subscribeView = (fn: () => void) => {
+    this.viewListeners.add(fn);
+    return () => {
+      this.viewListeners.delete(fn);
+    };
+  };
+  getView = () => this.view;
+  setView = (view: FrameView | null) => {
+    const cur = this.view;
+    if (
+      cur === view ||
+      (cur && view && cur.zoom === view.zoom && cur.bounds.every((v, i) => v === view.bounds[i]))
+    ) {
+      return;
+    }
+    this.view = view;
+    for (const fn of this.viewListeners) fn();
+  };
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);

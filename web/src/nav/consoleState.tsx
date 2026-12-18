@@ -72,6 +72,8 @@ export interface ConsoleContextValue {
   updateSelectedRecordLabel: (route: string, label: string) => void;
   openFromChart: (record: SelectedConsoleRecord) => void;
   retractAndClearSelection: () => void;
+  /** Clears the record and shows the records in view, in the same compact position (#843). */
+  showInView: () => void;
 }
 
 const ConsoleCtx = createContext<ConsoleContextValue | null>(null);
@@ -82,7 +84,10 @@ export function canAccessConsole(me: Me | null | undefined, tenant: Tenant | nul
   return tenant ? isTownAdmin(me) : Boolean(me.isPlatformAdmin);
 }
 
-/** Returns whether a Console position displays a single record only. */
+/**
+ * Returns whether a Console position is compact: Visor, Left side or Right side. A compact position shows
+ * one record, or the list of records in view on the chart when no record is selected (#843).
+ */
 export function isDetailOnlyPosition(position: ConsolePosition): boolean {
   return position === "visor" || isSidePosition(position);
 }
@@ -253,8 +258,8 @@ export function ConsoleProvider({
     if (pendingPositionRef.current !== null) {
       const requested = pendingPositionRef.current;
       pendingPositionRef.current = null;
-      const hasRec = Boolean(detail || selectedRecordRef.current);
-      setPosition(isDetailOnlyPosition(requested) && !hasRec ? "half" : requested);
+      // A compact position without a record shows the records in view (#843).
+      setPosition(requested);
       return;
     }
 
@@ -273,8 +278,8 @@ export function ConsoleProvider({
   const requestPosition = useCallback(
     (next: ConsolePosition) => {
       if (!enabled) return;
-      const resolved: ConsolePosition =
-        isDetailOnlyPosition(next) && !selectedRecordRef.current ? "half" : next;
+      // Every position is available. Without a record, a compact position lists the records in view (#843).
+      const resolved: ConsolePosition = next;
       setPreviewPosition(null);
       if (resolved === "retracted") {
         pendingPositionRef.current = null;
@@ -298,12 +303,21 @@ export function ConsoleProvider({
   const selectRecord = useCallback((record: SelectedConsoleRecord | null) => {
     selectedRecordRef.current = record;
     setSelectedRecord(record);
-    if (record === null && isDetailOnlyPosition(positionRef.current)) {
-      pendingPositionRef.current = null;
-      positionRef.current = "half";
-      setPosition("half");
-    }
   }, []);
+
+  const showInView = useCallback(() => {
+    if (!enabled) return;
+    const target: ConsolePosition = isDetailOnlyPosition(positionRef.current) ? positionRef.current : "visor";
+    selectedRecordRef.current = null;
+    setSelectedRecord(null);
+    positionRef.current = target;
+    setPosition(target);
+    // Leave a record page for the last list page, and keep the compact position there.
+    if (areaRef.current !== "admin" || parseConsoleDetailRoute(pathnameRef.current)) {
+      pendingPositionRef.current = target;
+      navigate(lastIndexPathRef.current);
+    }
+  }, [enabled, navigate]);
 
   const updateSelectedRecordLabel = useCallback((route: string, label: string) => {
     const cleanRoute = route.length > 1 ? route.replace(/\/+$/, "") : route;
@@ -354,13 +368,15 @@ export function ConsoleProvider({
       previewPosition,
       selectedRecord,
       hasSelectedRecord: selectedRecord !== null,
-      canUseDetailPosition: selectedRecord !== null,
+      // Every position is available, with or without a record (#843).
+      canUseDetailPosition: enabled,
       requestPosition,
       setPreviewPosition,
       selectRecord,
       updateSelectedRecordLabel,
       openFromChart,
       retractAndClearSelection,
+      showInView,
     }),
     [
       enabled,
@@ -372,6 +388,7 @@ export function ConsoleProvider({
       updateSelectedRecordLabel,
       openFromChart,
       retractAndClearSelection,
+      showInView,
     ],
   );
 

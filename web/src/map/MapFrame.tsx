@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { HarborMap } from "./HarborMap";
-import { FrameStore, type FrameMapOptions } from "./frameStore";
+import { FrameStore, type FrameMapOptions, type FrameView } from "./frameStore";
 import { useTowns } from "./useTowns";
 import { useRegionTowns } from "./useRegionTowns";
 import type { FrameHarbor } from "./useOneMapLayers";
@@ -177,6 +177,18 @@ export function useViewerMemberships(enabled = true): MembershipList | null {
 const IDLE: FrameMapOptions = { brand: "#0f172a", layers: "none" };
 
 // useFrameReady tells if the one map drew its style. A page fades the map in with it.
+/** Reads the view of the one map after each move, or null before the first move or outside the frame. */
+export function useFrameView(): FrameView | null {
+  const store = useContext(FrameStoreCtx);
+  return useSyncExternalStore(
+    store ? store.subscribeView : noViewSubscribe,
+    store ? store.getView : noView,
+    store ? store.getView : noView,
+  );
+}
+const noViewSubscribe = () => () => {};
+const noView = () => null;
+
 export function useFrameReady(): boolean {
   const store = useContext(FrameStoreCtx);
   return useSyncExternalStore(
@@ -288,6 +300,7 @@ function MapFrame({ options, town, attached, towns, onStyleReady }: { options: F
 
   // The view after each move. The harbors of the towns in it load from zoom 11 (useRegionTowns).
   const [view, setView] = useState<{ zoom: number; bounds: Bbox } | null>(null);
+  const frameStore = useContext(FrameStoreCtx);
   const region = useRegionTowns({ towns, view, identity: identityRef.current, exclude: slug });
 
   // The towns to draw: the harbors the region hook read, and the current town's own harbor from
@@ -366,7 +379,10 @@ function MapFrame({ options, town, attached, towns, onStyleReady }: { options: F
       towns={towns}
       oneMap={oneMap}
       onTownClick={onTownClick}
-      onViewChange={(v) => setView({ zoom: v.zoom, bounds: v.bounds })}
+      onViewChange={(v) => {
+        setView({ zoom: v.zoom, bounds: v.bounds });
+        frameStore?.setView({ zoom: v.zoom, bounds: v.bounds });
+      }}
     />
   );
 }

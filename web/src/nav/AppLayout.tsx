@@ -31,7 +31,8 @@ import { ChartBackdrop } from "../tideline/ChartBackdrop";
 import { AdminSidebar } from "./AdminNav";
 import { ConsoleGrip } from "./ConsoleGrip";
 import { ConsoleTopPill } from "./ConsoleTopPill";
-import { canAccessConsole, ConsoleProvider, useConsole } from "./consoleState";
+import { canAccessConsole, ConsoleProvider, isDetailOnlyPosition, useConsole } from "./consoleState";
+import { ConsoleInView } from "./ConsoleInView";
 import { ImpersonationBar } from "./ImpersonationBar";
 import { ResidentBar } from "./ResidentBar";
 import { navAreaForPath, type NavArea } from "./navLinks";
@@ -403,7 +404,10 @@ function AppLayoutShell({
   tenant: Tenant | null;
   identity?: string;
 }) {
-  const { position, previewPosition, requestPosition } = useConsole();
+  const { position, previewPosition, requestPosition, selectedRecord, showInView: showInViewList } = useConsole();
+  // Visor, Left side and Right side without a record list the records in view on the chart (#843).
+  const showInView = isDetailOnlyPosition(position) && selectedRecord === null;
+  const compactRecord = isDetailOnlyPosition(position) && selectedRecord !== null;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -614,9 +618,25 @@ function AppLayoutShell({
                   />
                 )}
                 <div className="relative min-w-0 flex-1 overflow-y-auto bg-tideline-fog/60 print:overflow-visible print:bg-transparent">
-                  <TwoFactorGate>
-                    <Outlet />
-                  </TwoFactorGate>
+                  {showInView && <ConsoleInView />}
+                  {compactRecord && (
+                    <div className="flex items-center border-b border-tideline-line/70 bg-tideline-paper/70 px-3 py-1 print:hidden">
+                      <button
+                        type="button"
+                        onClick={showInViewList}
+                        data-console-in-view-back="true"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
+                      >
+                        <span aria-hidden="true">←</span> In view on the chart
+                      </button>
+                    </div>
+                  )}
+                  {/* The page stays mounted under the list, so its drafts and scroll stay. */}
+                  <div className="contents" hidden={showInView || undefined}>
+                    <TwoFactorGate>
+                      <Outlet />
+                    </TwoFactorGate>
+                  </div>
                 </div>
               </div>
             </div>

@@ -3,7 +3,6 @@ import { PositionIcon } from "./ConsoleGrip";
 import {
   CONSOLE_POSITIONS,
   CONSOLE_POSITION_LABELS,
-  isDetailOnlyPosition,
   useConsole,
   type ConsolePosition,
 } from "./consoleState";
@@ -30,7 +29,8 @@ export function ConsolePositionButtons({ className = "" }: { className?: string 
       className={`items-center gap-0.5 rounded-full border border-tideline-slate/10 bg-tideline-slate/[0.07] p-[3px] ${className}`}
     >
       {CONSOLE_POSITIONS.map((pos) => {
-        const disabled = isDetailOnlyPosition(pos) && !canUseDetailPosition;
+        // Never gray out a position (#843). Without a record, a compact position lists the records in view.
+        const disabled = !canUseDetailPosition;
         const active = position === pos;
         const label = CONSOLE_POSITION_LABELS[pos];
         return (
