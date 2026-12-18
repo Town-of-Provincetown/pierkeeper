@@ -6,6 +6,8 @@ This proposal follows the [Town standard at 254d9311](https://github.com/Town-of
 
 ## 1. Contribute through a task branch
 
+When Beta takes effect, change the default branch on GitHub from `production` to `development`. Verify that GitHub selects `development` as the base for a new task pull request.
+
 1. Fetch the latest branches. Start each task in a separate worktree on a branch from `origin/development`.
 2. Make small commits. Push the task branch and open a pull request against `development`.
 3. Run the build, lint, type checks, relevant tests, API contract checks and secret detection before merge.
