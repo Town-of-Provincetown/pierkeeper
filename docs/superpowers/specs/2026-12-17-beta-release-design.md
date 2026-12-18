@@ -29,12 +29,18 @@ A failed check blocks the next step. Notify maintainers of staging failures. A f
 ## 3. Start production releases manually
 
 1. A maintainer starts a release for the current verified staging commit.
-2. Automation opens a promotion pull request from `staging` to `production`. Show the changes, commit identifiers and verification results.
+2. Automation opens a promotion pull request from `staging` to `production`. It generates a release summary in the pull request before requesting approval.
+
+   - Identify the current production commit and the verified staging commit. Summarize the changes between them.
+   - Link the related pull requests and issues. List the contributors and any database migrations.
+   - Link the automated test results for this candidate. Distinguish passed, failed, skipped and pending checks.
+   - List required manual checks, including applicable finance checks. Show recorded results and flag missing evidence.
+
 3. One designated human approver authorizes the release before the production branch advances. The approver can start the release and contribute changes to it. Agents cannot approve.
 4. Immediately before merge, check the approved candidate, production target, required checks and release hold again.
 5. Merge only the approved candidate. Railway deploys on merge. Verify the live revision and health. Test a key user task and record the result.
 
-Cancel a pending release when staging advances. Invalidate approval if the source, target or proposed merge changes. Require fresh checks and approval. Never transfer approval to another revision.
+Cancel a pending release when staging advances. Invalidate approval if the source, target or proposed merge changes. Generate a new summary for the revised candidate. Require fresh checks and approval. Never transfer approval to another revision.
 
 ## 4. Recover from a production failure
 
