@@ -6,10 +6,9 @@
 
 ## Deployment (Railway)
 
-**One service serves the SPA + API** on the same origin (so Host-based tenancy works
-for both). Project **Harbor Master** (the Railway project keeps its old name) = service `web` + a `harbor-db` PostGIS service,
-in the two original environments: **production** (deploys the `prod` branch) and **staging**
-(deploys the `staging` branch — see "Staging environment" below).
+The Railway project **Harbor Master** keeps its original name. The `web` service serves the web application and API on the same origin. Each permanent environment has its own `harbor-db` PostGIS service.
+
+Follow the [Alpha release procedure](../process/git-and-release.md). Push completed work to `development`. Only the [Town's GitHub App for PierKeeper releases](https://github.com/Town-of-Provincetown/.github/blob/production/release/README.md) can advance `staging` and `production`.
 
 ### Rotating every secret in Railway (runbook; first used 2026-10-22)
 
@@ -65,25 +64,17 @@ nothing.
    lives only in the server's memory, and the federation IDs are not secrets. Only on the
    API-key fallback: create a new service account key, set `ANTHROPIC_API_KEY`, redeploy,
    then delete the old key.
-7. **One redeploy per environment** (`railway redeploy` or the MCP `redeploy`; it reuses the
-   build). On 2026-10-22, while Railway was recovering from its incident, every redeploy of
-   an OLDER build FAILED at `BUILD_IMAGE` with no log at all. What worked was a FRESH build:
-   a push to the branch, or `railway up --detach --environment <env> --service web` from a
-   clean checkout of that environment's branch (for production, a detached worktree of
-   `origin/prod`, never the staging tree); when that fresh build pushed its image and then
-   failed with no deploy log, a `redeploy` of THAT deployment's build succeeded. Verify: `/api/v1/health` is 200 on the custom domain, the deploy log shows the
-   rotation line, the old superuser password is refused, and a Postmark webhook update now
-   verifies.
+7. **Redeploy once per environment after rotation.** Use `railway redeploy` or the MCP `redeploy` action to reuse the existing build. Check that `/api/v1/health` returns 200 on the custom domain. Check the deployment log for the rotation. Confirm that the server rejects the old superuser password. Verify a Postmark webhook update.
+
+   **Incident history (2026-10-22).** During the Railway incident, attempts to redeploy older builds failed at `BUILD_IMAGE` without logs. A fresh build uploaded its image but failed without a deployment log. Redeploying that fresh build succeeded. For a failed release, follow the [recovery procedure](../process/rollback.md).
+
 8. **Railway itself.** Railway invalidated every API token in the incident. Sign in again
    (`railway login`), and remove any account or project token that other tooling held.
 
 ### Staging environment (Railway env `staging`, since 2026-09-18)
 
-A full duplicate of production (its own `web`, its own empty `harbor-db` + volume, its
-own bucket with its own credentials) used to validate committed work and share it with
-non-technical reviewers before production approval. **Normal work lands on `staging`
-first; promotion flow: push `staging` → validate + approve there → promote to `prod`
-→ production.**
+Use staging to test committed work and share it with reviewers. Staging has its own `web` service, `harbor-db` database, volume, bucket and credentials. Alpha promotion does not pause for manual approval after staging checks pass.
+
 The per-slice validation items live in **`docs/prod-launch-checklist.md`** — every finance
 slice adds its checklist entries there in the same change (convention #12 applies).
 
@@ -166,8 +157,8 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `railway config plan` can evaluate it): a `partial = "web"` managing ONLY the `web`
   service — builder DOCKERFILE + `dockerfilePath backend/Dockerfile`,
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
-  skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
-  environment** (`production` → `prod`, `staging` → `staging`, `dev` → `dev`).
+  skipping backend-only pushes), `preDeploy /migrate`, `start /server`, and the [branch configuration](../../.railway/railway.ts).
+  Railway uses the `development` branch for `dev`, `staging` for `staging` and `production` for `production`.
   The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
@@ -303,13 +294,10 @@ slice adds its checklist entries there in the same change (convention #12 applie
   the custom domain on every path except `/api/v1/health`. Do not test on it. Use:
   `curl https://pierkeeper.com/api/v1/health` → 200; tenant-scoped endpoints (e.g.
   `apply/permit-types/by-slug/…`) return 200/401 under a **town**
-  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `prod` deploys
-  cleanly with no manual step. The **`use-railway`** agent skill (installed) can query real
+  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). The **`use-railway`** agent skill (installed) can query real
   deploy status/logs/domains directly (needs `railway login`).
 - **Single service:** only `web` + `harbor-db` exist.
-- **Deploy trigger:** pushing `prod` (GitHub-connected) builds + deploys; `railway up`
-  uploads + deploys the working tree directly (an *ephemeral* override — it does not persist
-  builder/watch to the service, so prefer pushing `prod`).
+- **Deploy trigger.** Railway builds application changes from the branch for each environment. The `railway up` command uploads a local working tree directly. It does not save the build settings or file filters to the service. Do not use it to bypass [Alpha promotion](../process/git-and-release.md#automatic-promotion).
 
 - **`/migrate` refuses a skipped migration** (`db.RunMigrations`). It records each
   migration that ran in `schema_migration_ledger` (the first run on an existing database
