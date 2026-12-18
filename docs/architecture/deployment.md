@@ -64,7 +64,7 @@ nothing.
    lives only in the server's memory, and the federation IDs are not secrets. Only on the
    API-key fallback: create a new service account key, set `ANTHROPIC_API_KEY`, redeploy,
    then delete the old key.
-7. **Redeploy once per environment after rotation.** Use `railway redeploy` or the MCP `redeploy` action to reuse the existing build. Check that `/api/v1/health` returns 200 on the custom domain. Check the deployment log for the rotation. Confirm that the server rejects the old superuser password. Verify a Postmark webhook update.
+7. **Redeploy once per environment after rotation.** Use `railway redeploy` or the MCP `redeploy` action to reuse the existing build. Check that `/api/v1/health` returns 200 on the environment's configured hostname. Check the deployment log for the rotation. Confirm that the server rejects the old superuser password. Verify a Postmark webhook update.
 
    **Incident history (2026-10-22).** During the Railway incident, attempts to redeploy older builds failed at `BUILD_IMAGE` without logs. A fresh build uploaded its image but failed without a deployment log. Redeploying that fresh build succeeded. For a failed release, follow the [recovery procedure](../process/rollback.md).
 
