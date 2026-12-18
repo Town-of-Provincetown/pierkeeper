@@ -125,9 +125,8 @@ describe("Console V2 shell at apex (platform root)", () => {
     // Show hidden towns control is visible in Retracted state.
     expect(screen.getByRole("button", { name: "Show hidden towns" })).toBeInTheDocument();
 
-    // Open Console via grip -> Half down -> /console/authorities without re-fitting or resizing.
-    await user.click(screen.getByRole("button", { name: "Console" }));
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Half down" }));
+    // Open Console with the Half down position button -> /console/authorities without re-fitting or resizing.
+    await user.click(within(screen.getByRole("group", { name: "Console position" })).getByRole("button", { name: "Half down" }));
     expect(await screen.findByRole("heading", { name: "Authorities list" })).toBeInTheDocument();
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
     expect(shell).toHaveAttribute("data-console-position", "half");
@@ -164,10 +163,10 @@ describe("Console V2 shell at apex (platform root)", () => {
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    await user.click(screen.getByRole("button", { name: "Console" }));
-    const positions = screen.getByRole("region", { name: "Console positions" });
+    const positions = screen.getByRole("group", { name: "Console position" });
     expect(within(positions).getByRole("button", { name: "Visor" })).toBeEnabled();
     expect(within(positions).getByRole("button", { name: "Left side" })).toBeEnabled();
+    expect(within(positions).getByRole("button", { name: "Right side" })).toBeEnabled();
 
     await user.click(within(positions).getByRole("button", { name: "Visor" }));
     expect(shell).toHaveAttribute("data-console-position", "visor");

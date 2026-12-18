@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { useOptionalConsole } from "../nav/consoleState";
+import { isSidePosition, useOptionalConsole } from "../nav/consoleState";
 import { Breadcrumb, type BreadcrumbData } from "./Breadcrumb";
 
 export type DetailsLayoutMode = "full" | "visor" | "left";
@@ -55,7 +55,7 @@ export function DetailsLayout({
     layoutMode ??
     (consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "visor"
       ? "visor"
-      : consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "left"
+      : consoleCtx?.enabled && isConsoleRoute && isSidePosition(consoleCtx.position)
         ? "left"
         : "full");
 

@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
-import { useOptionalConsole } from "../nav/consoleState";
+import { isSidePosition, useOptionalConsole } from "../nav/consoleState";
 import { Breadcrumb, type BreadcrumbData } from "../tideline/Breadcrumb";
 
 export function PageShell({
@@ -33,7 +33,7 @@ export function PageShell({
     layoutMode ??
     (consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "visor"
       ? "visor"
-      : consoleCtx?.enabled && isConsoleRoute && consoleCtx.position === "left"
+      : consoleCtx?.enabled && isConsoleRoute && isSidePosition(consoleCtx.position)
         ? "left"
         : "full");
 

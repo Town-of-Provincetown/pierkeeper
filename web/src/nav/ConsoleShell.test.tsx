@@ -246,13 +246,9 @@ describe("Console V2 shell in town context", () => {
       expect(park.contains(host)).toBe(false);
       expect(container.querySelector('[data-console-chart-layer="1"]')).toContainElement(host);
 
-      // Open Console via grip menu -> Half down on /console/permits.
-      const openGripMenu = async (g: HTMLElement) => {
-        await user.click(g);
-        return screen.getByRole("region", { name: "Console positions" });
-      };
-      const grip = await screen.findByRole("button", { name: "Console" });
-      await user.click(within(await openGripMenu(grip)).getByRole("button", { name: "Half down" }));
+      // Open Console with the top bar position buttons -> Half down on /console/permits.
+      const positionButtons = () => screen.getByRole("group", { name: "Console position" });
+      await user.click(within(positionButtons()).getByRole("button", { name: "Half down" }));
       expect(await screen.findByRole("heading", { name: "Permits queue" })).toBeInTheDocument();
       const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
       expect(shell).toHaveAttribute("data-console-position", "half");
@@ -260,7 +256,7 @@ describe("Console V2 shell in town context", () => {
       expect(park.contains(host)).toBe(false);
 
       // Switch to Full down -> chart controls hidden + chart layer inert, map untouched.
-      await user.click(within(await openGripMenu(grip)).getByRole("button", { name: "Full down" }));
+      await user.click(within(positionButtons()).getByRole("button", { name: "Full down" }));
       expect(shell).toHaveAttribute("data-console-position", "full");
       expect(shell).toHaveAttribute("data-console-full", "true");
       const chartLayer = container.querySelector('[data-console-chart-layer="1"]') as HTMLElement;
@@ -271,14 +267,14 @@ describe("Console V2 shell in town context", () => {
       expect(container.querySelector("[data-corner-legend]")).toBeNull();
 
       // Switch back to Half down -> controls and readout restore immediately.
-      await user.click(within(await openGripMenu(grip)).getByRole("button", { name: "Half down" }));
+      await user.click(within(positionButtons()).getByRole("button", { name: "Half down" }));
       expect(shell).toHaveAttribute("data-console-position", "half");
       expect(shell).not.toHaveAttribute("data-console-full");
       expect(chartLayer).not.toHaveAttribute("inert");
       expect(container.querySelector(".depth-readout")).toBeInTheDocument();
 
-      // Retract via grip chooser and navigate back to / via brand link -> zero resize or jump!
-      await user.click(within(await openGripMenu(grip)).getByRole("button", { name: "Retracted" }));
+      // Retract with the position buttons and navigate back to / via brand link -> zero resize or jump!
+      await user.click(within(positionButtons()).getByRole("button", { name: "Retracted" }));
       expect(shell).toHaveAttribute("data-console-position", "retracted");
       await user.click(
         within(screen.getByRole("navigation", { name: "Admin" })).getByRole("link", {
@@ -307,12 +303,12 @@ describe("Console V2 shell in town context", () => {
     expect(shell).toHaveAttribute("data-console-position", "half");
     expect(container.querySelector("[data-console-selection-actions='true']")).toBeNull();
 
-    // Visor and Left side are enabled because a single record is selected.
+    // Visor, Left side and Right side are enabled because a single record is selected.
     const grip = screen.getByRole("button", { name: "Console" });
-    await user.click(grip);
-    const region = screen.getByRole("region", { name: "Console positions" });
+    const region = screen.getByRole("group", { name: "Console position" });
     expect(within(region).getByRole("button", { name: "Visor" })).toBeEnabled();
     expect(within(region).getByRole("button", { name: "Left side" })).toBeEnabled();
+    expect(within(region).getByRole("button", { name: "Right side" })).toBeEnabled();
 
     await user.click(within(region).getByRole("button", { name: "Visor" }));
     expect(shell).toHaveAttribute("data-console-position", "visor");
@@ -320,13 +316,24 @@ describe("Console V2 shell in town context", () => {
     expect(screen.getByRole("heading", { name: "Mooring M-114" })).toBeInTheDocument();
 
     // Switch to Left side and check static CSS position hooks.
-    await user.click(grip);
-    await user.click(screen.getByRole("button", { name: "Left side" }));
+    await user.click(within(region).getByRole("button", { name: "Left side" }));
     expect(shell).toHaveAttribute("data-console-position", "left");
     const panel = container.querySelector('[data-console-panel="true"]') as HTMLElement;
     expect(panel).toHaveAttribute("data-console-panel-position", "left");
     const gripAnchor = container.querySelector('[data-console-grip-anchor="true"]') as HTMLElement;
     expect(gripAnchor).toHaveAttribute("data-console-grip-position", "left");
+    expect(within(region).getByRole("button", { name: "Left side" })).toHaveAttribute("aria-pressed", "true");
+
+    // Right side mirrors Left side and keeps the compact single-record details.
+    await user.click(within(region).getByRole("button", { name: "Right side" }));
+    expect(shell).toHaveAttribute("data-console-position", "right");
+    expect(container.querySelector('[data-console-panel="true"]')).toHaveAttribute(
+      "data-console-panel-position",
+      "right",
+    );
+    expect(gripAnchor).toHaveAttribute("data-console-grip-position", "right");
+    expect(screen.queryByRole("complementary", { name: "Admin pages" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Mooring M-114" })).toBeInTheDocument();
 
     // Retract via Home key on grip -> Retracted shows selection actions for m-114.
     grip.focus();
@@ -339,8 +346,8 @@ describe("Console V2 shell in town context", () => {
     // Clicking Open restores Visor; Clear returns to / without selection actions.
     await user.click(within(actions).getByRole("button", { name: "Open" }));
     expect(shell).toHaveAttribute("data-console-position", "visor");
+    // A grip click retracts an open Console.
     await user.click(grip);
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Retracted" }));
     expect(shell).toHaveAttribute("data-console-position", "retracted");
     await user.click(
       within(container.querySelector('[data-console-selection-actions="true"]') as HTMLElement).getByRole(
@@ -360,18 +367,15 @@ describe("Console V2 shell in town context", () => {
     expect(shell).toHaveAttribute("data-console-position", "half");
     expect(container.querySelector('[data-console-selection-actions="true"]')).toBeNull();
 
-    // Visor & Left side are disabled with Select a record first helper.
+    // Visor, Left side and Right side are disabled, and their titles say to select a record first.
     const grip = screen.getByRole("button", { name: "Console" });
-    await user.click(grip);
-    const positions = screen.getByRole("region", { name: "Console positions" });
-    const visorBtn = within(positions).getByRole("button", { name: "Visor" });
-    const leftBtn = within(positions).getByRole("button", { name: "Left side" });
-    expect(visorBtn).toBeDisabled();
-    expect(visorBtn).toHaveAttribute("aria-disabled", "true");
-    expect(leftBtn).toBeDisabled();
-    expect(leftBtn).toHaveAttribute("aria-disabled", "true");
-    expect(within(positions).getByText("Select a record first.")).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    const positions = screen.getByRole("group", { name: "Console position" });
+    for (const name of ["Visor", "Left side", "Right side"]) {
+      const btn = within(positions).getByRole("button", { name });
+      expect(btn).toBeDisabled();
+      expect(btn).toHaveAttribute("title", `${name}: select a record first`);
+    }
+    expect(within(positions).getByRole("button", { name: "Half down" })).toHaveAttribute("aria-pressed", "true");
 
     // Keyboard navigation on grip respects selection gating.
     grip.focus();
@@ -470,9 +474,8 @@ describe("Console V2 shell in town context", () => {
     const applyWrapper = container.querySelector('[data-harbor-apply-box="true"]')!.parentElement!;
     expect(applyWrapper).toHaveClass("pointer-events-none");
 
-    // Open Console via grip menu -> Harbor overlays unmount.
+    // Open Console with a grip click (no record selected -> Half down) -> Harbor overlays unmount.
     await user.click(await screen.findByRole("button", { name: "Console" }));
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Half down" }));
     expect(await screen.findByRole("heading", { name: "Permits queue" })).toBeInTheDocument();
     expect(container.querySelector('[data-harbor-apply-box="true"]')).toBeNull();
     expect(container.querySelector('[data-harbor-legend="true"]')).toBeNull();
@@ -510,18 +513,22 @@ describe("Console V2 shell in town context", () => {
     expect(appLayoutTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
     expect(consoleGripTsx).not.toMatch(/TOP_OFFSET|\$\{TOP_OFFSET\}/);
     expect(appLayoutTsx).toContain("print:overflow-visible");
-    expect(consoleGripTsx).toContain("z-[28]");
+    expect(consoleGripTsx).toContain("z-[31]");
     expect(indexCss).toContain("--console-top-offset: calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px));");
-    for (const pos of ["visor", "half", "full", "left"]) {
+    for (const pos of ["visor", "half", "full", "left", "right"]) {
       expect(indexCss).toContain(`[data-console-panel="true"][data-console-panel-position="${pos}"]`);
     }
-    for (const pos of ["retracted", "visor", "half", "full", "left"]) {
+    for (const pos of ["retracted", "visor", "half", "full", "left", "right"]) {
       expect(indexCss).toContain(`[data-console-grip-anchor="true"][data-console-grip-position="${pos}"]`);
       expect(indexCss).toContain(`[data-console-preview-ghost="true"][data-console-preview-position="${pos}"]`);
     }
-    // Grip sits strictly below ConsoleTopPill (z-30) and aligns at 640 px - 767 px.
-    expect(indexCss).toContain('[data-console-grip-anchor="true"] {\n  position: fixed;\n  z-index: 28;');
-    expect(indexCss).toContain("top: calc(var(--console-top-offset, 0px) + 4.375rem);");
+    // The retracted grip sits in the middle of ConsoleTopPill (z-30), so it paints above it (z 31).
+    expect(indexCss).toContain('[data-console-grip-anchor="true"] {\n  position: fixed;\n  z-index: 31;');
+    expect(indexCss).toContain("top: calc(var(--console-top-offset, 0px) + 2.5rem);");
+    // Left side and Right side use 40% of the width from 768 px.
+    expect(indexCss).toContain("width: 40%;");
+    expect(indexCss).toContain("left: calc(40% + 0.75rem);");
+    expect(indexCss).toContain("left: calc(60% - 0.75rem);");
     expect(indexCss).toContain("left: calc(min(72vw, 300px) + 0.75rem);");
 
     // @media print matches (0, 2, 0) panel specificity and resets overflow, border, background, and shadow.
@@ -555,8 +562,10 @@ describe("Console V2 shell in town context", () => {
     expect(indexCss).toContain("--tw-translate-x: 0px;");
     expect(indexCss).toContain("max-width: calc(100vw - 12rem);");
     expect(indexCss).toContain(
-      '[data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {\n    display: none;',
+      '[data-console-position="left"] [data-console-chart-layer="1"] .depth-readout,\n  [data-console-position="right"] [data-console-chart-layer="1"] .depth-readout {\n    display: none;',
     );
+    // Right side moves the chart controls clear of the right 40%.
+    expect(indexCss).toContain("right: calc(40% + 0.75rem);");
     expect(indexCss).toContain('[data-console-shell="true"] [data-harbor-apply-box="true"] {\n    bottom: 11rem;');
     expect(indexCss).toContain(
       '[data-console-full="true"] [data-console-chart-layer="1"] :is(.maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left, .depth-readout, [data-corner-legend]),',
@@ -606,7 +615,6 @@ describe("Console V2 shell in town context", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     await user.click(grip);
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Retracted" }));
     expect(shell).toHaveAttribute("data-console-position", "retracted");
 
     // Drag to Half down without trailing click, then press Enter immediately without waiting.
@@ -617,12 +625,10 @@ describe("Console V2 shell in town context", () => {
 
     grip.focus();
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Retracted" }));
     expect(shell).toHaveAttribute("data-console-position", "retracted");
   });
 
-  it("supports ArrowRight from Left side, Console positions keyboard navigation, outside click close, and focus restoration", async () => {
+  it("supports ArrowLeft and ArrowRight for the side positions, and Enter on the grip to retract and open", async () => {
     const { container, user } = mountConsoleApp("/console/moorings/m-114");
     await screen.findByRole("heading", { name: "Mooring M-114" });
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
@@ -636,35 +642,20 @@ describe("Console V2 shell in town context", () => {
     await user.keyboard("{ArrowRight}");
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // Open Console positions menu and exercise ArrowDown, ArrowUp, End, Home, and outside click.
-    await user.click(posBtn);
-    const region = screen.getByRole("region", { name: "Console positions" });
-    const retractedBtn = within(region).getByRole("button", { name: "Retracted" });
-    const visorBtn = within(region).getByRole("button", { name: "Visor" });
-    const leftBtn = within(region).getByRole("button", { name: "Left side" });
-    retractedBtn.focus();
-    fireEvent.keyDown(region, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(visorBtn);
-    fireEvent.keyDown(region, { key: "End" });
-    expect(document.activeElement).toBe(leftBtn);
-    fireEvent.keyDown(region, { key: "ArrowUp" });
-    expect(document.activeElement).toBe(within(region).getByRole("button", { name: "Full down" }));
-    fireEvent.keyDown(region, { key: "Home" });
-    expect(document.activeElement).toBe(retractedBtn);
+    // ArrowRight -> Right side, ArrowLeft from Right side -> Half down.
+    await user.keyboard("{ArrowRight}");
+    expect(shell).toHaveAttribute("data-console-position", "right");
+    await user.keyboard("{ArrowLeft}");
+    expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // Outside click closes menu cleanly.
-    fireEvent.mouseDown(document.body);
+    // The grip opens no menu. Enter on the grip retracts the open Console and opens it again.
+    expect(posBtn).toBe(grip);
+    await user.keyboard("{Enter}");
     expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
-
-    // Selecting a position from the popover via keyboard restores focus to Console grip (not body).
-    await user.click(posBtn);
-    const openRegion = screen.getByRole("region", { name: "Console positions" });
-    const targetVisor = within(openRegion).getByRole("button", { name: "Visor" });
-    targetVisor.focus();
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
     await user.keyboard("{Enter}");
     expect(shell).toHaveAttribute("data-console-position", "visor");
-    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(grip));
+    expect(document.activeElement).toBe(grip);
   });
 
   it("enforces Esc precedence for AccountMenu, BaseMap menu, GitHubSyncStatus, and modal Dialog over ConsoleGrip", async () => {
@@ -674,9 +665,9 @@ describe("Console V2 shell in town context", () => {
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // Top pill paints above ConsoleGrip so dropdowns are never occluded.
+    // The grip sits in the top bar, so it paints above the pill. Pill dropdowns open below the bar.
     expect(container.querySelector('[data-console-pill="true"]')).toHaveClass("z-30");
-    expect(container.querySelector('[data-console-grip-anchor="true"]')).toHaveClass("z-[28]");
+    expect(container.querySelector('[data-console-grip-anchor="true"]')).toHaveClass("z-[31]");
 
     // 1. AccountMenu open -> ignores defaultPrevented Escape, closes on real Escape and restores focus.
     const accountBtn = screen.getByRole("button", { name: /Test Admin/i });
@@ -718,9 +709,7 @@ describe("Console V2 shell in town context", () => {
     expect(baseMenu.hidden).toBe(true);
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // 3. Console positions popover open AND FeedbackDialog modal open -> Escape closes FeedbackDialog first.
-    await user.click(screen.getByRole("button", { name: "Console" }));
-    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+    // 3. FeedbackDialog modal open -> Escape closes FeedbackDialog first and keeps the Console open.
     fireEvent.click(screen.getByRole("button", { name: "Feedback" }));
     expect(await screen.findByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -784,9 +773,8 @@ describe("Console V2 shell in town context", () => {
     const issueTest = mountConsoleApp("/console/moorings/m-114");
     await screen.findByRole("heading", { name: "Mooring M-114" });
     const issueShell = issueTest.container.querySelector('[data-console-shell="true"]') as HTMLElement;
-    await issueTest.user.click(screen.getByRole("button", { name: "Console" }));
     await issueTest.user.click(
-      within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Visor" }),
+      within(screen.getByRole("group", { name: "Console position" })).getByRole("button", { name: "Visor" }),
     );
     expect(issueShell).toHaveAttribute("data-console-position", "visor");
     const issueLink = within(screen.getByRole("navigation", { name: "Admin" })).getByRole("link", {
@@ -828,6 +816,39 @@ describe("Console V2 shell in town context", () => {
         topOffsetPx: 0,
         hasSelectedRecord: false,
         currentPosition: "retracted",
+      }),
+    ).toBe("half");
+
+    const at = (clientX: number, clientY: number, startX: number, currentPosition: "half" | "left" | "right") =>
+      resolveSnapTarget({
+        clientX,
+        clientY,
+        startX,
+        viewportW: 1440,
+        viewportH: 900,
+        topOffsetPx: 0,
+        hasSelectedRecord: true,
+        currentPosition,
+      });
+    expect(at(200, 450, 720, "half")).toBe("left");
+    expect(at(1300, 450, 720, "half")).toBe("right");
+    // A short pull sideways from the middle also picks a side.
+    expect(at(820, 450, 720, "half")).toBe("right");
+    expect(at(620, 450, 720, "half")).toBe("left");
+    // From a side position, a pull to the middle returns to Half down, not to the other side.
+    expect(at(700, 450, 576, "left")).toBe("half");
+    expect(at(700, 450, 864, "right")).toBe("half");
+    // A side needs a selected record.
+    expect(
+      resolveSnapTarget({
+        clientX: 1300,
+        clientY: 450,
+        startX: 720,
+        viewportW: 1440,
+        viewportH: 900,
+        topOffsetPx: 0,
+        hasSelectedRecord: false,
+        currentPosition: "half",
       }),
     ).toBe("half");
   });
@@ -986,14 +1007,8 @@ describe("Console V2 shell in town context", () => {
     expect(await screen.findByRole("heading", { name: "Moorings index" })).toBeInTheDocument();
     expect(shell).toHaveAttribute("data-console-position", "full");
 
-    // 7. Unified grip Enter opens menu, ArrowDown moves into menu, Escape closes without retracting.
-    grip.focus();
-    await user.keyboard("{Enter}");
-    const openMenu = screen.getByRole("region", { name: "Console positions" });
-    await user.keyboard("{ArrowDown}");
-    expect(openMenu.contains(document.activeElement)).toBe(true);
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
+    // 7. The grip opens no menu: it has no popup, and the drag below starts from Full down.
+    expect(grip).not.toHaveAttribute("aria-haspopup");
     expect(shell).toHaveAttribute("data-console-position", "full");
 
     // 8. Mid-drag Escape cancels drag preview without changing Console position.
@@ -1007,7 +1022,7 @@ describe("Console V2 shell in town context", () => {
     expect(shell).toHaveAttribute("data-console-position", "full");
   });
 
-  it("opens Console positions menu on touch tap (pointerdown/pointerup without click) after a touch drag and ignores trailing compatibility click", async () => {
+  it("toggles the Console on a touch tap (pointerdown/pointerup without click) after a touch drag and ignores the trailing compatibility click", async () => {
     const { container } = mountConsoleApp("/console/moorings/m-114");
     await screen.findByRole("heading", { name: "Mooring M-114" });
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
@@ -1022,13 +1037,69 @@ describe("Console V2 shell in town context", () => {
     fireEvent.pointerUp(grip, { pointerId: 21, pointerType: "touch", clientX: 720, clientY: 450 });
     expect(shell).toHaveAttribute("data-console-position", "half");
 
-    // Next touch tap (pointerdown + pointerup, no browser click) opens the positions menu immediately.
+    // Next touch tap (pointerdown + pointerup, no browser click) retracts the Console immediately.
     fireEvent.pointerDown(grip, { pointerId: 22, pointerType: "touch", clientX: 720, clientY: 450 });
     fireEvent.pointerUp(grip, { pointerId: 22, pointerType: "touch", clientX: 720, clientY: 450 });
-    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
 
-    // Trailing compatibility click on the same tap must not close the menu.
+    // Trailing compatibility click on the same tap must not open the Console again.
     fireEvent.click(grip);
-    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
+    expect(shell).toHaveAttribute("data-console-position", "retracted");
+
+    // The next tap opens Visor, because a record is selected.
+    fireEvent.pointerDown(grip, { pointerId: 23, pointerType: "touch", clientX: 720, clientY: 40 });
+    fireEvent.pointerUp(grip, { pointerId: 23, pointerType: "touch", clientX: 720, clientY: 40 });
+    expect(shell).toHaveAttribute("data-console-position", "visor");
+  });
+
+  it("keeps the middle of the top bar free for the Console tab, with page actions on the left and position buttons on the right", async () => {
+    setViewport(1440, 900);
+    const { container } = mountConsoleApp("/console/permits");
+    await screen.findByRole("heading", { name: "Permits queue" });
+    const nav = screen.getByRole("navigation", { name: "Admin" });
+    expect(nav).toHaveClass("lg:grid", "lg:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)]");
+    const [left, slot, right] = Array.from(nav.children) as HTMLElement[];
+    expect(slot).toHaveAttribute("data-console-grip-slot", "true");
+    expect(within(left).getByRole("link", { name: "+ Issue a permit" })).toBeInTheDocument();
+    expect(within(right).queryByRole("link", { name: "+ Issue a permit" })).toBeNull();
+    expect(within(right).getByRole("group", { name: "Console position" })).toBeInTheDocument();
+    expect(container.querySelector('[data-console-grip-anchor="true"]')).toHaveAttribute(
+      "data-console-grip-position",
+      "half",
+    );
+  });
+
+  it("moves the tab with the pointer during a drag and snaps to Right side", async () => {
+    setViewport(1440, 900);
+    const { container } = mountConsoleApp("/console/moorings/m-114");
+    await screen.findByRole("heading", { name: "Mooring M-114" });
+    const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
+    const grip = container.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
+    const anchor = container.querySelector('[data-console-grip-anchor="true"]') as HTMLElement;
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    fireEvent.pointerDown(grip, { pointerId: 31, pointerType: "mouse", button: 0, clientX: 720, clientY: 450 });
+    fireEvent.pointerMove(grip, { pointerId: 31, pointerType: "mouse", button: 0, clientX: 760, clientY: 600 });
+    // The tab and the panel follow the pointer while it moves.
+    expect(anchor).toHaveAttribute("data-console-grip-dragging", "true");
+    expect(anchor.style.left).toBe("760px");
+    expect(anchor.style.top).toBe("600px");
+    expect(shell).toHaveAttribute("data-console-dragging", "true");
+    expect(shell.style.getPropertyValue("--console-drag-y")).toBe("600px");
+    expect(shell).toHaveAttribute("data-console-preview", "half");
+
+    // Over the right part of the chart, the tab shows the Right side target.
+    fireEvent.pointerMove(grip, { pointerId: 31, pointerType: "mouse", button: 0, clientX: 1300, clientY: 450 });
+    expect(shell).toHaveAttribute("data-console-preview", "right");
+    expect(grip).toHaveTextContent("Right side");
+    fireEvent.pointerUp(grip, { pointerId: 31, pointerType: "mouse", button: 0, clientX: 1300, clientY: 450 });
+
+    expect(shell).toHaveAttribute("data-console-position", "right");
+    expect(shell).not.toHaveAttribute("data-console-dragging");
+    expect(shell.style.getPropertyValue("--console-drag-y")).toBe("");
+    expect(anchor).not.toHaveAttribute("data-console-grip-dragging");
+    expect(anchor.style.left).toBe("");
+    expect(grip).toHaveTextContent("Console");
   });
 });

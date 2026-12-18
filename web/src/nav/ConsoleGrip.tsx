@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type KeyboardEvent,
@@ -8,9 +7,9 @@ import {
   type RefObject,
 } from "react";
 import {
-  CONSOLE_POSITIONS,
   CONSOLE_POSITION_LABELS,
   isDetailOnlyPosition,
+  isSidePosition,
   useConsole,
   type ConsolePosition,
 } from "./consoleState";
@@ -33,14 +32,12 @@ export function resolveSnapTarget(params: {
   const ry = (params.clientY - params.topOffsetPx) / availH;
   const rx = params.clientX / vw;
   const dx = params.clientX - params.startX;
+  const fromSide = isSidePosition(params.currentPosition);
 
   if (ry < 0.14) return "retracted";
-  if (
-    params.hasSelectedRecord &&
-    ry < 0.82 &&
-    (rx < 0.28 || (params.currentPosition !== "left" && dx < -80))
-  ) {
-    return "left";
+  if (params.hasSelectedRecord && ry < 0.82) {
+    if (rx < 0.28 || (!fromSide && dx < -80)) return "left";
+    if (rx > 0.72 || (!fromSide && dx > 80)) return "right";
   }
   if (ry < 0.36) return params.hasSelectedRecord ? "visor" : "half";
   if (ry < 0.72) return "half";
@@ -56,8 +53,33 @@ function readTopOffsetPx(shellEl: HTMLDivElement | null): number {
   return 0;
 }
 
+/** Sets or clears the live drag point that the shell CSS uses to move the panel with the pointer. */
+function setDragPoint(shellEl: HTMLDivElement | null, point: { x: number; y: number } | null) {
+  if (!shellEl) return;
+  if (point) {
+    shellEl.dataset.consoleDragging = "true";
+    shellEl.style.setProperty("--console-drag-x", `${Math.round(point.x)}px`);
+    shellEl.style.setProperty("--console-drag-y", `${Math.round(point.y)}px`);
+  } else {
+    delete shellEl.dataset.consoleDragging;
+    shellEl.style.removeProperty("--console-drag-x");
+    shellEl.style.removeProperty("--console-drag-y");
+  }
+}
+
+/** Returns the position that a click on the grip opens: it opens a retracted Console and retracts an open one. */
+export function gripTogglePosition(
+  position: ConsolePosition,
+  canUseDetailPosition: boolean,
+): ConsolePosition {
+  if (position !== "retracted") return "retracted";
+  return canUseDetailPosition ? "visor" : "half";
+}
+
 /**
- * Draggable, clickable, and keyboard-accessible Console grip and position selector.
+ * The draggable Console tab. A drag moves the tab and the panel with the pointer and snaps to the
+ * nearest position on release. A click opens or retracts the Console. The one-click position
+ * buttons are in the top bar (`ConsolePositionButtons`).
  */
 export function ConsoleGrip({
   gripRef,
@@ -76,10 +98,8 @@ export function ConsoleGrip({
     setPreviewPosition,
   } = useConsole();
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const containerRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [dragPoint, setDragPointState] = useState<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragRef = useRef<{
@@ -88,8 +108,6 @@ export function ConsoleGrip({
     startY: number;
     moved: boolean;
   } | null>(null);
-  const helperId = useId();
-  const menuId = useId();
 
   const clearSuppressTimer = () => {
     if (suppressTimerRef.current !== null) {
@@ -98,14 +116,30 @@ export function ConsoleGrip({
     }
   };
 
+  const suppressNextClick = (ms: number) => {
+    clearSuppressTimer();
+    suppressClickRef.current = true;
+    suppressTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, ms);
+  };
+
+  const endDragVisuals = () => {
+    setDragPointState(null);
+    setDragPoint(shellRef.current, null);
+  };
+
   useEffect(() => {
+    const shellEl = shellRef.current;
     return () => {
       if (suppressTimerRef.current !== null) {
         clearTimeout(suppressTimerRef.current);
         suppressTimerRef.current = null;
       }
+      setDragPoint(shellEl, null);
     };
-  }, []);
+  }, [shellRef]);
 
   useEffect(() => {
     const onWindowKeyDown = (e: globalThis.KeyboardEvent) => {
@@ -116,6 +150,8 @@ export function ConsoleGrip({
       e.stopPropagation();
       dragRef.current = null;
       setPreviewPosition(null);
+      setDragPointState(null);
+      setDragPoint(shellRef.current, null);
       clearSuppressTimer();
       suppressClickRef.current = true;
       suppressTimerRef.current = setTimeout(() => {
@@ -130,63 +166,33 @@ export function ConsoleGrip({
     };
     window.addEventListener("keydown", onWindowKeyDown, true);
     return () => window.removeEventListener("keydown", onWindowKeyDown, true);
-  }, [gripRef, setPreviewPosition]);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [position]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (e: MouseEvent | globalThis.PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onFocusIn = (e: FocusEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setMenuOpen(false);
-        gripRef.current?.focus({ preventScroll: true });
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [gripRef, menuOpen]);
+  }, [gripRef, shellRef, setPreviewPosition]);
 
   if (!enabled) return null;
 
   const choosePosition = (next: ConsolePosition) => {
-    const fromMenu = menuOpen || (menuRef.current?.contains(document.activeElement) ?? false);
     if (isDetailOnlyPosition(next) && !canUseDetailPosition) {
       setAnnouncement("Select a record first.");
       requestPosition("half");
-      if (fromMenu) {
-        setMenuOpen(false);
-        queueMicrotask(() => gripRef.current?.focus({ preventScroll: true }));
-      }
       return;
     }
-    setMenuOpen(false);
     requestPosition(next);
     setAnnouncement(`Console ${CONSOLE_POSITION_LABELS[next]}.`);
-    if (fromMenu) {
-      queueMicrotask(() => gripRef.current?.focus({ preventScroll: true }));
-    }
   };
+
+  const toggle = () => choosePosition(gripTogglePosition(position, canUseDetailPosition));
+
+  const snapTarget = (clientX: number, clientY: number, startX: number) =>
+    resolveSnapTarget({
+      clientX,
+      clientY,
+      startX,
+      viewportW: window.innerWidth || 1024,
+      viewportH: window.innerHeight || 768,
+      topOffsetPx: readTopOffsetPx(shellRef.current),
+      hasSelectedRecord,
+      currentPosition: position,
+    });
 
   const onGripPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -213,18 +219,10 @@ export function ConsoleGrip({
     const dy = e.clientY - drag.startY;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
-    setMenuOpen(false);
-    const target = resolveSnapTarget({
-      clientX: e.clientX,
-      clientY: e.clientY,
-      startX: drag.startX,
-      viewportW: window.innerWidth || 1024,
-      viewportH: window.innerHeight || 768,
-      topOffsetPx: readTopOffsetPx(shellRef.current),
-      hasSelectedRecord,
-      currentPosition: position,
-    });
-    setPreviewPosition(target);
+    const point = { x: e.clientX, y: e.clientY };
+    setDragPointState(point);
+    setDragPoint(shellRef.current, point);
+    setPreviewPosition(snapTarget(e.clientX, e.clientY, drag.startX));
   };
 
   const onGripPointerUp = (e: PointerEvent<HTMLButtonElement>) => {
@@ -239,32 +237,15 @@ export function ConsoleGrip({
     if (!drag.moved) {
       setPreviewPosition(null);
       if (e.pointerType === "touch") {
-        clearSuppressTimer();
-        suppressClickRef.current = true;
-        suppressTimerRef.current = setTimeout(() => {
-          suppressClickRef.current = false;
-          suppressTimerRef.current = null;
-        }, 500);
-        setMenuOpen((o) => !o);
+        // A touch tap can arrive with no trailing click. Toggle here and ignore a late click.
+        suppressNextClick(500);
+        toggle();
       }
       return;
     }
-    clearSuppressTimer();
-    suppressClickRef.current = true;
-    suppressTimerRef.current = setTimeout(() => {
-      suppressClickRef.current = false;
-      suppressTimerRef.current = null;
-    }, 0);
-    const target = resolveSnapTarget({
-      clientX: e.clientX,
-      clientY: e.clientY,
-      startX: drag.startX,
-      viewportW: window.innerWidth || 1024,
-      viewportH: window.innerHeight || 768,
-      topOffsetPx: readTopOffsetPx(shellRef.current),
-      hasSelectedRecord,
-      currentPosition: position,
-    });
+    suppressNextClick(0);
+    const target = snapTarget(e.clientX, e.clientY, drag.startX);
+    endDragVisuals();
     setPreviewPosition(null);
     requestPosition(target);
     setAnnouncement(`Console ${CONSOLE_POSITION_LABELS[target]}.`);
@@ -281,6 +262,7 @@ export function ConsoleGrip({
     } catch {
       // Ignore uncaptured synthetic pointers.
     }
+    endDragVisuals();
     setPreviewPosition(null);
   };
 
@@ -290,35 +272,10 @@ export function ConsoleGrip({
       suppressClickRef.current = false;
       return;
     }
-    setMenuOpen((o) => !o);
-  };
-
-  const focusMenuButton = (which: "first" | "last") => {
-    const buttons = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
-    );
-    if (buttons.length === 0) return;
-    const target = which === "first" ? buttons[0] : buttons[buttons.length - 1];
-    target?.focus();
+    toggle();
   };
 
   const onGripKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (menuOpen) {
-      switch (e.key) {
-        case "ArrowDown":
-        case "ArrowRight":
-        case "Home":
-          e.preventDefault();
-          focusMenuButton("first");
-          return;
-        case "ArrowUp":
-        case "ArrowLeft":
-        case "End":
-          e.preventDefault();
-          focusMenuButton("last");
-          return;
-      }
-    }
     switch (e.key) {
       case "Enter":
       case " ": {
@@ -333,7 +290,7 @@ export function ConsoleGrip({
             ? canUseDetailPosition
               ? "visor"
               : "half"
-            : position === "visor" || position === "left"
+            : position === "visor" || isSidePosition(position)
               ? "half"
               : "full";
         choosePosition(next);
@@ -352,20 +309,18 @@ export function ConsoleGrip({
         choosePosition(next);
         break;
       }
-      case "ArrowLeft": {
+      case "ArrowLeft":
+      case "ArrowRight": {
         e.preventDefault();
-        if (canUseDetailPosition) {
-          choosePosition("left");
+        const side: ConsolePosition = e.key === "ArrowLeft" ? "left" : "right";
+        const other: ConsolePosition = side === "left" ? "right" : "left";
+        if (position === other) {
+          choosePosition("half");
+        } else if (canUseDetailPosition) {
+          choosePosition(side);
         } else {
           setAnnouncement("Select a record first.");
           if (position === "retracted") requestPosition("half");
-        }
-        break;
-      }
-      case "ArrowRight": {
-        e.preventDefault();
-        if (position === "left") {
-          choosePosition("half");
         }
         break;
       }
@@ -382,33 +337,9 @@ export function ConsoleGrip({
     }
   };
 
-  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const buttons = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
-    );
-    if (buttons.length === 0) return;
-    const currentIdx = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-      e.preventDefault();
-      buttons[(currentIdx + 1 + buttons.length) % buttons.length]?.focus();
-    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      buttons[(currentIdx - 1 + buttons.length) % buttons.length]?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      buttons[0]?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      buttons[buttons.length - 1]?.focus();
-    }
-  };
-
-  const popoverPlacement =
-    position === "full"
-      ? "bottom-full mb-2 left-1/2 -translate-x-1/2"
-      : position === "left"
-        ? "top-full mt-2 right-0 md:left-0 md:right-auto"
-        : "top-full mt-2 left-1/2 -translate-x-1/2";
+  const dragging = dragPoint !== null;
+  const shownPosition = dragging && previewPosition ? previewPosition : position;
+  const label = dragging && previewPosition ? CONSOLE_POSITION_LABELS[previewPosition] : "Console";
 
   return (
     <>
@@ -417,7 +348,7 @@ export function ConsoleGrip({
           aria-hidden="true"
           data-console-preview-ghost="true"
           data-console-preview-position={previewPosition}
-          className="pointer-events-none fixed z-25 flex items-center justify-center border-2 border-dashed border-tideline-magenta bg-tideline-shoal/35 transition-all duration-150 motion-reduce:transition-none print:hidden"
+          className="pointer-events-none fixed z-25 flex items-center justify-center rounded-xl border-[3px] border-tideline-magenta bg-tideline-magenta/5 transition-all duration-150 motion-reduce:transition-none print:hidden"
         >
           <span className="rounded-full border border-tideline-line bg-tideline-paper px-3 py-1 text-xs font-semibold text-tideline-abyss shadow-sm">
             {CONSOLE_POSITION_LABELS[previewPosition]}
@@ -426,103 +357,64 @@ export function ConsoleGrip({
       )}
 
       <div
-        ref={containerRef}
         data-console-grip-anchor="true"
         data-console-grip-position={position}
-        className="fixed z-[28] flex items-center print:hidden"
+        data-console-grip-dragging={dragging ? "true" : undefined}
+        style={dragging ? { left: dragPoint.x, top: dragPoint.y } : undefined}
+        className="fixed z-[31] flex items-center print:hidden"
       >
-        <div className="inline-flex items-center overflow-hidden rounded-full border border-tideline-line bg-tideline-paper shadow-md">
-          <button
-            ref={gripRef}
-            type="button"
-            role="button"
-            data-console-grip="true"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            aria-description={CONSOLE_POSITION_LABELS[position]}
-            onPointerDown={onGripPointerDown}
-            onPointerMove={onGripPointerMove}
-            onPointerUp={onGripPointerUp}
-            onPointerCancel={onGripPointerCancel}
-            onClick={onGripClick}
-            onKeyDown={onGripKeyDown}
-            className="touch-none inline-flex min-h-11 items-center gap-2 px-3.5 text-sm font-semibold text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tideline-magenta"
-          >
-            <span aria-hidden="true" className="flex flex-col gap-0.5">
-              <span className="block h-0.5 w-4 rounded-full bg-tideline-slate" />
-              <span className="block h-0.5 w-4 rounded-full bg-tideline-slate" />
-            </span>
-            <span>Console</span>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="text-tideline-slate"
-            >
-              <path d={position === "full" ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-            </svg>
-          </button>
-        </div>
-
-        {menuOpen && (
-          <div
-            ref={menuRef}
-            id={menuId}
-            role="region"
-            aria-label="Console positions"
-            onKeyDown={onMenuKeyDown}
-            className={`absolute z-40 w-48 rounded-xl border border-tideline-line bg-tideline-paper p-1.5 shadow-lg ${popoverPlacement}`}
-          >
-            <div className="flex flex-col gap-0.5">
-              {CONSOLE_POSITIONS.map((pos) => {
-                const disabled = isDetailOnlyPosition(pos) && !canUseDetailPosition;
-                const active = position === pos;
-                return (
-                  <button
-                    key={pos}
-                    type="button"
-                    disabled={disabled}
-                    aria-disabled={disabled}
-                    aria-pressed={active}
-                    aria-describedby={disabled ? helperId : undefined}
-                    onClick={() => choosePosition(pos)}
-                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tideline-magenta ${
-                      disabled
-                        ? "cursor-not-allowed text-tideline-muted opacity-60"
-                        : active
-                          ? "bg-tideline-fog font-semibold text-tideline-abyss"
-                          : "text-tideline-abyss hover:bg-tideline-fog"
-                    }`}
-                  >
-                    <span>{CONSOLE_POSITION_LABELS[pos]}</span>
-                    {active && (
-                      <span aria-hidden="true" className="text-tideline-magenta">
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {!canUseDetailPosition && (
-              <p id={helperId} className="mt-1 border-t border-tideline-line px-2.5 pt-1.5 text-xs text-tideline-slate">
-                Select a record first.
-              </p>
-            )}
-          </div>
-        )}
+        <button
+          ref={gripRef}
+          type="button"
+          data-console-grip="true"
+          aria-label="Console"
+          aria-description={`${CONSOLE_POSITION_LABELS[position]}. Drag to move the Console, or click to ${
+            position === "retracted" ? "open" : "retract"
+          } it.`}
+          aria-expanded={position !== "retracted"}
+          onPointerDown={onGripPointerDown}
+          onPointerMove={onGripPointerMove}
+          onPointerUp={onGripPointerUp}
+          onPointerCancel={onGripPointerCancel}
+          onClick={onGripClick}
+          onKeyDown={onGripKeyDown}
+          className={`touch-none inline-flex min-h-11 min-w-36 select-none items-center justify-center gap-3 rounded-full border border-[#34484D] bg-tideline-abyss px-4 text-sm font-semibold text-tideline-paper shadow-[0_0_0_3px_rgb(255_255_255/65%),0_5px_14px_rgb(13_27_30/10%)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-[#243A40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta motion-reduce:transition-none ${
+            dragging
+              ? "scale-[1.03] cursor-grabbing shadow-[0_0_0_3px_rgb(255_255_255/65%),0_8px_27px_rgb(13_27_30/25%)]"
+              : "cursor-grab"
+          }`}
+        >
+          <PositionIcon position={shownPosition} />
+          <span>{label}</span>
+          <span aria-hidden="true" className="flex flex-col gap-0.5">
+            <span className="block h-0.5 w-3.5 rounded-full bg-tideline-paper/70" />
+            <span className="block h-0.5 w-3.5 rounded-full bg-tideline-paper/70" />
+          </span>
+        </button>
 
         <div role="status" aria-live="polite" className="sr-only">
           {announcement}
         </div>
       </div>
     </>
+  );
+}
+
+/** A small screen picture that shows where a Console position puts the panel. */
+export function PositionIcon({ position, size = 20 }: { position: ConsolePosition; size?: number }) {
+  const fill: Record<ConsolePosition, { x: number; y: number; w: number; h: number }> = {
+    retracted: { x: 4, y: 5, w: 16, h: 1.5 },
+    visor: { x: 4, y: 5, w: 16, h: 4 },
+    half: { x: 4, y: 5, w: 16, h: 7 },
+    full: { x: 4, y: 5, w: 16, h: 14 },
+    left: { x: 4, y: 5, w: 6.4, h: 14 },
+    right: { x: 13.6, y: 5, w: 6.4, h: 14 },
+  };
+  const f = fill[position];
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" className="shrink-0">
+      <rect x="1.5" y="2.5" width="21" height="19" rx="3.5" stroke="currentColor" strokeWidth="1.65" />
+      <rect x={f.x} y={f.y} width={f.w} height={f.h} rx="1" fill="currentColor" />
+    </svg>
   );
 }

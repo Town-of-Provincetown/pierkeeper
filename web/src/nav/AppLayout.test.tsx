@@ -413,20 +413,28 @@ describe("admin area", () => {
     expect(work[0]).toBe("Logbook");
   });
 
-  it("opens Console position menu via grip click, switches positions, and returns to / when clicking the brand link", async () => {
+  it("retracts and opens the Console with a grip click, switches positions with the top bar buttons, and returns to / when clicking the brand link", async () => {
     const { container, user } = app("/console/users");
     const bar = await screen.findByRole("navigation", { name: "Admin" });
     const grip = container.querySelector('[data-console-grip="true"]') as HTMLElement;
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
 
+    // The grip has no position menu: a click retracts an open Console and opens a retracted one.
+    expect(grip).not.toHaveAttribute("aria-haspopup");
     await user.click(grip);
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Retracted" }));
+    expect(screen.queryByRole("region", { name: "Console positions" })).toBeNull();
     expect(shell).toHaveAttribute("data-console-position", "retracted");
     expect(container.querySelector('[data-sheet-card="1"]')).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Admin pages" })).not.toBeInTheDocument();
 
     await user.click(grip);
-    await user.click(within(screen.getByRole("region", { name: "Console positions" })).getByRole("button", { name: "Half down" }));
+    expect(shell).toHaveAttribute("data-console-position", "half");
+
+    const positions = screen.getByRole("group", { name: "Console position" });
+    await user.click(within(positions).getByRole("button", { name: "Full down" }));
+    expect(shell).toHaveAttribute("data-console-position", "full");
+    expect(within(positions).getByRole("button", { name: "Full down" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(positions).getByRole("button", { name: "Half down" }));
     expect(shell).toHaveAttribute("data-console-position", "half");
     expect(await screen.findByRole("heading", { name: "Users page" })).toBeInTheDocument();
 
@@ -452,7 +460,7 @@ describe("admin area", () => {
     expect(shell).toHaveAttribute("data-console-position", "half");
   });
 
-  it("pressing Esc closes modal dialog, then Console position menu, then retracts Console and restores grip focus", async () => {
+  it("pressing Esc closes modal dialog, then retracts Console and restores grip focus", async () => {
     const { container, user } = app("/console/users");
     await screen.findByRole("navigation", { name: "Admin" });
     const shell = container.querySelector('[data-console-shell="true"]') as HTMLElement;
@@ -463,13 +471,6 @@ describe("admin area", () => {
     expect(screen.getByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument();
-    expect(shell).toHaveAttribute("data-console-position", "half");
-
-    // Open Console position popover menu and confirm Esc closes menu without retracting Console.
-    await user.click(grip);
-    expect(screen.getByRole("region", { name: "Console positions" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("region", { name: "Console positions" })).not.toBeInTheDocument();
     expect(shell).toHaveAttribute("data-console-position", "half");
 
     // Focus inside sheet and press Esc -> retracts Console and restores focus to grip.

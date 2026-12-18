@@ -49,14 +49,14 @@ Console V2 keeps one live `MapFrame` full-viewport chart mounted underneath `/` 
 1. The outer shell sets `.tideline-surface` (`#EDF0EF` ground, `#0D1B1E` ink) and `.tideline-type` (`Geist` `13.5px`).
 2. `ImpersonationBar` renders at the top when active, and `--console-top-offset` subtracts `--env-banner-h` and `--impersonation-bar-h`.
 3. `ConsoleTopPill` (`data-console-pill="true"`, `.tideline-glass-place`) stays anchored at the top across all five positions and shows `data-console-selection-actions="true"` when retracted with a selected record.
-4. `ConsoleGrip` (`button[data-console-grip="true"]`) opens the **Console positions** menu (`Retracted`, `Visor`, `Half down`, `Full down`, `Left side`) and supports pointer drags with live preview.
+4. `ConsoleGrip` (`button[data-console-grip="true"]`) has no menu (#843). A click opens or retracts the Console. A pointer drag moves the tab and the top panel with the pointer and snaps on release. `ConsolePositionButtons` (`role="group"`, **Console position**) in the right column of `ConsoleTopPill` choose `Retracted`, `Visor`, `Half down`, `Full down`, `Left side` or `Right side` with one click, as in `docs/designs/console-on-chart/`.
 5. `Full down` (`data-console-full="true"`) adds a soft fog scrim over the live chart and hides interactive chart controls and `ChartPlacementBar`.
 6. The `<Outlet />` pane scrolls inside the `.tideline-glass-desk` sheet and clears print chrome for CG-2554. (V1 `#349` previously used static `ChartBackdrop`, `.tideline-veil-desk`, and `AdminBar`.)
 
 ## 3. Main design decisions
 
 1. **One Console V2 shell (#834, updating #349):** Keep the Depth 3 `.tideline-glass-desk` sheet over the live `MapFrame` chart.
-2. **Five positions and `Esc` precedence:** Click the **Console** grip to open the position chooser, drag with live preview, or press `Esc`. `Esc` closes open modal dialogs, `AccountMenu`, `BaseMap`, `GitHubSyncStatus`, `NotificationBell`, **Console positions** menus, or mid-drag previews before retracting the Console.
+2. **Six positions and `Esc` precedence (#843):** Click a top-right position button, drag the **Console** tab, or press `Esc`. `Left side` and `Right side` use 40% of the width. `Esc` closes open modal dialogs, `AccountMenu`, `BaseMap`, `GitHubSyncStatus`, `NotificationBell`, or mid-drag previews before retracting the Console.
 3. **Chart selection and empty-water rules:** Clicking a mooring on the chart from `Retracted` opens `Visor` with `moorings-selected` highlighted. Clicking another mooring swaps only the active record. Tapping empty water (drag at most 6 px) retracts `Visor` and clears selection, while `Half down` and `Left side` keep the current record open.
 4. **Breadcrumbs and index/detail transitions:** Detail routes show a top-left `Breadcrumb` (`<Index> › <Record>`). `Visor` and `Left side` render compact single-record details without `AdminSidebar`. Clicking the breadcrumb index link moves `Visor` and `Left side` to `Half down`.
 5. **Per-record drafts and live-chart placement:** `RecordDraftProvider` sits above `<BrowserRouter>` in `ContextShell.tsx` and scopes `recordDraftStore.ts` drafts by `townSlug` and record key. `FieldsBox`, `InspectionForm`, `AdminReview`, **Move mooring**, and **Place on chart** keep unsaved edits isolated per record across Console moves. `ChartPlacementBar` (`data-chart-placement-bar="true"`) previews candidate points and hazards over the chart without closing the Console.
@@ -120,6 +120,7 @@ The Console shell and Authorities screenshots render synthetic fixtures from `we
 
 ## 9. Changes
 
+- Dec 18, 2026: moved the position choice to one-click buttons at the top right, removed the grip menu, made the drag follow the pointer, widened `Left side` to 40%, and added `Right side` for issue #843. The screenshots above show the earlier layout.
 - Dec 16, 2026: added `10` Console V2 desktop (`1440 px`) and phone (`390 px`) screenshots across all positions and live chart moves for issue #834.
 - Dec 16, 2026: added chart selection, empty-water tap rules, unified grip position menu, shared breadcrumbs, compact Visor/Left detail views, `recordDraftStore.ts`, and live `ChartPlacementBar` placement for issue #834.
 - Dec 15, 2026: added the 5-position Console V2 shell (`ConsoleTopPill`, `ConsoleGrip`, `consoleState.tsx`) over `MapFrame` and added `Recenter` for issue #834.

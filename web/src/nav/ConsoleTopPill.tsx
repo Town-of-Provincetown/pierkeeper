@@ -14,6 +14,7 @@ import { AuthorityLogo, safeAuthorityLogoUrl } from "../tideline/AuthorityLogo";
 import { ChartSearch } from "../tideline/ChartSearch";
 import { PierKeeperMark } from "../tideline/PierKeeperMark";
 import { useConsole } from "./consoleState";
+import { ConsolePositionButtons } from "./ConsolePositionButtons";
 import { CountBadge } from "./CountBadge";
 import { NotificationBell } from "./NotificationBell";
 import { AccountMenu, MenuIcon } from "./ResidentBar";
@@ -109,106 +110,107 @@ export function ConsoleTopPill({
     >
       <nav
         aria-label={isAdminView ? "Admin" : "Main"}
-        className="relative flex h-14 min-w-0 items-center gap-1 px-2 sm:gap-2 sm:px-4"
+        data-console-pill-columns={consoleEnabled ? "true" : undefined}
+        className={`relative flex h-14 min-w-0 items-center gap-1 px-2 sm:gap-2 sm:px-4 ${
+          consoleEnabled ? "lg:grid lg:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)]" : ""
+        }`}
       >
-        {showDrawerToggle && (
-          <button
-            ref={drawerToggleRef}
-            type="button"
-            onClick={onToggleDrawer}
-            aria-expanded={drawerOpen}
-            aria-controls="admin-sidebar"
-            aria-label={drawerOpen ? "Close admin menu" : "Open admin menu"}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-tideline-abyss hover:bg-tideline-abyss/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta md:hidden"
-          >
-            <MenuIcon open={drawerOpen} />
-          </button>
-        )}
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+          {showDrawerToggle && (
+            <button
+              ref={drawerToggleRef}
+              type="button"
+              onClick={onToggleDrawer}
+              aria-expanded={drawerOpen}
+              aria-controls="admin-sidebar"
+              aria-label={drawerOpen ? "Close admin menu" : "Open admin menu"}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-tideline-abyss hover:bg-tideline-abyss/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta md:hidden"
+            >
+              <MenuIcon open={drawerOpen} />
+            </button>
+          )}
 
-        {isAdminView ? (
-          <Link
-            to="/"
-            aria-label={hasApprovedLogo ? brandLabel : undefined}
-            className={brandClass}
-          >
-            {brandContent}
-          </Link>
-        ) : tenant ? (
-          <ContextLink
-            href={contextHref(null, "/")}
-            aria-label={hasApprovedLogo ? brandLabel : undefined}
-            className={brandClass}
-          >
-            {brandContent}
-          </ContextLink>
-        ) : (
-          <Link to="/" className={brandClass}>
-            {brandContent}
-          </Link>
-        )}
+          {isAdminView ? (
+            <Link
+              to="/"
+              aria-label={hasApprovedLogo ? brandLabel : undefined}
+              className={brandClass}
+            >
+              {brandContent}
+            </Link>
+          ) : tenant ? (
+            <ContextLink
+              href={contextHref(null, "/")}
+              aria-label={hasApprovedLogo ? brandLabel : undefined}
+              className={brandClass}
+            >
+              {brandContent}
+            </ContextLink>
+          ) : (
+            <Link to="/" className={brandClass}>
+              {brandContent}
+            </Link>
+          )}
 
-        {!isAdminView && links.length > 0 && (
-          <div className="hidden shrink-0 items-center gap-1 lg:flex">
-            {links.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                className={`${linkClass(l)} inline-flex items-center gap-1.5`}
-                aria-current={isActive(l, pathname) ? "page" : undefined}
+          {!isAdminView && links.length > 0 && (
+            <div className="hidden shrink-0 items-center gap-1 lg:flex">
+              {links.map((l) => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className={`${linkClass(l)} inline-flex items-center gap-1.5`}
+                  aria-current={isActive(l, pathname) ? "page" : undefined}
+                >
+                  {l.label}
+                  {l.badge === "inbox" && (
+                    <CountBadge count={personalInboxCount} label="unread conversations" />
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {showChartSearch && (
+            <ChartSearch
+              towns={towns}
+              onSelectTown={selectTown}
+              onSelectHarbor={selectHarbor}
+              onSelectMooring={selectMooring}
+              memberships={me ? memberships?.municipalities : undefined}
+              className="min-w-0 flex-1 lg:max-w-md"
+            />
+          )}
+
+          {showSelectionActions && selectedRecord && (
+            <div
+              data-console-selection-actions="true"
+              className="flex min-w-0 shrink items-center gap-1 overflow-hidden rounded-full border border-tideline-line bg-tideline-paper px-1.5 py-0.5 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1"
+            >
+              <span className="tideline-mono min-w-0 max-w-24 truncate font-semibold text-tideline-abyss sm:max-w-44">
+                {selectedRecord.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => requestPosition("visor")}
+                className="shrink-0 rounded-full bg-tideline-magenta px-1.5 py-1 font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2.5"
               >
-                {l.label}
-                {l.badge === "inbox" && (
-                  <CountBadge count={personalInboxCount} label="unread conversations" />
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
-
-        {showChartSearch && (
-          <ChartSearch
-            towns={towns}
-            onSelectTown={selectTown}
-            onSelectHarbor={selectHarbor}
-            onSelectMooring={selectMooring}
-            memberships={me ? memberships?.municipalities : undefined}
-            className="min-w-0 flex-1 lg:max-w-md"
-          />
-        )}
-
-        {showSelectionActions && selectedRecord && (
-          <div
-            data-console-selection-actions="true"
-            className="flex min-w-0 shrink items-center gap-1 overflow-hidden rounded-full border border-tideline-line bg-tideline-paper px-1.5 py-0.5 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1"
-          >
-            <span className="tideline-mono min-w-0 max-w-24 truncate font-semibold text-tideline-abyss sm:max-w-44">
-              {selectedRecord.label}
-            </span>
-            <button
-              type="button"
-              onClick={() => requestPosition("visor")}
-              className="shrink-0 rounded-full bg-tideline-magenta px-1.5 py-1 font-semibold text-white transition-colors hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2.5"
-            >
-              Open
-            </button>
-            <button
-              type="button"
-              onClick={retractAndClearSelection}
-              aria-label="Clear selection"
-              className="shrink-0 rounded-full px-1 py-1 font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2"
-            >
-              Clear
-            </button>
-          </div>
-        )}
-
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          <UniversalSearch compactOnMobile />
+                Open
+              </button>
+              <button
+                type="button"
+                onClick={retractAndClearSelection}
+                aria-label="Clear selection"
+                className="shrink-0 rounded-full px-1 py-1 font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta sm:px-2"
+              >
+                Clear
+              </button>
+            </div>
+          )}
 
           {isAdminView && tenant && (
             <Link
               to="/console/issue"
-              className="hidden rounded-full bg-tideline-magenta px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover sm:inline-flex sm:min-h-9 sm:items-center"
+              className="hidden shrink-0 whitespace-nowrap rounded-full bg-tideline-magenta px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-tideline-magenta-hover sm:inline-flex sm:min-h-9 sm:items-center"
             >
               + Issue a permit
             </Link>
@@ -216,11 +218,18 @@ export function ConsoleTopPill({
           {isAdminView && tenant && can(me, PERMISSION_RECORD_SALES) && (
             <Link
               to="/console/sell"
-              className="hidden rounded-full border border-tideline-line bg-tideline-paper px-3 py-1.5 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog sm:inline-flex sm:min-h-9 sm:items-center"
+              className="hidden shrink-0 whitespace-nowrap rounded-full border border-tideline-line bg-tideline-paper px-3 py-1.5 text-xs font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog sm:inline-flex sm:min-h-9 sm:items-center"
             >
               + Sell a Product
             </Link>
           )}
+        </div>
+
+        {/* The middle column stays empty: the Console tab (ConsoleGrip) sits over it. */}
+        {consoleEnabled && <div aria-hidden="true" data-console-grip-slot="true" className="hidden lg:block" />}
+
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2 lg:min-w-0">
+          <UniversalSearch compactOnMobile />
 
           {owed && (
             <Link
@@ -237,6 +246,8 @@ export function ConsoleTopPill({
             </Link>
           )}
 
+          {consoleEnabled && <ConsolePositionButtons className="hidden lg:flex" />}
+
           <NotificationBell
             area={isAdminView ? "admin" : "personal"}
             enabled={isAdminView ? !!tenant && isTownAdmin(me) : !!me && !!tenant}
@@ -246,9 +257,6 @@ export function ConsoleTopPill({
 
           {isAdminView && !loading && me && (
             <>
-              <span className="hidden max-w-44 truncate text-xs text-tideline-muted xl:inline">
-                {me.email}
-              </span>
               <AccountMenu
                 name={accountName}
                 email={me.email}

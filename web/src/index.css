@@ -187,8 +187,9 @@
     max-width: calc(100vw - 12rem);
   }
 
-  /* Hide narrow-screen .depth-readout while the Left side drawer covers the left 72vw. */
-  [data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {
+  /* Hide narrow-screen .depth-readout while a side drawer covers 72vw of the screen. */
+  [data-console-position="left"] [data-console-chart-layer="1"] .depth-readout,
+  [data-console-position="right"] [data-console-chart-layer="1"] .depth-readout {
     display: none;
   }
 }
@@ -217,9 +218,27 @@
 
   [data-console-position="left"] [data-console-chart-layer="1"] .depth-readout {
     top: 5rem;
-    left: calc(33.333% + 1.5rem);
+    left: calc(40% + 1.5rem);
     --tw-translate-x: 0px;
     transform: none;
+  }
+
+  [data-console-position="right"] [data-console-chart-layer="1"] .depth-readout {
+    top: 5rem;
+    left: 1.5rem;
+    --tw-translate-x: 0px;
+    transform: none;
+  }
+
+  /* Right side covers the right 40%: move the chart controls, legend and feedback button clear of it. */
+  [data-console-position="right"] [data-console-chart-layer="1"] .maplibregl-ctrl-bottom-right,
+  [data-console-position="right"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {
+    right: calc(40% + 0.75rem);
+  }
+
+  [data-console-position="right"] [data-corner-legend],
+  [data-console-position="right"] [data-feedback-button="true"] {
+    right: calc(40% + 3.5rem);
   }
 }
 
@@ -343,19 +362,35 @@
   border-radius: 1rem;
 }
 
-[data-console-grip-anchor="true"] {
-  position: fixed;
-  z-index: 28;
-  display: flex;
-  align-items: center;
+[data-console-panel="true"][data-console-panel-position="right"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: 0.5rem;
+  bottom: 0.75rem;
+  left: auto;
+  width: 72vw;
+  max-width: 300px;
+  height: auto;
+  border-radius: 1rem;
 }
 
+[data-console-grip-anchor="true"] {
+  position: fixed;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  transition:
+    top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The retracted tab lives in the middle of the top bar (h-14, 0.75rem inset), as in docs/designs/console-on-chart/. */
 [data-console-grip-anchor="true"][data-console-grip-position="retracted"] {
-  top: calc(var(--console-top-offset, 0px) + 4.375rem);
+  top: calc(var(--console-top-offset, 0px) + 2.5rem);
   right: auto;
   bottom: auto;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
 }
 
 [data-console-grip-anchor="true"][data-console-grip-position="visor"] {
@@ -387,7 +422,15 @@
   right: auto;
   bottom: auto;
   left: calc(min(72vw, 300px) + 0.5rem);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+[data-console-grip-anchor="true"][data-console-grip-position="right"] {
+  top: calc(var(--console-top-offset, 0px) + (100dvh - var(--console-top-offset, 0px)) * 0.5);
+  right: auto;
+  bottom: auto;
+  left: calc(100% - min(72vw, 300px) - 0.5rem);
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 
 [data-console-preview-ghost="true"] {
@@ -448,6 +491,17 @@
   border-radius: 1rem;
 }
 
+[data-console-preview-ghost="true"][data-console-preview-position="right"] {
+  top: calc(var(--console-top-offset, 0px) + 4.5rem);
+  right: 0.5rem;
+  bottom: 0.75rem;
+  left: auto;
+  width: 72vw;
+  max-width: 300px;
+  height: auto;
+  border-radius: 1rem;
+}
+
 @media (min-width: 640px) {
   [data-console-panel="true"][data-console-panel-position="half"],
   [data-console-preview-ghost="true"][data-console-preview-position="half"] {
@@ -465,21 +519,78 @@
     left: 0.75rem;
   }
 
+  [data-console-panel="true"][data-console-panel-position="right"],
+  [data-console-preview-ghost="true"][data-console-preview-position="right"] {
+    right: 0.75rem;
+  }
+
   [data-console-grip-anchor="true"][data-console-grip-position="left"] {
     left: calc(min(72vw, 300px) + 0.75rem);
   }
+
+  [data-console-grip-anchor="true"][data-console-grip-position="right"] {
+    left: calc(100% - min(72vw, 300px) - 0.75rem);
+  }
 }
 
+/* Left side and Right side use 40% of the screen width (#843). */
 @media (min-width: 768px) {
   [data-console-panel="true"][data-console-panel-position="left"],
-  [data-console-preview-ghost="true"][data-console-preview-position="left"] {
-    width: 33.333%;
+  [data-console-preview-ghost="true"][data-console-preview-position="left"],
+  [data-console-panel="true"][data-console-panel-position="right"],
+  [data-console-preview-ghost="true"][data-console-preview-position="right"] {
+    width: 40%;
     max-width: none;
   }
 
   [data-console-grip-anchor="true"][data-console-grip-position="left"] {
-    left: calc(33.333% + 0.75rem);
+    left: calc(40% + 0.75rem);
   }
+
+  [data-console-grip-anchor="true"][data-console-grip-position="right"] {
+    left: calc(60% - 0.75rem);
+  }
+}
+
+/* Below 1024 px the top bar has no free middle column (ConsoleTopPill): the retracted tab sits just under it. */
+@media (max-width: 1023px) {
+  [data-console-grip-anchor="true"][data-console-grip-position="retracted"] {
+    top: calc(var(--console-top-offset, 0px) + 5.75rem);
+  }
+}
+
+/* A live drag (#843): the tab follows the pointer, and a top panel follows the pointer height.
+   ConsoleGrip sets data-console-dragging and --console-drag-y on the shell. */
+[data-console-grip-anchor="true"][data-console-grip-dragging="true"] {
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  transition: none;
+}
+
+[data-console-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-console-dragging="true"] [data-console-panel="true"] {
+  transition: none;
+  pointer-events: none;
+}
+
+[data-console-dragging="true"]:not([data-console-preview="left"]):not([data-console-preview="right"])
+  [data-console-panel="true"]:is(
+    [data-console-panel-position="visor"],
+    [data-console-panel-position="half"],
+    [data-console-panel-position="full"]
+  ) {
+  bottom: auto;
+  height: max(
+    4rem,
+    calc(var(--console-drag-y, 50vh) - var(--console-top-offset, 0px) - 4.25rem)
+  );
+  min-height: 0;
 }
 
 @media print {

@@ -115,10 +115,8 @@ function mountConsoleApp(route: string) {
 }
 
 async function selectGripPosition(user: ReturnType<typeof userEvent.setup>, label: string) {
-  const grip = document.querySelector('[data-console-grip="true"]') as HTMLButtonElement;
-  await user.click(grip);
-  const menu = screen.getByRole("region", { name: "Console positions" });
-  await user.click(within(menu).getByRole("button", { name: label }));
+  const buttons = screen.getByRole("group", { name: "Console position" });
+  await user.click(within(buttons).getByRole("button", { name: label }));
 }
 
 describe("Console V2 Milestone 3: live placement and per-record draft isolation", () => {

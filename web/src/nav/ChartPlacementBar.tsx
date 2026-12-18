@@ -121,7 +121,9 @@ export function ChartPlacementBar() {
   const positionClass =
     position === "left"
       ? "bottom-4 right-3 md:right-16"
-      : "bottom-4 left-1/2 -translate-x-1/2";
+      : position === "right"
+        ? "bottom-4 left-3"
+        : "bottom-4 left-1/2 -translate-x-1/2";
 
   return (
     <section

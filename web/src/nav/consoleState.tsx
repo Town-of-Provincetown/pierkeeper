@@ -14,7 +14,7 @@ import type { Me } from "../auth/AuthProvider";
 import { isTownAdmin } from "../auth/permissions";
 import type { NavArea } from "./navLinks";
 
-export type ConsolePosition = "retracted" | "visor" | "half" | "full" | "left";
+export type ConsolePosition = "retracted" | "visor" | "half" | "full" | "left" | "right";
 
 export const CONSOLE_POSITIONS: readonly ConsolePosition[] = [
   "retracted",
@@ -22,6 +22,7 @@ export const CONSOLE_POSITIONS: readonly ConsolePosition[] = [
   "half",
   "full",
   "left",
+  "right",
 ];
 
 export const CONSOLE_POSITION_LABELS: Record<ConsolePosition, string> = {
@@ -30,6 +31,7 @@ export const CONSOLE_POSITION_LABELS: Record<ConsolePosition, string> = {
   half: "Half down",
   full: "Full down",
   left: "Left side",
+  right: "Right side",
 };
 
 export type ConsoleRecordKind =
@@ -82,7 +84,12 @@ export function canAccessConsole(me: Me | null | undefined, tenant: Tenant | nul
 
 /** Returns whether a Console position displays a single record only. */
 export function isDetailOnlyPosition(position: ConsolePosition): boolean {
-  return position === "visor" || position === "left";
+  return position === "visor" || isSidePosition(position);
+}
+
+/** Returns whether a Console position is a full-height panel on one side of the chart. */
+export function isSidePosition(position: ConsolePosition): position is "left" | "right" {
+  return position === "left" || position === "right";
 }
 
 function safeDecode(segment: string): string {
