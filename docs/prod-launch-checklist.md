@@ -134,9 +134,7 @@ An authorized operator configures each destination once per environment. Check f
       Stripe account has the **merchant** configuration, **full Dashboard**, card payments
       active, and payouts active; no recipient/transfers configuration should be present.
 - [ ] For Accounts v2 changes, verify a signed sandbox account update on the candidate. Confirm that the handler returns 200 and the Finances page shows the expected change.
-- [ ] **Invoices**: price a permit type → apply as a test boater → grant → invoice appears
-      on "My permits & applications" and at `/invoices/{id}`; the tracked invoice email reaches
-      an approved test recipient with a working "View invoice" link.
+- [ ] **Invoices.** Grant a priced permit to an approved test recipient who has a password. Verify the invoice in the application and at `/invoices/{id}`. Confirm that the recipient gets one [grant email](../backend/internal/applications/grant_email.go) with the amount due. Select **View your permit and pay**. Check that the permit page shows the correct balance.
 - [ ] **Console Payments tab**: Invoices section lists it; create an ad-hoc invoice
       (New invoice → boater + GL-coded lines); record a check payment (invoice flips paid,
       lines stamped); void an open invoice; resend an email.
@@ -553,13 +551,7 @@ Use Stripe's test bank details: routing `110000000`. Each test is on its own inv
       `harbormaster.boats` to residents who are used to receiving permit and money mail from
       it. `p=none` changes no delivery behaviour.
 - [ ] Monitor delivery of routine invoice emails through Postmark. Investigate delivery failures and reports that messages went to spam.
-- [x] **Rotation procedures documented (2026-09-28).** Postmark's is in AGENTS.md's
-      email-tracking section (reset the variable AND update the webhook's `HttpAuth.Password`).
-      All four Stripe secrets now have a runbook in AGENTS.md's finance section, including the
-      ordering that matters: roll the v1 signing secret at Stripe FIRST with a delayed expiry
-      (Stripe signs with both secrets during the overlap and our verifier checks every `v1`
-      signature, so the switch is zero-downtime), and revoke a restricted API key only AFTER
-      the new one is deployed and verified. Both include a signed-probe check.
+- [x] **Rotation procedures documented.** Follow the [deployment guide](architecture/deployment.md) for Postmark and the [finance guide](architecture/finance.md) for Stripe. Verify each rotation in the affected environment.
 
 ### Embedded billing verification (2026-09-22)
 
@@ -577,11 +569,12 @@ Run these checks on staging with Stripe in test mode.
 
 ### Emailing invoices (2026-09-30, migration 0077)
 
-Run these checks on staging with test records and approved recipients. Issue or renew a priced test permit. Confirm that the recipient receives the invoice and that the application records delivery in its email history.
+Run these checks on staging with test records and approved recipients.
+
+- [ ] Issue or renew a priced test permit. Verify the amount due and payment link in the email. A grant can include the invoice in the permit email. Confirm receipt and check the invoice’s email history. For tracked messages, verify the delivery event.
 
 - [ ] On an open invoice, open "Email invoice", add a note, and send. The email arrives with the
-      note above the lines. The panel then lists it under "Sent before", and the webhook later
-      marks it Delivered and Opened.
+      note above the lines. The panel then lists it under "Sent before", and the webhook later marks it Delivered. Open the email with images enabled and check for the Opened event.
 - [ ] Issue a permit in person to a new customer with "Pay online now". The invoice shows the
       welcome email. Email the invoice again: the button reads "Set your password and pay" and
       opens the invoice, signed in.
