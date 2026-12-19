@@ -13,6 +13,8 @@ The [Alpha release procedure](process/git-and-release.md) promotes application c
 3. If a required check fails or cannot run on the candidate, stop before it enters `development`. Ask the maintainer how to complete the check.
 4. After deployment, verify the commit on staging and repeat the applicable staging checks. Complete section C immediately after production deployment.
 
+**Production verification.** Follow the [verification rules](process/lifecycle.md#verification). Never sign in to production or create a real municipal transaction to test a release. Use staging with test records and approved recipients.
+
 **Preview limits.** Stripe and Postmark send webhooks to staging. A standard preview cannot verify payment settlement through a webhook or email tracking. A staging result for a different commit cannot verify the candidate.
 
 **Two Stripe accounts are in play** — don't mix them up:
@@ -188,8 +190,7 @@ Use each check when testing or applying the corresponding migration. Later relea
 - [ ] `curl https://pierkeeper.com/api/v1/health` → 200; tenant host loads.
 - [ ] **For changes that affect Stripe**, have an authorized operator verify the affected [webhook destinations](#initial-stripe-webhook-setup) against the deployed configuration. Check the event types, account scope and URL. Review delivery results for the affected events. Follow the [finance guide](architecture/finance.md) for signing secret changes. Do not create live transactions for verification.
 - [ ] If this release applied a finance migration, have an authorized operator verify its [expected results](#finance-migration-checks). Record the outcome without including private municipal data.
-- [ ] Prod invoice email: grant (or renew) something real/priced → Postmark sends the
-      invoice email with tracking; check the email-activity audit on the application.
+- [ ] **For invoice email changes**, have an authorized operator review existing Postmark delivery reports and application errors for the deployed version. If no invoice emails have gone out, record delivery as unverified. Follow up after the next routine invoice email.
 
 ## D. Live Stripe account — one-time, before Provincetown connects real banking
 
@@ -540,8 +541,7 @@ the full preview-environment architecture and demo-data rules.
 
 ## F. Post-launch (first real money)
 
-- [ ] First live payment end-to-end with a real card for a small amount; confirm payout
-      settles to the town's bank; refund it if it was a test transaction.
+- [ ] When the town receives its first payment during normal operations, authorized town staff confirm that the payout reaches the town’s bank.
 - [x] **DKIM verified in Postmark for all domains and subdomains** (confirmed 2026-09-28
       from the Postmark dashboard). A DNS probe here found nothing, but Postmark's selector
       is per-domain and unguessable, so the dashboard is the authority, not a `dig`.
@@ -570,7 +570,7 @@ the full preview-environment architecture and demo-data rules.
       reason to publish `p=none` anyway is spoofing: without it, anyone can forge
       `harbormaster.boats` to residents who are used to receiving permit and money mail from
       it. `p=none` changes no delivery behaviour.
-- [ ] Postmark invoice emails delivering (not spam-foldered) for real boaters.
+- [ ] Monitor delivery of routine invoice emails through Postmark. Investigate delivery failures and reports that messages went to spam.
 - [x] **Rotation procedures documented (2026-09-28).** Postmark's is in AGENTS.md's
       email-tracking section (reset the variable AND update the webhook's `HttpAuth.Password`).
       All four Stripe secrets now have a runbook in AGENTS.md's finance section, including the
@@ -580,6 +580,8 @@ the full preview-environment architecture and demo-data rules.
       the new one is deployed and verified. Both include a signed-probe check.
 
 ### Embedded billing verification (2026-09-22)
+
+Run these checks on staging with Stripe in test mode.
 
 - [ ] Set `STRIPE_PUBLISHABLE_KEY` to the platform key matching the environment's secret key.
 - [ ] Confirm bank onboarding opens within Finances, refreshes its Account Session when needed,
@@ -592,6 +594,8 @@ the full preview-environment architecture and demo-data rules.
       the address bar, application logs, browser storage, or payment rows.
 
 ### Emailing invoices (2026-09-30, migration 0077)
+
+Run these checks on staging with test records and approved recipients. Issue or renew a priced test permit. Confirm that the recipient receives the invoice and that the application records delivery in its email history.
 
 - [ ] On an open invoice, open "Email invoice", add a note, and send. The email arrives with the
       note above the lines. The panel then lists it under "Sent before", and the webhook later
