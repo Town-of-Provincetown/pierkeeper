@@ -4,6 +4,8 @@ Update this checklist in the same change as each finance feature. See [conventio
 
 ## Finance changes during Alpha
 
+Use this checklist for finance software releases. Town staff can manage their own financial records without a release. See [who handles a finance change](architecture/finance.md#who-handles-a-finance-change).
+
 The [Alpha release procedure](process/git-and-release.md) promotes application changes automatically from `development` through staging to production. Promotion does not wait for a person to approve staging.
 
 1. Before a push or merge into `development`, have a person validate the finance change. Complete section B and the applicable checks for the feature.
@@ -127,17 +129,13 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
       identify the Sessions in Stripe and expire/refund/reconcile them first. The migration
       intentionally refuses that ambiguous cutover. A 0064 rollback also refuses any
       session-less pending attempt; resolve or fail it before dropping its recovery fields.
-- [ ] **GL code on every active product (the town's rule).** For each
-      production municipality, find active permit types on the `UNASSIGNED` placeholder or an
-      inactive GL code (the permit-type list shows "Needs a GL code"), and give each a real
-      GL code. Until then, the next save of such a type is refused. Run as superuser to list
-      them across tenants:
+- [ ] **GL code on every active product (the town’s rule).** This query checks permit types only. The maintainer obtains the result from an operator authorized to check production data across towns. The operator runs the query below. It lists active permit types with an inactive GL code or the `UNASSIGNED` placeholder.
 
       ```sql
       SELECT t.slug, pt.name, g.code, g.active FROM permit_types pt JOIN gl_codes g ON g.id=pt.gl_code_id JOIN tenants t ON t.id=pt.tenant_id WHERE pt.active AND (NOT g.active OR upper(g.code)='UNASSIGNED');
       ```
 
-      The result must be empty before the change enters `development`.
+      Each affected town assigns a valid code to permit types marked “Needs a GL code” before saving them. The operator repeats the check after corrections. The result must be empty before the change enters `development`.
 
 ## C. Verify production immediately after deployment
 
