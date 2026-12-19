@@ -200,9 +200,7 @@ Use each check when testing or applying the corresponding migration. Later relea
 - [ ] **Connect platform profile completed in the LIVE dashboard** (Stripe requires the
       platform questionnaire/branding before live Accounts v2 merchants can be created —
       the first real "Connect bank account" click fails politely until then).
-- [ ] **Restricted key permissions** (`rk_live…`) — required for slice 3a before the change enters `development`: **Accounts v2 (read/write)**,
-      **Account Sessions (write)**, **Checkout Sessions (read/write)**, **Refunds (write)**. A 403 from Stripe on Connect or
-      Pay-online means the key is too narrow.
+- [ ] **Restricted key permissions**. Before the change enters `development`, an authorized maintainer checks the live key against the [restricted Stripe key permissions](architecture/finance.md#restricted-stripe-key-permissions). If Stripe returns HTTP 403, review the failed operation and the Stripe error before changing permissions.
 - [ ] Decide who at the town completes embedded onboarding (real EIN + bank details) and
       when — that action creates the real connected account.
 - [ ] **Plan for the organization letterhead (lead time: days, and it is a MANUAL Stripe

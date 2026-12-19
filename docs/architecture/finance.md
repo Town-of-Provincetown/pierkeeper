@@ -325,11 +325,7 @@ the earlier cart concept was dropped ("There is no cart").
   redeploy — setting the variable triggers one. Do these one at a time and verify between.
   **Every step is per-environment: production and staging have their own values, and a
   rotation in one must never touch the other.**
-  - **`STRIPE_SECRET_KEY`** (a restricted key in BOTH environments since 2026-10-25). The
-    permissions are exactly what the server calls: Permissions column — **Accounts** (v2)
-    Write, **Account Sessions** Write; Connect permissions column — **Checkout Sessions**
-    Write, **Charges and Refunds** Write, **PaymentIntents** Read, **Payment Method
-    Configurations** Write; everything else None. Prefer **Roll key** on the existing key
+  - **`STRIPE_SECRET_KEY`**. Check the [restricted Stripe key permissions](#restricted-stripe-key-permissions). Prefer **Roll key** on the existing key
     (it keeps the permissions; set the old key to expire in 1 hour) → set the variable →
     wait for the deploy → check `/admin/finances` still reports the account's status. If
     you create a new key instead, revoke the old one only after the deploy. Revoking first breaks Connect status, checkout and
@@ -390,6 +386,19 @@ the earlier cart concept was dropped ("There is no cart").
   parsing; `stripe_v1_contract_test.go`: connected-account Checkout/expire/refund wire
   contracts); `finance/connect_test.go` (nil provider, readiness table, lost account-create
   response); web `AdminFinances.test.tsx` + the updated `AdminPermitTypes.test.tsx`.
+
+### Restricted Stripe key permissions
+
+Staging and production use separate restricted keys for `STRIPE_SECRET_KEY`. Apply these settings to each key. Set all other permissions to **None**.
+
+| Stripe Dashboard column | Resource | Access |
+| --- | --- | --- |
+| Permissions | Accounts (v2) | Write |
+| Permissions | Account Sessions | Write |
+| Connect permissions | Checkout Sessions | Write |
+| Connect permissions | Charges and Refunds | Write |
+| Connect permissions | PaymentIntents | Read |
+| Connect permissions | Payment Method Configurations | Write |
 
 ## Online invoice payment (finance slice 3a, built; `internal/finance`)
 
