@@ -24,7 +24,7 @@ Record the standard revision, affected components, level and release route. Fetc
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
-3. Target `development` for task pull requests. Leave the work on the task branch until you have permission to integrate it. For an authorized Alpha push, rebase on `origin/development` and repeat the applicable checks on the final commit. Before any push or merge, recheck the Town standard and the candidate and target revisions. Push completed work only to `development`.
+3. Target `development` for task pull requests. Leave the work on the task branch until you have permission to integrate it. For an authorized Alpha push, rebase ordinary task work on `origin/development`. For [recovery work](rollback.md#post-rollback-reconciliation), preserve the production history. Repeat applicable checks on the final commit. Before any push or merge, recheck the Town standard and the candidate and target revisions. Push completed work only to `development`.
 4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
 5. Record the actual revisions, checks and deployment results separately from the [issue status](lifecycle.md). A skipped job provides no evidence of deployment.
 
@@ -38,7 +38,7 @@ The workflow checks database and PostGIS health before each fast-forward. Railwa
 The development site uses the assigned Railway host until the custom domain resolves.
 Only the isolated development environment accepts the shared demo account.
 A failed deployment, newer development tip or unmerged target change stops promotion.
-After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.
+Before retrying, resolve any [production hold](rollback.md#post-rollback-reconciliation). After correcting a transient failure, confirm the candidate still heads `development` and has a successful Railway development deployment. Rerun [Promote Alpha](../../.github/workflows/alpha.yml) for that commit on `development`. Verify each deployment again. A retry accepts an already promoted commit. Stop if the candidate changed or a required deployment is missing.
 Changes confined to Markdown, `docs/` or `.github/` do not trigger Railway. For documentation alone, [verify the merged commit and links](lifecycle.md#steps-for-documentation-only-changes). Check configuration changes separately. For mixed changes, verify the documentation and the deployment.
 Coordinate workflow edits across all three branches. The release bot cannot change GitHub workflows.
 Use `scripts/promote-alpha_test.sh` to exercise the promotion rules with a local remote.
