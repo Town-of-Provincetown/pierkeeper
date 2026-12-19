@@ -31,8 +31,9 @@ For documentation alone, check the changed files and links. A documentation chec
 2. Repeat the fast checks. Run the full automated suite, enforce existing coverage thresholds and run full security scans.
 3. Automation merges the current candidate only after all required checks pass.
 4. Verify the exact staging deployment, application health, database and PostGIS. Run browser tests for critical user tasks on staging.
+5. Run the same read-only smoke tests for critical public features that production will run. Record the staging commit and each result.
 
-A failed check blocks the next step. Notify maintainers of staging failures. A failed staging deployment or browser test blocks production.
+All required staging checks must pass on the current candidate before a maintainer can start a production release. If a check fails, skips or returns no result, notify the maintainer and stop. Production stays unchanged. Resolve the problem and rerun the checks on the current candidate.
 
 ## 3. Start production releases manually
 
@@ -46,21 +47,21 @@ A failed check blocks the next step. Notify maintainers of staging failures. A f
 
 3. One designated human approver authorizes the release before the production branch advances. The approver can start the release and contribute changes to it. Agents cannot approve.
 4. Immediately before merge, check the approved candidate, production target, required checks and release hold again.
-5. Merge only the approved candidate. Railway deploys on merge. Verify the live revision and health. Run the production smoke tests before clearing the release hold.
+5. Merge only the approved candidate. Railway deploys on merge. Verify the live revision and health. Repeat the critical public smoke tests from staging before clearing the release hold.
 
 Cancel a pending release when staging advances. Invalidate approval if the source, target or proposed merge changes. Generate a new summary for the revised candidate. Require fresh checks and approval. Never transfer approval to another revision.
 
 ### 3.1 Test critical public features
 
-After each production deployment, automation tests critical public tasks without signing in or changing records. For example, open a town’s public page and verify that visitors can view the available permit types. Record the live revision and each result.
+Automation runs the same critical public tasks first on staging and again after deployment to production. These tests never sign in or change records. For example, open a town’s public page and verify that visitors can view the available permit types. Record the live revision and each result.
 
-If a critical public task fails, mark the release as failed and start automatic recovery under section 4. This applies even when the application, database and PostGIS health checks pass.
+If a critical public task fails in production, mark the release as failed and start automatic recovery under section 4. This applies even when the application, database and PostGIS health checks pass.
 
-If the test runner cannot complete a check, keep the hold and alert the maintainer. Leave the release unverified until the check runs. A missing result alone does not establish that the public feature failed.
+If the test runner cannot complete a production check, keep the hold and alert the maintainer. Leave the release unverified until the check runs. A missing result alone does not establish that the public feature failed.
 
 ## 4. Recover from a production failure
 
-Pause releases and alert the maintainer. If the previous release still serves traffic, verify it in place. Otherwise restore it automatically without waiting for approval only when all three conditions hold.
+Pause releases and alert the maintainer. A hold blocks further releases. A rollback restores the previous version and leaves the hold in place. If the previous release still serves traffic, verify it in place. Otherwise restore it automatically without waiting for approval only when all three conditions hold.
 
 1. The previous release has a recorded passing verification.
 2. It can safely use the current schema, data and stored files, including any applicable telemetry formats, dataset pointers and checksums.
@@ -75,5 +76,5 @@ Repeat the health checks and critical public smoke tests after recovery. Record 
 - Name the production approvers. Confirm how GitHub distinguishes human approval from an agent using the same account.
 - Verify how promotion preserves the tested revision. Test cancellation when either branch changes during approval.
 - Identify which documentation rules GitHub can enforce reliably. Test both a required update and a justified decision to leave documentation unchanged. Confirm the checks for workflow changes. Demonstrate that no skipped job counts as deployment evidence.
-- Identify the critical public tasks and the expected result for each. Rehearse a task failure with passing health checks and a separate test runner failure.
+- Identify the critical public tasks and the expected result for each. Verify that a staging failure blocks production. Rehearse a production task failure with passing health checks and a separate test runner failure.
 - Rehearse recovery and hold removal before switching the release workflow.
