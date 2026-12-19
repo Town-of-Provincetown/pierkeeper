@@ -139,16 +139,33 @@ An authorized operator configures each destination once per environment. Check f
       (New invoice → boater + GL-coded lines); record a check payment (invoice flips paid,
       lines stamped); void an open invoice; resend an email.
 
+## Finance migration checks
+
+Use each check when testing or applying the corresponding migration. Later releases can add invoices or change town settings. Do not compare current records with the original migration totals or defaults.
+
+### 0061 — General ledger codes
+
+- [ ] Verify that [migration 0061](../backend/migrations/0061_gl_codes.up.sql) imports each town’s distinct nonempty codes from permit types and past charges. Check that each permit type links to the correct code for its town.
+- [ ] Confirm that permit types without a code receive `UNASSIGNED`. Verify that existing charges retain their original codes. See the [registry test](../backend/internal/db/migrate_gl_codes_test.go).
+
+### 0062 — Finance settings
+
+- [ ] Use the [migration test](../backend/internal/db/migrate_finance_test.go) to verify the defaults for a new settings record. [Migration 0062](../backend/migrations/0062_finance_settings.up.sql) defines the defaults without creating a record for each town. By default, the town absorbs the fee of 2.9% plus $0.30.
+- [ ] Use the [application test](../backend/internal/api/finance_e2e_test.go) to check the defaults when a town has no saved settings. The application supplies those values even without a database record.
+
+### 0063 — Invoices for outstanding balances
+
+- [ ] Before [migration 0063](../backend/migrations/0063_invoices_payments.up.sql), group charges that have status `owed` and no invoice by town and account holder. Record the number of groups and the total owed for each group.
+- [ ] Immediately after migration, verify that each group has one new open invoice with the same charges and total. Compare only invoices the migration created. Confirm that paid and void charges remain outside those invoices. See the [invoice test](../backend/internal/db/migrate_invoices_test.go).
+
 ## B. Before each finance change enters `development`
 
 - [ ] Run [focused local tests](../CONTRIBUTING.md#test-the-change-locally) for the change.
 - [ ] Verify that [full GitHub CI](../CONTRIBUTING.md#submit-and-verify-the-change) passed on the exact candidate commit. Record the run link and commit ID.
 - [ ] A person completed section A or the applicable feature checks on this commit and recorded the results.
 - [ ] **For changes that affect Stripe**, test the affected payment, refund or account update in the sandbox. Verify both delivery and the resulting record. If the review environment cannot receive the event, follow the [Alpha stopping rule](#finance-changes-during-alpha). Repeat the applicable tests after deployment to staging.
-- [ ] Migrations reviewed for prod data: 0061 (GL seed + FK swap), 0062, 0063 (invoice
-      backfill wraps any existing owed charges — expected on prod: Provincetown's real
-      owed charges become open invoices; verify counts after deploy), 0064, and 0065
-      (replaces provisional v1 Connect booleans with fail-closed Accounts v2 state). **Before
+- [ ] **For each new finance migration**, document its [verification checks](#finance-migration-checks) in the same change. Specify what to record before migration and what to expect afterward. Where applicable, verify that financial totals and saved town settings remain intact. Document any intended differences.
+- [ ] Review the prerequisites for migrations 0064 and 0065 when they apply. Migration 0065 replaces provisional v1 Connect booleans with fail-closed Accounts v2 state. **Before
       0065, `SELECT count(*) FROM tenant_stripe_accounts` must be `0`; 0065 deliberately
       refuses any legacy account mapping because Express dashboard/liability choices cannot
       be converted in place.** Before
@@ -170,10 +187,7 @@ An authorized operator configures each destination once per environment. Check f
 
 - [ ] `curl https://pierkeeper.com/api/v1/health` → 200; tenant host loads.
 - [ ] **For changes that affect Stripe**, have an authorized operator verify the affected [webhook destinations](#initial-stripe-webhook-setup) against the deployed configuration. Check the event types, account scope and URL. Review delivery results for the affected events. Follow the [finance guide](architecture/finance.md) for signing secret changes. Do not create live transactions for verification.
-- [ ] `/admin/finances` on the prod tenant: GL registry shows codes seeded from real
-      permit types; convenience-fee defaults present.
-- [ ] Invoice backfill sanity: `SELECT count(*) FROM invoices` matches the number of
-      (tenant, holder) pairs that had owed charges.
+- [ ] If this release applied a finance migration, have an authorized operator verify its [expected results](#finance-migration-checks). Record the outcome without including private municipal data.
 - [ ] Prod invoice email: grant (or renew) something real/priced → Postmark sends the
       invoice email with tracking; check the email-activity audit on the application.
 
