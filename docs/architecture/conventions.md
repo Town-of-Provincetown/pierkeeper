@@ -28,9 +28,7 @@
    the app as a superuser, or RLS is silently bypassed.
    **A request never needs a town record.** A person is signed in or out. The internal
    per-town record (`users`) is created when the person first acts in a town. A missing record
-   gives an empty answer or creates the record; it is never a 401. 401 means no session. A
-   super user has no town admin power without a grant. Guard test:
-   `auth/no_record_refusal_test.go`. A query that shows or sends an email reads
+   gives an empty answer or creates the record. A 401 means no session. See the [membership test](../../backend/internal/auth/no_record_refusal_test.go). A [Superuser](auth.md) has administrator access inside each town without an explicit grant. See the [identity tests](../../backend/internal/auth/identity_test.go). A query that shows or sends an email reads
    `identities.email`, never `users.email` (guard test `db/users_email_guard_test.go`).
 6. **Server is the source of truth** for spatial validation, authorization, and money.
    The client may preview/optimize UX but never decides these.
@@ -359,7 +357,7 @@
     `email/template_guard_test.go` fails when a backend file sets `HTMLBody` without calling
     `email.Render` (added November 2, 2026, after the first compliance emails skipped it).
 
-24. **Every error goes to Sentry.** Backend code reports an error that it cannot handle with
+24. **Report unexpected failures to Sentry.** Keep personal data out of reports. Backend code reports an error that it cannot handle with
     `slog.ErrorContext(ctx, "<area>: <what failed>", "err", err)`. The default logger
     (`internal/errorreport`) writes the line and makes a Sentry issue from it. Never discard
     such an error, and never report it only with `log.Printf` (that reaches Sentry Logs, but
