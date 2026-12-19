@@ -14,13 +14,19 @@ Keep the isolated development sign-in settings in development.
 
 Only the PierKeeper release app can advance staging and production. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) checks the running promotion, the exact Railway deployment and the current branch tips. Eligible rollbacks use the same app to advance production to a recovery commit. A failed release keeps the production hold for review.
 
+## Before choosing a branch
+
+Read the [Town standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md), [project rules](../../AGENTS.md), [README](../../README.md) and this procedure. Compare visible active Town repositories with the [release inventory](https://github.com/Town-of-Provincetown/.github/blob/production/release/repositories.json). The Town tracks `.github` separately. Report missing entries to the maintainer.
+
+Record the standard revision, affected components, level and release route. Fetch the branches. Check for unpromoted work, pending releases, failed checks and a production hold. Resolve missing or conflicting instructions with the maintainer before releasing.
+
 ## Daily work
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
-3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
+3. Target `development` for task pull requests. Leave the work on the task branch until you have permission to integrate it. For an authorized Alpha push, rebase on `origin/development` and repeat the applicable checks on the final commit. Before any push or merge, recheck the Town standard and the candidate and target revisions. Push completed work only to `development`.
 4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
-5. Record each deployment result separately from the [issue status](lifecycle.md).
+5. Record the actual revisions, checks and deployment results separately from the [issue status](lifecycle.md). A skipped job provides no evidence of deployment.
 
 **Done** means the complete change merged into `development`.
 After review, confirm the status and any issue closure with the user.
@@ -33,20 +39,19 @@ The development site uses the assigned Railway host until the custom domain reso
 Only the isolated development environment accepts the shared demo account.
 A failed deployment, newer development tip or unmerged target change stops promotion.
 After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.
-Changes confined to Markdown, documentation or GitHub configuration do not trigger Railway.
+Changes confined to Markdown, `docs/` or `.github/` do not trigger Railway. For documentation alone, [verify the merged commit and links](lifecycle.md#steps-for-documentation-only-changes). Check configuration changes separately. For mixed changes, verify the documentation and the deployment.
 Coordinate workflow edits across all three branches. The release bot cannot change GitHub workflows.
 Use `scripts/promote-alpha_test.sh` to exercise the promotion rules with a local remote.
 
 ## Failed deployments
 
-If the previous version still serves traffic, check its health. Otherwise confirm the failed deployment is still current.
-Agents must restore the previous verified release automatically only when it supports the current schema and data.
-Check the restored revision and health. Stop promotions and alert the maintainer if safety is uncertain or recovery fails.
-Never reverse database changes automatically.
+On production failure, record the failure, preserve the hold and alert the maintainer. Follow the [rollback procedure](rollback.md). If the previous version still serves traffic, verify its Railway revision and health. A health response alone cannot identify the serving commit.
+
+Otherwise, automatic recovery requires a verified previous release, compatibility with current data and schema, and confirmation that the failed release remains current. Stop and escalate if any condition is uncertain or recovery fails. Never reverse migrations or restore backups automatically. Verify the restored revision and health. Keep the failed run marked failed.
 
 ## On-demand checks
 
-Use `scripts/check.sh --staging` for changed areas or `scripts/check.sh` for the full local suite.
+Use `scripts/check.sh --staging` for changed areas or `scripts/check.sh` for the full local suite. A passing local check never authorizes a direct push to staging or production.
 GitHub Actions offers manual CI, browser smoke tests and AI review. CI includes security scans and coverage checks.
 These checks report failures independently of Alpha releases. Fix defects and keep the coverage floors.
 

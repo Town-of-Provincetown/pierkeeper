@@ -77,12 +77,11 @@ After `recover_production` or a failed promotion leaves `refs/tags/production-ho
 4. Merge `origin/production` into `development` so `production` stays an ancestor of `development`.
 5. Set [`backend/cmd/migrate/release-mode`](../../backend/cmd/migrate/release-mode) back to `release` with a trailing newline.
 6. Commit the fix for the incident on `development` and run the local test suite.
-7. Push the commit to `development` and verify that staging passes `/api/v1/health`.
-8. Review the target of `refs/tags/production-hold`, then delete only `refs/tags/production-hold` from `origin`.
-9. Watch **Promote Alpha** advance `production` and verify `https://pierkeeper.com/api/v1/health`.
-
-If Railway stayed on an earlier revision, first reconcile `production` to a verified healthy revision.
-Then delete `refs/tags/production-hold`.
+7. Follow the [Alpha release procedure](git-and-release.md#daily-work) for the corrected commit. Confirm the staging deployment matches that commit and passes its health checks.
+8. Review the incident and reconcile the recovery commits. Confirm the current production deployment matches a verified healthy revision. If Railway kept an earlier revision, reconcile the production branch with that revision first.
+9. Confirm that the hold still identifies the reviewed failure. Stop if the target changed or another release is pending. After verification, clear only the reviewed `refs/tags/production-hold`.
+10. Clearing the tag does not start [Promote Alpha](../../.github/workflows/alpha.yml). If the held run ended, identify the eligible run for the current `development` tip. Follow the [retry procedure](git-and-release.md#automatic-promotion) for the reconciled candidate. Never retry a stale candidate.
+11. Verify the production deployment revision and [health](https://pierkeeper.com/api/v1/health). Record the result separately from the original failure.
 
 ## Local rehearsal and verification commands
 
