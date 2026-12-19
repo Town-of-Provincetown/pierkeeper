@@ -129,13 +129,15 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
       identify the Sessions in Stripe and expire/refund/reconcile them first. The migration
       intentionally refuses that ambiguous cutover. A 0064 rollback also refuses any
       session-less pending attempt; resolve or fail it before dropping its recovery fields.
-- [ ] **GL code on every active product (the town’s rule).** This query checks permit types only. The maintainer obtains the result from an operator authorized to check production data across towns. The operator runs the query below. It lists active permit types with an inactive GL code or the `UNASSIGNED` placeholder.
+- [ ] **GL code on every active product (the town’s rule).** The maintainer requests a production check only when the change depends on existing GL assignments. For example, check before a migration rejects active permit types with invalid GL codes. An invoice layout change alone needs no production GL check.
+
+      An authorized operator reports the result to the maintainer. The query below checks only active permit types across towns for inactive GL codes or the `UNASSIGNED` placeholder.
 
       ```sql
       SELECT t.slug, pt.name, g.code, g.active FROM permit_types pt JOIN gl_codes g ON g.id=pt.gl_code_id JOIN tenants t ON t.id=pt.tenant_id WHERE pt.active AND (NOT g.active OR upper(g.code)='UNASSIGNED');
       ```
 
-      Each affected town assigns a valid code to permit types marked “Needs a GL code” before saving them. The operator repeats the check after corrections. The result must be empty before the change enters `development`.
+      Each affected town assigns a valid code to permit types marked “Needs a GL code” before saving them. The operator repeats the check after corrections. When the check applies, the result must be empty before the change enters `development`.
 
 ## C. Verify production immediately after deployment
 
