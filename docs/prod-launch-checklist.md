@@ -283,16 +283,9 @@ aren't payable (that's the correct behavior, and worth confirming).
       merchant capability/requirements changes; unsigned `/api/v1/webhooks/stripe-v2` → 401.
 - [ ] **Register detour:** signed out, open an invoice link → login prompt → "create
       account" → after registering you land on the invoice, not the map.
-- [ ] **Payment methods shown (the `excluded_payment_method_types` swap):** choose **card**
-      in the method chooser, then confirm the embedded form offers **card** (plus Apple/Google
-      Pay and Link where the browser supports them) and **NOT** "US bank account", pay-by-bank,
-      Klarna/Affirm/Afterpay, Cash App, Amazon Pay or PayPal. Choose **bank** on another
-      invoice and confirm the form offers **only** "US bank account" (Link may still appear;
-      Stripe cannot exclude it). A Stripe **400 naming `excluded_payment_method_types`**
-      means an identifier in `excludedMethodsFor` is wrong: checkout would be fully broken,
-      so test both methods before the change enters `development`. Repeat both tests on staging.
-- [ ] **Link is present, not excluded:** Link appearing is expected and correct — it is not
-      an excludable type and settles like the card behind it.
+- [ ] **Contributor — automated tests.** Before integration into `development`, add or update tests for changed behavior. Run the [payment method tests](../backend/internal/finance/allowed_methods_test.go) for both card and bank payments. These tests do not require Stripe access.
+- [ ] **Authorized reviewer — payment form.** Before integration, open the candidate in a [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb) with Stripe in test mode. Choose **card** on one test invoice. Confirm that the form offers card payment. Only Stripe Link may appear as an additional payment method. Choose **bank** on another test invoice. Confirm that the only payment option is **US bank account**. If either check fails or cannot run, stop integration and contact a maintainer.
+- [ ] **Maintainer — staging.** After deployment, confirm that staging runs the reviewed commit. Repeat both form checks. Complete both test payments. Verify that Stripe delivers the webhooks and that each invoice shows **paid** after successful settlement. Alpha promotion does not wait for these checks.
 - [ ] **Stripe notification banner:** `/admin/finances` → open bank setup → Stripe's own
       notification banner renders above the onboarding form (it shares the Connect
       instance, so no second Account Session is created).
