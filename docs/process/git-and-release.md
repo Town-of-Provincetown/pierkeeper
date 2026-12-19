@@ -81,12 +81,9 @@ Convention #17 has the detail.
   agent has read-only tools and writes `review.md`, and a plain step posts it. Model:
   `claude-opus-5-5`.
 - **Smoke tests** (`e2e/`, Playwright, `pnpm --filter @harbor/e2e smoke`) check
-  `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site. On staging and
-  review environments they also sign in with a **staging-only** test account (secrets
-  `SMOKE_EMAIL` / `SMOKE_PASSWORD`). That account never exists on production. The tests only
-  read. Start the workflow from Actions → Smoke tests → Run workflow.
+  `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site.
+  Run the [workflow](../../.github/workflows/smoke.yml) manually. Select staging for signed-in tests. Use a staging-only account. Check the test results because missing credentials cause the signed-in tests to skip. Production checks use public pages only.
   Documentation-only commits do not deploy and need no smoke test. Run by hand with
   `SMOKE_TENANT_URL=https://staging.pierkeeper.com/provincetown SMOKE_APEX_URL=https://staging.pierkeeper.com pnpm --filter @harbor/e2e smoke`.
   When you add a main page, add it to `e2e/tests/`.
-- **Dependabot** opens grouped minor and patch pull requests into `staging` each Monday, and
-  security updates at once. Each one takes the normal path.
+- **Dependabot** targets `development` for all four [scheduled version checks](../../.github/dependabot.yml). It checks Go and npm on Mondays and GitHub Actions and Docker monthly. Review the resulting pull requests through the normal release process.
