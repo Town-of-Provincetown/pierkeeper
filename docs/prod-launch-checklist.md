@@ -51,6 +51,41 @@ console's **Compliance Overview** (`/console/compliance`), alongside the
 
 Closing issue #10 is not a compliance claim. Do not publish a compliance claim until every item on the Compliance Overview is complete and counsel agrees.
 
+## Initial Stripe webhook setup
+
+An authorized operator configures each destination once per environment. Check for an existing destination first. Use separate destinations and signing secrets for staging and production. For rotation, follow the [finance guide](architecture/finance.md).
+
+### Staging
+
+- [ ] Configure the sandbox v1 destination for **Connected accounts**. Use the [staging URL](architecture/deployment.md) and the v1 events below. Store its signing secret in the staging variable `STRIPE_WEBHOOK_SECRET`.
+- [ ] Configure the Accounts v2 destination for **Your account** with thin payloads. Compare the [documented staging host](architecture/deployment.md) with the destination in Stripe. Confirm the host before making changes. Use the path `/api/v1/webhooks/stripe-v2`. Store the signing secret in the staging variable `STRIPE_V2_WEBHOOK_SECRET`.
+- [ ] Subscribe to `v2.core.account.updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[configuration.merchant].updated`, `v2.core.account[requirements].updated`, `v2.core.account[future_requirements].updated` and `v2.core.account.closed`.
+
+### Production
+
+- [ ] **Live Stripe v1 webhook config**: the endpoint at
+      `https://harbormaster.boats/api/v1/webhooks/stripe` must listen to
+      **events on Connected accounts** with
+      `checkout.session.completed`, `checkout.session.expired`,
+      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+      `refund.created`, `refund.updated`, `refund.failed`, and `charge.refunded`.
+      (Created manually in the dashboard — NOT yet verified. `STRIPE_WEBHOOK_SECRET` on
+      Railway must match its signing secret.) Verify a signed delivery from Stripe as well as the unsigned request.
+      **How to verify Connect-scoping via the API** (learned the hard way on staging):
+      retrieve the endpoint and check that **`application` is a `ca_…` id** — that is the
+      marker of a connected-accounts endpoint. There is NO `connect` field on the
+      retrieved object (it's create-only and not echoed back), so don't look for one:
+      ```bash
+      curl -s https://api.stripe.com/v1/webhook_endpoints/<we_id> -u "$KEY:" \
+        | python3 -c "import json,sys; d=json.load(sys.stdin); print('connect-scoped:', bool(d.get('application')), '|', d['status'], '|', d['url'])"
+      ```
+- [ ] Configure the live Accounts v2 destination at `https://harbormaster.boats/api/v1/webhooks/stripe-v2`. Use the same scope, payload format and events as the staging Accounts v2 destination. Store its unique signing secret in the production variable `STRIPE_V2_WEBHOOK_SECRET`. Verify a signed test delivery from the Stripe dashboard.
+
+### Verify each destination
+
+- [ ] Confirm that the handler returns 401 for an unsigned request. This shows that the handler rejects unsigned requests. It cannot confirm that the secret matches Stripe’s.
+- [ ] Confirm that the handler returns 200 for a valid delivery from Stripe. The handler also acknowledges some events it ignores. Verify the expected change separately with sandbox data on staging.
+
 ## A. Human validation for the GL registry, Connect and invoices (slices 1 and 2)
 
 - [ ] **Finances page** (`/admin/finances`): GL registry lists `4000-MOORING`; add a code
@@ -96,16 +131,7 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
       (the Accounts v2 capability + requirements thin events must refresh it). Confirm the
       Stripe account has the **merchant** configuration, **full Dashboard**, card payments
       active, and payouts active; no recipient/transfers configuration should be present.
-- [ ] **Accounts v2 event destination**: create a test-mode **Your account** destination
-      with **thin** payloads at
-      `https://web-staging-9cb1.up.railway.app/api/v1/webhooks/stripe-v2`; subscribe to
-      `v2.core.account.updated`,
-      `v2.core.account[configuration.merchant].capability_status_updated`,
-      `v2.core.account[configuration.merchant].updated`,
-      `v2.core.account[requirements].updated`,
-      `v2.core.account[future_requirements].updated`, and `v2.core.account.closed`.
-      Put that destination's secret in staging `STRIPE_V2_WEBHOOK_SECRET`. An unsigned POST
-      returns 401; a delivered account event returns 200 and updates the Finances page.
+- [ ] For Accounts v2 changes, verify a signed sandbox account update on the candidate. Confirm that the handler returns 200 and the Finances page shows the expected change.
 - [ ] **Invoices**: price a permit type → apply as a test boater → grant → invoice appears
       on "My permits & applications" and at `/invoices/{id}`; the tracked invoice email reaches
       an approved test recipient with a working "View invoice" link.
@@ -118,6 +144,7 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
 - [ ] Run [focused local tests](../CONTRIBUTING.md#test-the-change-locally) for the change.
 - [ ] Verify that [full GitHub CI](../CONTRIBUTING.md#submit-and-verify-the-change) passed on the exact candidate commit. Record the run link and commit ID.
 - [ ] A person completed section A or the applicable feature checks on this commit and recorded the results.
+- [ ] **For changes that affect Stripe**, test the affected payment, refund or account update in the sandbox. Verify both delivery and the resulting record. If the review environment cannot receive the event, follow the [Alpha stopping rule](#finance-changes-during-alpha). Repeat the applicable tests after deployment to staging.
 - [ ] Migrations reviewed for prod data: 0061 (GL seed + FK swap), 0062, 0063 (invoice
       backfill wraps any existing owed charges — expected on prod: Provincetown's real
       owed charges become open invoices; verify counts after deploy), 0064, and 0065
@@ -142,27 +169,7 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
 ## C. Verify production immediately after deployment
 
 - [ ] `curl https://pierkeeper.com/api/v1/health` → 200; tenant host loads.
-- [ ] **Live Stripe v1 webhook config**: the endpoint at
-      `https://harbormaster.boats/api/v1/webhooks/stripe` must listen to
-      **events on Connected accounts** with
-      `checkout.session.completed`, `checkout.session.expired`,
-      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
-      `refund.created`, `refund.updated`, `refund.failed`, and `charge.refunded`.
-      (Created manually in the dashboard — NOT yet verified. `STRIPE_WEBHOOK_SECRET` on
-      Railway must match its signing secret.) Unsigned POST to the endpoint → 401 proves
-      the secret is loaded.
-      **How to verify Connect-scoping via the API** (learned the hard way on staging):
-      retrieve the endpoint and check that **`application` is a `ca_…` id** — that is the
-      marker of a connected-accounts endpoint. There is NO `connect` field on the
-      retrieved object (it's create-only and not echoed back), so don't look for one:
-      ```bash
-      curl -s https://api.stripe.com/v1/webhook_endpoints/<we_id> -u "$KEY:" \
-        | python3 -c "import json,sys; d=json.load(sys.stdin); print('connect-scoped:', bool(d.get('application')), '|', d['status'], '|', d['url'])"
-      ```
-- [ ] **Live Accounts v2 destination**: create the same Your-account/thin subscription from
-      section A at `https://harbormaster.boats/api/v1/webhooks/stripe-v2`, store its unique
-      secret as production `STRIPE_V2_WEBHOOK_SECRET`, and verify unsigned → 401 plus a
-      dashboard test delivery → 200. Never reuse the staging destination or secret.
+- [ ] **For changes that affect Stripe**, have an authorized operator verify the affected [webhook destinations](#initial-stripe-webhook-setup) against the deployed configuration. Check the event types, account scope and URL. Review delivery results for the affected events. Follow the [finance guide](architecture/finance.md) for signing secret changes. Do not create live transactions for verification.
 - [ ] `/admin/finances` on the prod tenant: GL registry shows codes seeded from real
       permit types; convenience-fee defaults present.
 - [ ] Invoice backfill sanity: `SELECT count(*) FROM invoices` matches the number of
