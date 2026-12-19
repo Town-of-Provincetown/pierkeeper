@@ -15,6 +15,14 @@ When Beta takes effect, change the default branch on GitHub from `production` to
 
 Contributors cannot push directly to any shared branch. Squash each task once. Preserve history during promotion so reviewers can trace each release to its tasks.
 
+### 1.1 Keep documentation current
+
+1. **Contributor.** In each task pull request, link the documentation you updated or explain why it remains accurate. For example, a bug fix may restore the behavior that the guide already describes.
+2. **GitHub checks.** Block the merge if the contributor omits this decision. Check known relationships between code and documentation. For example, flag a database migration or API change that lacks an update to the relevant guide. When a rule requires an update, identify the missing document and block the merge until the contributor updates it.
+3. **AI review.** Compare the change with the relevant documentation. Report discrepancies with links to the code and text. A person evaluates these findings. An AI finding alone does not block a merge.
+
+For promotion pull requests, automation includes the documentation decisions from the task pull requests.
+
 For documentation alone, check the changed files and links. A documentation check provides no evidence of a deployment.
 
 ## 2. Promote automatically to staging
@@ -58,5 +66,5 @@ Repeat production checks and record the restored revision and results. Keep the 
 
 - Name the production approvers. Confirm how GitHub distinguishes human approval from an agent using the same account.
 - Verify how promotion preserves the tested revision. Test cancellation when either branch changes during approval.
-- Confirm the checks for documentation and workflow changes. Demonstrate that no skipped job counts as deployment evidence.
+- Identify which documentation rules GitHub can enforce reliably. Test both a required update and a justified decision to leave documentation unchanged. Confirm the checks for workflow changes. Demonstrate that no skipped job counts as deployment evidence.
 - Rehearse recovery and hold removal before switching the release workflow.
