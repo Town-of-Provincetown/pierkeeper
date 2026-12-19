@@ -31,6 +31,8 @@ For documentation alone, check the diff and links. Verify the rendered files on 
 
 Target `development` for task pull requests. Describe the change and record the tests and results. Follow the [verification procedure](docs/process/lifecycle.md#verification) for independent review.
 
+A pull request does not guarantee access to a [review environment](docs/architecture/deployment.md#pr-review-environments-internalpreviewdb). If a required check needs access you lack, ask a maintainer to arrange a review of the exact commit. Keep the change on its task branch until the reviewer records the result.
+
 Full GitHub CI runs on request during Alpha. **Finance changes require a passing run on the exact candidate commit and human validation before integration.** Follow the [finance checklist](docs/prod-launch-checklist.md#finance-changes-during-alpha).
 
 1. Push the task branch. Open the [CI workflow](https://github.com/Town-of-Provincetown/pierkeeper/actions/workflows/ci.yml).

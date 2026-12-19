@@ -284,7 +284,7 @@ aren't payable (that's the correct behavior, and worth confirming).
 - [ ] **Register detour:** signed out, open an invoice link → login prompt → "create
       account" → after registering you land on the invoice, not the map.
 - [ ] **Contributor — automated tests.** Before integration into `development`, add or update tests for changed behavior. Run the [payment method tests](../backend/internal/finance/allowed_methods_test.go) for both card and bank payments. These tests do not require Stripe access.
-- [ ] **Authorized reviewer — payment form.** Before integration, open the candidate in a [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb) with Stripe in test mode. Choose **card** on one test invoice. Confirm that the form offers card payment. Only Stripe Link may appear as an additional payment method. Choose **bank** on another test invoice. Confirm that the only payment option is **US bank account**. If either check fails or cannot run, stop integration and contact a maintainer.
+- [ ] **Authorized reviewer — payment form.** Before integration, verify the candidate commit in an approved [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb). Use a demo town that accepts both payment methods in Stripe test mode. Choose **card** on one test invoice. Confirm that the form offers only card payments, including supported card wallets and Stripe Link where available. Choose **bank** on another test invoice. Confirm that the only payment option is **US bank account**. If either check fails or cannot run, stop integration and contact a maintainer. These form checks cannot verify webhook delivery. A maintainer must arrange the required section B checks on the same commit before integration.
 - [ ] **Maintainer — staging.** After deployment, confirm that staging runs the reviewed commit. Repeat both form checks. Complete both test payments. Verify that Stripe delivers the webhooks and that each invoice shows **paid** after successful settlement. Alpha promotion does not wait for these checks.
 - [ ] **Stripe notification banner:** `/admin/finances` → open bank setup → Stripe's own
       notification banner renders above the onboarding form (it shares the Connect
@@ -498,24 +498,14 @@ Use Stripe's test bank details: routing `110000000`. Each test is on its own inv
       before onboarding another town (continuous backups stay deferred in
       [`Town-of-Provincetown/pierkeeper#9`](https://github.com/Town-of-Provincetown/pierkeeper/issues/9)).
 
-## E8. Automated checks, review environments and smoke tests (one-time setup)
+## E8. Review environments and smoke tests
 
-See [deployment.md](architecture/deployment.md#pr-review-environments-internalpreviewdb) for
-the full preview-environment architecture and demo-data rules.
+### One-time setup by a maintainer
 
-- [ ] Apply the Railway config in BOTH environments (Wait for CI stays OFF with
-      `checkSuites: false` while GitHub Actions CI runs only by hand; every variable stays
-      preserved): `railway link --environment staging` → `railway config plan` (expect 0 to
-      destroy) → `railway config apply`; then the same for `production`.
-- [ ] Turn on PR environments in the Railway project settings, with `staging` as the base
-      environment, and keep **Focused PR Environments** OFF so `harbor-db` starts for each PR.
-- [ ] Set `PREVIEW_ADMIN_EMAILS` on the staging `web` service (comma-separated reviewer
-      addresses; staging ignores it, and PR environments inherit it to create passwordless
-      platform admin accounts). Do not set `PREVIEW_SEED_FROM_URL`: staging has no public TCP
-      proxy, and previews seed demo data only from `backend/seed/seed.sql` via `previewdb.Seed`.
-- [ ] Open a test PR against `development`. Confirm its environment deploys, `/migrate` seeds the four
-      demo municipalities (`provincetown`, `gloucester`, `truro`, `wellfleet`), and
-      `https://web-harbormaster-pr-<N>.up.railway.app/provincetown` loads the Provincetown map.
+- [ ] Check the [Railway configuration](../.railway/railway.ts) for the selected permanent environment. Follow the [deployment guide](architecture/deployment.md) if the configuration needs a change. Railway manages temporary previews separately.
+- [ ] Check who can trigger a [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb) before enabling previews. Previews inherit staging credentials. Do not run untrusted code in these environments. Use staging as the base. Keep **Focused PR Environments** off so each preview gets its own database.
+- [ ] Limit `PREVIEW_ADMIN_EMAILS` to authorized reviewers. Confirm that they can sign in with approved test addresses. Leave `PREVIEW_SEED_FROM_URL` unset. Use only demo data. Contributors without access can ask an authorized reviewer to check their commit.
+- [ ] Use a trusted application PR that targets `development`. Confirm that the preview runs the candidate commit. Verify the four [demo towns](../backend/seed/seed.sql) in the preview database. Open `/provincetown-ma` on the generated web address. Confirm that the Provincetown map loads.
 - [ ] Make the staging-only smoke account: create an account on
       `https://staging.pierkeeper.com/provincetown` with a non-personal address on
       `EMAIL_ALLOWLIST`. Add the repository secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD`. Do
@@ -526,9 +516,10 @@ the full preview-environment architecture and demo-data rules.
 - [x] Create the label `large-change` for pull requests over 1,000 non-generated lines. (The old
       `no-issue` exception is retired; every repository change requires a linked GitHub issue.)
 - [x] Turn on Dependabot alerts and security updates (Settings → Code security). Done 2026-10-25.
-- [ ] After a staging deploy that changes application behavior, run the **Smoke tests**
-      workflow by hand (Actions → Smoke tests → Run workflow, or `pnpm --filter @harbor/e2e smoke`)
-      and confirm a green run.
+
+### After a staging deployment that changes application behavior
+
+- [ ] A maintainer confirms the commit on staging and runs the [Smoke tests workflow](../.github/workflows/smoke.yml) with **staging** selected. Check that both public and [signed-in tests](../e2e/tests/signed-in.spec.ts) ran and passed. Missing credentials can cause the workflow to skip signed-in tests. Record skipped tests as incomplete.
 
 ## F. Post-launch (first real money)
 
