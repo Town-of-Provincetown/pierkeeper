@@ -46,9 +46,17 @@ A failed check blocks the next step. Notify maintainers of staging failures. A f
 
 3. One designated human approver authorizes the release before the production branch advances. The approver can start the release and contribute changes to it. Agents cannot approve.
 4. Immediately before merge, check the approved candidate, production target, required checks and release hold again.
-5. Merge only the approved candidate. Railway deploys on merge. Verify the live revision and health. Test a key user task and record the result.
+5. Merge only the approved candidate. Railway deploys on merge. Verify the live revision and health. Run the production smoke tests before clearing the release hold.
 
 Cancel a pending release when staging advances. Invalidate approval if the source, target or proposed merge changes. Generate a new summary for the revised candidate. Require fresh checks and approval. Never transfer approval to another revision.
+
+### 3.1 Test critical public features
+
+After each production deployment, automation tests critical public tasks without signing in or changing records. For example, open a town’s public page and verify that visitors can view the available permit types. Record the live revision and each result.
+
+If a critical public task fails, mark the release as failed and start automatic recovery under section 4. This applies even when the application, database and PostGIS health checks pass.
+
+If the test runner cannot complete a check, keep the hold and alert the maintainer. Leave the release unverified until the check runs. A missing result alone does not establish that the public feature failed.
 
 ## 4. Recover from a production failure
 
@@ -60,11 +68,12 @@ Pause releases and alert the maintainer. If the previous release still serves tr
 
 If any condition fails or remains uncertain, stop automatic recovery and escalate. Never reverse migrations or restore backups automatically.
 
-Repeat production checks and record the restored revision and results. Keep the failed run marked as failed. Follow the [rollback procedure](../../process/rollback.md). Keep the hold until a maintainer reviews the incident, reconciles the branches and verifies production.
+Repeat the health checks and critical public smoke tests after recovery. Record the restored revision and results. Keep the failed run marked as failed. Follow the [rollback procedure](../../process/rollback.md). Keep the hold until a maintainer reviews the incident, reconciles the branches and verifies production.
 
 ## 5. Decisions before activation
 
 - Name the production approvers. Confirm how GitHub distinguishes human approval from an agent using the same account.
 - Verify how promotion preserves the tested revision. Test cancellation when either branch changes during approval.
 - Identify which documentation rules GitHub can enforce reliably. Test both a required update and a justified decision to leave documentation unchanged. Confirm the checks for workflow changes. Demonstrate that no skipped job counts as deployment evidence.
+- Identify the critical public tasks and the expected result for each. Rehearse a task failure with passing health checks and a separate test runner failure.
 - Rehearse recovery and hold removal before switching the release workflow.
