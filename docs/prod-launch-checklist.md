@@ -9,7 +9,7 @@ Use this checklist for finance software releases. Town staff can manage their ow
 The [Alpha release procedure](process/git-and-release.md) promotes application changes automatically from `development` through staging to production. Promotion does not wait for a person to approve staging.
 
 1. Before a push or merge into `development`, have a person validate the finance change. Complete section B and the applicable checks for the feature.
-2. Use a [review environment](architecture/deployment.md#pr-review-environments-internalpreviewdb) for checks it supports. Record the reviewer, commit, environment and results in the [verification record](process/lifecycle.md#verification-review-environment-staging-or-github-commit).
+2. Use a [review environment](architecture/deployment.md#pr-review-environments-internalpreviewdb) for checks it supports. Record the reviewer, commit, environment and results in the [verification record](process/lifecycle.md#verification-rules-and-comment-format).
 3. If a required check fails or cannot run on the candidate, stop before it enters `development`. Ask the maintainer how to complete the check.
 4. After deployment, verify the commit on staging and repeat the applicable staging checks. Complete section C immediately after production deployment.
 

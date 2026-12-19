@@ -116,12 +116,9 @@ gh issue list --repo "$repo" --state all --limit 1000 --json number,title,projec
   | "#\(.number) \(.title)"'
 ```
 
-After the user confirms, set **Status** in [project 3](https://github.com/orgs/Town-of-Provincetown/projects/3) or use the command below.
-Replace `Ready` with the confirmed status. Check the project and issue state afterwards.
+After the user confirms, set **Status** on the issue in [project 3](https://github.com/orgs/Town-of-Provincetown/projects/3). Check that the project shows the confirmed status. Verify the issue state separately.
 
 ```sh
-gh project item-edit 3 --owner Town-of-Provincetown \
-  --url "https://github.com/$repo/issues/$number" --field Status --value "Ready"
 gh issue view "$number" --repo "$repo" --json state,projectItems
 ```
 
