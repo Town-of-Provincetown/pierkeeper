@@ -45,7 +45,7 @@ console's **Compliance Overview** (`/console/compliance`), alongside the
 - [ ] Review open adoption, provider, training, device, monitoring, and drill items on the **Compliance Overview** (`/console/compliance`).
 - [ ] Keep `EMAIL_CAPTURE_ENDPOINT` unset on all deployed environments. Verify that production configuration rejects capture opt-ins.
 - [ ] Use approved test recipients for deployed email tests; confirm provider delivery before testing account recovery.
-- [ ] Run `scripts/check.sh` and the manual security scans in [CI](../.github/workflows/ci.yml) before the change enters `development`.
+- [ ] Confirm that the [security scans](../.github/workflows/ci.yml) passed in the full GitHub CI run from section B.
 
 Closing issue #10 is not a compliance claim. Do not publish a compliance claim until every item on the Compliance Overview is complete and counsel agrees.
 
@@ -113,9 +113,8 @@ Closing issue #10 is not a compliance claim. Do not publish a compliance claim u
 
 ## B. Before each finance change enters `development`
 
-- [ ] Full gate green on the exact candidate commit (`go test ./... -timeout 1500s` — the
-      `internal/ingest` `TestOverviewRenderE2E` failure is a known local-GDAL issue, not a
-      blocker; `pnpm --filter web test` + `build`).
+- [ ] Run [focused local tests](../CONTRIBUTING.md#test-the-change-locally) for the change.
+- [ ] Verify that [full GitHub CI](../CONTRIBUTING.md#submit-and-verify-the-change) passed on the exact candidate commit. Record the run link and commit ID.
 - [ ] A person completed section A or the applicable feature checks on this commit and recorded the results.
 - [ ] Migrations reviewed for prod data: 0061 (GL seed + FK swap), 0062, 0063 (invoice
       backfill wraps any existing owed charges — expected on prod: Provincetown's real
