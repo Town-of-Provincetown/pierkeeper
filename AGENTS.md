@@ -1,6 +1,6 @@
 # AGENTS.md — PierKeeper
 
-Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
+Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. Follow the [preparation steps](docs/process/git-and-release.md#before-choosing-a-branch). Record the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
 The one instructions file for every agent (Antigravity, Claude Code, Codex, Grok Build) and
 every person. `CLAUDE.md` only imports it. Edit this file, never `CLAUDE.md`. Keep it short:
@@ -18,23 +18,18 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
 ## How we work
 
-1. **One task, one branch, one worktree.** Run `git fetch origin`, then
+1. **One task, one branch, one worktree.** Check merged work, open pull requests and branches for the issue number. Coordinate overlapping work. Run `git fetch origin`, then
    `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work on `production`
-   or directly on `staging`. Never touch another agent's worktree, or files you did not change.
+   or directly on `staging`. Leave other worktrees alone. Edit only files in scope. Preserve other contributors’ changes.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
-3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
+3. **Alpha.** Run focused tests before pushing. Full CI runs on request. Alpha can reach production without human review or a full test run.
    For finance changes, complete the [human review and finance checks](docs/prod-launch-checklist.md#finance-changes-during-alpha) before a push or merge into `development`.
-4. **Push to development.** Target development for every task PR. Only Promote Alpha advances staging. Rebase task work on `origin/development` and push the finished commit to `development`.
-   Never force-push a shared branch. Never use `--no-verify`.
-5. **Watch Promote Alpha.** Railway deploys development. Automation advances staging and production after each successful deployment and health check.
-   A failed deployment, stale source or divergent target stops the release. Never bypass a stopped promotion.
-6. **Verify the released commit.** Record the issue and release result. See the [release procedure](docs/process/git-and-release.md).
+4. **Submit work to `development`.** Follow the [contributor guide](CONTRIBUTING.md). Keep work under review on its task branch. Only authorized contributors integrate completed work through the [Alpha procedure](docs/process/git-and-release.md#daily-work). Never force-push a shared branch. Never use `--no-verify`.
+5. **Watch Promote Alpha.** Railway builds the same application commit separately for development, staging and production. Automation verifies the exact deployment, application, database and PostGIS before each promotion. Only the release app advances staging and production. Never bypass a stopped promotion.
+6. **Verify the result.** Record the issue, revisions and checks. For documentation alone, [verify the merged commit and links](docs/process/lifecycle.md#steps-for-documentation-only-changes). On production failure, alert the maintainer and follow the [rollback procedure](docs/process/rollback.md).
 
-Test and review on https://staging.pierkeeper.com. Do not start a local environment unless
-the user asks (`docs/architecture/development.md`). Check UI changes on staging at 1440 px and
-390 px. When architecture, conventions, commands or behavior change, update this file or the
-area's file under `docs/` in the same change.
+Use [staging](https://staging.pierkeeper.com) for application review. Start the local application only at the user’s request. [Isolated PostGIS tests](docs/architecture/development.md#testing) can run without starting the application. Keep demo administrator access in development. Never sign in to production for verification. Check UI changes on staging at 1440 px and 390 px. Follow the [verification rules](docs/process/lifecycle.md#verification) for screenshots and console checks. Never post screenshots with personal data. Update the relevant documentation in the same change when architecture, conventions, commands or behavior change.
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
@@ -46,7 +41,7 @@ positive goes in `.gitleaksignore` by its fingerprint. Fix a gosec finding, or a
 `// #nosec G<nnn> -- <why this is safe>`. Staging and production never share databases,
 buckets, credentials, Stripe modes or variables.
 
-Detail: `docs/process/git-and-release.md` (checks, promotion, hotfix, rollback).
+See the [release procedure](docs/process/git-and-release.md) for checks, promotion and recovery.
 
 ## Issues and the board
 
