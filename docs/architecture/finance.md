@@ -4,6 +4,20 @@
 > the rules for every change and an index of these files. Update this file in the same
 > change as the code it describes (convention #12).
 
+## Who handles a finance change?
+
+| Task | Who acts | Why the scope matters |
+|---|---|---|
+| Change a town’s settings or records | An authorized town administrator uses PierKeeper to set a permit price, assign a general ledger (GL) code or issue an invoice. | The application works in one town at a time. The town can manage its own finances without a software release. |
+| Change shared software | A contributor changes the application and tests it with test data. A maintainer verifies the required checks. | A change to fee calculations can affect every town that uses the calculation. The [finance checklist](../prod-launch-checklist.md#finance-changes-during-alpha) applies to software releases. |
+| Verify a condition in production | The maintainer identifies the required check. An operator with access to the relevant production data performs it and reports the result. | Tests can verify a rule. Only a check of existing records can establish whether those records meet it. |
+
+[Application permissions](auth.md) and database access serve different purposes. Maintaining the software or holding a PierKeeper Superuser account does not grant direct access to the production database. PostgreSQL uses row-level security to limit the application to the selected town.
+
+For example, migration 0061 assigned `UNASSIGNED` to permit types that lacked a GL code. A test can show that the server rejects that placeholder when someone saves an active permit type. It cannot tell whether any town still has an older active permit type with that placeholder.
+
+For a check across towns, the maintainer needs the result. The operator checks the required records. Each affected town chooses its own accounting code.
+
 ## Finance — GL registry + Stripe Connect (finance module, slices 1–3a built; `internal/finance`)
 
 The Stripe billing module (unshipped Slice 3b spec:
@@ -96,8 +110,7 @@ the earlier cart concept was dropped ("There is no cart").
     reads the code the find-or-create returned, not the stale list entry). A new type saved
     inactive flashes "Saved as inactive: choose a GL code to put it on sale." (or "Saved as
     inactive." when its code is usable). The list shows a **"Needs a GL code"** badge on an
-    active type whose code is unusable. `docs/prod-launch-checklist.md` (section B) has the
-    SQL to find such types before a production push. A 400
+    active type whose code is unusable. [Section B of the finance checklist](../prod-launch-checklist.md#b-before-each-finance-change-enters-development) includes the query for these permit types. A 400
     on `glCodeId` shows under the GL code input. `AdminFinances` and `AdminInvoices` show the
     server's 409/400 message. Tests: `api/gl_code_active_rule_e2e_test.go`,
     `billing/glcode_test.go`, `finance/gl_code_usage_test.go`, web `AdminPermitTypes`,
@@ -312,11 +325,7 @@ the earlier cart concept was dropped ("There is no cart").
   redeploy — setting the variable triggers one. Do these one at a time and verify between.
   **Every step is per-environment: production and staging have their own values, and a
   rotation in one must never touch the other.**
-  - **`STRIPE_SECRET_KEY`** (a restricted key in BOTH environments since 2026-10-25). The
-    permissions are exactly what the server calls: Permissions column — **Accounts** (v2)
-    Write, **Account Sessions** Write; Connect permissions column — **Checkout Sessions**
-    Write, **Charges and Refunds** Write, **PaymentIntents** Read, **Payment Method
-    Configurations** Write; everything else None. Prefer **Roll key** on the existing key
+  - **`STRIPE_SECRET_KEY`**. Check the [restricted Stripe key permissions](#restricted-stripe-key-permissions). Prefer **Roll key** on the existing key
     (it keeps the permissions; set the old key to expire in 1 hour) → set the variable →
     wait for the deploy → check `/admin/finances` still reports the account's status. If
     you create a new key instead, revoke the old one only after the deploy. Revoking first breaks Connect status, checkout and
@@ -377,6 +386,19 @@ the earlier cart concept was dropped ("There is no cart").
   parsing; `stripe_v1_contract_test.go`: connected-account Checkout/expire/refund wire
   contracts); `finance/connect_test.go` (nil provider, readiness table, lost account-create
   response); web `AdminFinances.test.tsx` + the updated `AdminPermitTypes.test.tsx`.
+
+### Restricted Stripe key permissions
+
+Staging and production use separate restricted keys for `STRIPE_SECRET_KEY`. Apply these settings to each key. Set all other permissions to **None**.
+
+| Stripe Dashboard column | Resource | Access |
+| --- | --- | --- |
+| Permissions | Accounts (v2) | Write |
+| Permissions | Account Sessions | Write |
+| Connect permissions | Checkout Sessions | Write |
+| Connect permissions | Charges and Refunds | Write |
+| Connect permissions | PaymentIntents | Read |
+| Connect permissions | Payment Method Configurations | Write |
 
 ## Online invoice payment (finance slice 3a, built; `internal/finance`)
 

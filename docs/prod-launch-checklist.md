@@ -1,11 +1,21 @@
 # Finance module — production launch checklist
 
-A living checklist of everything that must be validated before (and right after) each
-finance push to production. **Keep this current: every slice adds its items here in the
-same change that builds them** (AGENTS.md convention #12 applies to this file too).
+Update this checklist in the same change as each finance feature. See [convention 12](../AGENTS.md#non-negotiable-conventions).
 
-Promotion flow (documented in AGENTS.md → Deployment): push `staging` → validate below →
-push `master` → verify prod.
+## Finance changes during Alpha
+
+Use this checklist for finance software releases. Town staff can manage their own financial records without a release. See [who handles a finance change](architecture/finance.md#who-handles-a-finance-change).
+
+The [Alpha release procedure](process/git-and-release.md) promotes application changes automatically from `development` through staging to production. Promotion does not wait for a person to approve staging.
+
+1. Before a push or merge into `development`, have a person validate the finance change. Complete section B and the applicable checks for the feature.
+2. Use a [review environment](architecture/deployment.md#pr-review-environments-internalpreviewdb) for checks it supports. Record the reviewer, commit, environment and results in the [verification record](process/lifecycle.md#verification-rules-and-comment-format).
+3. If a required check fails or cannot run on the candidate, stop before it enters `development`. Ask the maintainer how to complete the check.
+4. After deployment, verify the commit on staging and repeat the applicable staging checks. Complete section C immediately after production deployment.
+
+**Production verification.** Follow the [verification rules](process/lifecycle.md#verification). Never sign in to production or create a real municipal transaction to test a release. Use staging with test records and approved recipients.
+
+**Preview limits.** Stripe and Postmark send webhooks to staging. A standard preview cannot verify payment settlement through a webhook or email tracking. A staging result for a different commit cannot verify the candidate.
 
 **Two Stripe accounts are in play** — don't mix them up:
 | Environment | Account | Key |
@@ -39,13 +49,46 @@ console's **Compliance Overview** (`/console/compliance`), alongside the
 - [ ] Review open adoption, provider, training, device, monitoring, and drill items on the **Compliance Overview** (`/console/compliance`).
 - [ ] Keep `EMAIL_CAPTURE_ENDPOINT` unset on all deployed environments. Verify that production configuration rejects capture opt-ins.
 - [ ] Use approved test recipients for deployed email tests; confirm provider delivery before testing account recovery.
-- [ ] Complete `scripts/check.sh`, manual security scans (`ci.yml`), and the normal staging approval process before production promotion.
+- [ ] Confirm that the [security scans](../.github/workflows/ci.yml) passed in the full GitHub CI run from section B.
 
 Closing issue #10 is not a compliance claim. Do not publish a compliance claim until every item on the Compliance Overview is complete and counsel agrees.
 
-## A. Staging validation — slices 1+2 (GL registry, Connect, invoices) — BEFORE the next prod push
+## Initial Stripe webhook setup
 
-Human validation (Arel), on staging:
+An authorized operator configures each destination once per environment. Check for an existing destination first. Use separate destinations and signing secrets for staging and production. For rotation, follow the [finance guide](architecture/finance.md).
+
+### Staging
+
+- [ ] Configure the sandbox v1 destination for **Connected accounts**. Use the [staging URL](architecture/deployment.md) and the v1 events below. Store its signing secret in the staging variable `STRIPE_WEBHOOK_SECRET`.
+- [ ] Configure the Accounts v2 destination for **Your account** with thin payloads. Compare the [documented staging host](architecture/deployment.md) with the destination in Stripe. Confirm the host before making changes. Use the path `/api/v1/webhooks/stripe-v2`. Store the signing secret in the staging variable `STRIPE_V2_WEBHOOK_SECRET`.
+- [ ] Subscribe to `v2.core.account.updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[configuration.merchant].updated`, `v2.core.account[requirements].updated`, `v2.core.account[future_requirements].updated` and `v2.core.account.closed`.
+
+### Production
+
+- [ ] **Live Stripe v1 webhook config**: the endpoint at
+      `https://harbormaster.boats/api/v1/webhooks/stripe` must listen to
+      **events on Connected accounts** with
+      `checkout.session.completed`, `checkout.session.expired`,
+      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+      `refund.created`, `refund.updated`, `refund.failed`, and `charge.refunded`.
+      (Created manually in the dashboard — NOT yet verified. `STRIPE_WEBHOOK_SECRET` on
+      Railway must match its signing secret.) Verify a signed delivery from Stripe as well as the unsigned request.
+      **How to verify Connect-scoping via the API** (learned the hard way on staging):
+      retrieve the endpoint and check that **`application` is a `ca_…` id** — that is the
+      marker of a connected-accounts endpoint. There is NO `connect` field on the
+      retrieved object (it's create-only and not echoed back), so don't look for one:
+      ```bash
+      curl -s https://api.stripe.com/v1/webhook_endpoints/<we_id> -u "$KEY:" \
+        | python3 -c "import json,sys; d=json.load(sys.stdin); print('connect-scoped:', bool(d.get('application')), '|', d['status'], '|', d['url'])"
+      ```
+- [ ] Configure the live Accounts v2 destination at `https://harbormaster.boats/api/v1/webhooks/stripe-v2`. Use the same scope, payload format and events as the staging Accounts v2 destination. Store its unique signing secret in the production variable `STRIPE_V2_WEBHOOK_SECRET`. Verify a signed test delivery from the Stripe dashboard.
+
+### Verify each destination
+
+- [ ] Confirm that the handler returns 401 for an unsigned request. This shows that the handler rejects unsigned requests. It cannot confirm that the secret matches Stripe’s.
+- [ ] Confirm that the handler returns 200 for a valid delivery from Stripe. The handler also acknowledges some events it ignores. Verify the expected change separately with sandbox data on staging.
+
+## A. Human validation for the GL registry, Connect and invoices (slices 1 and 2)
 
 - [ ] **Finances page** (`/admin/finances`): GL registry lists `4000-MOORING`; add a code
       via the add-row; rename one and confirm the permit-type builder shows the new text.
@@ -90,33 +133,39 @@ Human validation (Arel), on staging:
       (the Accounts v2 capability + requirements thin events must refresh it). Confirm the
       Stripe account has the **merchant** configuration, **full Dashboard**, card payments
       active, and payouts active; no recipient/transfers configuration should be present.
-- [ ] **Accounts v2 event destination**: create a test-mode **Your account** destination
-      with **thin** payloads at
-      `https://web-staging-9cb1.up.railway.app/api/v1/webhooks/stripe-v2`; subscribe to
-      `v2.core.account.updated`,
-      `v2.core.account[configuration.merchant].capability_status_updated`,
-      `v2.core.account[configuration.merchant].updated`,
-      `v2.core.account[requirements].updated`,
-      `v2.core.account[future_requirements].updated`, and `v2.core.account.closed`.
-      Put that destination's secret in staging `STRIPE_V2_WEBHOOK_SECRET`. An unsigned POST
-      returns 401; a delivered account event returns 200 and updates the Finances page.
-- [ ] **Invoices**: price a permit type → apply as a test boater → grant → invoice appears
-      on "My permits & applications" and at `/invoices/{id}`; the tracked invoice email reaches
-      an approved test recipient with a working "View invoice" link.
+- [ ] For Accounts v2 changes, verify a signed sandbox account update on the candidate. Confirm that the handler returns 200 and the Finances page shows the expected change.
+- [ ] **Invoices.** Grant a priced permit to an approved test recipient who has a password. Verify the invoice in the application and at `/invoices/{id}`. Confirm that the recipient gets one [grant email](../backend/internal/applications/grant_email.go) with the amount due. Select **View your permit and pay**. Check that the permit page shows the correct balance.
 - [ ] **Console Payments tab**: Invoices section lists it; create an ad-hoc invoice
       (New invoice → boater + GL-coded lines); record a check payment (invoice flips paid,
       lines stamped); void an open invoice; resend an email.
 
-## B. Prod push preflight — every finance push
+## Finance migration checks
 
-- [ ] Full gate green on the exact merge commit (`go test ./... -timeout 1500s` — the
-      `internal/ingest` `TestOverviewRenderE2E` failure is a known local-GDAL issue, not a
-      blocker; `pnpm --filter web test` + `build`).
-- [ ] Staging deployed the same commit and section-A (or the current slice's) validation done.
-- [ ] Migrations reviewed for prod data: 0061 (GL seed + FK swap), 0062, 0063 (invoice
-      backfill wraps any existing owed charges — expected on prod: Provincetown's real
-      owed charges become open invoices; verify counts after deploy), 0064, and 0065
-      (replaces provisional v1 Connect booleans with fail-closed Accounts v2 state). **Before
+Use each check when testing or applying the corresponding migration. Later releases can add invoices or change town settings. Do not compare current records with the original migration totals or defaults.
+
+### 0061 — General ledger codes
+
+- [ ] Verify that [migration 0061](../backend/migrations/0061_gl_codes.up.sql) imports each town’s distinct nonempty codes from permit types and past charges. Check that each permit type links to the correct code for its town.
+- [ ] Confirm that permit types without a code receive `UNASSIGNED`. Verify that existing charges retain their original codes. See the [registry test](../backend/internal/db/migrate_gl_codes_test.go).
+
+### 0062 — Finance settings
+
+- [ ] Use the [migration test](../backend/internal/db/migrate_finance_test.go) to verify the defaults for a new settings record. [Migration 0062](../backend/migrations/0062_finance_settings.up.sql) defines the defaults without creating a record for each town. By default, the town absorbs the fee of 2.9% plus $0.30.
+- [ ] Use the [application test](../backend/internal/api/finance_e2e_test.go) to check the defaults when a town has no saved settings. The application supplies those values even without a database record.
+
+### 0063 — Invoices for outstanding balances
+
+- [ ] Before [migration 0063](../backend/migrations/0063_invoices_payments.up.sql), group charges that have status `owed` and no invoice by town and account holder. Record the number of groups and the total owed for each group.
+- [ ] Immediately after migration, verify that each group has one new open invoice with the same charges and total. Compare only invoices the migration created. Confirm that paid and void charges remain outside those invoices. See the [invoice test](../backend/internal/db/migrate_invoices_test.go).
+
+## B. Before each finance change enters `development`
+
+- [ ] Run [focused local tests](../CONTRIBUTING.md#test-the-change-locally) for the change.
+- [ ] Verify that [full GitHub CI](../CONTRIBUTING.md#submit-and-verify-the-change) passed on the exact candidate commit. Record the run link and commit ID.
+- [ ] A person completed section A or the applicable feature checks on this commit and recorded the results.
+- [ ] **For changes that affect Stripe**, test the affected payment, refund or account update in the sandbox. Verify both delivery and the resulting record. If the review environment cannot receive the event, follow the [Alpha stopping rule](#finance-changes-during-alpha). Repeat the applicable tests after deployment to staging.
+- [ ] **For each new finance migration**, document its [verification checks](#finance-migration-checks) in the same change. Specify what to record before migration and what to expect afterward. Where applicable, verify that financial totals and saved town settings remain intact. Document any intended differences.
+- [ ] Review the prerequisites for migrations 0064 and 0065 when they apply. Migration 0065 replaces provisional v1 Connect booleans with fail-closed Accounts v2 state. **Before
       0065, `SELECT count(*) FROM tenant_stripe_accounts` must be `0`; 0065 deliberately
       refuses any legacy account mapping because Express dashboard/liability choices cannot
       be converted in place.** Before
@@ -124,48 +173,22 @@ Human validation (Arel), on staging:
       identify the Sessions in Stripe and expire/refund/reconcile them first. The migration
       intentionally refuses that ambiguous cutover. A 0064 rollback also refuses any
       session-less pending attempt; resolve or fail it before dropping its recovery fields.
-- [ ] **GL code on every active product (the town's rule).** Before promoting: on each
-      production municipality, find active permit types on the `UNASSIGNED` placeholder or an
-      inactive GL code (the permit-type list shows "Needs a GL code"), and give each a real
-      GL code. Until then, the next save of such a type is refused. Run as superuser to list
-      them across tenants:
+- [ ] **GL code on every active product (the town’s rule).** The maintainer requests a production check only when the change depends on existing GL assignments. For example, check before a migration rejects active permit types with invalid GL codes. An invoice layout change alone needs no production GL check.
+
+      An authorized operator reports the result to the maintainer. The query below checks only active permit types across towns for inactive GL codes or the `UNASSIGNED` placeholder.
 
       ```sql
       SELECT t.slug, pt.name, g.code, g.active FROM permit_types pt JOIN gl_codes g ON g.id=pt.gl_code_id JOIN tenants t ON t.id=pt.tenant_id WHERE pt.active AND (NOT g.active OR upper(g.code)='UNASSIGNED');
       ```
 
-      The result must be empty before the push.
+      Each affected town assigns a valid code to permit types marked “Needs a GL code” before saving them. The operator repeats the check after corrections. When the check applies, the result must be empty before the change enters `development`.
 
-## C. Prod verification — immediately AFTER the next prod push
+## C. Verify production immediately after deployment
 
 - [ ] `curl https://pierkeeper.com/api/v1/health` → 200; tenant host loads.
-- [ ] **Live Stripe v1 webhook config**: the endpoint at
-      `https://harbormaster.boats/api/v1/webhooks/stripe` must listen to
-      **events on Connected accounts** with
-      `checkout.session.completed`, `checkout.session.expired`,
-      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
-      `refund.created`, `refund.updated`, `refund.failed`, and `charge.refunded`.
-      (Created manually in the dashboard — NOT yet verified. `STRIPE_WEBHOOK_SECRET` on
-      Railway must match its signing secret.) Unsigned POST to the endpoint → 401 proves
-      the secret is loaded.
-      **How to verify Connect-scoping via the API** (learned the hard way on staging):
-      retrieve the endpoint and check that **`application` is a `ca_…` id** — that is the
-      marker of a connected-accounts endpoint. There is NO `connect` field on the
-      retrieved object (it's create-only and not echoed back), so don't look for one:
-      ```bash
-      curl -s https://api.stripe.com/v1/webhook_endpoints/<we_id> -u "$KEY:" \
-        | python3 -c "import json,sys; d=json.load(sys.stdin); print('connect-scoped:', bool(d.get('application')), '|', d['status'], '|', d['url'])"
-      ```
-- [ ] **Live Accounts v2 destination**: create the same Your-account/thin subscription from
-      section A at `https://harbormaster.boats/api/v1/webhooks/stripe-v2`, store its unique
-      secret as production `STRIPE_V2_WEBHOOK_SECRET`, and verify unsigned → 401 plus a
-      dashboard test delivery → 200. Never reuse the staging destination or secret.
-- [ ] `/admin/finances` on the prod tenant: GL registry shows codes seeded from real
-      permit types; convenience-fee defaults present.
-- [ ] Invoice backfill sanity: `SELECT count(*) FROM invoices` matches the number of
-      (tenant, holder) pairs that had owed charges.
-- [ ] Prod invoice email: grant (or renew) something real/priced → Postmark sends the
-      invoice email with tracking; check the email-activity audit on the application.
+- [ ] **For changes that affect Stripe**, have an authorized operator verify the affected [webhook destinations](#initial-stripe-webhook-setup) against the deployed configuration. Check the event types, account scope and URL. Review delivery results for the affected events. Follow the [finance guide](architecture/finance.md) for signing secret changes. Do not create live transactions for verification.
+- [ ] If this release applied a finance migration, have an authorized operator verify its [expected results](#finance-migration-checks). Record the outcome without including private municipal data.
+- [ ] **For invoice email changes**, have an authorized operator review existing Postmark delivery reports and application errors for the deployed version. If no invoice emails have gone out, record delivery as unverified. Follow up after the next routine invoice email.
 
 ## D. Live Stripe account — one-time, before Provincetown connects real banking
 
@@ -175,10 +198,7 @@ Human validation (Arel), on staging:
 - [ ] **Connect platform profile completed in the LIVE dashboard** (Stripe requires the
       platform questionnaire/branding before live Accounts v2 merchants can be created —
       the first real "Connect bank account" click fails politely until then).
-- [ ] **Restricted key permissions** (`rk_live…`) — **now required for the next push**,
-      which includes slice 3a: **Accounts v2 (read/write)**,
-      **Account Sessions (write)**, **Checkout Sessions (read/write)**, **Refunds (write)**. A 403 from Stripe on Connect or
-      Pay-online means the key is too narrow.
+- [ ] **Restricted key permissions**. Before the change enters `development`, an authorized maintainer checks the live key against the [restricted Stripe key permissions](architecture/finance.md#restricted-stripe-key-permissions). If Stripe returns HTTP 403, review the failed operation and the Stripe error before changing permissions.
 - [ ] Decide who at the town completes embedded onboarding (real EIN + bank details) and
       when — that action creates the real connected account.
 - [ ] **Plan for the organization letterhead (lead time: days, and it is a MANUAL Stripe
@@ -261,16 +281,9 @@ aren't payable (that's the correct behavior, and worth confirming).
       merchant capability/requirements changes; unsigned `/api/v1/webhooks/stripe-v2` → 401.
 - [ ] **Register detour:** signed out, open an invoice link → login prompt → "create
       account" → after registering you land on the invoice, not the map.
-- [ ] **Payment methods shown (the `excluded_payment_method_types` swap):** choose **card**
-      in the method chooser, then confirm the embedded form offers **card** (plus Apple/Google
-      Pay and Link where the browser supports them) and **NOT** "US bank account", pay-by-bank,
-      Klarna/Affirm/Afterpay, Cash App, Amazon Pay or PayPal. Choose **bank** on another
-      invoice and confirm the form offers **only** "US bank account" (Link may still appear;
-      Stripe cannot exclude it). A Stripe **400 naming `excluded_payment_method_types`**
-      means an identifier in `excludedMethodsFor` is wrong: checkout would be fully broken,
-      so exercise both methods on staging before any prod push.
-- [ ] **Link is present, not excluded:** Link appearing is expected and correct — it is not
-      an excludable type and settles like the card behind it.
+- [ ] **Contributor — automated tests.** Before integration into `development`, add or update tests for changed behavior. Run the [payment method tests](../backend/internal/finance/allowed_methods_test.go) for both card and bank payments. These tests do not require Stripe access.
+- [ ] **Authorized reviewer — payment form.** Before integration, verify the candidate commit in an approved [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb). Use a demo town that accepts both payment methods in Stripe test mode. Choose **card** on one test invoice. Confirm that the form offers only card payments, including supported card wallets and Stripe Link where available. Choose **bank** on another test invoice. Confirm that the only payment option is **US bank account**. If either check fails or cannot run, stop integration and contact a maintainer. These form checks cannot verify webhook delivery. A maintainer must arrange the required section B checks on the same commit before integration.
+- [ ] **Maintainer — staging.** After deployment, confirm that staging runs the reviewed commit. Repeat both form checks. Complete both test payments. Verify that Stripe delivers the webhooks and that each invoice shows **paid** after successful settlement. Alpha promotion does not wait for these checks.
 - [ ] **Stripe notification banner:** `/admin/finances` → open bank setup → Stripe's own
       notification banner renders above the onboarding form (it shares the Connect
       instance, so no second Account Session is created).
@@ -483,24 +496,14 @@ Use Stripe's test bank details: routing `110000000`. Each test is on its own inv
       before onboarding another town (continuous backups stay deferred in
       [`Town-of-Provincetown/pierkeeper#9`](https://github.com/Town-of-Provincetown/pierkeeper/issues/9)).
 
-## E8. Automated checks, review environments and smoke tests (one-time setup)
+## E8. Review environments and smoke tests
 
-See [deployment.md](architecture/deployment.md#pr-review-environments-internalpreviewdb) for
-the full preview-environment architecture and demo-data rules.
+### One-time setup by a maintainer
 
-- [ ] Apply the Railway config in BOTH environments (Wait for CI stays OFF with
-      `checkSuites: false` while GitHub Actions CI runs only by hand; every variable stays
-      preserved): `railway link --environment staging` → `railway config plan` (expect 0 to
-      destroy) → `railway config apply`; then the same for `production`.
-- [ ] Turn on PR environments in the Railway project settings, with `staging` as the base
-      environment, and keep **Focused PR Environments** OFF so `harbor-db` starts for each PR.
-- [ ] Set `PREVIEW_ADMIN_EMAILS` on the staging `web` service (comma-separated reviewer
-      addresses; staging ignores it, and PR environments inherit it to create passwordless
-      platform admin accounts). Do not set `PREVIEW_SEED_FROM_URL`: staging has no public TCP
-      proxy, and previews seed demo data only from `backend/seed/seed.sql` via `previewdb.Seed`.
-- [ ] Open a test PR into staging. Confirm its environment deploys, `/migrate` seeds the four
-      demo municipalities (`provincetown`, `gloucester`, `truro`, `wellfleet`), and
-      `https://web-harbormaster-pr-<N>.up.railway.app/provincetown` loads the Provincetown map.
+- [ ] Check the [Railway configuration](../.railway/railway.ts) for the selected permanent environment. Follow the [deployment guide](architecture/deployment.md) if the configuration needs a change. Railway manages temporary previews separately.
+- [ ] Check who can trigger a [PR preview](architecture/deployment.md#pr-review-environments-internalpreviewdb) before enabling previews. Previews inherit staging credentials. Do not run untrusted code in these environments. Use staging as the base. Keep **Focused PR Environments** off so each preview gets its own database.
+- [ ] Limit `PREVIEW_ADMIN_EMAILS` to authorized reviewers. Confirm that they can sign in with approved test addresses. Leave `PREVIEW_SEED_FROM_URL` unset. Use only demo data. Contributors without access can ask an authorized reviewer to check their commit.
+- [ ] Use a trusted application PR that targets `development`. Confirm that the preview runs the candidate commit. Verify the four [demo towns](../backend/seed/seed.sql) in the preview database. Open `/provincetown-ma` on the generated web address. Confirm that the Provincetown map loads.
 - [ ] Make the staging-only smoke account: create an account on
       `https://staging.pierkeeper.com/provincetown` with a non-personal address on
       `EMAIL_ALLOWLIST`. Add the repository secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD`. Do
@@ -511,14 +514,14 @@ the full preview-environment architecture and demo-data rules.
 - [x] Create the label `large-change` for pull requests over 1,000 non-generated lines. (The old
       `no-issue` exception is retired; every repository change requires a linked GitHub issue.)
 - [x] Turn on Dependabot alerts and security updates (Settings → Code security). Done 2026-10-25.
-- [ ] After a staging deploy that changes application behavior, run the **Smoke tests**
-      workflow by hand (Actions → Smoke tests → Run workflow, or `pnpm --filter @harbor/e2e smoke`)
-      and confirm a green run.
+
+### After a staging deployment that changes application behavior
+
+- [ ] A maintainer confirms the commit on staging and runs the [Smoke tests workflow](../.github/workflows/smoke.yml) with **staging** selected. Check that both public and [signed-in tests](../e2e/tests/signed-in.spec.ts) ran and passed. Missing credentials can cause the workflow to skip signed-in tests. Record skipped tests as incomplete.
 
 ## F. Post-launch (first real money)
 
-- [ ] First live payment end-to-end with a real card for a small amount; confirm payout
-      settles to the town's bank; refund it if it was a test transaction.
+- [ ] When the town receives its first payment during normal operations, authorized town staff confirm that the payout reaches the town’s bank.
 - [x] **DKIM verified in Postmark for all domains and subdomains** (confirmed 2026-09-28
       from the Postmark dashboard). A DNS probe here found nothing, but Postmark's selector
       is per-domain and unguessable, so the dashboard is the authority, not a `dig`.
@@ -547,16 +550,12 @@ the full preview-environment architecture and demo-data rules.
       reason to publish `p=none` anyway is spoofing: without it, anyone can forge
       `harbormaster.boats` to residents who are used to receiving permit and money mail from
       it. `p=none` changes no delivery behaviour.
-- [ ] Postmark invoice emails delivering (not spam-foldered) for real boaters.
-- [x] **Rotation procedures documented (2026-09-28).** Postmark's is in AGENTS.md's
-      email-tracking section (reset the variable AND update the webhook's `HttpAuth.Password`).
-      All four Stripe secrets now have a runbook in AGENTS.md's finance section, including the
-      ordering that matters: roll the v1 signing secret at Stripe FIRST with a delayed expiry
-      (Stripe signs with both secrets during the overlap and our verifier checks every `v1`
-      signature, so the switch is zero-downtime), and revoke a restricted API key only AFTER
-      the new one is deployed and verified. Both include a signed-probe check.
+- [ ] Monitor delivery of routine invoice emails through Postmark. Investigate delivery failures and reports that messages went to spam.
+- [x] **Rotation procedures documented.** Follow the [deployment guide](architecture/deployment.md) for Postmark and the [finance guide](architecture/finance.md) for Stripe. Verify each rotation in the affected environment.
 
 ### Embedded billing verification (2026-09-22)
+
+Run these checks on staging with Stripe in test mode.
 
 - [ ] Set `STRIPE_PUBLISHABLE_KEY` to the platform key matching the environment's secret key.
 - [ ] Confirm bank onboarding opens within Finances, refreshes its Account Session when needed,
@@ -570,9 +569,12 @@ the full preview-environment architecture and demo-data rules.
 
 ### Emailing invoices (2026-09-30, migration 0077)
 
+Run these checks on staging with test records and approved recipients.
+
+- [ ] Issue or renew a priced test permit. Verify the amount due and payment link in the email. A grant can include the invoice in the permit email. Confirm receipt and check the invoice’s email history. For tracked messages, verify the delivery event.
+
 - [ ] On an open invoice, open "Email invoice", add a note, and send. The email arrives with the
-      note above the lines. The panel then lists it under "Sent before", and the webhook later
-      marks it Delivered and Opened.
+      note above the lines. The panel then lists it under "Sent before", and the webhook later marks it Delivered. Open the email with images enabled and check for the Opened event.
 - [ ] Issue a permit in person to a new customer with "Pay online now". The invoice shows the
       welcome email. Email the invoice again: the button reads "Set your password and pay" and
       opens the invoice, signed in.

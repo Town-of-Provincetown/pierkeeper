@@ -2,7 +2,7 @@
 
 Open source, multi-tenant software for municipal harbor management. The Town of Provincetown owns the code and publishes it in [`Town-of-Provincetown/pierkeeper`](https://github.com/Town-of-Provincetown/pierkeeper). All municipalities share one host (`pierkeeper.com`) and are served by path (for example `pierkeeper.com/provincetown`) with isolated data and branding. Production runs at `pierkeeper.com`; staging runs at `staging.pierkeeper.com`.
 
-See [AGENTS.md](AGENTS.md) for standing rules, conventions, and the documentation index.
+See [Contributing](CONTRIBUTING.md) for task branches, testing and review. See [AGENTS.md](AGENTS.md) for standing rules, conventions, and the documentation index.
 
 ## Stack and prerequisites
 
