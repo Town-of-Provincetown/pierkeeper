@@ -31,6 +31,21 @@ request_advance() {
   git push -q origin "$3:refs/heads/production"
   echo "$1" >> "$RUNNER_TEMP/requests"
 }
+# The first health request failed after Railway deployed the candidate.
+wait_for_site() {
+  if [[ $4 == "$sha" && ! -f $RUNNER_TEMP/rechecked ]]; then
+    touch "$RUNNER_TEMP/rechecked"
+    return 1
+  fi
+  return 0
+}
+release_production "$sha"
+test "$(current production)" = "$sha"
+test -z "$(git ls-remote origin "$hold")"
+test "$(cat "$RUNNER_TEMP/requests")" = production
+# Start the permanent failure case on the disposable remote.
+git push -q --force-with-lease="refs/heads/production:$sha" origin "$base:refs/heads/production"
+: > "$RUNNER_TEMP/requests"
 wait_for_site() { [[ $4 != "$sha" ]]; }
 # Run under errexit, just as the action does.
 set +e

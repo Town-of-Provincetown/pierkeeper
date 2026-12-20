@@ -52,16 +52,25 @@ release_production() {
   git push origin "$candidate:$hold"
   require_tip production "$previous"
   advance production "$candidate"
-  set +e
-  (set -e; wait_for_site production production pierkeeper.com "$candidate")
-  result=$?
-  set -e
-  if (( result == 0 )); then
+  # Recheck a failed response against the same release before recovery.
+  for result in 1 2; do
+    require_tip development "$candidate"
+    require_tip staging "$candidate"
+    require_tip production "$candidate"
+    test "$(git ls-remote origin "$hold" | cut -f1)" = "$candidate"
+    wait_for_site production production pierkeeper.com "$candidate" || {
+      # Missing deployment evidence cannot authorize rollback.
+      test "$?" = 1
+      test "$(latest_production)" = "$candidate"
+      continue
+    }
+    require_tip development "$candidate"
+    require_tip staging "$candidate"
     require_tip production "$candidate"
     test "$(latest_production)" = "$candidate"
     git push --force-with-lease="$hold:$candidate" origin ":$hold"
     return 0
-  fi
+  done
   echo "::error::Production failed. Further releases paused. Checking recovery."
   recover_production "$previous" "$candidate"
   return 1

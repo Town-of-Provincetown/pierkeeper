@@ -9,7 +9,7 @@ Before promotion, [`release_production`](../../scripts/rollback.sh) checks the `
 It creates `refs/tags/production-hold` on the candidate commit before it advances `production`.
 If the candidate passes `/api/v1/health`, the workflow deletes `refs/tags/production-hold`.
 
-If the candidate fails `/api/v1/health`, the workflow calls [`recover_production`](../../scripts/rollback.sh).
+If a health check fails, the workflow checks the same release again. A healthy candidate keeps its commit. Missing deployment evidence keeps the hold. A second confirmed failure starts [`recover_production`](../../scripts/rollback.sh).
 Even when recovery succeeds, `release_production` exits non-zero so GitHub Actions marks the run failed and keeps `refs/tags/production-hold` locked.
 
 ## Compatibility rules

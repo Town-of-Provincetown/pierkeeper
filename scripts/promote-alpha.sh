@@ -44,9 +44,9 @@ wait_for_site() {
   local api="repos/$GITHUB_REPOSITORY/deployments"
   for attempt in {1..100}; do
     require_tip "$branch" "$sha" || return 1
-    id=$(gh api "$api?sha=$sha&per_page=100" | status_for "$env" "$sha")
+    id=$(gh api "$api?sha=$sha&per_page=100" | status_for "$env" "$sha") || return 2
     if [[ $id != 0 ]]; then
-      state=$(gh api "$api/$id/statuses?per_page=1" --jq '.[0] | select(.creator.login == "railway-app[bot]") | .state')
+      state=$(gh api "$api/$id/statuses?per_page=1" --jq '.[0] | select(.creator.login == "railway-app[bot]") | .state') || return 2
       case "$state" in
         success)
           check_health "$host" || return 1
@@ -58,7 +58,7 @@ wait_for_site() {
     sleep 10
   done
   echo "No successful Railway deployment for $env at $sha" >&2
-  return 1
+  return 2
 }
 
 request_advance() {
