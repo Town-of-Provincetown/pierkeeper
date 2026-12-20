@@ -23,6 +23,22 @@ require_tip() {
   fi
 }
 
+# Probe the Railway deployment with the site's Host and TLS certificate.
+# Public DNS and CDN routing are checked separately during release verification.
+check_health() {
+  local host=$1 origin
+  case "$host" in
+    dev.pierkeeper.com) origin=v1l5ay0d.up.railway.app ;;
+    staging.pierkeeper.com) origin=giklpa2s.up.railway.app ;;
+    pierkeeper.com) origin=mwium3gc.up.railway.app ;;
+    web-dev-f1fff8a3.up.railway.app) origin=$host ;;
+    *) return 1 ;;
+  esac
+  curl --retry 3 --retry-all-errors --max-time 15 -fsS \
+    --connect-to "$host:443:$origin:443" "https://$host/api/v1/health" |
+    jq -e '.status == "ok" and .database == true and .postgis == true' >/dev/null
+}
+
 wait_for_site() {
   local branch=$1 env=$2 host=$3 sha=$4 id state
   local api="repos/$GITHUB_REPOSITORY/deployments"
@@ -33,8 +49,7 @@ wait_for_site() {
       state=$(gh api "$api/$id/statuses?per_page=1" --jq '.[0] | select(.creator.login == "railway-app[bot]") | .state')
       case "$state" in
         success)
-          curl --retry 3 --retry-all-errors --max-time 15 -fsS "https://$host/api/v1/health" |
-            jq -e '.status == "ok" and .database == true and .postgis == true' >/dev/null
+          check_health "$host" || return 1
           echo "$env passed Railway deployment $id and live health for $sha"
           return 0 ;;
         error|failure|inactive) echo "$env deployment $id: $state" >&2; return 1 ;;

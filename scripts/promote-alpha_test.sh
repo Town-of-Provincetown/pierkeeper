@@ -2,6 +2,24 @@
 # Check release ordering, event selection and divergent history on a real local remote.
 set -euo pipefail
 source "$(dirname "$0")/promote-alpha.sh"
+# Keep TLS and HTTP bound to each canonical hostname on Railway.
+(
+  curl() {
+    [[ "$*" == *"--connect-to $host:443:$target:443"* && "${!#}" == "https://$host/api/v1/health" ]] || return 1
+    echo "$body"
+  }
+  body='{"status":"ok","database":true,"postgis":true}'
+  host=dev.pierkeeper.com target=v1l5ay0d.up.railway.app
+  check_health "$host"
+  host=staging.pierkeeper.com target=giklpa2s.up.railway.app
+  check_health "$host"
+  host=pierkeeper.com target=mwium3gc.up.railway.app
+  check_health "$host"
+  body='{"status":"ok","database":true,"postgis":false}'
+  if check_health "$host"; then exit 1; fi
+  curl() { return 22; }
+  if check_health "$host"; then exit 1; fi
+)
 # Check both agent entry points before testing the release path.
 root=$(git rev-parse --show-toplevel)
 grep -Fxq '@AGENTS.md' "$root/CLAUDE.md"

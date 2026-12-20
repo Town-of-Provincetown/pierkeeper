@@ -30,7 +30,9 @@ The release workflow runs independently of these decisions.
 
 The workflow checks database and PostGIS health before each fast-forward. Railway builds each environment from the same commit because the frontend includes environment settings.
 Development uses `https://dev.pierkeeper.com` for the platform host and allowed origin.
-The first job probes Railway’s generated health URL. The release job checks the custom domain before advancing staging.
+The first job probes Railway’s generated health URL. The release job checks each canonical hostname directly at its Railway origin, preserving HTTPS certificate and Host checks.
+If a domain is recreated, update its Railway CNAME target in `scripts/promote-alpha.sh` and its test.
+Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
 Only the isolated development environment accepts the shared demo account.
 A failed deployment, newer development tip or unmerged target change stops promotion.
 After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.
