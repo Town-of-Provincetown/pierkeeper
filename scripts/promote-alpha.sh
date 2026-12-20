@@ -67,7 +67,7 @@ advance() {
 promote() {
   local sha=$1
   [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
-  wait_for_site development dev web-dev-f1fff8a3.up.railway.app "$sha"
+  wait_for_site development dev dev.pierkeeper.com "$sha"
   require_tip development "$sha"
   advance staging "$sha"
   wait_for_site staging staging staging.pierkeeper.com "$sha"

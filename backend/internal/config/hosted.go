@@ -53,12 +53,6 @@ func (c *Config) Hosted() error {
 		c.AllowedOrigins = []string{"https://" + c.PlatformHost}
 		return nil
 	case "staging", "dev":
-		// Allow the assigned Railway address while the Dev CNAME is pending.
-		// Never trust a request header or another project's generated domain.
-		if site == "dev" && os.Getenv("RAILWAY_ENVIRONMENT_ID") == devEnvironmentID &&
-			c.PlatformHost == "web-dev-f1fff8a3.up.railway.app" {
-			host = c.PlatformHost
-		}
 		expectedBranch := site
 		if site == "dev" {
 			expectedBranch = "development"

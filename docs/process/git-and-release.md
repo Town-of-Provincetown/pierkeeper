@@ -29,7 +29,8 @@ The release workflow runs independently of these decisions.
 ## Automatic promotion
 
 The workflow checks database and PostGIS health before each fast-forward. Railway builds each environment from the same commit because the frontend includes environment settings.
-The development site uses the assigned Railway host until the custom domain resolves.
+Development uses `https://dev.pierkeeper.com` for the platform host and allowed origin.
+The first job probes Railway’s generated health URL. The release job checks the custom domain before advancing staging.
 Only the isolated development environment accepts the shared demo account.
 A failed deployment, newer development tip or unmerged target change stops promotion.
 After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.

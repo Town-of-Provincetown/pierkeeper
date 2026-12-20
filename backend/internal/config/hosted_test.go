@@ -95,11 +95,16 @@ func TestHosted(t *testing.T) {
 			t.Fatal("unsafe settings accepted")
 		}
 	}
-	t.Run("only the assigned Railway host in this Dev environment", func(t *testing.T) {
+	t.Run("Dev requires the canonical host", func(t *testing.T) {
 		c := base
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", devEnvironmentID)
 		c.PlatformHost = "web-dev-f1fff8a3.up.railway.app"
-		t.Setenv("RAILWAY_ENVIRONMENT_ID", "another")
 		if c.Hosted() == nil {
+			t.Fatal("accepted retired Railway host")
+		}
+		c = base
+		t.Setenv("RAILWAY_ENVIRONMENT_ID", "another")
+		if c.ConfigureDemo() == nil {
 			t.Fatal("accepted another environment")
 		}
 		t.Setenv("RAILWAY_ENVIRONMENT_ID", "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e")
