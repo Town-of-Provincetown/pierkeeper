@@ -391,7 +391,7 @@ func TestActivityVesselsForPersonE2E(t *testing.T) {
 	}
 	annIdent, ann := person("Ann Owner")
 	benIdent, ben := person("Ben Other")
-	_, cam := person("Cam None")
+	camIdent, cam := person("Cam None")
 	vesselType := id(`INSERT INTO vessel_types (tenant_id, name, slug) VALUES ($1, 'Test type', 'test-type-826') RETURNING id`, e.tenantID)
 	vessel := func(owner uuid.UUID, name string, used bool) uuid.UUID {
 		t.Helper()
@@ -465,13 +465,16 @@ func TestActivityVesselsForPersonE2E(t *testing.T) {
 		t.Fatalf("a person with no vessels and no stories: %v, want none", got)
 	}
 
-	// A story in another municipality stays there.
+	// The same person has a story in another municipality. It stays there.
 	other := id(`INSERT INTO tenants (slug, name) VALUES ('glouc-826', 'Gloucester') RETURNING id`)
+	camOther := id(`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`, other, camIdent)
 	secret := uuid.New()
 	rec(other, feed.Event{Kind: "message.from_staff", ActorKind: feed.ActorStaff, ActorName: "Glouc Staff",
-		SubjectUserID: &cam, SubjectName: "Cam None", VesselID: &secret, VesselName: "Secret", Summary: "Gloucester story"})
-	if got := names(cam); len(got) != 0 {
-		t.Fatalf("another municipality's vessel: %v, want none", got)
+		SubjectUserID: &camOther, SubjectName: "Cam None", VesselID: &secret, VesselName: "Secret", Summary: "Gloucester story"})
+	for _, member := range []uuid.UUID{cam, camOther} {
+		if got := names(member); len(got) != 0 {
+			t.Fatalf("another municipality's vessel: %v, want none", got)
+		}
 	}
 
 	// The person is required. A resident gets 403.
