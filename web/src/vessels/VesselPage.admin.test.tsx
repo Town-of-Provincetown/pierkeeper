@@ -346,7 +346,7 @@ describe("VesselPage — admin", () => {
 
     renderPage();
     const facts = await screen.findByRole("region", { name: "Vessel details" });
-    expect(within(facts).getByText("The owner manages these vessel details.")).toBeInTheDocument();
+    expect(within(facts).queryByText(/owner manages/)).toBeNull();
     expect(within(facts).getByText("HIN-77")).toHaveClass("tideline-mono");
     expect(within(facts).getByText("24 ft")).toHaveClass("tideline-tabular");
     expect(within(facts).getByText("0")).toHaveClass("tideline-tabular");

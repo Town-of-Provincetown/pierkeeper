@@ -134,10 +134,8 @@ export function VesselFacts({
     return { fields: list, values: mappedValues, configuredKeys: editableConfigured };
   }, [ownerUnknown, type, vessel]);
 
-  const readOnlyNote = asAdmin
-    ? (vessel as AdminVessel).userId
-      ? "The owner manages these vessel details."
-      : "No owner is assigned. Vessel details cannot be edited here."
+  const readOnlyNote = ownerUnknown
+    ? "No owner is assigned. Vessel details cannot be edited here."
     : undefined;
 
   async function handleSave(serialized: Record<string, unknown>): Promise<FieldsBoxSaveResult> {
