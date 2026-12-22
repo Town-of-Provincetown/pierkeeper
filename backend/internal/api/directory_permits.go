@@ -155,7 +155,7 @@ func (s *Server) ListPermitsDirectory(ctx context.Context, req ListPermitsDirect
 	if req.Params.Year != nil {
 		rawYear := strings.TrimSpace(*req.Params.Year)
 		if rawYear != "" {
-			y, err := strconv.Atoi(rawYear)
+			y, err := strconv.ParseInt(rawYear, 10, 32)
 			if err != nil || y < 1900 || y > 2100 {
 				return ListPermitsDirectory400JSONResponse{
 					Message: "Year filter must be a four-digit year.",
