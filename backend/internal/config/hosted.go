@@ -17,12 +17,15 @@ import (
 
 const devEnvironmentID = "d1c8b245-1e5c-463c-9fa1-c3f4bde71c8e"
 
-// ConfigureDemo keeps the existing staging and production configuration intact.
-// A misplaced demo flag or an unexpected development environment must fail before migrations.
+// ConfigureDemo applies the hosted checks to dev and staging. It keeps production intact.
+// Unsafe settings must fail before migrations, so Railway keeps the previous deployment.
 func (c *Config) ConfigureDemo() error {
 	if os.Getenv("RAILWAY_ENVIRONMENT_NAME") != "dev" {
 		if os.Getenv("DEV_SHARED_ADMIN") == "true" {
 			return errors.New("demo admin is only available in the isolated development environment")
+		}
+		if os.Getenv("RAILWAY_ENVIRONMENT_NAME") == "staging" {
+			return c.Hosted()
 		}
 		return nil
 	}
@@ -104,6 +107,10 @@ func (c *Config) Hosted() error {
 			return errors.New("nonproduction mail requires EMAIL_ALLOWLIST")
 		}
 		for _, recipient := range splitCSV(c.EmailAllowlist) {
+			// Staging can approve every address at one domain, such as @pierkeeper.com.
+			if domain, ok := strings.CutPrefix(recipient, "@"); ok && site == "staging" && strings.Contains(domain, ".") {
+				recipient = "reviewer@" + domain
+			}
 			addr, err := mail.ParseAddress(recipient)
 			if err != nil || addr.Address != recipient {
 				return errors.New("list individual nonproduction email addresses")
@@ -115,13 +122,13 @@ func (c *Config) Hosted() error {
 		c.GitHubAppPrivateKey = ""
 		c.GitHubWebhookSecret = ""
 		c.GitHubSyncDisabled = true
+		c.ClaudeFederation = ClaudeFederation{}
+		c.SourceCheckerDisabled = true
 	}
 	if shared {
 		c.SharedDevAdmin = true
 		c.EnvironmentBanner = "Development — Shared admin · Test data only"
 	}
-	c.ClaudeFederation = ClaudeFederation{}
-	c.SourceCheckerDisabled = true
 	return nil
 }
 
@@ -141,7 +148,8 @@ func (c Config) ProtectSite(next http.Handler) http.Handler {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		w.Header().Set("Cache-Control", "private, no-store")
 		path := r.URL.Path
-		if r.Method == http.MethodGet && path == "/api/v1/health" {
+		// Claude reads the public signing keys under /oidc without an invitation.
+		if r.Method == http.MethodGet && (path == "/api/v1/health" || path == "/oidc/jwks.json" || path == "/oidc/.well-known/openid-configuration") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -151,6 +159,11 @@ func (c Config) ProtectSite(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+		}
+		// The tracker API checks its own API keys, which use the same header.
+		if strings.HasPrefix(path, "/api/v1/tracker/") && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			next.ServeHTTP(w, r)
+			return
 		}
 		user, key, ok := r.BasicAuth()
 		sum := sha256.Sum256([]byte(key))

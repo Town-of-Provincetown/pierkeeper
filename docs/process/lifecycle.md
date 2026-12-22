@@ -48,14 +48,14 @@ Use `Refs #N` in commits and pull requests to avoid closing an issue before the 
 A separate session or a person verifies the build against the issue. The builder still runs focused tests.
 Review can start at any status. Report the result to the user before changing the status.
 
-- **Application, API, schema, or asset changes** — Check a pull request environment or [staging](https://staging.pierkeeper.com) after Railway deploys the change. Never sign in to production for verification.
-- **Documentation only** — Inspect the exact commit on `development`. The [Alpha workflow](../../.github/workflows/alpha.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
+- **Application, API, schema, or asset changes** — Check a pull request environment or [development](https://dev.pierkeeper.com) after Railway deploys the change. Never sign in to production for verification.
+- **Documentation only** — Inspect the exact commit on `development`. The [Release workflow](../../.github/workflows/release.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
 
 ### Steps for deployed changes
 
 1. Read the issue. If it names a design folder, read its `README.md` and open every picture in `screens/`.
 2. List one check for each behavior the issue describes (or each reproduction step for a bug).
-3. Open each named page on staging (for example `https://staging.pierkeeper.com/provincetown/console/vessels/<id>`).
+3. Open each named page on development (for example `https://dev.pierkeeper.com/provincetown/console/vessels/<id>`).
 4. Run every check. Check changed pages at `1440 px` and `390 px`, and capture screenshots.
 5. Check the browser console and record any errors.
 6. Run smoke tests by hand if the change touches core routes, auth, or release readiness ([git-and-release.md](git-and-release.md)).

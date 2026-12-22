@@ -18,9 +18,9 @@ Refs #
 
 <!-- Name the tests you added or changed. Every change ships with tests (AGENTS.md, convention #17). -->
 
-- [ ] List the checks run and results. Production pushes require `scripts/build-alpha.sh <sha>`.
+- [ ] List the checks run and results. For a promotion, list the changes that people reviewed on the source site.
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
-- [ ] Deployed changes are checked on staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
+- [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A session that did not build this verifies it against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:
 
 Review environment:

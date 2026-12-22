@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
+import { readForm } from "../test/readForm";
 import LogbookPage from "../activity/LogbookPage";
 import { Logbook } from "../activity/Logbook";
 import IncidentsPage from "./IncidentsPage";
@@ -112,7 +113,7 @@ function setupStatefulIncidentServer() {
       return HttpResponse.json(created, { status: 201 });
     }),
     http.post(`${API}/admin/log-entries/with-evidence`, async ({ request }) => {
-      const fd = await request.formData();
+      const fd = await readForm(request);
       const now = new Date().toISOString();
       const entryId = `00000000-0000-0000-0000-00000000020${nextSeq++}`;
       const rawFiles = fd.getAll("files");
@@ -169,7 +170,7 @@ function setupStatefulIncidentServer() {
     http.post(`${API}/admin/log-entries/:id/evidence`, async ({ params, request }) => {
       const entry = findEntry(String(params.id));
       if (!entry) return HttpResponse.json({ message: "Not found" }, { status: 404 });
-      const fd = await request.formData();
+      const fd = await readForm(request);
       const f = fd.get("file") as { name?: string; type?: string; size?: number } | null;
       const now = new Date().toISOString();
       const name = f?.name && f.name !== "blob" ? f.name : "pier-note.pdf";
@@ -369,7 +370,7 @@ function setupStatefulIncidentServer() {
     http.post(`${API}/admin/incidents/:id/evidence`, async ({ params, request }) => {
       const inc = findIncident(String(params.id));
       if (!inc) return HttpResponse.json({ message: "Not found" }, { status: 404 });
-      const fd = await request.formData();
+      const fd = await readForm(request);
       const f = fd.get("file") as File | null;
       const now = new Date().toISOString();
       const att: EvidenceAttachment = {

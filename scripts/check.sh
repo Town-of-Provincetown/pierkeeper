@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Optional Alpha diagnostics. Use --staging for changed areas or no arguments for the full suite.
-# Suite records are separate from the production build record.
+# Optional local checks. Use --staging for changed areas or no arguments for the full suite.
 # The working tree must be clean: the record names a commit, so it must test that commit and
 # nothing else. Commit first, then run the checks, then push.
 #
@@ -84,7 +83,7 @@ classify_staging() {
       web/* | e2e/*)
         need_web=true
         ;;
-      scripts/promote-alpha.sh | scripts/promote-alpha_test.sh | scripts/build-alpha.sh | scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
+      scripts/release.sh | scripts/release_test.sh | scripts/check.sh | scripts/check_test.sh | scripts/pre-push_test.sh | .githooks/pre-commit | .githooks/pre-push | scripts/ci-changes.sh | scripts/ci-changes_test.sh)
         need_script_tests=true
         ;;
     esac
@@ -166,7 +165,7 @@ if [ "$mode" = "staging" ]; then
   if [ "$docs_only" = "true" ]; then
     step "Only documentation files changed; staging check passes"
     record_pass ".staging"
-    printf '\ncheck: staging check passed on %s. You may push this commit to staging.\n' "${sha:0:7}"
+    printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
     exit 0
   fi
 
@@ -263,7 +262,7 @@ if [ "$mode" = "staging" ]; then
     step "Script tests"
     scripts/check_test.sh
     scripts/pre-push_test.sh
-    scripts/promote-alpha_test.sh
+    scripts/release_test.sh
     scripts/ci-changes_test.sh
   fi
 
@@ -274,7 +273,7 @@ if [ "$mode" = "staging" ]; then
   fi
 
   record_pass ".staging"
-  printf '\ncheck: staging check passed on %s. You may push this commit to staging.\n' "${sha:0:7}"
+  printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
   exit 0
 fi
 

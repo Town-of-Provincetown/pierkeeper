@@ -1,0 +1,51 @@
+# A push to development deploys at once. People open the pull requests into staging and production.
+name: Release
+on:
+  push:
+    branches: [development, staging, production]
+    paths-ignore: # the same paths that Railway skips (.railway/railway.ts)
+      - "docs/**"
+      - "**/*.md"
+      - ".github/**"
+  pull_request:
+    branches: [staging, production]
+permissions:
+  contents: read
+  deployments: read
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true # a newer commit replaces the check of the older one
+jobs:
+  verify:
+    name: Verify ${{ github.ref_name }}
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Wait for Railway, then check the application, the database and PostGIS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ github.ref_name == 'development' && 'dev' || github.ref_name }}
+        run: scripts/release.sh verify "$SITE" "$GITHUB_SHA"
+  promotion:
+    # The Town rulesets require "staging promotion" and "production promotion" by name.
+    name: ${{ github.base_ref || 'no' }} promotion
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the route and the site that people reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: scripts/release.sh promotion

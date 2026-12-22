@@ -1,4 +1,4 @@
-# Dependency PRs enter development for automatic promotion.
+# Dependency PRs enter development. People promote them with the other changes.
 version: 2
 updates:
   - package-ecosystem: gomod

@@ -1,57 +1,65 @@
-# Alpha releases
+# Releases
 
-PierKeeper is pre-release. Only a person can approve a change of level.
+PierKeeper is pre-release at CI/CD level 1 (Alpha), with one exception in the
+[Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md#promotion):
+people move changes to staging and production. Only a person can approve a change of level.
+
+| Environment | Branch | How a change gets there | Checks |
+| --- | --- | --- | --- |
+| [Development](https://dev.pierkeeper.com) | `development` | Anyone pushes finished work. Railway deploys it at once. | Railway build, migration and health check |
+| [Staging](https://staging.pierkeeper.com) | `staging` | A person opens and merges a pull request from `development` | Full CI, and development must serve the change |
+| [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging` | Full CI, and staging must serve the change |
+
 Keep all three environments separate, including their databases, credentials and storage.
+The Railway environment for `development` is named `dev`. Only it accepts the shared demo account.
 
-| Environment | Current branch | Release check |
-| --- | --- | --- |
-| Development | `development` | Railway build, migration and health check |
-| Staging | `staging` | Railway build, migration and health check |
-| Production | `production` | Same verified commit, Railway build, migration and health check |
+## Daily work: push to development
 
-The `development` branch deploys to the existing Railway environment named `dev`.
-Keep the isolated development sign-in settings in development.
-
-Only the PierKeeper release app can advance staging and production. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) checks the running promotion, the exact Railway deployment and the current branch tips. Eligible rollbacks use the same app to advance production to a recovery commit. A failed release keeps the production hold for review.
-
-## Daily work
+Development is for fast experiments. It can break. No pull request or full test run is necessary.
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
 3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
-4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
-5. Record each deployment result separately from the [issue status](lifecycle.md).
+4. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
+5. Record the deployment result separately from the [issue status](lifecycle.md).
 
 **Done** means the complete change merged into `development`.
 After review, confirm the status and any issue closure with the user.
-The release workflow runs independently of these decisions.
 
-## Automatic promotion
+## Promotion: people open the pull requests
 
-The workflow checks database and PostGIS health before each fast-forward. Railway builds each environment from the same commit because the frontend includes environment settings.
-Development uses `https://dev.pierkeeper.com` for the platform host and allowed origin.
-The first job probes Railway’s generated health URL. The release job checks each canonical hostname directly at its Railway origin, preserving HTTPS certificate and Host checks.
-If a domain is recreated, update its Railway CNAME target in `scripts/promote-alpha.sh` and its test.
+**Agents stop at `development`.** An agent can prepare the summary, report check results and
+fix problems on `development`. A person opens and merges each promotion pull request.
+
+1. Agree on the release with the other maintainers. A pull request moves everything on its source branch.
+2. Open a [pull request from `development` into `staging`](https://github.com/Town-of-Provincetown/pierkeeper/compare/staging...development).
+   Tell people to hold pushes to `development`, or accept that a new push joins the pull request and starts the checks again.
+3. Wait for **Release checks** and **staging promotion**. Merge with a merge commit.
+4. Wait for **Verify staging**, then review the change on staging.
+5. Open a [pull request from `staging` into `production`](https://github.com/Town-of-Provincetown/pierkeeper/compare/production...staging).
+6. Wait for **Release checks** and **production promotion**. Merge with a merge commit.
+7. Wait for **Verify production**, then check the main pages.
+
+GitHub refuses direct pushes, squash merges and rebase merges on `staging` and `production`.
+Those merges would make the branches drift apart. Fix a problem on `development` and promote it the same way.
+GitHub cannot tell a person from an agent that uses that person's account, so agents must follow this rule.
+
+`scripts/release.sh` makes the deployment checks. It calls each canonical hostname at its Railway origin.
+If a domain is recreated, update its Railway target there and in `scripts/release_test.sh`.
 Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
-Only the isolated development environment accepts the shared demo account.
-A failed deployment, newer development tip or unmerged target change stops promotion.
-After correcting a transient failure, rerun **Promote Alpha** on development. A retry accepts an already promoted commit.
-Changes confined to Markdown, documentation or GitHub configuration do not trigger Railway.
-Coordinate workflow edits across all three branches. The release bot cannot change GitHub workflows.
-Use `scripts/promote-alpha_test.sh` to exercise the promotion rules with a local remote.
+Railway skips changes confined to Markdown, `docs/` or `.github/`, so they need no deployment.
 
 ## Failed deployments
 
-If the previous version still serves traffic, check its health. Otherwise confirm the failed deployment is still current.
-Agents must restore the previous verified release automatically only when it supports the current schema and data.
-Check the restored revision and health. Stop promotions and alert the maintainer if safety is uncertain or recovery fails.
-Never reverse database changes automatically.
+Railway keeps the previous version online when a new one fails its build, migration or health check.
+Nothing rolls back or moves forward by itself. A person decides. See [recovery](rollback.md).
 
 ## On-demand checks
 
 Use `scripts/check.sh --staging` for changed areas or `scripts/check.sh` for the full local suite.
-GitHub Actions offers manual CI, browser smoke tests and AI review. CI includes security scans and coverage checks.
-These checks report failures independently of Alpha releases. Fix defects and keep the coverage floors.
+CI runs on each promotion pull request. It includes security scans and coverage checks.
+Run CI on `development` by hand to find failures before a promotion: `gh workflow run ci.yml --ref development`.
+Browser smoke tests and AI review are manual. Fix defects and keep the coverage floors.
 
 ## Tests
 
@@ -87,9 +95,9 @@ Convention #17 has the detail.
   `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site. On staging and
   review environments they also sign in with a **staging-only** test account (secrets
   `SMOKE_EMAIL` / `SMOKE_PASSWORD`). That account never exists on production. The tests only
-  read. Start the workflow from Actions → Smoke tests → Run workflow.
+  read. Staging also needs the invitation (secrets `SMOKE_INVITE_USER` / `SMOKE_INVITE_PASSWORD`). Start the workflow from Actions → Smoke tests → Run workflow.
   Documentation-only commits do not deploy and need no smoke test. Run by hand with
   `SMOKE_TENANT_URL=https://staging.pierkeeper.com/provincetown SMOKE_APEX_URL=https://staging.pierkeeper.com pnpm --filter @harbor/e2e smoke`.
   When you add a main page, add it to `e2e/tests/`.
-- **Dependabot** opens grouped minor and patch pull requests into `staging` each Monday, and
+- **Dependabot** opens grouped minor and patch pull requests into `development` each Monday, and
   security updates at once. Each one takes the normal path.

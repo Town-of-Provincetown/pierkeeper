@@ -83,7 +83,7 @@ The Town and Release Owner must select the production availability target and to
 
 | Target SLO | Monthly Downtime Budget | Annual Downtime Budget | Notes |
 |---|---|---|---|
-| `99.9%` | `43.8` minutes | `8.76` hours | Fits single-database restarts and fast automated rollback |
+| `99.9%` | `43.8` minutes | `8.76` hours | Fits single-database restarts and a fast recovery by a person |
 | `99.95%` | `21.9` minutes | `4.38` hours | Requires managed HA PostGIS failover and multi-replica `web` |
 
 | Topology Option | Database SPOF | Web Compute SPOF | Illustrative Monthly Cost | Current Readiness |

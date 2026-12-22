@@ -14,6 +14,7 @@ for (const [env, branch] of Object.entries({production:"production", staging:"st
     assert.deepEqual(config.deploy.preDeployCommand, ["/migrate"]);
     assert.equal(config.source.repo, "Town-of-Provincetown/pierkeeper");
     assert.equal(config.deploy.healthcheckPath, "/api/v1/health");
+    assert.deepEqual(config.variables.SITE_ACCESS_SHA256, {type: "preserve"});
     assert.deepEqual(config.variables.GITHUB_SYNC_DISABLED,
       env === "dev" ? {type: "literal", value: "true"} : {type: "preserve"});
   });
