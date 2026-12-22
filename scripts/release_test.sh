@@ -37,13 +37,22 @@ trap 'rm -rf "$tmp"' EXIT
   if check_health production; then exit 1; fi
 )
 
-# Only deployments that Railway recorded count.
+# Only deployments that Railway recorded count. A skipped commit leaves the one before it live.
 GITHUB_REPOSITORY=town/pierkeeper
 (
   gh() {
     echo '[{"id":1,"sha":"a","creator":{"login":"railway-app[bot]"}},{"id":3,"sha":"c","creator":{"login":"someone"}},{"id":2,"sha":"b","creator":{"login":"railway-app[bot]"}}]'
   }
-  test "$(latest_deployment dev)" = "2 b"
+  deployment_state() { echo success; }
+  test "$(latest_deployment dev)" = "2 b success"
+  deployment_state() { if [[ $1 == 2 ]]; then echo inactive; else echo success; fi; }
+  test "$(latest_deployment dev)" = "1 a success"
+  deployment_state() { if [[ $1 == 2 ]]; then echo failure; else echo success; fi; }
+  test "$(latest_deployment dev)" = "2 b failure"
+  deployment_state() { echo inactive; }
+  test -z "$(latest_deployment dev)"
+  deployment_state() { return 1; }
+  if latest_deployment dev >/dev/null; then echo "Accepted an unread state" >&2; exit 1; fi
   gh() { echo '[]'; }
   test -z "$(latest_deployment dev)"
 )
@@ -66,8 +75,7 @@ if same_application 0000000000000000000000000000000000000000 "$app"; then exit 1
 
 RELEASE_ATTEMPTS=2 RELEASE_INTERVAL=0
 railway=success healthy=0
-latest_deployment() { echo "$1" >>"$tmp/environments"; echo "7 $app"; }
-deployment_state() { echo "$railway"; }
+latest_deployment() { echo "$1" >>"$tmp/environments"; echo "7 $app $railway"; }
 check_health() { return "$healthy"; }
 wait_for_release dev "$words" >/dev/null
 reject "No finished Railway deployment" wait_for_release dev "$newer"

@@ -21,15 +21,24 @@ check_health() {
     jq -e '.status == "ok" and .database == true and .postgis == true' >/dev/null
 }
 
-# The newest deployment that Railway itself recorded for an environment: "<id> <sha>".
-latest_deployment() {
-  gh api "repos/$GITHUB_REPOSITORY/deployments?environment=pierkeeper%20%2F%20$1&per_page=20" |
-    jq -r '[.[] | select(.creator.login == "railway-app[bot]")] | max_by(.id) | select(.) | "\(.id) \(.sha)"'
-}
-
 deployment_state() {
   gh api "repos/$GITHUB_REPOSITORY/deployments/$1/statuses?per_page=1" \
     --jq '.[0] | select(.creator.login == "railway-app[bot]") | .state'
+}
+
+# The newest deployment that Railway recorded and did not skip: "<id> <sha> <state>".
+# Railway marks a deployment inactive when it skips the commit, or when a newer one replaces it.
+latest_deployment() {
+  local rows id sha state
+  rows=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=pierkeeper%20%2F%20$1&per_page=100" |
+    jq -r '[.[] | select(.creator.login == "railway-app[bot]")] | sort_by(-.id)[] | "\(.id) \(.sha)"') || return 1
+  while read -r id sha; do
+    [[ -n $id ]] || continue
+    state=$(deployment_state "$id") || return 1
+    [[ $state == inactive ]] && continue
+    echo "$id $sha ${state:-unknown}"
+    return 0
+  done <<<"$rows"
 }
 
 # Railway skips a push that changes only documents or GitHub settings (.railway/railway.ts,
@@ -44,15 +53,14 @@ same_application() {
 wait_for_release() {
   local env=$1 sha=$2 id deployed state
   for _ in $(seq 1 "${RELEASE_ATTEMPTS:-100}"); do
-    read -r id deployed <<<"$(latest_deployment "$env")" || true
+    read -r id deployed state <<<"$(latest_deployment "$env")" || true
     if [[ -n ${id:-} ]] && same_application "$deployed" "$sha"; then
-      state=$(deployment_state "$id")
       case "$state" in
         success)
           check_health "$env" || { echo "::error::$env is deployed but not healthy." >&2; return 1; }
           echo "$env serves $deployed (Railway deployment $id) and is healthy."
           return 0 ;;
-        error | failure | inactive)
+        error | failure)
           echo "::error::Railway deployment $id on $env: $state." >&2
           return 1 ;;
       esac
