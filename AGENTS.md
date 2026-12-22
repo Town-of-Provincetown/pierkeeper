@@ -2,6 +2,10 @@
 
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
+**Agents push to `development`, verify the result there, and stop.**
+Humans alone decide when to promote from `development` to `staging` and from `staging` to `production`.
+Agents must never push to either target, open, approve or merge promotion PRs, or trigger deployments to either environment.
+
 The one instructions file for every agent (Antigravity, Claude Code, Codex, Grok Build) and
 every person. `CLAUDE.md` only imports it. Edit this file, never `CLAUDE.md`. Keep it short:
 put a new rule here in one line, and its detail in the matching file under `docs/`.
@@ -24,11 +28,10 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
-4. **Push to development.** Target development for every task PR. Development is for fast experiments. Rebase task work on `origin/development` and push the finished commit to `development`.
-   Never force-push a shared branch. Never use `--no-verify`.
-5. **Stop at development.** A person opens and merges each pull request from `development` to `staging`, and from `staging` to `production`.
-   Agents never open, approve or merge these pull requests. Never bypass a failed check.
-6. **Verify the released commit.** Record the issue and release result. See the [release procedure](docs/process/git-and-release.md).
+4. **Push to development.** Rebase on `origin/development` and push the finished commit to `development`. Target any task PR there.
+   Never force-push a shared branch. Never use `--no-verify`. Never bypass a failed check.
+5. **Verify development and stop.** Confirm the remote commit and report the applicable checks and development deployment result.
+   See the [release procedure](docs/process/git-and-release.md).
 
 Test on https://dev.pierkeeper.com. People review releases on https://staging.pierkeeper.com, which needs an invitation. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on development at 1440 px and
