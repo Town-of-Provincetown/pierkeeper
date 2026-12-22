@@ -4,7 +4,6 @@ import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverMessage } from "../lib/apiCall";
 import { MessageComposer } from "../messages/MessageComposer";
-import { channelsSentence } from "../messages/messageText";
 import { personLabel } from "./display";
 
 type AdminUser = components["schemas"]["AdminUser"];
@@ -171,8 +170,8 @@ export function PersonComposer({
     activeChannels.length === 0
       ? "Choose at least one way to send it."
       : smsSelected
-        ? `${personName} gets this by ${channelsSentence(activeChannels)}. Text: ${smsLength} of ${SMS_LIMIT} characters.`
-        : `${personName} gets this by ${channelsSentence(activeChannels)}.`;
+        ? `Text: ${smsLength} of ${SMS_LIMIT} characters.`
+        : null;
 
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">

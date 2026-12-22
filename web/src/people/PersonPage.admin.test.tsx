@@ -1074,6 +1074,16 @@ describe("PersonPage — embedded PersonComposer", () => {
       http.get(`*/api/v1/admin/users/${USER_ID}/vessels`, () => HttpResponse.json([])),
       http.get(`*/api/v1/admin/users/${USER_ID}/insurance`, () => HttpResponse.json([])),
       http.get(`*/api/v1/admin/users/${USER_ID}/profile`, () => HttpResponse.json({ fields: [], values: {} })),
+    // The checkboxes show the delivery. No sentence repeats them (#827).
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
+    await user.click(emailBox);
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
+    await user.click(inAppBox);
+    expect(within(section).getByText("Choose at least one way to send it.")).toBeInTheDocument();
+    await user.click(emailBox);
+    await user.click(inAppBox);
+    expect(within(section).queryByText("Choose at least one way to send it.")).toBeNull();
+
       http.get("*/api/v1/admin/messages/channels", () =>
         HttpResponse.json([
           { key: "email", label: "Email", available: true, description: "Email" },
@@ -1144,6 +1154,8 @@ describe("PersonPage — embedded PersonComposer", () => {
       path: "/console/users/:id",
     });
 
+    expect(within(section).getByText(/^Text: \d+ of 640 characters\.$/)).toBeInTheDocument();
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
     const missingEmailSection = await screen.findByRole("region", { name: "Message Pat Phone" });
     expect(within(missingEmailSection).getByText(/No email address\./)).toBeInTheDocument();
     expect(within(missingEmailSection).queryByLabelText("Message")).toBeNull();
