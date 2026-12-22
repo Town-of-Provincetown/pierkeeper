@@ -493,6 +493,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			// The live activity feed: every interaction in the municipality (admin).
 			r.Get("/admin/activity", si.ListActivity)
 			r.Get("/admin/activity/counts", si.GetActivityCounts)
+			r.Get("/admin/activity/vessels", si.ListActivityVessels)
 			// Staff harbor log entries, incidents, evidence, custody, filed reports, and cross-municipality shares (admin).
 			r.Get("/admin/log-entries", si.ListLogEntries)
 			r.Post("/admin/log-entries", si.CreateLogEntry)

@@ -88,6 +88,8 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   the read, so the next live window is right even for a filtered or empty page.
   `GET /admin/activity/counts` → `{counts}` for every category (the chips; categories filter
   ignored). Refusals are `ErrorResponse` with `field`.
+  `GET /admin/activity/vessels?person=` → the vessel choices for one person's Logbook (#826):
+  the person's own vessels used at this municipality, and each vessel in the person's stories.
 - **Live polling.** Rows commit out of id order, so the page polls every 5 s with
   `since = latestRecordedAt − 5 minutes`, pages through `nextSinceKey`, and drops ids it has.
   A transaction longer than 5 minutes can be missed live and shows on reload.
@@ -101,6 +103,7 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   The main page keeps filters in the URL. `Logbook` is the reusable admin feed.
   Detail views embed `Logbook` with a fixed `person`, `vessel`, `mooring`, or `permit` scope.
   Scope applies to initial reads, counts, polling and paging. The locked picker is hidden.
+  With a `person` scope, the vessel picker offers only the vessels linked to that person. It is blank when there are none.
   Embedded filters stay local and do not change the detail URL or page title.
   `ActivityRow`, `VesselHistory`, and `RecordHistory` share `SubjectPills`.
   `SubjectPills` shows authorized links outside the active scope and omits hidden records.

@@ -788,6 +788,57 @@ WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR occurred_at >= sqlc.narg(from_
   AND (sqlc.arg(include_minor)::boolean OR prominence = 'major')
 GROUP BY category;
 
+-- name: ListActivityVesselsForPerson :many
+-- The vessel choices for one person's Logbook (#826): the person's own vessels used at this
+-- municipality, and each vessel in a story that the person filter returns. One row for each
+-- vessel. A vessel outside tenant_vessel_usage keeps the name in its newest story; its global
+-- record is not read.
+WITH stories AS (
+  SELECT af.tenant_id, af.id, af.vessel_id, af.vessel_name
+  FROM activity_feed af
+  WHERE af.actor_user_id = sqlc.arg(person)::uuid
+     OR af.subject_user_id = sqlc.arg(person)::uuid
+     OR EXISTS (
+         SELECT 1 FROM activity_subject_tags ast
+         WHERE ast.tenant_id = af.tenant_id
+           AND ast.activity_id = af.id
+           AND ast.subject_kind = 'person'
+           AND ast.subject_id = sqlc.arg(person)::uuid
+     )
+),
+linked AS (
+  SELECT s.vessel_id, s.vessel_name, s.id AS activity_id FROM stories s WHERE s.vessel_id IS NOT NULL
+  UNION ALL
+  SELECT ast.subject_id, '', s.id
+  FROM stories s
+  JOIN activity_subject_tags ast ON ast.tenant_id = s.tenant_id AND ast.activity_id = s.id
+  WHERE ast.subject_kind = 'vessel'
+),
+story_vessels AS (
+  SELECT DISTINCT ON (l.vessel_id) l.vessel_id, l.vessel_name
+  FROM linked l
+  ORDER BY l.vessel_id, (l.vessel_name = ''), l.activity_id DESC
+),
+choices AS (
+  SELECT sv.vessel_id FROM story_vessels sv
+  UNION
+  SELECT own.id
+  FROM users u
+  JOIN vessels own ON own.identity_id = u.identity_id
+  WHERE u.id = sqlc.arg(person)::uuid
+    AND own.id IN (SELECT tvu.vessel_id FROM tenant_vessel_usage tvu)
+)
+SELECT c.vessel_id::uuid AS id,
+       COALESCE(v.name, sv.vessel_name, '')::text AS name,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS owner_name
+FROM choices c
+LEFT JOIN story_vessels sv ON sv.vessel_id = c.vessel_id
+LEFT JOIN vessels v ON v.id = c.vessel_id
+  AND v.id IN (SELECT tvu.vessel_id FROM tenant_vessel_usage tvu)
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+ORDER BY lower(COALESCE(v.name, sv.vessel_name, '')), c.vessel_id;
+
 -- name: ActivityClock :one
 -- The database time now, for the feed's latestRecordedAt (the start of the next live window).
 SELECT clock_timestamp()::timestamptz AS now;

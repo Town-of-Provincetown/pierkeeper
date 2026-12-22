@@ -5603,6 +5603,21 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: no municipality (the root) }
+  /admin/activity/vessels:
+    get:
+      operationId: listActivityVessels
+      summary: The vessel choices for one person's Logbook (admin)
+      description: >
+        The person's own vessels used at this municipality, and each vessel in a Logbook story
+        that the `person` filter returns. Each vessel appears once.
+      parameters:
+        - { in: query, name: person, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: vessels, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ActivityVessel" } } } } }
+        "400": { description: bad filter, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality (the root) }
   /admin/messages/channels:
     get:
       operationId: listMessageChannels
@@ -9343,6 +9358,13 @@ components:
       required: [counts]
       properties:
         counts: { type: object, additionalProperties: { type: integer }, description: "category → number of rows" }
+    ActivityVessel:
+      type: object
+      required: [id, name, ownerName]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, description: "the vessel name now, or the name in its newest story" }
+        ownerName: { type: string, description: "the owner's name, email or phone; empty when unknown" }
     ClientErrorReport:
       type: object
       description: One unhandled error from the browser.

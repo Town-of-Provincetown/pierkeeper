@@ -87,6 +87,23 @@ func (s *Server) GetActivityCounts(ctx context.Context, req GetActivityCountsReq
 	return out, nil
 }
 
+// ListActivityVessels returns the vessel choices for one person's Logbook (#826).
+func (s *Server) ListActivityVessels(ctx context.Context, req ListActivityVesselsRequestObject) (ListActivityVesselsResponseObject, error) {
+	tid, ok := adminTenant(ctx)
+	if !ok {
+		return ListActivityVessels404Response{}, nil
+	}
+	rows, err := s.feed.VesselsForPerson(ctx, tid, req.Params.Person)
+	if err != nil {
+		return nil, err
+	}
+	out := make(ListActivityVessels200JSONResponse, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ActivityVessel{Id: r.ID, Name: r.Name, OwnerName: r.OwnerName})
+	}
+	return out, nil
+}
+
 func activityItemToAPI(r gen.ActivityFeed, tags []feed.SubjectTag) ActivityItem {
 	detail := map[string]any{}
 	if len(r.Detail) > 0 {

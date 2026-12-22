@@ -478,7 +478,7 @@ it("shows actor and subject events in a person logbook and preserves scope while
       counts.push(new URL(request.url).searchParams);
       return HttpResponse.json({ counts: { people: 2 } });
     }),
-    http.get("*/api/v1/admin/vessels", () => HttpResponse.json([aVessel])),
+    http.get("*/api/v1/admin/activity/vessels", () => HttpResponse.json([{ id: "v1", name: "Sea Breeze", ownerName: "Cap Ahab" }])),
   );
   mountHandlers();
   const book = await screen.findByRole("region", { name: "Logbook" });
@@ -499,6 +499,37 @@ it("shows actor and subject events in a person logbook and preserves scope while
   expect(counts.length).toBeGreaterThan(0);
   expect(counts.every((q) => q.get("person") === USER_ID && !q.has("categories"))).toBe(true);
 
+});
+
+describe("PersonPage — admin view, the Logbook vessel filter (#826)", () => {
+  const unrelated = { ...aVessel, id: "v9", userId: "u9", name: "Stranger", ownerEmail: "x@x.test", ownerName: "Someone Else" };
+
+  it("offers only the vessels that the server links to the person", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get("*/api/v1/admin/vessels", () => HttpResponse.json([unrelated])),
+      http.get("*/api/v1/admin/activity/vessels", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("person"));
+        return HttpResponse.json([
+          { id: "v1", name: "Sea Breeze", ownerName: "Cap Ahab" },
+          { id: "v2", name: "Past Vessel", ownerName: "" },
+        ]);
+      }),
+    );
+    mountHandlers();
+    const picker = within(await screen.findByRole("region", { name: "Logbook" })).getByRole("combobox", { name: "Vessel" });
+    await within(picker).findByRole("option", { name: "Past Vessel" });
+    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Any vessel", "Sea Breeze · Cap Ahab", "Past Vessel"]);
+    expect(asked).toEqual([USER_ID]);
+  });
+
+  it("is blank with no vessel choices when nothing links the person to a vessel", async () => {
+    server.use(http.get("*/api/v1/admin/vessels", () => HttpResponse.json([unrelated])));
+    mountHandlers();
+    const picker = within(await screen.findByRole("region", { name: "Logbook" })).getByRole("combobox", { name: "Vessel" });
+    await waitFor(() => expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual([""]));
+    expect(picker).toHaveValue("");
+  });
 });
 
 describe("PersonPage — admin view, phone and email", () => {
@@ -1043,6 +1074,16 @@ describe("PersonPage — embedded PersonComposer", () => {
     expect(smsBox).toBeDisabled();
     expect(smsBox).not.toBeChecked();
 
+    // The checkboxes show the delivery. No sentence repeats them (#827).
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
+    await user.click(emailBox);
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
+    await user.click(inAppBox);
+    expect(within(section).getByText("Choose at least one way to send it.")).toBeInTheDocument();
+    await user.click(emailBox);
+    await user.click(inAppBox);
+    expect(within(section).queryByText("Choose at least one way to send it.")).toBeNull();
+
     const sendBtn = within(section).getByRole("button", { name: "Send to Cap Ahab" });
     expect(sendBtn).toHaveClass("bg-tideline-magenta", "min-h-11");
     expect(sendBtn).toBeDisabled();
@@ -1074,16 +1115,6 @@ describe("PersonPage — embedded PersonComposer", () => {
       http.get(`*/api/v1/admin/users/${USER_ID}/vessels`, () => HttpResponse.json([])),
       http.get(`*/api/v1/admin/users/${USER_ID}/insurance`, () => HttpResponse.json([])),
       http.get(`*/api/v1/admin/users/${USER_ID}/profile`, () => HttpResponse.json({ fields: [], values: {} })),
-    // The checkboxes show the delivery. No sentence repeats them (#827).
-    expect(within(section).queryByText(/gets this by/)).toBeNull();
-    await user.click(emailBox);
-    expect(within(section).queryByText(/gets this by/)).toBeNull();
-    await user.click(inAppBox);
-    expect(within(section).getByText("Choose at least one way to send it.")).toBeInTheDocument();
-    await user.click(emailBox);
-    await user.click(inAppBox);
-    expect(within(section).queryByText("Choose at least one way to send it.")).toBeNull();
-
       http.get("*/api/v1/admin/messages/channels", () =>
         HttpResponse.json([
           { key: "email", label: "Email", available: true, description: "Email" },
@@ -1123,6 +1154,8 @@ describe("PersonPage — embedded PersonComposer", () => {
     expect(smsBox).toBeEnabled();
     await user.click(smsBox);
     expect(smsBox).toBeChecked();
+    expect(within(section).getByText(/^Text: \d+ of 640 characters\.$/)).toBeInTheDocument();
+    expect(within(section).queryByText(/gets this by/)).toBeNull();
 
     await user.type(within(section).getByLabelText("Message"), "Your mooring permit is ready.");
     await user.click(within(section).getByRole("button", { name: "Send to Cap Ahab" }));
@@ -1154,8 +1187,6 @@ describe("PersonPage — embedded PersonComposer", () => {
       path: "/console/users/:id",
     });
 
-    expect(within(section).getByText(/^Text: \d+ of 640 characters\.$/)).toBeInTheDocument();
-    expect(within(section).queryByText(/gets this by/)).toBeNull();
     const missingEmailSection = await screen.findByRole("region", { name: "Message Pat Phone" });
     expect(within(missingEmailSection).getByText(/No email address\./)).toBeInTheDocument();
     expect(within(missingEmailSection).queryByLabelText("Message")).toBeNull();

@@ -5684,6 +5684,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/activity/vessels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The vessel choices for one person's Logbook (admin)
+         * @description The person's own vessels used at this municipality, and each vessel in a Logbook story that the `person` filter returns. Each vessel appears once.
+         */
+        get: operations["listActivityVessels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/messages/channels": {
         parameters: {
             query?: never;
@@ -9848,6 +9868,14 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        ActivityVessel: {
+            /** Format: uuid */
+            id: string;
+            /** @description the vessel name now, or the name in its newest story */
+            name: string;
+            /** @description the owner's name, email or phone; empty when unknown */
+            ownerName: string;
         };
         /** @description One unhandled error from the browser. */
         ClientErrorReport: {
@@ -33871,6 +33899,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityCounts"];
+                };
+            };
+            /** @description bad filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality (the root) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listActivityVessels: {
+        parameters: {
+            query: {
+                person: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description vessels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityVessel"][];
                 };
             };
             /** @description bad filter */

@@ -362,6 +362,136 @@ func TestActivityFeedReadE2E(t *testing.T) {
 	}
 }
 
+// TestActivityVesselsForPersonE2E covers GET /admin/activity/vessels (#826): the vessels a
+// person owns and the vessels in the person's stories, one time each. Unrelated vessels, other
+// municipalities and residents get nothing.
+func TestActivityVesselsForPersonE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	const ptown = "ptown"
+	ctx := context.Background()
+
+	admin := e.client(t, ptown)
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+	id := func(sql string, args ...any) uuid.UUID {
+		t.Helper()
+		var out uuid.UUID
+		if err := e.superPool.QueryRow(ctx, sql, args...).Scan(&out); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return out
+	}
+	person := func(name string) (ident, member uuid.UUID) {
+		t.Helper()
+		ident = id(`INSERT INTO identities (status, display_name) VALUES ('active', $1) RETURNING id`, name)
+		member = id(`INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`, e.tenantID, ident)
+		return ident, member
+	}
+	annIdent, ann := person("Ann Owner")
+	benIdent, ben := person("Ben Other")
+	_, cam := person("Cam None")
+	vesselType := id(`INSERT INTO vessel_types (tenant_id, name, slug) VALUES ($1, 'Test type', 'test-type-826') RETURNING id`, e.tenantID)
+	vessel := func(owner uuid.UUID, name string, used bool) uuid.UUID {
+		t.Helper()
+		v := id(`INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, vessel_type_slug, name, length_ft)
+			VALUES ($1, $2, $3, 'Test type', 'test-type-826', $4, 20) RETURNING id`, e.tenantID, owner, vesselType, name)
+		if used {
+			if _, err := e.superPool.Exec(ctx, `INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2)`, e.tenantID, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return v
+	}
+	own := vessel(annIdent, "Alpha", true)
+	vessel(annIdent, "Elsewhere", false) // not used at this municipality
+	past := vessel(benIdent, "Bravo", true)
+	tagged := vessel(benIdent, "Charlie", true)
+	vessel(benIdent, "Unrelated", true)
+	gone := uuid.New() // no vessel record: only the stories name it
+
+	rec := func(tid uuid.UUID, ev feed.Event) {
+		t.Helper()
+		if err := e.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error { return feed.Record(ctx, q, tid, ev) }); err != nil {
+			t.Fatalf("record %s: %v", ev.Kind, err)
+		}
+	}
+	staff := func(ev feed.Event) feed.Event {
+		ev.Kind, ev.ActorKind, ev.ActorUserID = "message.from_staff", feed.ActorStaff, &e.ownerID
+		return ev
+	}
+	// Two stories name the same vessel, and one story names Ann's own vessel.
+	rec(e.tenantID, staff(feed.Event{SubjectUserID: &ann, VesselID: &past, VesselName: "Old Bravo", Summary: "First story"}))
+	rec(e.tenantID, staff(feed.Event{SubjectUserID: &ann, VesselID: &past, VesselName: "Bravo", Summary: "Second story"}))
+	rec(e.tenantID, staff(feed.Event{SubjectUserID: &ann, VesselID: &own, VesselName: "Alpha", Summary: "Own vessel"}))
+	rec(e.tenantID, staff(feed.Event{SubjectUserID: &ann, VesselID: &gone, VesselName: "Delta", Summary: "Removed vessel"}))
+	// Only tags link this story to Ann and to the vessel.
+	rec(e.tenantID, staff(feed.Event{Summary: "Tagged story", Subjects: []feed.SubjectTag{
+		{Kind: feed.SubjectPerson, ID: ann}, {Kind: feed.SubjectVessel, ID: tagged},
+	}}))
+
+	names := func(member uuid.UUID) []string {
+		t.Helper()
+		r := admin.get("/api/v1/admin/activity/vessels?person=" + member.String())
+		if r.StatusCode != http.StatusOK {
+			r.Body.Close()
+			t.Fatalf("vessels: %d", r.StatusCode)
+		}
+		var rows []struct {
+			ID        string `json:"id"`
+			Name      string `json:"name"`
+			OwnerName string `json:"ownerName"`
+		}
+		decode(t, r, &rows)
+		if rows == nil {
+			t.Fatal("vessels: want a list, got null")
+		}
+		out := make([]string, 0, len(rows))
+		for _, v := range rows {
+			out = append(out, v.Name+"/"+v.OwnerName)
+		}
+		return out
+	}
+	want := []string{"Alpha/Ann Owner", "Bravo/Ben Other", "Charlie/Ben Other", "Delta/"}
+	if got := names(ann); !slices.Equal(got, want) {
+		t.Fatalf("Ann's vessels: %v, want %v", got, want)
+	}
+	// The stories about Ann do not change Ben's list.
+	if got := names(ben); !slices.Equal(got, []string{"Bravo/Ben Other", "Charlie/Ben Other", "Unrelated/Ben Other"}) {
+		t.Fatalf("Ben's vessels: %v", got)
+	}
+	if got := names(cam); len(got) != 0 {
+		t.Fatalf("a person with no vessels and no stories: %v, want none", got)
+	}
+
+	// A story in another municipality stays there.
+	other := id(`INSERT INTO tenants (slug, name) VALUES ('glouc-826', 'Gloucester') RETURNING id`)
+	secret := uuid.New()
+	rec(other, feed.Event{Kind: "message.from_staff", ActorKind: feed.ActorStaff, ActorName: "Glouc Staff",
+		SubjectUserID: &cam, SubjectName: "Cam None", VesselID: &secret, VesselName: "Secret", Summary: "Gloucester story"})
+	if got := names(cam); len(got) != 0 {
+		t.Fatalf("another municipality's vessel: %v, want none", got)
+	}
+
+	// The person is required. A resident gets 403.
+	r := admin.get("/api/v1/admin/activity/vessels")
+	r.Body.Close()
+	if r.StatusCode != http.StatusBadRequest {
+		t.Fatalf("no person: %d, want 400", r.StatusCode)
+	}
+	resident := e.client(t, ptown)
+	resident.ensureCSRF()
+	if r := resident.post("/api/v1/auth/register", obj("email", "vessels-res@x.test", "password", "supersecret12")); r.StatusCode != 200 && r.StatusCode != 201 {
+		t.Fatalf("register: %d", r.StatusCode)
+	}
+	r = resident.get("/api/v1/admin/activity/vessels?person=" + ann.String())
+	r.Body.Close()
+	if r.StatusCode != http.StatusForbidden {
+		t.Fatalf("resident: %d, want 403", r.StatusCode)
+	}
+}
+
 // TestActivityFeedMooringAndPermitScopesE2E covers mooring and permit scopes across
 // GET /admin/activity and /admin/activity/counts, ActivityItem.mooringId and subjects,
 // tag deduplication, since polling, and cross-tenant isolation.

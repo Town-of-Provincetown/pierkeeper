@@ -6255,6 +6255,17 @@ type ActivitySubject struct {
 // ActivitySubjectKind defines model for ActivitySubject.Kind.
 type ActivitySubjectKind string
 
+// ActivityVessel defines model for ActivityVessel.
+type ActivityVessel struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Name the vessel name now, or the name in its newest story
+	Name string `json:"name"`
+
+	// OwnerName the owner's name, email or phone; empty when unknown
+	OwnerName string `json:"ownerName"`
+}
+
 // AddPasskeyRequest defines model for AddPasskeyRequest.
 type AddPasskeyRequest struct {
 	// Credential the PublicKeyCredential from navigator.credentials.create, in the JSON form (toJSON)
@@ -14472,6 +14483,11 @@ type GetActivityCountsParams struct {
 	Minor   *bool               `form:"minor,omitempty" json:"minor,omitempty"`
 }
 
+// ListActivityVesselsParams defines parameters for ListActivityVessels.
+type ListActivityVesselsParams struct {
+	Person openapi_types.UUID `form:"person" json:"person"`
+}
+
 // ListApplicationQueueParams defines parameters for ListApplicationQueue.
 type ListApplicationQueueParams struct {
 	// UserId only this customer's applications (the admin person page)
@@ -16286,6 +16302,9 @@ type ServerInterface interface {
 	// GetActivityCounts The number of feed rows per category under the same filters (admin)
 	// (GET /admin/activity/counts)
 	GetActivityCounts(w http.ResponseWriter, r *http.Request, params GetActivityCountsParams)
+	// ListActivityVessels The vessel choices for one person's Logbook (admin)
+	// (GET /admin/activity/vessels)
+	ListActivityVessels(w http.ResponseWriter, r *http.Request, params ListActivityVesselsParams)
 	// ListApplicationQueue Admin review queue, or one customer's applications
 	// (GET /admin/applications)
 	ListApplicationQueue(w http.ResponseWriter, r *http.Request, params ListApplicationQueueParams)
@@ -17803,6 +17822,12 @@ func (_ Unimplemented) ListActivity(w http.ResponseWriter, r *http.Request, para
 // GetActivityCounts The number of feed rows per category under the same filters (admin)
 // (GET /admin/activity/counts)
 func (_ Unimplemented) GetActivityCounts(w http.ResponseWriter, r *http.Request, params GetActivityCountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListActivityVessels The vessel choices for one person's Logbook (admin)
+// (GET /admin/activity/vessels)
+func (_ Unimplemented) ListActivityVessels(w http.ResponseWriter, r *http.Request, params ListActivityVesselsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21161,6 +21186,39 @@ func (siw *ServerInterfaceWrapper) GetActivityCounts(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetActivityCounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListActivityVessels operation middleware
+func (siw *ServerInterfaceWrapper) ListActivityVessels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListActivityVesselsParams
+
+	// ------------- Required query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListActivityVessels(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36224,6 +36282,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/activity/counts", wrapper.GetActivityCounts)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/activity/vessels", wrapper.ListActivityVessels)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/messages/channels", wrapper.ListMessageChannels)
 	})
 	r.Group(func(r chi.Router) {
@@ -36826,6 +36887,66 @@ type GetActivityCounts404Response struct {
 }
 
 func (response GetActivityCounts404Response) VisitGetActivityCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListActivityVesselsRequestObject struct {
+	Params ListActivityVesselsParams
+}
+
+type ListActivityVesselsResponseObject interface {
+	VisitListActivityVesselsResponse(w http.ResponseWriter) error
+}
+
+type ListActivityVessels200JSONResponse []ActivityVessel
+
+func (response ListActivityVessels200JSONResponse) VisitListActivityVesselsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityVessels400JSONResponse ErrorResponse
+
+func (response ListActivityVessels400JSONResponse) VisitListActivityVesselsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityVessels401Response struct {
+}
+
+func (response ListActivityVessels401Response) VisitListActivityVesselsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListActivityVessels403Response struct {
+}
+
+func (response ListActivityVessels403Response) VisitListActivityVesselsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListActivityVessels404Response struct {
+}
+
+func (response ListActivityVessels404Response) VisitListActivityVesselsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(404)
 	return nil
 }
@@ -63719,6 +63840,9 @@ type StrictServerInterface interface {
 	// GetActivityCounts The number of feed rows per category under the same filters (admin)
 	// (GET /admin/activity/counts)
 	GetActivityCounts(ctx context.Context, request GetActivityCountsRequestObject) (GetActivityCountsResponseObject, error)
+	// ListActivityVessels The vessel choices for one person's Logbook (admin)
+	// (GET /admin/activity/vessels)
+	ListActivityVessels(ctx context.Context, request ListActivityVesselsRequestObject) (ListActivityVesselsResponseObject, error)
 	// ListApplicationQueue Admin review queue, or one customer's applications
 	// (GET /admin/applications)
 	ListApplicationQueue(ctx context.Context, request ListApplicationQueueRequestObject) (ListApplicationQueueResponseObject, error)
@@ -65367,6 +65491,32 @@ func (sh *strictHandler) GetActivityCounts(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetActivityCountsResponseObject); ok {
 		if err := validResponse.VisitGetActivityCountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListActivityVessels operation middleware
+func (sh *strictHandler) ListActivityVessels(w http.ResponseWriter, r *http.Request, params ListActivityVesselsParams) {
+	var request ListActivityVesselsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListActivityVessels(ctx, request.(ListActivityVesselsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListActivityVessels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListActivityVesselsResponseObject); ok {
+		if err := validResponse.VisitListActivityVesselsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

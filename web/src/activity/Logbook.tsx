@@ -8,7 +8,7 @@ import { depthUnitOf, type DepthUnit } from "../lib/depthUnits";
 import { useMapData } from "../map/useMapData";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
-import { ActivityFilters } from "./ActivityFilters";
+import { ActivityFilters, type VesselChoice } from "./ActivityFilters";
 import { ActivityRow } from "./ActivityRow";
 import { LogEntryComposer } from "../incidents/LogEntryComposer";
 import {
@@ -37,7 +37,6 @@ function activePersonLogbookTab(categories: Category[]): PersonLogbookTabKey | n
 }
 
 type AdminUser = components["schemas"]["AdminUser"];
-type AdminVessel = components["schemas"]["AdminVessel"];
 
 /** How often the page asks for new rows. */
 export const POLL_MS = 5000;
@@ -85,7 +84,7 @@ export function Logbook({ scope, filters: controlledFilters, onFiltersChange, he
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.visibilityState === "hidden");
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [vessels, setVessels] = useState<AdminVessel[]>([]);
+  const [vessels, setVessels] = useState<VesselChoice[] | null>(null);
   const [vesselNames, setVesselNames] = useState<Record<string, string>>({});
   const [showScopedComposer, setShowScopedComposer] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -115,10 +114,24 @@ export function Logbook({ scope, filters: controlledFilters, onFiltersChange, he
     if (scope?.kind !== "person" && showPeople) {
       void api.GET("/admin/users", { params: { query: { role: "all" } } }).then(({ data }) => setUsers(data ?? []));
     }
-    if (scope?.kind !== "vessel") {
-      void api.GET("/admin/vessels").then(({ data }) => setVessels(data ?? []));
-    }
   }, [scope?.kind, showPeople]);
+
+  // A person's Logbook offers only that person's vessels, past stories included (#826).
+  const scopedPerson = scope?.kind === "person" ? scope.id : undefined;
+  useEffect(() => {
+    if (scope?.kind === "vessel") return;
+    let active = true;
+    setVessels(null);
+    if (scopedPerson) {
+      void api.GET("/admin/activity/vessels", { params: { query: { person: scopedPerson } } })
+        .then(({ data }) => { if (active && data) setVessels(data); });
+    } else {
+      void api.GET("/admin/vessels").then(({ data }) => {
+        if (active && data) setVessels(data.map((v) => ({ id: v.id, name: v.name, ownerName: v.ownerName || v.ownerEmail })));
+      });
+    }
+    return () => { active = false; };
+  }, [scope?.kind, scopedPerson]);
 
   const loadCounts = useCallback(async (f: Filters, gen: number) => {
     const { data } = await api.GET("/admin/activity/counts", { params: { query: countsQuery(f, new Date()) } });

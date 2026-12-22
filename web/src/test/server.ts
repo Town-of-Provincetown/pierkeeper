@@ -178,6 +178,7 @@ export const handlers = [
     HttpResponse.json({ items: [], latestRecordedAt: new Date().toISOString() }),
   ),
   http.get(`${API}/admin/activity/counts`, () => HttpResponse.json({ counts: {} })),
+  http.get(`${API}/admin/activity/vessels`, () => HttpResponse.json([])),
   http.get(`${API}/admin/log-entries`, () => HttpResponse.json([])),
   http.get(`${API}/admin/incidents`, () => HttpResponse.json([])),
   http.get(`${API}/admin/incidents/shared`, () => HttpResponse.json([])),
