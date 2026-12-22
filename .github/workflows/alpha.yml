@@ -1,50 +1,66 @@
-name: Promote Alpha
+name: Verify Alpha production
 on:
+  pull_request:
+    branches: [production]
   push:
-    branches: [development]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".github/**"
-  workflow_dispatch:
+    branches: [production]
 permissions:
-  contents: write
+  contents: read
   deployments: read
-concurrency:
-  group: pierkeeper-promotion
-  cancel-in-progress: false
 jobs:
-  verified:
-    name: PierKeeper verified development
-    if: github.ref == 'refs/heads/development'
+  check:
+    name: Alpha production checks
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      deployments: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Require the current Railway development deployment and live database
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          source scripts/promote-alpha.sh
-          wait_for_site development dev web-dev-f1fff8a3.up.railway.app "$GITHUB_SHA"
-          require_tip development "$GITHUB_SHA"
-  release:
-    needs: verified
-    permissions:
-      actions: write
-      contents: write
-      deployments: read
-    if: github.ref == 'refs/heads/development'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Promote the same commit after each Railway deployment
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund railway@3.20.3
+          ln -s "$RUNNER_TEMP/check/node_modules" node_modules
+          bash scripts/promote-alpha_test.sh
+          bash scripts/rollback_test.sh
+          bash scripts/request_test.sh
+          node --test scripts/railway.test.mjs
+      - name: Check the production baseline
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/promote-alpha.sh "$GITHUB_SHA"
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          source scripts/promote-alpha.sh
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/production" --jq .sha)" = "$BASE"
+          test -z "$(git ls-remote origin refs/tags/production-hold)"
+          previous=$(latest_production)
+          git diff --exit-code "$previous" "$BASE" -- . ':!docs/**' ':!*.md' ':!.github/**'
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=pierkeeper%20%2F%20production&per_page=1" --jq '.[0].id')
+          test "$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0] | select(.creator.login=="railway-app[bot]") | .state')" = success
+          test "$(latest_production)" = "$previous"
+          check_health pierkeeper.com
+  verify:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify Railway, database and PostGIS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.before }}
+        run: |
+          source scripts/promote-alpha.sh
+          require_tip production "$GITHUB_SHA"
+          if git diff --quiet "$BASE" "$GITHUB_SHA" -- . ':!docs/**' ':!*.md' ':!.github/**'; then
+            git diff --exit-code "$(latest_production)" "$GITHUB_SHA" -- . ':!docs/**' ':!*.md' ':!.github/**'
+            check_health pierkeeper.com
+          else
+            wait_for_site production production pierkeeper.com "$GITHUB_SHA"
+          fi
+          require_tip production "$GITHUB_SHA"

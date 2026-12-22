@@ -12,14 +12,12 @@ Keep all three environments separate, including their databases, credentials and
 The `development` branch deploys to the existing Railway environment named `dev`.
 Keep the isolated development sign-in settings in development.
 
-Only the PierKeeper release app can advance staging and production. The [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) checks the running promotion, the exact Railway deployment and the current branch tips. Eligible rollbacks use the same app to advance production to a recovery commit. A failed release keeps the production hold for review.
-
 ## Daily work
 
-1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
-2. Use a task worktree. Commit only your files and run focused tests.
-3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
-4. Watch **Promote Alpha**. It waits for the Railway app to report success for the exact commit and environment.
+1. Enable hooks and use an isolated branch from production. Run focused tests.
+2. Open a production PR. Require Alpha production checks, including the previous deployment and health.
+3. Merge and watch Verify Alpha production. Railway must report the exact SHA for application changes. Documentation or workflow-only changes may retain the previous deployment with identical application files.
+4. On failure stop releases. Verify compatibility before a checked recovery PR. Never reverse database migrations.
 5. Record each deployment result separately from the [issue status](lifecycle.md).
 
 **Done** means the complete change merged into `development`.
