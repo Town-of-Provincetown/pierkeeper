@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Commit on a task branch. Push the built commit to production.
+# Commit on a task branch. Production changes only through a pull request.
 branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
 if [[ "$branch" = prod || "$branch" = production || "$branch" = main || "$branch" = master ]]; then
-  echo "pre-commit: refusing to commit on $branch. Use a task branch and build the commit." >&2
+  echo "pre-commit: refusing to commit on $branch. Use a task branch." >&2
   exit 1
 fi
 exit 0

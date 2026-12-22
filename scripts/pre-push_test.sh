@@ -30,18 +30,16 @@ for branch in prod production; do
   git checkout -q topic
 done
 git commit -qm candidate --allow-empty
-git push -q origin HEAD:topic
-for branch in prod production main master; do
-  reject "build required" git push origin HEAD:"$branch"
+git push -q origin HEAD:topic HEAD:dev HEAD:development
+for branch in staging prod production main master; do
+  reject "$branch changes only through a pull request" git push origin HEAD:"$branch"
 done
-mkdir -p .git/harbor-checked
-touch ".git/harbor-checked/$(git rev-parse HEAD).alpha"
-# A built commit can go straight to production before staging.
-git push -q origin HEAD:prod HEAD:production
-git push -q origin HEAD:staging HEAD:dev HEAD:development
-for branch in dev development staging prod production; do
-  reject "deleting $branch" git push origin :"$branch"
-  reject "$branch can only move forward" git push --force origin HEAD~1:"$branch"
+for branch in staging prod; do
+  reject "$branch changes only through a pull request" git push origin :"$branch"
 done
 git commit -qm newer --allow-empty
-reject "build required" git push origin HEAD:prod
+git push -q origin HEAD:development
+for branch in dev development; do
+  reject "deleting $branch" git push origin :"$branch"
+  reject "$branch can only move forward" git push --force origin HEAD~2:"$branch"
+done

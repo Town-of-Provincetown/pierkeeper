@@ -59,13 +59,13 @@ jobs:
       - name: Wait for the new version to answer
         if: steps.site.outputs.tenant != ''
         env:
-          TENANT: ${{ steps.site.outputs.tenant }}
+          SITE: ${{ steps.site.outputs.apex }}
         run: |
           for _ in $(seq 1 30); do
-            curl -fsS "$TENANT/api/v1/health" >/dev/null && exit 0
+            curl -fsS "$SITE/api/v1/health" >/dev/null && exit 0
             sleep 10
           done
-          echo "::error::$TENANT/api/v1/health did not pass within 5 minutes."
+          echo "::error::$SITE/api/v1/health did not pass within 5 minutes."
           exit 1
       - name: Smoke tests
         if: steps.site.outputs.tenant != ''
@@ -74,6 +74,8 @@ jobs:
           CI: "true"
           SMOKE_TENANT_URL: ${{ steps.site.outputs.tenant }}
           SMOKE_APEX_URL: ${{ steps.site.outputs.apex }}
+          SMOKE_INVITE_USER: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_INVITE_USER || '' }}
+          SMOKE_INVITE_PASSWORD: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_INVITE_PASSWORD || '' }}
           SMOKE_EMAIL: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_EMAIL || '' }}
           SMOKE_PASSWORD: ${{ steps.site.outputs.signed_in == 'true' && secrets.SMOKE_PASSWORD || '' }}
         run: pnpm exec playwright test

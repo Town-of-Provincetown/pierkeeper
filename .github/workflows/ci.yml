@@ -1,12 +1,15 @@
-# Alpha runs the full suite on request. Railway builds each app change.
+# The full suite runs on each pull request into staging or production, and on request.
+# Development deploys without it, so that people can try ideas fast.
 name: CI
 on:
+  pull_request:
+    branches: [staging, production]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CI_GO_VERSION: "1.27.5"
   BACKEND_COVERAGE_MIN: "80.0"
@@ -33,6 +36,8 @@ jobs:
         run: bash .github/test-release-gate.sh
       - name: Test the decision rules
         run: scripts/ci-changes_test.sh
+      - name: Test the release checks
+        run: scripts/release_test.sh
       - name: Compare with the newest commit that passed CI
         id: decide
         env:
@@ -137,7 +142,7 @@ jobs:
       - name: Install pnpm (the Dockerfile's pin)
         run: npm install -g pnpm@12
       - run: pnpm install --frozen-lockfile
-      - name: Check the Alpha hooks and Railway environments
+      - name: Check the hooks and Railway environments
         run: |
           scripts/check_test.sh
           scripts/pre-push_test.sh

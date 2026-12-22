@@ -75,6 +75,8 @@ export default defineRailway((ctx) => {
       POSTMARK_WEBHOOK_SECRET: preserve(),
       REGION: preserve(),
       SECRET_ACCESS_KEY: preserve(),
+      // The staging invitations, "name:sha256" (config/hosted.go). Staging does not start without one.
+      SITE_ACCESS_SHA256: preserve(),
       STRIPE_PUBLISHABLE_KEY: preserve(),
       STRIPE_SECRET_KEY: preserve(),
       STRIPE_V2_WEBHOOK_SECRET: preserve(),

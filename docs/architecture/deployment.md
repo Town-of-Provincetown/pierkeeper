@@ -8,7 +8,7 @@
 
 **One service serves the SPA + API** on the same origin (so Host-based tenancy works
 for both). Project **Harbor Master** (the Railway project keeps its old name) = service `web` + a `harbor-db` PostGIS service,
-in the two original environments: **production** (deploys the `prod` branch) and **staging**
+in three environments: **dev** (deploys the `development` branch), **production** (deploys the `production` branch) and **staging**
 (deploys the `staging` branch — see "Staging environment" below).
 
 ### Rotating every secret in Railway (runbook; first used 2026-10-22)
@@ -81,9 +81,9 @@ nothing.
 
 A full duplicate of production (its own `web`, its own empty `harbor-db` + volume, its
 own bucket with its own credentials) used to validate committed work and share it with
-non-technical reviewers before production approval. **Normal work lands on `staging`
-first; promotion flow: push `staging` → validate + approve there → promote to `prod`
-→ production.**
+non-technical reviewers before production approval. **Normal work lands on `development`
+first. People open the pull requests to `staging` and then to `production`
+([git-and-release.md](../process/git-and-release.md)).**
 The per-slice validation items live in **`docs/prod-launch-checklist.md`** — every finance
 slice adds its checklist entries there in the same change (convention #12 applies).
 
@@ -107,6 +107,18 @@ slice adds its checklist entries there in the same change (convention #12 applie
   URL, so towns are DATA (`tenants.slug`). Keep it that way: when something must differ per
   deployment, make it a config VALUE (`EMAIL_ALLOWLIST` is the model — a general capability
   that is simply empty in production), never a branch on the environment's name.
+- **Checks at startup** (`config/hosted.go`). `/migrate` and the server refuse to start on
+  staging, and Railway keeps the previous deployment, unless all of these are true:
+  - the branch is `staging` and `PLATFORM_HOST` is `staging.pierkeeper.com`;
+  - both Stripe keys are test keys, or both are empty;
+  - with a Postmark token, `EMAIL_ALLOWLIST` holds only addresses, or whole domains such as `@pierkeeper.com`;
+  - `SITE_ACCESS_SHA256` holds at least one invitation;
+  - `DEV_SHARED_ADMIN` is off.
+- **Invitations.** The browser asks for a name and a password before it shows staging.
+  `SITE_ACCESS_SHA256` is a comma-separated list of `name:sha256-of-the-password`. Use one entry
+  for each reviewer or group, with a long random password. Remove an entry to end its access.
+  Four callers need no invitation: the health check, the provider webhooks (`POST`), the public `/oidc` keys, and the
+  tracker API with an API key (`Authorization: Bearer`). Each of these checks its own caller or shows no private data.
 - **Stripe = TEST MODE:** `STRIPE_SECRET_KEY` is a sandbox restricted key `rk_test_…` with
   the same permissions as production's (see the Stripe rotation runbook; the standard
   `sk_test_…` was rolled on 2026-10-25 and nothing uses it). The v1 payments destination
@@ -137,8 +149,8 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `POSTMARK_WEBHOOK_SECRET` is empty**, so set the secret and let staging redeploy BEFORE
   creating the webhook, or Postmark cannot verify the endpoint.
   **`EMAIL_ALLOWLIST` must stay set on staging** (see the allowlist under Auth → Email):
-  staging is reachable by anyone and its anonymous apply form emails whatever address a
-  visitor types. Anything off the list is not sent and records only a safe diagnostic.
+  the anonymous apply form emails whatever address a
+  reviewer types. Anything off the list is not sent and records only a safe diagnostic.
   Claim/reset links and message contents do not appear in deploy logs.
   Use approved recipient addresses for deployed tests and synthetic in-memory capture for automated tests.
   An empty `POSTMARK_API_TOKEN` disables delivery; it does not expose links through `LogMailer`.
@@ -167,7 +179,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   service — builder DOCKERFILE + `dockerfilePath backend/Dockerfile`,
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
-  environment** (`production` → `prod`, `staging` → `staging`, `dev` → `dev`).
+  environment** (`production` → `production`, `staging` → `staging`, `dev` → `development`).
   The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
@@ -303,13 +315,13 @@ slice adds its checklist entries there in the same change (convention #12 applie
   the custom domain on every path except `/api/v1/health`. Do not test on it. Use:
   `curl https://pierkeeper.com/api/v1/health` → 200; tenant-scoped endpoints (e.g.
   `apply/permit-types/by-slug/…`) return 200/401 under a **town**
-  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Pushing `prod` deploys
+  (`https://pierkeeper.com/provincetown/api/v1/...`) and 404 at the root (no tenant). Merging into `production` deploys
   cleanly with no manual step. The **`use-railway`** agent skill (installed) can query real
   deploy status/logs/domains directly (needs `railway login`).
 - **Single service:** only `web` + `harbor-db` exist.
-- **Deploy trigger:** pushing `prod` (GitHub-connected) builds + deploys; `railway up`
+- **Deploy trigger:** a new commit on the environment's branch (GitHub-connected) builds + deploys; `railway up`
   uploads + deploys the working tree directly (an *ephemeral* override — it does not persist
-  builder/watch to the service, so prefer pushing `prod`).
+  builder/watch to the service, so prefer the branch).
 
 - **`/migrate` refuses a skipped migration** (`db.RunMigrations`). It records each
   migration that ran in `schema_migration_ledger` (the first run on an existing database
