@@ -121,7 +121,9 @@ func (c *Config) Hosted() error {
 		c.GitHubAppID = ""
 		c.GitHubAppPrivateKey = ""
 		c.GitHubWebhookSecret = ""
-		c.GitHubSyncDisabled = true
+		// Each visitor to dev is a super user, so dev never gets a GitHub key. It reads public data.
+		c.GitHubPublicRead = site == "dev"
+		c.GitHubSyncDisabled = c.GitHubSyncDisabled || site != "dev"
 		c.ClaudeFederation = ClaudeFederation{}
 		c.SourceCheckerDisabled = true
 	}

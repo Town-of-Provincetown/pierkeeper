@@ -395,6 +395,12 @@ creation (`internal/platform`).
   Use the [issue workflow](../process/lifecycle.md) to confirm a move. See [GitHub project access](#github-project-access).
   - A GitHub App installation (`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`,
     `GITHUB_APP_PRIVATE_KEY`) signs short-lived JWTs to mint installation tokens (`tracker/github_client.go`).
+  - **Read-only sync on dev:** each visitor to `dev.pierkeeper.com` is a super user, so dev never gets a GitHub key.
+    `Config.GitHubPublicRead` selects `GitHubPublicClient` (`tracker/github_public.go`), which sends no key and no write.
+    It cannot read project 3, which is not public. An open issue shows Backlog and a closed issue shows Done.
+    It does not load issue events. GitHub allows 60 requests in one hour without a key.
+    The server waits 15 minutes between syncs and about one hour between scheduled syncs, also after a restart.
+    A column move or a new GitHub issue returns 503. `GET /admin/tracker/github/status` returns `readOnly`.
   - `POST /admin/tracker/github/sync` loads every issue and pull request from GitHub and upgrades any
     prior `#334` import matching `github_issue_number` to `source = 'github'`.
   - **Scheduled recovery sync (#409):** When GitHub App credentials are set, `cmd/server` starts

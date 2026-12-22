@@ -150,7 +150,7 @@ beforeEach(() => {
     http.get("*/api/v1/auth/me", () => HttpResponse.json(ops)),
     http.get("*/api/v1/admin/tracker/github/status", () =>
       HttpResponse.json({
-        configured: true,
+        configured: true, readOnly: false,
         webhookConfigured: true,
         repo: "arelplane/harbormaster",
         lastSyncedAt: "2026-12-08T11:57:00Z",

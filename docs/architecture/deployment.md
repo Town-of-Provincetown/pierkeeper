@@ -180,7 +180,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
   environment** (`production` → `production`, `staging` → `staging`, `dev` → `development`).
-  The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
+  The health check uses `/api/v1/health`. Dev reads public GitHub issues and pull requests without a key. It cannot change GitHub.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
   that omits `env`/`source` CLAIMS them, and the first migration dry-run planned "16 to

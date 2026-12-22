@@ -46,7 +46,7 @@ func TestStagingChecksRunAtStartup(t *testing.T) {
 	if err := c.ConfigureDemo(); err != nil || len(c.SiteAccess) != 1 {
 		t.Fatalf("staging: %v", err)
 	}
-	if c.GitHubAppID != "123" || c.ClaudeFederation != federation || c.SourceCheckerDisabled || c.GitHubSyncDisabled {
+	if c.GitHubPublicRead || c.GitHubAppID != "123" || c.ClaudeFederation != federation || c.SourceCheckerDisabled || c.GitHubSyncDisabled {
 		t.Fatal("staging lost an integration")
 	}
 	for name, change := range map[string]func(*Config){
@@ -166,6 +166,9 @@ func TestHosted(t *testing.T) {
 	}
 	if c.GitHubAppID != "" || c.AllowedOrigins[0] != "https://dev.pierkeeper.com" || !strings.HasPrefix(c.EnvironmentBanner, "Development") {
 		t.Fatal("wrong dev settings")
+	}
+	if !c.GitHubPublicRead || c.GitHubSyncDisabled || c.GitHubAppPrivateKey != "" || c.GitHubWebhookSecret != "" {
+		t.Fatal("dev must read GitHub on a schedule and without a key")
 	}
 	summary := c.DeploymentSummary("pierkeeper_dev", time.Unix(0, 0))
 	if !strings.Contains(summary, "sandbox") || strings.Contains(summary, "example") {

@@ -118,6 +118,8 @@ type Config struct {
 	GitHubWebhookSecret     string
 	GitHubRepo              string
 	GitHubSyncDisabled      bool
+	// GitHubPublicRead reads the public repository without a key. Only the dev site sets it.
+	GitHubPublicRead bool
 
 	// SourceCheckerDisabled turns off the daily research source freshness worker (#426).
 	// Set by SOURCE_CHECKER_DISABLED=true or DISABLE_SOURCE_CHECKER=true, and in previews.

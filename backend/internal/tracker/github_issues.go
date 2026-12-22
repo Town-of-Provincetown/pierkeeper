@@ -162,6 +162,9 @@ func (s *Service) CreateGitHubIssue(ctx context.Context, a Actor, number int32) 
 	if s.gh == nil {
 		return Item{}, &Refusal{Status: http.StatusServiceUnavailable, Message: "GitHub is not configured on this server."}
 	}
+	if s.publicGitHub() != nil {
+		return Item{}, &Refusal{Status: http.StatusServiceUnavailable, Message: gitHubReadOnlyMessage}
+	}
 
 	formattedBody := FormatGitHubIssueBody(it)
 	created, err := s.gh.CreateIssue(ctx, it.Title, formattedBody, FormatGitHubIssueLabels(it))

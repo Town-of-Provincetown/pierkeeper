@@ -10179,6 +10179,8 @@ export interface components {
         };
         TrackerGitHubStatus: {
             configured: boolean;
+            /** @description The site reads the public repository without a key and cannot change GitHub. */
+            readOnly: boolean;
             webhookConfigured: boolean;
             repo: string;
             /** Format: date-time */

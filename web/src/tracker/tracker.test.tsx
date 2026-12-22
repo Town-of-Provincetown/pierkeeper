@@ -38,7 +38,7 @@ beforeEach(() => {
     http.get(`${API}/admin/tracker/items/:number/timeline`, () => HttpResponse.json([])),
     http.get(`${API}/admin/tracker/email-settings`, () => HttpResponse.json({ emailsEnabled: true, newItems: true, newComments: true })),
     http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({
-      configured: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 0, prsSynced: 0,
+      configured: false, readOnly: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 0, prsSynced: 0,
     })),
     http.get(`${API}/admin/tracker/github/pull-requests`, () => HttpResponse.json([])),
   );
@@ -817,7 +817,7 @@ describe("GitHub mirror (#353)", () => {
     let movedTo: string | null = null;
     server.use(
       http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({
-        configured: true, webhookConfigured: true, repo: "arelplane/harbormaster",
+        configured: true, readOnly: false, webhookConfigured: true, repo: "arelplane/harbormaster",
         lastSyncedAt: "2026-12-07T13:00:00Z", issuesSynced: 2, prsSynced: 2,
       })),
       http.get(`${API}/admin/tracker/github/pull-requests`, () => HttpResponse.json([prStaging, prMaster, prOther])),
@@ -1023,7 +1023,7 @@ describe("GitHub mirror (#353)", () => {
 });
 
 describe("GitHub sync indicator in the page header", () => {
-  const base = { configured: true, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 3, prsSynced: 1 };
+  const base = { configured: true, readOnly: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 3, prsSynced: 1 };
   const now = Date.parse("2026-12-08T12:00:00Z");
 
   it("gives one state and one short word for each case", () => {
@@ -1054,6 +1054,15 @@ describe("GitHub sync indicator in the page header", () => {
     const details = screen.getByRole("dialog", { name: "GitHub sync" });
     expect(within(details).getByText("GitHub sync is not configured.")).toBeInTheDocument();
     expect(within(details).queryByRole("button", { name: "Sync GitHub" })).not.toBeInTheDocument();
+  });
+
+  it("explains the limits of a site that only reads public GitHub data", async () => {
+    server.use(http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({ ...base, readOnly: true, lastSyncedAt: new Date().toISOString() })));
+    const { user } = renderWithProviders(<TrackerList />, { route: "/console/tracker", path: "/console/tracker", apex: true });
+    await user.click(await screen.findByRole("button", { name: "GitHub sync: Synced just now" }));
+    const details = screen.getByRole("dialog", { name: "GitHub sync" });
+    expect(within(details).getByText(/This site only reads public GitHub data/)).toBeInTheDocument();
+    expect(within(details).getByRole("button", { name: "Sync GitHub" })).toBeEnabled();
   });
 });
 

@@ -119,7 +119,7 @@ function mountConsoleApp(route = "/") {
                 <h1>Tracker</h1>
                 <GitHubSyncStatus
                   status={{
-                    configured: true,
+                    configured: true, readOnly: false,
                     repo: "Town-of-Provincetown/pierkeeper",
                     lastSyncedAt: "2026-12-15T12:00:00Z",
                     issuesSynced: 10,

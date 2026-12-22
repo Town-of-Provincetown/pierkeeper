@@ -9640,9 +9640,10 @@ components:
         closedAt: { type: string, format: date-time }
     TrackerGitHubStatus:
       type: object
-      required: [configured, webhookConfigured, repo, issuesSynced, prsSynced]
+      required: [configured, readOnly, webhookConfigured, repo, issuesSynced, prsSynced]
       properties:
         configured: { type: boolean }
+        readOnly: { type: boolean, description: "The site reads the public repository without a key and cannot change GitHub." }
         webhookConfigured: { type: boolean }
         repo: { type: string }
         lastSyncedAt: { type: string, format: date-time }

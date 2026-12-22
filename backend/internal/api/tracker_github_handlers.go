@@ -112,6 +112,7 @@ func (s *Server) GetTrackerGithubStatus(ctx context.Context, _ GetTrackerGithubS
 	}
 	return GetTrackerGithubStatus200JSONResponse{
 		Configured:        st.Configured,
+		ReadOnly:          st.ReadOnly,
 		WebhookConfigured: st.WebhookConfigured,
 		Repo:              st.Repo,
 		LastSyncedAt:      st.LastSyncedAt,

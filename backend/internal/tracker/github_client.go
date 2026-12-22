@@ -66,6 +66,7 @@ type GitHubAppClient struct {
 	installationID string
 	repo           string
 	privateKey     *rsa.PrivateKey
+	public         bool // send no key (GitHubPublicClient)
 	apiBase        string
 	httpClient     *http.Client
 	now            func() time.Time
@@ -207,9 +208,12 @@ func (c *GitHubAppClient) doJSON(ctx context.Context, method, fullURL string, re
 	if !strings.HasPrefix(fullURL, c.apiBase+"/") {
 		return 0, nil, fmt.Errorf("github: unexpected URL %q", fullURL)
 	}
-	tok, err := c.installationToken(ctx)
-	if err != nil {
-		return 0, nil, err
+	var tok string
+	if !c.public {
+		var err error
+		if tok, err = c.installationToken(ctx); err != nil {
+			return 0, nil, err
+		}
 	}
 	var r io.Reader
 	if reqBody != nil {
@@ -223,7 +227,9 @@ func (c *GitHubAppClient) doJSON(ctx context.Context, method, fullURL string, re
 	if err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+tok)
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("User-Agent", "PierKeeper-Tracker")
@@ -251,8 +257,24 @@ func (c *GitHubAppClient) doJSON(ctx context.Context, method, fullURL string, re
 	return resp.StatusCode, resp.Header, nil
 }
 
-// ListIssues returns every issue (open and closed) in the repository, omitting pull requests.
+// ListIssues returns every issue with its project status.
 func (c *GitHubAppClient) ListIssues(ctx context.Context) ([]GitHubIssue, error) {
+	all, err := c.listRepoIssues(ctx)
+	if err != nil {
+		return nil, err
+	}
+	project, err := c.readProject(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		all[i].Project = project.items[all[i].Number].status()
+	}
+	return all, nil
+}
+
+// listRepoIssues returns every issue (open and closed) in the repository, omitting pull requests.
+func (c *GitHubAppClient) listRepoIssues(ctx context.Context) ([]GitHubIssue, error) {
 	var all []GitHubIssue
 	nextURL := fmt.Sprintf("%s/repos/%s/issues?state=all&per_page=100", c.apiBase, c.repo)
 	for page := 0; nextURL != "" && page < 50; page++ {
@@ -268,13 +290,6 @@ func (c *GitHubAppClient) ListIssues(ctx context.Context) ([]GitHubIssue, error)
 			all = append(all, it)
 		}
 		nextURL = nextLink(hdr.Get("Link"))
-	}
-	project, err := c.readProject(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for i := range all {
-		all[i].Project = project.items[all[i].Number].status()
 	}
 	return all, nil
 }
@@ -333,9 +348,22 @@ func (c *GitHubAppClient) CreateIssue(ctx context.Context, title, body string, l
 	return out, nil
 }
 
-// GetIssue fetches one issue by number. Returns (zero, false, nil) on 404 or when the number
-// belongs to a pull request.
+// GetIssue fetches one issue by number with its project status.
 func (c *GitHubAppClient) GetIssue(ctx context.Context, issueNumber int32) (GitHubIssue, bool, error) {
+	out, found, err := c.getRepoIssue(ctx, issueNumber)
+	if err != nil || !found {
+		return GitHubIssue{}, false, err
+	}
+	project, err := c.readProject(ctx)
+	if err != nil {
+		return GitHubIssue{}, false, err
+	}
+	out.Project = project.items[issueNumber].status()
+	return out, true, nil
+}
+
+// getRepoIssue returns (zero, false, nil) on 404 or when the number belongs to a pull request.
+func (c *GitHubAppClient) getRepoIssue(ctx context.Context, issueNumber int32) (GitHubIssue, bool, error) {
 	endpoint := fmt.Sprintf("%s/repos/%s/issues/%d", c.apiBase, c.repo, issueNumber)
 	var out GitHubIssue
 	status, _, err := c.doJSON(ctx, http.MethodGet, endpoint, nil, &out)
@@ -348,11 +376,6 @@ func (c *GitHubAppClient) GetIssue(ctx context.Context, issueNumber int32) (GitH
 	if out.PullRequest != nil {
 		return GitHubIssue{}, false, nil
 	}
-	project, err := c.readProject(ctx)
-	if err != nil {
-		return GitHubIssue{}, false, err
-	}
-	out.Project = project.items[issueNumber].status()
 	return out, true, nil
 }
 

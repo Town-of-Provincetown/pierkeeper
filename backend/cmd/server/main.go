@@ -189,18 +189,28 @@ func main() {
 	trackersvc.SetBlob(blob)
 	trackersvc.SetFeedbackPerHour(cfg.FeedbackPerHour)
 	trackersvc.SetGitHubRepo(cfg.GitHubRepo)
-	if cfg.GitHubAppID != "" && cfg.GitHubAppInstallationID != "" && cfg.GitHubAppPrivateKey != "" {
+	startGitHubSync := func(c tracker.GitHubClient) {
+		trackersvc.SetGitHub(c)
+		slog.Info("tracker: GitHub mirror on", "repo", cfg.GitHubRepo, "readOnly", cfg.GitHubPublicRead)
+		if cfg.GitHubSyncDisabled {
+			slog.Info("tracker: scheduled GitHub sync off")
+			return
+		}
+		go tracker.NewGitHubRecoveryRunner(trackersvc).Run(context.Background())
+	}
+	if cfg.GitHubPublicRead {
+		ghClient, err := tracker.NewGitHubPublicClient(cfg.GitHubRepo)
+		if err != nil {
+			slog.Error("tracker: GitHub repository invalid", "err", err)
+		} else {
+			startGitHubSync(ghClient)
+		}
+	} else if cfg.GitHubAppID != "" && cfg.GitHubAppInstallationID != "" && cfg.GitHubAppPrivateKey != "" {
 		ghClient, err := tracker.NewGitHubAppClient(cfg.GitHubAppID, cfg.GitHubAppInstallationID, cfg.GitHubAppPrivateKey, cfg.GitHubRepo)
 		if err != nil {
 			slog.Error("tracker: GitHub App credentials invalid", "err", err)
 		} else {
-			trackersvc.SetGitHub(ghClient)
-			slog.Info("tracker: GitHub mirror on", "repo", cfg.GitHubRepo)
-			if cfg.GitHubSyncDisabled {
-				slog.Info("tracker: scheduled GitHub sync off")
-			} else {
-				go tracker.NewGitHubRecoveryRunner(trackersvc).Run(context.Background())
-			}
+			startGitHubSync(ghClient)
 		}
 	} else {
 		slog.Info("tracker: GitHub sync off (GITHUB_APP_* unset)")

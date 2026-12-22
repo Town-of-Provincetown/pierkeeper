@@ -13333,12 +13333,15 @@ type TrackerGitHubState string
 
 // TrackerGitHubStatus defines model for TrackerGitHubStatus.
 type TrackerGitHubStatus struct {
-	Configured        bool       `json:"configured"`
-	IssuesSynced      int32      `json:"issuesSynced"`
-	LastSyncedAt      *time.Time `json:"lastSyncedAt,omitempty"`
-	PrsSynced         int32      `json:"prsSynced"`
-	Repo              string     `json:"repo"`
-	WebhookConfigured bool       `json:"webhookConfigured"`
+	Configured   bool       `json:"configured"`
+	IssuesSynced int32      `json:"issuesSynced"`
+	LastSyncedAt *time.Time `json:"lastSyncedAt,omitempty"`
+	PrsSynced    int32      `json:"prsSynced"`
+
+	// ReadOnly The site reads the public repository without a key and cannot change GitHub.
+	ReadOnly          bool   `json:"readOnly"`
+	Repo              string `json:"repo"`
+	WebhookConfigured bool   `json:"webhookConfigured"`
 }
 
 // TrackerGitHubSyncResult defines model for TrackerGitHubSyncResult.
