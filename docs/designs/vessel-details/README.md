@@ -236,7 +236,7 @@ One component sends a message to a person from any page. The page passes in:
 | `disabledReason` | One sentence that replaces the form. |
 | `brand` | The municipality color. |
 
-Under the form, a note says how the message will go, such as "Maria Costa gets this in the app and by email. Photos you add go with it." The logbook marks a message that went by email or SMS with a pill.
+The checkboxes show how the message goes. A note under them says "Photos you add go with it." (#827). The logbook marks a message that went by email or SMS with a pill.
 
 The six uses on the "where it goes" artboard:
 - **Vessel page, harbormaster view:** photos, Ask for a reply, send by email.
