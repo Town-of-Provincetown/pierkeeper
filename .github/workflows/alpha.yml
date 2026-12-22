@@ -23,6 +23,7 @@ jobs:
       - run: |
           npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund railway@3.20.3
           ln -s "$RUNNER_TEMP/check/node_modules" node_modules
+          bash .github/active-release-test.sh
           bash scripts/promote-alpha_test.sh
           bash scripts/rollback_test.sh
           bash scripts/request_test.sh
@@ -35,12 +36,8 @@ jobs:
           source scripts/promote-alpha.sh
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/production" --jq .sha)" = "$BASE"
           test -z "$(git ls-remote origin refs/tags/production-hold)"
-          previous=$(latest_production)
-          git diff --exit-code "$previous" "$BASE" -- . ':!docs/**' ':!*.md' ':!.github/**'
-          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=pierkeeper%20%2F%20production&per_page=1" --jq '.[0].id')
-          test "$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0] | select(.creator.login=="railway-app[bot]") | .state')" = success
-          test "$(latest_production)" = "$previous"
-          check_health pierkeeper.com
+          source .github/active-release.sh
+          verify_baseline "$BASE"
   verify:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -58,8 +55,8 @@ jobs:
           source scripts/promote-alpha.sh
           require_tip production "$GITHUB_SHA"
           if git diff --quiet "$BASE" "$GITHUB_SHA" -- . ':!docs/**' ':!*.md' ':!.github/**'; then
-            git diff --exit-code "$(latest_production)" "$GITHUB_SHA" -- . ':!docs/**' ':!*.md' ':!.github/**'
-            check_health pierkeeper.com
+            source .github/active-release.sh
+            verify_baseline "$GITHUB_SHA"
           else
             wait_for_site production production pierkeeper.com "$GITHUB_SHA"
           fi
