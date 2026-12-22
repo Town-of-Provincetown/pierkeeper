@@ -33,7 +33,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 5. **Verify development and stop.** Confirm the remote commit and report the applicable checks and development deployment result.
    See the [release procedure](docs/process/git-and-release.md).
 
-Test on https://dev.pierkeeper.com. People review releases on https://staging.pierkeeper.com, which needs an invitation. Do not start a local environment unless
+Test on https://dev.pierkeeper.com. It can ask for an access code; ask the user to enter it in your browser. People review releases on https://staging.pierkeeper.com, which needs an invitation. Do not start a local environment unless
 the user asks (`docs/architecture/development.md`). Check UI changes on development at 1440 px and
 390 px. When architecture, conventions, commands or behavior change, update this file or the
 area's file under `docs/` in the same change.

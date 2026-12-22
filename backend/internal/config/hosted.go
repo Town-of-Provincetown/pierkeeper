@@ -81,6 +81,9 @@ func (c *Config) Hosted() error {
 		c.EnvironmentBanner = "Staging — Release candidate · Test data"
 		if site == "dev" {
 			c.EnvironmentBanner = "Development — Experimental features · Test data"
+			if err := c.setDevAccess(os.Getenv("DEV_ACCESS_CODE")); err != nil {
+				return err
+			}
 			// Only the dev service may point at this private database.
 			for _, dsn := range []string{os.Getenv("DATABASE_URL"), c.AppDatabaseURL} {
 				db, err := pgconn.ParseConfig(dsn)
@@ -137,7 +140,7 @@ func (c *Config) Hosted() error {
 // ProtectSite runs before static files, sessions and town routing. Providers
 // authenticate their own POST callbacks. Health must stay reachable by Railway.
 func (c Config) ProtectSite(next http.Handler) http.Handler {
-	if c.SiteAccess == nil {
+	if c.SiteAccess == nil && c.DevAccessCode == "" {
 		if c.EnvironmentBanner != "" {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("X-Robots-Tag", "noindex, nofollow")
@@ -165,6 +168,12 @@ func (c Config) ProtectSite(next http.Handler) http.Handler {
 		// The tracker API checks its own API keys, which use the same header.
 		if strings.HasPrefix(path, "/api/v1/tracker/") && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 			next.ServeHTTP(w, r)
+			return
+		}
+		if c.DevAccessCode != "" {
+			if c.allowDev(w, r) {
+				next.ServeHTTP(w, r)
+			}
 			return
 		}
 		user, key, ok := r.BasicAuth()

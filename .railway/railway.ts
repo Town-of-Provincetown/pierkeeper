@@ -75,6 +75,8 @@ export default defineRailway((ctx) => {
       POSTMARK_WEBHOOK_SECRET: preserve(),
       REGION: preserve(),
       SECRET_ACCESS_KEY: preserve(),
+      // The shared access code of dev (config/dev_access.go). Without it, dev is open to each visitor.
+      DEV_ACCESS_CODE: preserve(),
       // The staging invitations, "name:sha256" (config/hosted.go). Staging does not start without one.
       SITE_ACCESS_SHA256: preserve(),
       STRIPE_PUBLISHABLE_KEY: preserve(),

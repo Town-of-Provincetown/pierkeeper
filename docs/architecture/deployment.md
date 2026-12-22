@@ -119,6 +119,10 @@ slice adds its checklist entries there in the same change (convention #12 applie
   for each reviewer or group, with a long random password. Remove an entry to end its access.
   Four callers need no invitation: the health check, the provider webhooks (`POST`), the public `/oidc` keys, and the
   tracker API with an API key (`Authorization: Bearer`). Each of these checks its own caller or shows no private data.
+- **Access to dev.** Each visitor to dev is a super user. Set `DEV_ACCESS_CODE` on the Railway `dev` environment to ask for one shared code.
+  Use at least 16 characters. A browser keeps access for 30 days with a signed cookie. A new code ends all access.
+  A shorter code stops the deployment, and Railway keeps the previous one. Without the variable, dev is open to each visitor.
+  The four callers above need no code. Dev does not read `SITE_ACCESS_SHA256`. Code: `config/dev_access.go`.
 - **Stripe = TEST MODE:** `STRIPE_SECRET_KEY` is a sandbox restricted key `rk_test_…` with
   the same permissions as production's (see the Stripe rotation runbook; the standard
   `sk_test_…` was rolled on 2026-10-25 and nothing uses it). The v1 payments destination
