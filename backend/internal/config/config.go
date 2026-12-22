@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	SiteAccess     map[string][]byte
+	DevAccessCode  string // the shared code of the dev site; empty leaves dev open
 	SharedDevAdmin bool
 	TestLogin      TestLogin
 	Port           string

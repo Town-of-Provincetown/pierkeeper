@@ -174,6 +174,15 @@ func TestHosted(t *testing.T) {
 	if !strings.Contains(summary, "sandbox") || strings.Contains(summary, "example") {
 		t.Fatal("summary must only contain payment mode")
 	}
+	t.Setenv("DEV_ACCESS_CODE", "short")
+	if dev := base; dev.Hosted() == nil {
+		t.Fatal("accepted a short access code")
+	}
+	t.Setenv("DEV_ACCESS_CODE", testDevCode)
+	if dev := base; dev.Hosted() != nil || dev.DevAccessCode != testDevCode {
+		t.Fatal("dev lost its access code")
+	}
+	t.Setenv("DEV_ACCESS_CODE", "")
 	for _, invite := range []string{"", "obsolete"} {
 		t.Setenv("SITE_ACCESS_SHA256", invite)
 		dev := base
