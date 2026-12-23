@@ -51,38 +51,40 @@ type Server struct {
 	// testSignInStrength is set only by export_test.go, so it is nil in every real build. The
 	// API tests use it to give the seeded super user a strong password sign-in, so that tests
 	// about other features do not each pass a second factor.
-	testSignInStrength     func(context.Context, uuid.UUID) auth.Strength
-	testLogin              config.TestLogin
+	testSignInStrength func(context.Context, uuid.UUID) auth.Strength
+	testLogin          config.TestLogin
+	// PreviewSignInEnabled serves POST /auth/preview-sign-in. Only a pull request preview sets it.
+	PreviewSignInEnabled   bool
 	testLoginLimit         *ratelimit.Limiter
 	publicWaitlistsEnabled bool
 	// issuer is the server's own OIDC issuer for Claude workload identity federation
 	// (nil = no federation: /oidc answers 404).
-	issuer     *workloadid.Issuer
-	store      *db.Store
-	auth       *auth.Service
-	sessions   *scs.SessionManager
-	spatial    *spatial.Service
-	apps       *applications.Service
-	platform   *platform.Service
+	issuer            *workloadid.Issuer
+	store             *db.Store
+	auth              *auth.Service
+	sessions          *scs.SessionManager
+	spatial           *spatial.Service
+	apps              *applications.Service
+	platform          *platform.Service
 	permits           *permits.Service
 	feeSheetExtractor permits.FeeSheetExtractor // set by SetFeeSheetExtractor; nil = PDF/photo fee-sheet extraction is off
 	billing           *billing.Service
-	vessels    *vessels.Service
-	profile    *profile.Service
-	ingest     *ingest.Service
-	documents   *documents.Service
-	evidence    *documents.EvidenceService
-	attachments *attachments.Service
-	incidents   *incidents.Service
-	docChecker documents.Checker // set by SetDocumentChecker; nil = document content check is skipped
-	people     *people.PhotoService // the person's profile photo (SetPeoplePhotos)
-	extraction *insurance.Service   // set by SetInsuranceExtraction; nil = certificate reading is off
-	finance    *finance.Service
-	inventory  *inventory.Service
-	sales      *sales.Service
-	feed       *feed.Service      // the live activity feed (reads; writes go through feed.Record)
-	inbox      *inbox.Service     // every conversation (application + vessel threads, announcements)
-	messaging  *messaging.Service // set by SetMessaging; nil = messages to customers are off
+	vessels           *vessels.Service
+	profile           *profile.Service
+	ingest            *ingest.Service
+	documents         *documents.Service
+	evidence          *documents.EvidenceService
+	attachments       *attachments.Service
+	incidents         *incidents.Service
+	docChecker        documents.Checker    // set by SetDocumentChecker; nil = document content check is skipped
+	people            *people.PhotoService // the person's profile photo (SetPeoplePhotos)
+	extraction        *insurance.Service   // set by SetInsuranceExtraction; nil = certificate reading is off
+	finance           *finance.Service
+	inventory         *inventory.Service
+	sales             *sales.Service
+	feed              *feed.Service      // the live activity feed (reads; writes go through feed.Record)
+	inbox             *inbox.Service     // every conversation (application + vessel threads, announcements)
+	messaging         *messaging.Service // set by SetMessaging; nil = messages to customers are off
 	// tileCache memoizes rendered depth-tile PNGs (per tenant|z|x|y), cleared on survey
 	// ingest/delete. See depth_tiles_handler.go.
 	tileCache *tileCache
@@ -105,7 +107,7 @@ type Server struct {
 	serverErrors *alerts.Spike
 	clientErrors *alerts.Spike
 	// clientErrLimit allows 30 browser error reports per minute for each client address.
-	clientErrLimit *ratelimit.Limiter
+	clientErrLimit      *ratelimit.Limiter
 	compliance          *compliance.Service     // the platform console's compliance section (#266)
 	tracker             *tracker.Service        // the platform console's tracker (#301)
 	authorityFacts      *authorityfacts.Service // open municipal harbor facts and research (#424, #425)

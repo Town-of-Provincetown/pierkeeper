@@ -278,6 +278,19 @@ paths:
         "200": { description: signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
         "403": { description: reviewer access or eligible account required }
         "404": { description: disabled }
+  /auth/preview-sign-in:
+    post:
+      operationId: previewSignIn
+      summary: Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewSignInRequest" }
+      responses:
+        "200": { description: signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "400": { description: unknown role, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not a preview site }
   /auth/logout:
     post:
       operationId: logout
@@ -7538,6 +7551,13 @@ components:
       properties:
         enabled: { type: boolean }
         unlocked: { type: boolean }
+        preview: { type: boolean, description: "true only on a pull request preview: the sign-in page offers the demo people with no password" }
+    PreviewSignInRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: { type: string, enum: [customer, admin, superuser] }
     TestLoginUser:
       type: object
       required: [identityId, email, displayName, group]

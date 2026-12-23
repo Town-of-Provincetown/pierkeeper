@@ -269,6 +269,9 @@ func renderHead(index []byte, base, path string, tenant *tenancy.Tenant, banner 
 	return injectBanner(out, banner)
 }
 
+// previewBanner starts the banner of a pull request preview (previewdb.Banner).
+const previewBanner = "Preview · "
+
 // injectBanner puts a bar naming this environment at the top of the page, as the first
 // element in <body>. It is rendered by the SERVER, ahead of the React bundle, so it is on
 // screen from the first paint and cannot be missed while a page loads. It is a normal block,
@@ -291,11 +294,16 @@ func injectBanner(out []byte, banner string) []byte {
 	icon := `<meta name="site" content="` + name + `"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23` + color[1:] + `'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-size='24' fill='white'%3E` + name[:1] + `%3C/text%3E%3C/svg%3E"></head>`
 	out = bytes.Replace(out, []byte("</head>"), []byte(icon), 1)
 	out = bytes.Replace(out, []byte("<title>"), []byte("<title>["+name+"] "), 1)
+	text := html.EscapeString(strings.ToUpper(strings.TrimSpace(banner)))
+	if strings.HasPrefix(banner, previewBanner) {
+		// A preview has a sign-in page with no password (docs/architecture/auth.md).
+		text += ` · <a href="/login" style="color:#fff;text-decoration:underline">Switch user</a>`
+	}
 	bar := `<style>:root{--env-banner-h:22px}</style>` +
 		`<div role="note" style="display:block;position:relative;z-index:2147483647;` +
 		`background:` + color + `;color:#fff;font:700 clamp(9px,2.2vw,12px)/22px system-ui,sans-serif;` +
 		`height:22px;text-align:center;letter-spacing:.01em">` +
-		html.EscapeString(strings.ToUpper(strings.TrimSpace(banner))) + `</div>`
+		text + `</div>`
 	if loc := bodyOpenRe.FindIndex(out); loc != nil {
 		res := make([]byte, 0, len(out)+len(bar))
 		res = append(res, out[:loc[1]]...)

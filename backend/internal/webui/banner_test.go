@@ -52,6 +52,21 @@ func TestInjectBanner(t *testing.T) {
 	})
 }
 
+// Only a pull request preview links to the sign-in page from the banner.
+func TestPreviewBannerSwitchesUser(t *testing.T) {
+	page := []byte(`<body><div id="root"></div></body>`)
+	for banner, want := range map[string]bool{
+		"Preview · pierkeeper-pr-12":      true,
+		"Staging — Test data":             false,
+		"Development — Test data":         false,
+		"Provincetown Preview · anything": false,
+	} {
+		if got := strings.Contains(string(injectBanner(page, banner)), `<a href="/login"`); got != want {
+			t.Errorf("%q: link = %v, want %v", banner, got, want)
+		}
+	}
+}
+
 func TestHostedLabels(t *testing.T) {
 	for label, color := range map[string]string{"Development — Test data": "#b45309", "Staging — Test data": "#1d4ed8"} {
 		page := string(injectBanner([]byte("<head><title>Town</title></head><body></body>"), label))
