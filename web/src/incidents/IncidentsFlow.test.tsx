@@ -865,11 +865,11 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(state.entries[0].locationText).toBe("South Wharf B");
     expect(await edit.findByText("Saved ✓")).toBeInTheDocument();
     await user.type(edit.getByLabelText("Evidence tag (optional)"), "EV-09");
-    await user.upload(edit.getByLabelText("Choose a file. It uploads at once."), new File(["log"], "field-note.pdf", { type: "application/pdf" }));
+    await user.upload(edit.getByLabelText(/^Choose or drop files/), new File(["log"], "field-note.pdf", { type: "application/pdf" }));
     await waitFor(() => expect(state.entries[0].attachments.map((x) => x.evidenceTag)).toEqual(["", "EV-09"]));
     await user.click(edit.getByRole("button", { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(await screen.findByRole("link", { name: "pier-note.pdf" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "field-note.pdf" })).toBeInTheDocument();
 
     // Share the text, then add the entry to the incident
     await user.click(screen.getByRole("checkbox", { name: /entry by Test Admin/ }));

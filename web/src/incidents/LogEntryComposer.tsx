@@ -7,7 +7,9 @@ import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { postForm } from "../lib/postForm";
 import { PHOTO_ACCEPT } from "../lib/photoFiles";
 import { FormShell } from "../ui/FormShell";
+import { useFileDrop } from "../ui/useFileDrop";
 import { usePhotoPreviews } from "../ui/usePhotoPreviews";
+import { checkEntryFiles, ENTRY_MAX_FILES, ENTRY_UPLOAD } from "./entryFiles";
 import { ENTRY_TYPES, fromDatetimeLocal } from "./labels";
 import { RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
 import type { LogEntry, LogEntrySubjectInput, LogEntryType } from "./types";
@@ -20,11 +22,12 @@ export type FixedLogSubject = {
 
 const LOG_BUTTON =
   "min-h-11 rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
-const FILE_ACCEPT = `${PHOTO_ACCEPT},application/pdf,text/plain,text/csv`;
+const PREVIEW_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /**
  * The entry box of the Logbook and of the record pages. The note comes first. The other
  * choices open when the person starts to write or adds a file, so that the empty box stays small.
+ * A person can drop files of any type on the box.
  */
 export function LogEntryComposer({
   fixedSubject,
@@ -58,6 +61,7 @@ export function LogEntryComposer({
   const [subjects, setSubjects] = useState<LinkedRecord[]>(fixedLinks);
 
   const [saving, setSaving] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
 
   function resetForm() {
     setNote("");
@@ -108,7 +112,11 @@ export function LogEntryComposer({
         for (const f of files) {
           fd.append("files", f);
         }
-        const res = await postForm(apiPath("/admin/log-entries/with-evidence"), fd);
+        const res = await postForm(apiPath("/admin/log-entries/with-evidence"), fd, {
+          ...ENTRY_UPLOAD,
+          onProgress: (bytes) => setPercent(bytes ? Math.floor((bytes.loaded / bytes.total) * 100) : null),
+          onProcessing: () => setPercent(null),
+        });
         if (!res.ok) {
           const field = res.field || "file";
           setErrors({ [field]: res.message });
@@ -144,6 +152,7 @@ export function LogEntryComposer({
       onCreated(res.data);
     } finally {
       setSaving(false);
+      setPercent(null);
     }
   }
 
@@ -162,13 +171,21 @@ export function LogEntryComposer({
     return () => document.removeEventListener("click", onClick);
   }, [showDetails, empty]);
 
-  function addFiles(list: FileList | null) {
-    if (!list?.length) return;
-    setFiles((cur) => [...cur, ...Array.from(list)]);
-    setShowDetails(true);
-    clearField("file");
-    clearField("note");
+  function addFiles(list: File[], folder = false) {
+    const { good, problem } = checkEntryFiles(list, folder);
+    const room = ENTRY_MAX_FILES - files.length;
+    const tooMany = good.length > room ? `One entry can hold ${ENTRY_MAX_FILES} files. The other files were not added.` : "";
+    if (good.length > 0) {
+      setFiles([...files, ...good.slice(0, room)]);
+      setShowDetails(true);
+      clearField("note");
+    }
+    const message = [problem, tooMany].filter(Boolean).join(" ");
+    if (message) setErrors({ ...errors, file: message });
+    else clearField("file");
   }
+
+  const { dragging, dropProps } = useFileDrop({ disabled: saving, onDrop: addFiles });
 
   function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
@@ -180,7 +197,12 @@ export function LogEntryComposer({
     "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-tideline-line bg-white px-3 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta";
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} {...dropProps} className="relative">
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-tideline-magenta bg-tideline-paper/95 text-base font-semibold text-tideline-abyss">
+          Drop files to add them to the entry
+        </div>
+      )}
       <FormShell
         embedded={embedded}
         onSubmit={handleSubmit}
@@ -212,13 +234,14 @@ export function LogEntryComposer({
             <ul aria-label="Chosen files" className="flex flex-wrap gap-2">
               {previews.map((p, index) => (
                 <li key={p.id} className="flex max-w-full items-center gap-2 rounded-lg border border-tideline-line bg-white p-1.5 text-xs">
-                  {p.file.type.startsWith("image/") && (
+                  {PREVIEW_TYPES.includes(p.file.type) && (
                     <img src={p.preview} alt="" className="h-12 w-16 rounded object-cover" />
                   )}
                   <span className="max-w-40 truncate text-tideline-abyss">{p.file.name}</span>
                   <button
                     type="button"
                     aria-label={`Remove ${p.file.name}`}
+                    disabled={saving}
                     onClick={() => setFiles((cur) => cur.filter((_, i) => i !== index))}
                     className="flex min-h-9 min-w-9 items-center justify-center text-base text-tideline-slate hover:text-tideline-abyss"
                   >
@@ -237,9 +260,8 @@ export function LogEntryComposer({
               multiple
               hidden
               aria-label="Photos or documents"
-              accept={FILE_ACCEPT}
               onChange={(e) => {
-                addFiles(e.target.files);
+                addFiles(Array.from(e.target.files ?? []));
                 e.target.value = "";
               }}
             />
@@ -251,13 +273,18 @@ export function LogEntryComposer({
               accept={PHOTO_ACCEPT}
               capture="environment"
               onChange={(e) => {
-                addFiles(e.target.files);
+                addFiles(Array.from(e.target.files ?? []));
                 e.target.value = "";
               }}
             />
             <button type="button" className={attachButton} onClick={() => filesRef.current?.click()}>
               Photo or file
             </button>
+            {(showDetails || files.length > 0) && (
+              <span className="text-xs text-tideline-slate">
+                <span className="hidden sm:inline">Or drop files here. </span>Any type, up to 100 MB each.
+              </span>
+            )}
             <button type="button" className={`${attachButton} sm:hidden`} onClick={() => cameraRef.current?.click()}>
               Camera
             </button>
@@ -341,7 +368,7 @@ export function LogEntryComposer({
                 </button>
               )}
               <button type={embedded ? "button" : "submit"} className={LOG_BUTTON} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
-                {saving ? "Saving…" : "Log it"}
+                {percent !== null ? `Uploading ${percent}%` : saving ? "Saving…" : "Log it"}
               </button>
             </div>
           </>

@@ -154,13 +154,12 @@ type UpdateEntryInput struct {
 
 // EvidenceMetadata holds collector, time, location, tag, and caption details for an upload.
 type EvidenceMetadata struct {
-	Caption             string
-	OriginalFilename    string
-	DeclaredContentType string
-	CollectedAt         *time.Time
-	CollectedLocation   string
-	EvidenceTag         string
-	Raw                 []byte
+	Caption           string
+	OriginalFilename  string
+	CollectedAt       *time.Time
+	CollectedLocation string
+	EvidenceTag       string
+	Source            attachments.Source
 }
 
 // IncidentPerson captures one person involved in an incident and their role.

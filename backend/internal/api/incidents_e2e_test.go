@@ -289,19 +289,54 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	dlThumb.Body.Close()
 
-	// Spoofed HTML upload rejected 400.
+	// A file of any type is accepted, also one over the old limit of 25 MB. A page never opens in
+	// the browser: it downloads as plain bytes.
+	page := []byte("<html><script>alert(1)</script></html>")
+	video := append([]byte("\x00\x00\x00\x18ftypmp42"), make([]byte, 30<<20)...)
 	r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", map[string]string{
 		"entryType": "observation",
-	}, []uploadSpec{{
-		FieldName:   "files",
-		Filename:    "evil.html",
-		ContentType: "text/html",
-		Data:        []byte("<html><script>alert(1)</script></html>"),
-	}})
-	if r.StatusCode != 400 {
-		t.Fatalf("spoofed html upload: want 400, got %d", r.StatusCode)
+	}, []uploadSpec{
+		{FieldName: "files", Filename: "evil.html", ContentType: "text/html", Data: page},
+		{FieldName: "files", Filename: "dock.mp4", ContentType: "video/mp4", Data: video},
+	})
+	if r.StatusCode != 201 {
+		b, _ := io.ReadAll(r.Body)
+		t.Fatalf("upload any type: %d body=%s", r.StatusCode, b)
 	}
-	r.Body.Close()
+	var anyEntry testLogEntry
+	decode(t, r, &anyEntry)
+	if len(anyEntry.Attachments) != 2 {
+		t.Fatalf("want 2 files, got %+v", anyEntry.Attachments)
+	}
+	for _, a := range anyEntry.Attachments {
+		dl := getRootPath(adminA, *a.DownloadUrl)
+		body, err := io.ReadAll(dl.Body)
+		dl.Body.Close()
+		if err != nil || dl.StatusCode != 200 || (!bytes.Equal(body, page) && !bytes.Equal(body, video)) {
+			t.Fatalf("download: %d, %d bytes, %v", dl.StatusCode, len(body), err)
+		}
+		if ct, disp := dl.Header.Get("Content-Type"), dl.Header.Get("Content-Disposition"); ct != "application/octet-stream" || !strings.HasPrefix(disp, "attachment;") || dl.ContentLength != int64(len(body)) {
+			t.Fatalf("download headers: %q, %q, length %d", ct, disp, dl.ContentLength)
+		}
+	}
+
+	// An empty file and a file over 100 MB are refused, with the name of the file.
+	for _, bad := range []struct {
+		size, status int
+		message      string
+	}{{0, 400, "big.bin is empty."}, {100<<20 + 1, 413, "big.bin is larger than 100 MB."}} {
+		r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", nil, []uploadSpec{{
+			FieldName: "files", Filename: "big.bin", ContentType: "application/octet-stream", Data: make([]byte, bad.size),
+		}})
+		var refusal struct{ Message, Field string }
+		if err := json.NewDecoder(r.Body).Decode(&refusal); err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != bad.status || refusal.Message != bad.message || refusal.Field != "file" {
+			t.Fatalf("%d bytes: %d %+v", bad.size, r.StatusCode, refusal)
+		}
+	}
 
 	// 3. Second staff member logs an entry at an EARLIER occurredAt time and attaches Customer quietly.
 	earlier := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)

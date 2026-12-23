@@ -5,7 +5,8 @@ import { useFlash } from "../flash/FlashProvider";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
-import { PHOTO_ACCEPT } from "../lib/photoFiles";
+import { checkEntryFiles, ENTRY_UPLOAD } from "../incidents/entryFiles";
+import { useFileDrop } from "../ui/useFileDrop";
 import { postForm } from "../lib/postForm";
 import { useAutosave } from "../lib/useAutosave";
 import { ENTRY_TYPES, INCIDENT_TYPES, fromDatetimeLocal, toDatetimeLocal } from "../incidents/labels";
@@ -118,20 +119,39 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
     },
   });
 
-  async function upload(file: File) {
-    clearField("file");
+  // The files upload one at a time, so each file has the full 100 MB.
+  async function uploadAll(files: File[], folder = false) {
+    const { good, problem } = checkEntryFiles(files, folder);
+    if (problem) setFieldError("file", problem);
+    else clearField("file");
+    setUploading(true);
+    let added = 0;
+    for (const file of good) {
+      const refusal = await upload(file);
+      if (refusal) {
+        setFieldError("file", `${file.name}: ${refusal}`);
+        break;
+      }
+      added++;
+    }
+    setUploading(false);
+    if (added === 0) return;
+    setCaption("");
+    setTag("");
+    flash.success(added === 1 ? `Added ${good[0].name}.` : `Added ${added} files.`);
+    onChanged();
+  }
+
+  const { dragging, dropProps } = useFileDrop({ disabled: uploading, onDrop: (files, folder) => void uploadAll(files, folder) });
+
+  /** Uploads one file. It returns the reason for a refusal, or null. */
+  async function upload(file: File): Promise<string | null> {
     const fd = new FormData();
     fd.append("file", file);
     if (caption.trim()) fd.append("caption", caption.trim());
     if (tag.trim()) fd.append("evidenceTag", tag.trim());
-    setUploading(true);
-    const res = await postForm(apiPath(`/admin/log-entries/${entry.id}/evidence`), fd);
-    setUploading(false);
-    if (!res.ok) return setFieldError("file", res.message);
-    setCaption("");
-    setTag("");
-    flash.success(`Added ${file.name}.`);
-    onChanged();
+    const res = await postForm(apiPath(`/admin/log-entries/${entry.id}/evidence`), fd, ENTRY_UPLOAD);
+    return res.ok ? null : res.message;
   }
 
   async function close() {
@@ -175,8 +195,8 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
         }} />
         <FieldError msg={errors.subjects} />
         <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => void autosave.retry()} />
-        <fieldset className="space-y-2 border-t border-tideline-line pt-3" disabled={uploading}>
-          <legend className="text-sm font-semibold text-tideline-abyss">Add a photo or file</legend>
+        <fieldset {...dropProps} className={`space-y-2 border-t pt-3 ${dragging ? "border-tideline-magenta bg-tideline-fog" : "border-tideline-line"}`} disabled={uploading}>
+          <legend className="text-sm font-semibold text-tideline-abyss">Add photos or files</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${id}-caption`} className={LABEL}>Caption (optional)</label>
@@ -187,12 +207,12 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
               <input id={`${id}-tag`} type="text" maxLength={80} value={tag} onChange={(e) => setTag(e.target.value)} className={`${FIELD} border-slate-300`} />
             </div>
           </div>
-          <label htmlFor={`${id}-file`} className={LABEL}>{uploading ? "Uploading…" : "Choose a file. It uploads at once."}</label>
-          <input id={`${id}-file`} type="file" accept={`${PHOTO_ACCEPT},application/pdf,text/plain,text/csv`} className="mt-1 block w-full text-sm text-tideline-slate file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-tideline-line file:bg-white file:px-3 file:text-sm file:font-medium file:text-tideline-abyss"
+          <label htmlFor={`${id}-file`} className={LABEL}>{uploading ? "Uploading…" : "Choose or drop files. They upload at once. Any type, up to 100 MB each."}</label>
+          <input id={`${id}-file`} type="file" multiple className="mt-1 block w-full text-sm text-tideline-slate file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-tideline-line file:bg-white file:px-3 file:text-sm file:font-medium file:text-tideline-abyss"
             onChange={(e) => {
-              const file = e.target.files?.[0];
+              const files = Array.from(e.target.files ?? []);
               e.target.value = "";
-              if (file) void upload(file);
+              if (files.length > 0) void uploadAll(files);
             }} />
           <FieldError msg={errors.file} />
         </fieldset>

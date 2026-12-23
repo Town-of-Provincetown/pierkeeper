@@ -15,6 +15,7 @@ import { SaveStatus } from "../ui/SaveStatus";
 import { usePageTitle } from "../usePageTitle";
 import { EntryContent } from "../activity/StaffEntry";
 import { EvidenceGallery } from "./EvidenceGallery";
+import { ENTRY_UPLOAD, entryFileError } from "./entryFiles";
 import { IncidentPeople } from "./IncidentPeople";
 import {
   INCIDENT_TYPES,
@@ -251,7 +252,12 @@ export default function IncidentDetailPage() {
   async function uploadDirectEvidence(e: FormEvent) {
     e.preventDefault();
     if (!id || !evFile) {
-      flash.error("Choose a photo or document file to upload.");
+      flash.error("Choose a file to upload.");
+      return;
+    }
+    const refusal = entryFileError(evFile);
+    if (refusal) {
+      flash.error(refusal);
       return;
     }
     setUploadingEv(true);
@@ -261,7 +267,7 @@ export default function IncidentDetailPage() {
       if (evCaption.trim()) fd.append("caption", evCaption.trim());
       if (evTag.trim()) fd.append("evidenceTag", evTag.trim());
       if (evLocation.trim()) fd.append("collectedLocation", evLocation.trim());
-      const res = await postForm(apiPath(`/admin/incidents/${id}/evidence`), fd);
+      const res = await postForm(apiPath(`/admin/incidents/${id}/evidence`), fd, ENTRY_UPLOAD);
       if (!res.ok) {
         flash.error(res.message);
         return;
@@ -712,7 +718,6 @@ export default function IncidentDetailPage() {
             <input
               type="file"
               aria-label="Incident evidence file"
-              accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv"
               onChange={(e) => setEvFile(e.target.files?.[0] ?? null)}
               className="text-xs"
             />

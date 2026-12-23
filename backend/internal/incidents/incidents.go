@@ -1025,14 +1025,13 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 		EntityID:              incidentID,
 		Caption:               ev.Caption,
 		OriginalFilename:      ev.OriginalFilename,
-		DeclaredContentType:   ev.DeclaredContentType,
 		UploaderIdentityID:    actIdent,
 		CollectedByIdentityID: &actIdent,
 		CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
 		CollectedAt:           ev.CollectedAt,
 		CollectedLocation:     ev.CollectedLocation,
 		EvidenceTag:           ev.EvidenceTag,
-		Raw:                   ev.Raw,
+		Source:                ev.Source,
 	})
 	if err != nil {
 		return attachments.Attachment{}, err
@@ -1106,7 +1105,7 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 }
 
 // OpenIncidentEvidence streams an attachment visible in the incident workspace.
-func (s *Service) OpenIncidentEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, incidentID, attachmentID uuid.UUID, thumb bool) ([]byte, string, string, error) {
+func (s *Service) OpenIncidentEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, incidentID, attachmentID uuid.UUID, thumb bool) (*attachments.Content, string, string, error) {
 	if !isAdminForTenant(actor, tid) {
 		return nil, "", "", ErrForbidden
 	}
