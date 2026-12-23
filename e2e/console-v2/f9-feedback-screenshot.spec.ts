@@ -42,6 +42,7 @@ test.describe("F9: Feedback with a picture of the page", () => {
       // Draw on it and send it.
       await dialog.getByRole("button", { name: "Draw on it" }).click();
       const canvas = dialog.getByLabel("Drawing canvas");
+      await expect(dialog.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
       await dialog.getByRole("button", { name: "Arrow" }).click();
       const box = (await canvas.boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
