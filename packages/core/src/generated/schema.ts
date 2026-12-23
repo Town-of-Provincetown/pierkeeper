@@ -302,6 +302,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/preview-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404 */
+        post: operations["previewSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -7675,6 +7692,12 @@ export interface components {
         TestLoginState: {
             enabled: boolean;
             unlocked: boolean;
+            /** @description true only on a pull request preview: the sign-in page offers the demo people with no password */
+            preview?: boolean;
+        };
+        PreviewSignInRequest: {
+            /** @enum {string} */
+            role: "customer" | "admin" | "superuser";
         };
         TestLoginUser: {
             /** Format: uuid */
@@ -15663,6 +15686,46 @@ export interface operations {
                 content?: never;
             };
             /** @description disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description unknown role */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not a preview site */
             404: {
                 headers: {
                     [name: string]: unknown;

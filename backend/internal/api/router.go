@@ -101,6 +101,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 		r.With(server.limitTestLoginUnlock).Post("/auth/test-login/unlock", si.UnlockTestLogin)
 		r.Get("/auth/test-login/users", si.ListTestLoginUsers)
 		r.Post("/auth/test-login/select", si.SelectTestLoginUser)
+		r.Post("/auth/preview-sign-in", si.PreviewSignIn)
 		r.Post("/auth/register", si.Register)
 		r.Post("/auth/login", si.Login)
 		r.Post("/auth/logout", si.Logout)

@@ -323,6 +323,12 @@ Missing and redacted fields show `—`. Disabled publication, loading, failures,
 empty lists each have separate inline states. The layout uses existing tokens and fits one
 column on a phone.
 
+## Preview sign-in
+
+A pull request preview shows four full-width secondary buttons in AuthShell (`web/src/auth/PreviewSignIn.tsx`).
+They use the role words Visitor, Customer, Admin and Superuser, each with one line that says what the role is.
+The preview banner has a "Switch user" link. The error is inline, and all choices are disabled during a sign-in.
+
 ## Test sign-in
 
 The optional nonproduction picker stays inside AuthShell and uses existing TextField, Button, and Notice controls.

@@ -3692,6 +3692,27 @@ func (e PositionCheckSource) Valid() bool {
 	}
 }
 
+// Defines values for PreviewSignInRequestRole.
+const (
+	PreviewSignInRequestRoleAdmin     PreviewSignInRequestRole = "admin"
+	PreviewSignInRequestRoleCustomer  PreviewSignInRequestRole = "customer"
+	PreviewSignInRequestRoleSuperuser PreviewSignInRequestRole = "superuser"
+)
+
+// Valid indicates whether the value is a known member of the PreviewSignInRequestRole enum.
+func (e PreviewSignInRequestRole) Valid() bool {
+	switch e {
+	case PreviewSignInRequestRoleAdmin:
+		return true
+	case PreviewSignInRequestRoleCustomer:
+		return true
+	case PreviewSignInRequestRoleSuperuser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProfileFieldRequirement.
 const (
 	ProfileFieldRequirementOptional          ProfileFieldRequirement = "optional"
@@ -11753,6 +11774,14 @@ type PositionCheckInput struct {
 // PositionCheckSource defines model for PositionCheckSource.
 type PositionCheckSource string
 
+// PreviewSignInRequest defines model for PreviewSignInRequest.
+type PreviewSignInRequest struct {
+	Role PreviewSignInRequestRole `json:"role"`
+}
+
+// PreviewSignInRequestRole defines model for PreviewSignInRequest.Role.
+type PreviewSignInRequestRole string
+
 // Product defines model for Product.
 type Product struct {
 	// Active on sale
@@ -12853,8 +12882,11 @@ type Tenant struct {
 
 // TestLoginState defines model for TestLoginState.
 type TestLoginState struct {
-	Enabled  bool `json:"enabled"`
-	Unlocked bool `json:"unlocked"`
+	Enabled bool `json:"enabled"`
+
+	// Preview true only on a pull request preview: the sign-in page offers the demo people with no password
+	Preview  *bool `json:"preview,omitempty"`
+	Unlocked bool  `json:"unlocked"`
 }
 
 // TestLoginUser defines model for TestLoginUser.
@@ -16050,6 +16082,9 @@ type VerifyAccountMergeJSONRequestBody = MergeVerifyRequest
 // PasskeyLoginJSONRequestBody defines body for PasskeyLogin for application/json ContentType.
 type PasskeyLoginJSONRequestBody = PasskeyCredentialRequest
 
+// PreviewSignInJSONRequestBody defines body for PreviewSignIn for application/json ContentType.
+type PreviewSignInJSONRequestBody = PreviewSignInRequest
+
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
 
@@ -17412,6 +17447,9 @@ type ServerInterface interface {
 	// BeginPasskeyLogin Start a sign-in with only a passkey (#633). The options name no person and no passkey.
 	// (POST /auth/passkey/options)
 	BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
+	// PreviewSignIn Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404
+	// (POST /auth/preview-sign-in)
+	PreviewSignIn(w http.ResponseWriter, r *http.Request)
 	// Register Create an account with an email and a password, at the root or in a town. Makes no town record.
 	// (POST /auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
@@ -20034,6 +20072,12 @@ func (_ Unimplemented) PasskeyLogin(w http.ResponseWriter, r *http.Request) {
 // BeginPasskeyLogin Start a sign-in with only a passkey (#633). The options name no person and no passkey.
 // (POST /auth/passkey/options)
 func (_ Unimplemented) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewSignIn Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404
+// (POST /auth/preview-sign-in)
+func (_ Unimplemented) PreviewSignIn(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32017,6 +32061,20 @@ func (siw *ServerInterfaceWrapper) BeginPasskeyLogin(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewSignIn operation middleware
+func (siw *ServerInterfaceWrapper) PreviewSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Register operation middleware
 func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
 
@@ -35173,6 +35231,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/test-login/select", wrapper.SelectTestLoginUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/preview-sign-in", wrapper.PreviewSignIn)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/logout", wrapper.Logout)
@@ -57638,6 +57699,50 @@ func (response BeginPasskeyLogin200JSONResponse) VisitBeginPasskeyLoginResponse(
 	return err
 }
 
+type PreviewSignInRequestObject struct {
+	Body *PreviewSignInJSONRequestBody
+}
+
+type PreviewSignInResponseObject interface {
+	VisitPreviewSignInResponse(w http.ResponseWriter) error
+}
+
+type PreviewSignIn200JSONResponse Me
+
+func (response PreviewSignIn200JSONResponse) VisitPreviewSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSignIn400JSONResponse ErrorResponse
+
+func (response PreviewSignIn400JSONResponse) VisitPreviewSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSignIn404Response struct {
+}
+
+func (response PreviewSignIn404Response) VisitPreviewSignInResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
 type RegisterRequestObject struct {
 	Body *RegisterJSONRequestBody
 }
@@ -64964,6 +65069,9 @@ type StrictServerInterface interface {
 	// BeginPasskeyLogin Start a sign-in with only a passkey (#633). The options name no person and no passkey.
 	// (POST /auth/passkey/options)
 	BeginPasskeyLogin(ctx context.Context, request BeginPasskeyLoginRequestObject) (BeginPasskeyLoginResponseObject, error)
+	// PreviewSignIn Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404
+	// (POST /auth/preview-sign-in)
+	PreviewSignIn(ctx context.Context, request PreviewSignInRequestObject) (PreviewSignInResponseObject, error)
 	// Register Create an account with an email and a password, at the root or in a town. Makes no town record.
 	// (POST /auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
@@ -76302,6 +76410,37 @@ func (sh *strictHandler) BeginPasskeyLogin(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BeginPasskeyLoginResponseObject); ok {
 		if err := validResponse.VisitBeginPasskeyLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewSignIn operation middleware
+func (sh *strictHandler) PreviewSignIn(w http.ResponseWriter, r *http.Request) {
+	var request PreviewSignInRequestObject
+
+	var body PreviewSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewSignIn(ctx, request.(PreviewSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewSignInResponseObject); ok {
+		if err := validResponse.VisitPreviewSignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

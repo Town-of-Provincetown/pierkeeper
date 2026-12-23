@@ -78,7 +78,11 @@ func (s *Server) limitTestLoginUnlock(next http.Handler) http.Handler {
 }
 
 func (s *Server) GetTestLogin(ctx context.Context, _ GetTestLoginRequestObject) (GetTestLoginResponseObject, error) {
-	return GetTestLogin200JSONResponse{Enabled: s.testLoginAtHost(ctx), Unlocked: s.reviewerUnlocked(ctx)}, nil
+	out := GetTestLogin200JSONResponse{Enabled: s.testLoginAtHost(ctx), Unlocked: s.reviewerUnlocked(ctx)}
+	if s.PreviewSignInEnabled {
+		out.Preview = &s.PreviewSignInEnabled
+	}
+	return out, nil
 }
 
 func (s *Server) UnlockTestLogin(ctx context.Context, req UnlockTestLoginRequestObject) (UnlockTestLoginResponseObject, error) {
