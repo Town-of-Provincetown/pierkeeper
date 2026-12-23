@@ -106,7 +106,7 @@ export default function TrackerApiKeys() {
             </div>
             <p className="text-sm font-medium text-tideline-abyss">Copy the key "{fresh.name}" now. The page shows it only this one time.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code data-screenshot-hide className="tideline-mono min-w-0 flex-1 break-all rounded-sm border border-tideline-line bg-tideline-fog px-2 py-1 text-sm text-tideline-abyss">{fresh.token}</code>
+              <code className="tideline-mono min-w-0 flex-1 break-all rounded-sm border border-tideline-line bg-tideline-fog px-2 py-1 text-sm text-tideline-abyss">{fresh.token}</code>
               <Button type="button" size="sm" className={tidelinePrimaryButtonClass} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
               <Button type="button" size="sm" variant="secondary" className={tidelineSecondaryButtonClass} onClick={() => setFresh(null)}>Done</Button>
             </div>

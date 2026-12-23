@@ -9,7 +9,6 @@ import { osmStyle, chartStyle, buildChartStyle, applyChartDepthUnit, ensurePmtil
 import { buildGraticule } from "./graticule";
 import { addView3DToggle, MAX_PITCH } from "./view3d";
 import { addRecenterControl } from "./recenter";
-import { registerMapSnapshot } from "./mapSnapshots";
 import type { StartView } from "./startView";
 import type { DepthUnit } from "../lib/depthUnits";
 
@@ -133,9 +132,7 @@ export function useBaseMap(opts: {
     });
     if (isChart) map.on("moveend", updateGraticule);
     mapRef.current = map;
-    const unregisterSnapshot = registerMapSnapshot(map);
     return () => {
-      unregisterSnapshot();
       if (isChart) map.off("moveend", updateGraticule);
       recenter?.remove();
       view3d?.remove();
