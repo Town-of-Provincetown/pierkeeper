@@ -102,6 +102,23 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, canvas
   ctx.restore();
 }
 
+/**
+ * The canvas pixel under the pointer. The canvas uses object-contain, so a tall picture (a
+ * phone screen) has empty bands beside it, and a wide one has bands above and below.
+ */
+export function pointInPicture(
+  box: { left: number; top: number; width: number; height: number },
+  canvas: { width: number; height: number },
+  clientX: number,
+  clientY: number,
+): Point {
+  const scale = Math.min(box.width / canvas.width, box.height / canvas.height);
+  return {
+    x: (clientX - box.left - (box.width - canvas.width * scale) / 2) / scale,
+    y: (clientY - box.top - (box.height - canvas.height * scale) / 2) / scale,
+  };
+}
+
 function fitDimensions(naturalWidth: number, naturalHeight: number): { width: number; height: number } {
   const maxDim = Math.max(naturalWidth, naturalHeight);
   if (maxDim <= MAX_CANVAS_SIDE) return { width: naturalWidth, height: naturalHeight };
@@ -218,10 +235,7 @@ export function ImageAnnotator({
     if (rect.width <= 0 || rect.height <= 0) {
       return { x: e.clientX, y: e.clientY };
     }
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    };
+    return pointInPicture(rect, canvas, e.clientX, e.clientY);
   }
 
   function handlePointerDown(e: ReactPointerEvent<HTMLCanvasElement>) {

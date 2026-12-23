@@ -1,3 +1,4 @@
+import type { Stroke } from "../feedback/ImageAnnotator";
 import type { UploadOptions } from "../lib/uploadForm";
 
 /** The limits of the server (attachments.MaxFileBytes, maxEvidenceFilesPerEntry). */
@@ -19,4 +20,22 @@ export function checkEntryFiles(files: File[], folder = false): { good: File[]; 
   const problems = files.map(entryFileError).filter((p): p is string => p !== null);
   if (folder) problems.push("A folder cannot be added. Drop the files in it.");
   return { good: files.filter((f) => !entryFileError(f)), problem: problems.join(" ") };
+}
+
+/** One chosen file. `marked` is the copy with the drawing. The original never changes. */
+export type ChosenFile = { file: File; strokes: Stroke[]; marked?: File };
+
+/** The server makes a picture only from these types, at most 20 MB (attachments.MaxImageBytes). */
+export function canDrawOn(file: File): boolean {
+  return ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 20 * 1024 * 1024;
+}
+
+/** The name of the copy with the drawing: "dock.jpg" gives "dock (marked).png". */
+export function markedName(name: string): string {
+  return `${name.replace(/\.[^.]+$/, "")} (marked).png`;
+}
+
+/** Every file to upload. A photo with a drawing sends the original and then the marked copy. */
+export function filesToSend(chosen: ChosenFile[]): File[] {
+  return chosen.flatMap((c) => (c.marked ? [c.file, c.marked] : [c.file]));
 }

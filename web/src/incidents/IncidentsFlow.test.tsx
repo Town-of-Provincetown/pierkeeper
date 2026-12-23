@@ -865,7 +865,11 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(state.entries[0].locationText).toBe("South Wharf B");
     expect(await edit.findByText("Saved ✓")).toBeInTheDocument();
     await user.type(edit.getByLabelText("Evidence tag (optional)"), "EV-09");
-    await user.upload(edit.getByLabelText(/^Choose or drop files/), new File(["log"], "field-note.pdf", { type: "application/pdf" }));
+    await user.upload(edit.getByLabelText("Photos or documents"), new File(["log"], "field-note.pdf", { type: "application/pdf" }));
+    // Files that wait keep the dialog open once
+    await user.click(edit.getByRole("button", { name: "Close" }));
+    expect(edit.getByText(/These files are not added yet/)).toBeInTheDocument();
+    await user.click(edit.getByRole("button", { name: "Add 1 file" }));
     await waitFor(() => expect(state.entries[0].attachments.map((x) => x.evidenceTag)).toEqual(["", "EV-09"]));
     await user.click(edit.getByRole("button", { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

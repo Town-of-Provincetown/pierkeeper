@@ -5,7 +5,8 @@ import { useFlash } from "../flash/FlashProvider";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
-import { checkEntryFiles, ENTRY_UPLOAD } from "../incidents/entryFiles";
+import { ENTRY_UPLOAD } from "../incidents/entryFiles";
+import { ChosenFileList, EntryDropZone, useEntryFiles } from "../incidents/ChosenFiles";
 import { useFileDrop } from "../ui/useFileDrop";
 import { postForm } from "../lib/postForm";
 import { useAutosave } from "../lib/useAutosave";
@@ -119,30 +120,51 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
     },
   });
 
-  // The files upload one at a time, so each file has the full 100 MB.
-  async function uploadAll(files: File[], folder = false) {
-    const { good, problem } = checkEntryFiles(files, folder);
-    if (problem) setFieldError("file", problem);
-    else clearField("file");
-    setUploading(true);
-    let added = 0;
-    for (const file of good) {
-      const refusal = await upload(file);
-      if (refusal) {
-        setFieldError("file", `${file.name}: ${refusal}`);
-        break;
-      }
-      added++;
-    }
-    setUploading(false);
-    if (added === 0) return;
-    setCaption("");
-    setTag("");
-    flash.success(added === 1 ? `Added ${good[0].name}.` : `Added ${added} files.`);
-    onChanged();
+  const entryFiles = useEntryFiles({
+    onProblem: (message) => (message ? setFieldError("file", message) : clearField("file")),
+  });
+  // Files that wait keep the dialog open once, so that a person does not lose them.
+  const warned = useRef(false);
+  const sent = useRef(new Set<File>());
+
+  function choose(files: File[], folder = false) {
+    warned.current = false;
+    entryFiles.add(files, folder);
   }
 
-  const { dragging, dropProps } = useFileDrop({ disabled: uploading, onDrop: (files, folder) => void uploadAll(files, folder) });
+  // The files upload one at a time, so each file has the full 100 MB. A file that uploaded
+  // leaves the list, so a second try sends only the others.
+  async function uploadAll() {
+    clearField("file");
+    setUploading(true);
+    let added = 0;
+    let refusal: string | null = null;
+    for (const c of entryFiles.chosen) {
+      for (const file of c.marked ? [c.file, c.marked] : [c.file]) {
+        if (sent.current.has(file)) continue;
+        refusal = await upload(file);
+        if (refusal) {
+          setFieldError("file", `${file.name}: ${refusal}`);
+          break;
+        }
+        sent.current.add(file);
+        added++;
+      }
+      if (refusal) break;
+      entryFiles.remove(c.file);
+    }
+    setUploading(false);
+    if (added > 0) {
+      flash.success(added === 1 ? "Added 1 file." : `Added ${added} files.`);
+      onChanged();
+    }
+    if (!refusal) {
+      setCaption("");
+      setTag("");
+    }
+  }
+
+  const { dragging, nearby, dropProps } = useFileDrop({ disabled: uploading, onDrop: choose });
 
   /** Uploads one file. It returns the reason for a refusal, or null. */
   async function upload(file: File): Promise<string | null> {
@@ -155,6 +177,11 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
   }
 
   async function close() {
+    if (entryFiles.chosen.length > 0 && !warned.current) {
+      warned.current = true;
+      setFieldError("file", "These files are not added yet. Add them, or close again to leave them out.");
+      return;
+    }
     // A refused change keeps the dialog open once, with its reason. The next close leaves it unsaved.
     const seen = autosave.status === "error";
     if ((await autosave.flush()) || seen) onClose();
@@ -207,14 +234,16 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
               <input id={`${id}-tag`} type="text" maxLength={80} value={tag} onChange={(e) => setTag(e.target.value)} className={`${FIELD} border-slate-300`} />
             </div>
           </div>
-          <label htmlFor={`${id}-file`} className={LABEL}>{uploading ? "Uploading…" : "Choose or drop files. They upload at once. Any type, up to 100 MB each."}</label>
-          <input id={`${id}-file`} type="file" multiple className="mt-1 block w-full text-sm text-tideline-slate file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-tideline-line file:bg-white file:px-3 file:text-sm file:font-medium file:text-tideline-abyss"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              if (files.length > 0) void uploadAll(files);
-            }} />
+          <ChosenFileList files={entryFiles} disabled={uploading} />
+          <EntryDropZone active={nearby || dragging} disabled={uploading} onFiles={choose} />
           <FieldError msg={errors.file} />
+          {entryFiles.toSend.length > 0 && (
+            <div className="flex justify-end">
+              <button type="button" className={PRIMARY} disabled={uploading} onClick={() => void uploadAll()}>
+                {uploading ? "Uploading…" : entryFiles.toSend.length === 1 ? "Add 1 file" : `Add ${entryFiles.toSend.length} files`}
+              </button>
+            </div>
+          )}
         </fieldset>
       </div>
     </Dialog>

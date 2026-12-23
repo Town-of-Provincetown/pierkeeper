@@ -14,27 +14,36 @@ function withoutFolders(transfer: DataTransfer): { files: File[]; folder: boolea
 
 /**
  * Lets a person drop files on an element. Spread `dropProps` on it, and mark it while `dragging`
- * is true. `folder` is true when the drop also held a folder, which a browser cannot upload.
+ * is true. `nearby` is true while files are over any part of the page, to show where they can go. `folder` is true when the drop also held a folder, which a browser cannot upload.
  * With `claimAll`, a drop of text or a link also comes to onDrop, with no files. Leave it off
  * around a text box, where a person can drag text.
  */
 export function useFileDrop({ disabled = false, claimAll = false, onDrop }: { disabled?: boolean; claimAll?: boolean; onDrop: (files: File[], folder: boolean) => void }) {
   const depth = useRef(0);
   const [dragging, setDragging] = useState(false);
-  const resetDrag = () => { depth.current = 0; setDragging(false); };
+  const [nearby, setNearby] = useState(false);
+  const resetDrag = () => { depth.current = 0; setDragging(false); setNearby(false); };
 
   useEffect(() => {
     // Dropping a file outside the target must not navigate away from the draft.
     const preventNavigation = (event: globalThis.DragEvent) => {
       if (hasFiles(event.dataTransfer)) event.preventDefault();
     };
+    const dragOver = (event: globalThis.DragEvent) => {
+      preventNavigation(event);
+      if (hasFiles(event.dataTransfer)) setNearby(true);
+    };
+    // No related target means that the pointer left the window.
+    const dragLeave = (event: globalThis.DragEvent) => { if (!event.relatedTarget) setNearby(false); };
     const finishDrop = (event: globalThis.DragEvent) => { preventNavigation(event); resetDrag(); };
-    document.addEventListener("dragover", preventNavigation);
+    document.addEventListener("dragover", dragOver);
+    document.addEventListener("dragleave", dragLeave);
     document.addEventListener("drop", finishDrop);
     document.addEventListener("dragend", resetDrag);
     window.addEventListener("blur", resetDrag);
     return () => {
-      document.removeEventListener("dragover", preventNavigation);
+      document.removeEventListener("dragover", dragOver);
+      document.removeEventListener("dragleave", dragLeave);
       document.removeEventListener("drop", finishDrop);
       document.removeEventListener("dragend", resetDrag);
       window.removeEventListener("blur", resetDrag);
@@ -71,5 +80,5 @@ export function useFileDrop({ disabled = false, claimAll = false, onDrop }: { di
       onDrop(files, folder);
     },
   };
-  return { dragging, dropProps };
+  return { dragging, nearby: nearby && !disabled, dropProps };
 }

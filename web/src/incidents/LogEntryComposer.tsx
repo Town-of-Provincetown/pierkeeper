@@ -5,11 +5,10 @@ import { serverField, serverMessage } from "../lib/apiCall";
 import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { postForm } from "../lib/postForm";
-import { PHOTO_ACCEPT } from "../lib/photoFiles";
 import { FormShell } from "../ui/FormShell";
 import { useFileDrop } from "../ui/useFileDrop";
-import { usePhotoPreviews } from "../ui/usePhotoPreviews";
-import { checkEntryFiles, ENTRY_MAX_FILES, ENTRY_UPLOAD } from "./entryFiles";
+import { ENTRY_UPLOAD } from "./entryFiles";
+import { ChosenFileList, EntryDropZone, useEntryFiles } from "./ChosenFiles";
 import { ENTRY_TYPES, fromDatetimeLocal } from "./labels";
 import { RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
 import type { LogEntry, LogEntrySubjectInput, LogEntryType } from "./types";
@@ -22,12 +21,11 @@ export type FixedLogSubject = {
 
 const LOG_BUTTON =
   "min-h-11 rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
-const PREVIEW_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /**
  * The entry box of the Logbook and of the record pages. The note comes first. The other
  * choices open when the person starts to write or adds a file, so that the empty box stays small.
- * A person can drop files of any type on the box.
+ * A person can drop files of any type on the box, and draw on a photo before it uploads.
  */
 export function LogEntryComposer({
   fixedSubject,
@@ -49,12 +47,13 @@ export function LogEntryComposer({
   const ids = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
-  const filesRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
 
   const [entryType, setEntryType] = useState<LogEntryType>("observation");
   const [note, setNote] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const entryFiles = useEntryFiles({
+    onProblem: (message) => (message ? setErrors({ ...errors, file: message }) : clearField("file")),
+  });
+  const files = entryFiles.toSend;
   const [showDetails, setShowDetails] = useState(false);
   const [occurredAtLocal, setOccurredAtLocal] = useState("");
   const [locationText, setLocationText] = useState("");
@@ -65,7 +64,7 @@ export function LogEntryComposer({
 
   function resetForm() {
     setNote("");
-    setFiles([]);
+    entryFiles.clear();
     setOccurredAtLocal("");
     setLocationText("");
     setSubjects(fixedLinks);
@@ -156,7 +155,6 @@ export function LogEntryComposer({
     }
   }
 
-  const previews = usePhotoPreviews(files);
   const empty = !note.trim() && files.length === 0 && !occurredAtLocal && !locationText.trim()
     && entryType === "observation" && subjects.every((s) => s.locked);
 
@@ -172,20 +170,12 @@ export function LogEntryComposer({
   }, [showDetails, empty]);
 
   function addFiles(list: File[], folder = false) {
-    const { good, problem } = checkEntryFiles(list, folder);
-    const room = ENTRY_MAX_FILES - files.length;
-    const tooMany = good.length > room ? `One entry can hold ${ENTRY_MAX_FILES} files. The other files were not added.` : "";
-    if (good.length > 0) {
-      setFiles([...files, ...good.slice(0, room)]);
-      setShowDetails(true);
-      clearField("note");
-    }
-    const message = [problem, tooMany].filter(Boolean).join(" ");
-    if (message) setErrors({ ...errors, file: message });
-    else clearField("file");
+    if (!entryFiles.add(list, folder)) return;
+    setShowDetails(true);
+    clearField("note");
   }
 
-  const { dragging, dropProps } = useFileDrop({ disabled: saving, onDrop: addFiles });
+  const { dragging, nearby, dropProps } = useFileDrop({ disabled: saving, onDrop: addFiles });
 
   function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
@@ -193,8 +183,6 @@ export function LogEntryComposer({
   }
 
   const fieldClass = "mt-1 min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-base text-tideline-abyss sm:text-sm";
-  const attachButton =
-    "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-tideline-line bg-white px-3 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta";
 
   return (
     <div ref={rootRef} {...dropProps} className="relative">
@@ -209,7 +197,7 @@ export function LogEntryComposer({
         aria-label="New log entry"
         className="space-y-3 rounded-xl border border-tideline-line bg-tideline-paper p-3 sm:p-4"
       >
-        <div className={showDetails || files.length > 0 ? "space-y-3" : "space-y-3 sm:flex sm:items-start sm:gap-2 sm:space-y-0"}>
+        <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <label htmlFor={`${ids}-note`} className="sr-only">
               Note
@@ -225,76 +213,20 @@ export function LogEntryComposer({
                 clearField("note");
               }}
               placeholder="What happened?"
-              className={`min-h-11 w-full rounded-lg border bg-white px-3 py-2.5 text-base text-tideline-abyss ${fieldBorder(errors.note)}`}
+              className={`block min-h-11 w-full rounded-lg border bg-white px-3 py-2.5 text-base text-tideline-abyss ${fieldBorder(errors.note)}`}
             />
             <FieldError msg={errors.note} />
           </div>
-
-          {files.length > 0 && (
-            <ul aria-label="Chosen files" className="flex flex-wrap gap-2">
-              {previews.map((p, index) => (
-                <li key={p.id} className="flex max-w-full items-center gap-2 rounded-lg border border-tideline-line bg-white p-1.5 text-xs">
-                  {PREVIEW_TYPES.includes(p.file.type) && (
-                    <img src={p.preview} alt="" className="h-12 w-16 rounded object-cover" />
-                  )}
-                  <span className="max-w-40 truncate text-tideline-abyss">{p.file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${p.file.name}`}
-                    disabled={saving}
-                    onClick={() => setFiles((cur) => cur.filter((_, i) => i !== index))}
-                    className="flex min-h-9 min-w-9 items-center justify-center text-base text-tideline-slate hover:text-tideline-abyss"
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {!showDetails && (
+            <button type={embedded ? "button" : "submit"} className={LOG_BUTTON} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
+              Log it
+            </button>
           )}
-          <FieldError msg={errors.file} />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={filesRef}
-              type="file"
-              multiple
-              hidden
-              aria-label="Photos or documents"
-              onChange={(e) => {
-                addFiles(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-            />
-            <input
-              ref={cameraRef}
-              type="file"
-              hidden
-              aria-label="Take a photo"
-              accept={PHOTO_ACCEPT}
-              capture="environment"
-              onChange={(e) => {
-                addFiles(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-            />
-            <button type="button" className={attachButton} onClick={() => filesRef.current?.click()}>
-              Photo or file
-            </button>
-            {(showDetails || files.length > 0) && (
-              <span className="text-xs text-tideline-slate">
-                <span className="hidden sm:inline">Or drop files here. </span>Any type, up to 100 MB each.
-              </span>
-            )}
-            <button type="button" className={`${attachButton} sm:hidden`} onClick={() => cameraRef.current?.click()}>
-              Camera
-            </button>
-            {!showDetails && (
-              <button type={embedded ? "button" : "submit"} className={`${LOG_BUTTON} ml-auto sm:ml-0`} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
-                Log it
-              </button>
-            )}
-          </div>
         </div>
+
+        <ChosenFileList files={entryFiles} disabled={saving} />
+        <EntryDropZone active={nearby} disabled={saving} onFiles={addFiles} />
+        <FieldError msg={errors.file} />
 
         {showDetails && (
           <>
