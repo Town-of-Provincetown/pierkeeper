@@ -238,6 +238,11 @@ func Seed(ctx context.Context, cfg Config) (Result, error) {
 	if err := ensureAdmins(ctx, conn, cfg.AdminEmails); err != nil {
 		return Result{}, err
 	}
+	if IsPreview(cfg.EnvironmentName) {
+		if err := ensureDemoPeople(ctx, conn); err != nil {
+			return Result{}, err
+		}
+	}
 	return r, nil
 }
 

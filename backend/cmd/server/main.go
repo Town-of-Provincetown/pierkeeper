@@ -178,6 +178,7 @@ func main() {
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
 	server.SetEvidence(documents.NewEvidenceService(store))
 	server.SetTestLogin(cfg.TestLogin)
+	server.PreviewSignInEnabled = cfg.PreviewSignIn
 	server.SharedDevAdmin = cfg.SharedDevAdmin
 	if cfg.SharedDevAdmin {
 		server.DeploymentSummary = cfg.DeploymentSummary(pool.Config().ConnConfig.Database, time.Now())
@@ -409,6 +410,10 @@ func applyPreview(cfg *config.Config, env, publicDomain string) {
 	cfg.SourceCheckerDisabled = true
 	cfg.GitHubSyncDisabled = true
 	cfg.EnvironmentBanner = previewdb.Banner(env)
+	// Everyone with the address can sign in to a preview, so it must not write to GitHub with
+	// staging's key. It reads the public repository only.
+	cfg.GitHubPublicRead = true
+	cfg.PreviewSignIn = previewdb.OpenSignIn(env, host)
 }
 
 // totpIssuer is the name that authenticator apps show: "PierKeeper", or "PierKeeper (Staging)"

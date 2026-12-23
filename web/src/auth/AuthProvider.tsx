@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import type { PreviewRole } from "./PreviewSignIn";
 import type { components } from "@harbor/core";
 import type { StripeConnectInstance } from "@stripe/connect-js/pure";
 import { api, apiFor, onTwoFactorRequired, onUnauthorized, resetCsrf } from "./csrf";
@@ -45,6 +46,7 @@ type AuthState = {
   passkeySignIn: () => Promise<{ ok: boolean; status: number; message?: string }>;
   completeTwoFactorPasskey: () => Promise<{ ok: boolean; status: number; message?: string }>;
   testLogin: (identityId: string, town?: string | null) => Promise<{ ok: boolean; status: number }>;
+  previewSignIn: (role: PreviewRole) => Promise<{ ok: boolean }>;
   register: (
     email: string,
     password: string,
@@ -231,6 +233,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: response.status === 200, status: response.status };
   };
 
+  // previewSignIn signs in as a demo person. Only a pull request preview serves it.
+  const previewSignIn: AuthState["previewSignIn"] = async (role) => {
+    const { response } = await api.POST("/auth/preview-sign-in", { body: { role } });
+    if (response.status === 200) await refresh();
+    return { ok: response.status === 200 };
+  };
+
   // register creates an account. It posts to the root: an account belongs to no town, and the
   // server makes no town record.
   const register: AuthState["register"] = async (email, password, displayName) => {
@@ -318,6 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         passkeySignIn,
         completeTwoFactorPasskey,
         testLogin,
+        previewSignIn,
         register,
         logout,
         impersonate,

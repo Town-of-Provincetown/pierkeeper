@@ -9,6 +9,7 @@ import { useFlash } from "../flash/FlashProvider";
 import type { components } from "@harbor/core";
 import { api, resetCsrf } from "../auth/csrf";
 import { TestLoginPicker } from "../auth/TestLoginPicker";
+import { PreviewSignIn } from "../auth/PreviewSignIn";
 import { goNext, safeNext } from "../auth/safeNext";
 import { landingFor } from "../auth/landing";
 import { tenantSlugFromPath } from "../tenant/base";
@@ -64,6 +65,15 @@ export default function Login() {
       // The memberships are not available: "/" is a safe place.
     }
     goNext(nav, to);
+  }
+
+  // On a preview, an Admin or a Superuser goes on as after each sign-in. A Visitor or a Customer
+  // cannot open a staff page, so a `next` in the console sends them to the front page of the town.
+  async function afterPreviewChoice(choice: "visitor" | "customer" | "admin" | "superuser") {
+    const town = tenantSlugFromPath(next);
+    const staffPage = /^(\/[^/]+)?\/(console|admin)(\/|[?#]|$)/.test(next);
+    if (choice === "visitor" || (choice === "customer" && staffPage)) goNext(nav, town ? `/${town}` : "/");
+    else await afterSignIn();
   }
 
   async function onSubmit(e: FormEvent) {
@@ -147,7 +157,10 @@ export default function Login() {
       {testError && <p role="alert" className="mb-4 text-sm text-tideline-abyss">
         Could not check test sign-in. <button type="button" onClick={() => void loadTestState()} className="font-medium text-tideline-magenta underline hover:text-tideline-magenta-hover">Retry</button>
       </p>}
-      {testState === null ? <p role="status" className="text-sm text-tideline-slate">Loading sign-in options…</p> : testState.enabled && !credentials ? <>
+      {testState === null ? <p role="status" className="text-sm text-tideline-slate">Loading sign-in options…</p> : testState.preview && !credentials ? <>
+        <PreviewSignIn onDone={afterPreviewChoice} onBusyChange={setBusy} />
+        <Button type="button" variant="secondary" className={`mt-4 w-full ${AUTH_SECONDARY_BUTTON_CLASS}`} disabled={busy} onClick={() => setCredentials(true)}>Use email and password</Button>
+      </> : testState.enabled && !credentials ? <>
         <TestLoginPicker initiallyUnlocked={testState.unlocked} town={tenantSlugFromPath(next)} onSignedIn={() => void afterSignIn()} onBusyChange={setBusy} />
         <Button type="button" variant="secondary" className={`mt-4 w-full ${AUTH_SECONDARY_BUTTON_CLASS}`} disabled={busy} onClick={() => setCredentials(true)}>Use email and password</Button>
       </> : <>
@@ -157,7 +170,7 @@ export default function Login() {
         <Button type="submit" className={`w-full ${AUTH_PRIMARY_BUTTON_CLASS}`} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
       {passkeysSupported() && <Button type="button" variant="secondary" className={`mt-4 w-full ${AUTH_SECONDARY_BUTTON_CLASS}`} disabled={busy} onClick={() => void onPasskey()}>Sign in with a passkey</Button>}
-      {testState.enabled && <Button type="button" variant="secondary" className={`mt-4 w-full ${AUTH_SECONDARY_BUTTON_CLASS}`} disabled={busy} onClick={() => setCredentials(false)}>Use test sign-in</Button>}
+      {(testState.enabled || testState.preview) && <Button type="button" variant="secondary" className={`mt-4 w-full ${AUTH_SECONDARY_BUTTON_CLASS}`} disabled={busy} onClick={() => setCredentials(false)}>{testState.preview ? "Use preview sign-in" : "Use test sign-in"}</Button>}
       </>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-tideline-slate">
         <Link to={next !== "/" ? `/register?next=${encodeURIComponent(next)}` : "/register"} className={AUTH_LINK_CLASS}>Create account</Link>

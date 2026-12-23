@@ -417,6 +417,10 @@ Railway deletes the environment and its database when the pull request merges or
   reviewer sets a password at `/reset`. The email reaches them only when the inherited
   `EMAIL_ALLOWLIST` allows the address; otherwise the link is in the deploy log. An existing
   identity keeps its password.
+- **Sign-in with no password.** Each deploy makes three demo people that are missing: a Customer
+  with a vessel, an Admin of Provincetown, and a Superuser (`previewdb/people.go`). The sign-in page
+  offers them and Visitor (`auth.md`, "Preview sign-in"). Everyone with the address can use them, so
+  the preview reads GitHub without a key and cannot write to it.
 - **What differs from the inherited staging variables.** The server names the preview in
   the banner ("Preview · harbor-main-pr-12", `previewdb.Banner`) instead of staging's
   `ENVIRONMENT_BANNER`. `cmd/server` turns `STORAGE_DELETE_DISABLED` on, because a preview
