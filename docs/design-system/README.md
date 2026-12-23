@@ -169,7 +169,8 @@ See `docs/designs/vessel-details/README.md` for action flows and the remaining w
   `TownSheet` calls `useBottomSheetObstacle`, and the button sits 12 px above the sheet. Never move the
   legend for the button. It is not the accent
   color: it never asks a person to act. Only a signed-in person sees it, and it hides in print
-  and while its dialog is open.
+  and while its dialog is open. The dialog shows the picture of the page across its full width,
+  at most 192 px high, with "Draw on it" and "Remove" under it. Added images stay small, in two columns.
 
 ### Imagery
 

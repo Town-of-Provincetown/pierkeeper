@@ -318,7 +318,16 @@ creation (`internal/platform`).
   - **Feedback button (#25, #434).** `feedback/FeedbackButton.tsx`, in `nav/AppLayout.tsx`: a small
     "Feedback" button in the lower right corner of every page, for a signed-in person only (a
     resident, a town admin or a super user). It opens a `Dialog` with "A problem" or "An idea",
-    one message box (at most 5000 characters), clipboard paste, and an "Add image" button. A
+    one message box (at most 5000 characters), clipboard paste, and an "Add image" button.
+    The click also takes a picture of the visible part of the page (`feedback/capturePage.ts`) and
+    attaches it as the first image. "Draw on it" opens the drawing tool, and "Remove" leaves the
+    picture out. `html2canvas-pro`, loaded on the first use, draws the page again from its
+    elements, so the browser asks for no permission. Small details can differ from the screen,
+    such as the arrow of a select. Each map registers in `map/mapSnapshots.ts`, because a
+    WebGL canvas is empty when another script reads it. The picture never holds the dialog, a
+    password, a one-time code or a frame from another site. Put `data-screenshot-hide` on any
+    other element that shows a secret (an API key, a recovery code). When the capture fails or
+    takes more than 10 seconds, the form says so and still sends. A
     person can attach up to 5 PNG or JPEG images, each at most 10 MB. Pasting or adding one image
     opens `feedback/ImageAnnotator.tsx`, which lets the person draw with a pen, arrow, or
     rectangle, choose a color and thickness, undo, clear, and save a flattened PNG.

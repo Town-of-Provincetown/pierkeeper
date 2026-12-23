@@ -361,9 +361,9 @@ function TotpSetupForm({
       <p className="text-sm text-tideline-slate">
         1. Scan this code with your authenticator app (for example Google Authenticator, Microsoft Authenticator or 1Password).
       </p>
-      <img src={setup.qrCode} alt="QR code for your authenticator app" width={180} height={180} className="rounded border border-tideline-line bg-white" />
+      <img data-screenshot-hide src={setup.qrCode} alt="QR code for your authenticator app" width={180} height={180} className="rounded border border-tideline-line bg-white" />
       <p className="text-xs text-tideline-muted">
-        Cannot scan? Enter this key: <code className="break-all font-mono text-tideline-abyss">{setup.secret}</code>
+        Cannot scan? Enter this key: <code data-screenshot-hide className="break-all font-mono text-tideline-abyss">{setup.secret}</code>
       </p>
       <p className="text-sm text-tideline-slate">2. Enter the 6-digit code that the app shows.</p>
       <TextField label="Code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" maxLength={32} error={error} required />
@@ -443,7 +443,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       </p>
       <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm text-tideline-abyss">
         {codes.map((c) => (
-          <li key={c}>{c}</li>
+          <li key={c} data-screenshot-hide>{c}</li>
         ))}
       </ul>
       <div className="mt-3 flex gap-3">
