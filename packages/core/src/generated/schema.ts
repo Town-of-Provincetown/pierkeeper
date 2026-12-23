@@ -9832,7 +9832,7 @@ export interface components {
             /** @example application.submitted */
             kind: string;
             /** @enum {string} */
-            category: "applications" | "permits" | "messages" | "payments" | "sales" | "vessels" | "people" | "email" | "setup" | "system" | "harbor";
+            category: "applications" | "permits" | "messages" | "payments" | "sales" | "vessels" | "people" | "email" | "setup" | "system" | "harbor" | "incidents";
             /** @enum {string} */
             prominence: "major" | "minor";
             /** @enum {string} */

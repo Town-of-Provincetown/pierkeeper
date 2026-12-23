@@ -1,4 +1,5 @@
--- 0181: One Logbook row for each staff log entry, and the entry type 'customer' (#63).
+-- 0181: One Logbook row for each staff log entry, the entry type 'customer', and a category
+-- for incidents (#63).
 
 -- 1. 'customer' is a type. 'other' is not: 'observation' is the stored value for "no type".
 ALTER TABLE log_entries DROP CONSTRAINT log_entries_entry_type_check;
@@ -43,3 +44,9 @@ DROP TABLE entry_rows;
 ALTER TABLE activity_feed ADD CONSTRAINT activity_feed_tenant_log_entry_fkey
     FOREIGN KEY (tenant_id, log_entry_id) REFERENCES log_entries (tenant_id, id) ON DELETE SET NULL (log_entry_id);
 CREATE UNIQUE INDEX idx_activity_feed_log_entry ON activity_feed (tenant_id, log_entry_id) WHERE log_entry_id IS NOT NULL;
+
+-- 4. Incidents have a category of their own, so the Logbook can show only the staff entries.
+ALTER TABLE activity_feed DROP CONSTRAINT activity_feed_category_check;
+ALTER TABLE activity_feed ADD CONSTRAINT activity_feed_category_check
+    CHECK (category IN ('applications', 'permits', 'messages', 'payments', 'sales', 'vessels', 'people', 'email', 'setup', 'system', 'harbor', 'incidents'));
+UPDATE activity_feed SET category = 'incidents' WHERE kind LIKE 'incident.%';

@@ -9335,7 +9335,7 @@ components:
         occurredAt: { type: string, format: date-time }
         recordedAt: { type: string, format: date-time }
         kind: { type: string, example: application.submitted }
-        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system, harbor] }
+        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system, harbor, incidents] }
         prominence: { type: string, enum: [major, minor] }
         actorKind: { type: string, enum: [resident, staff, system] }
         actorUserId: { type: string, format: uuid }

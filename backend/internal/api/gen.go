@@ -154,6 +154,7 @@ const (
 	ActivityItemCategoryApplications ActivityItemCategory = "applications"
 	ActivityItemCategoryEmail        ActivityItemCategory = "email"
 	ActivityItemCategoryHarbor       ActivityItemCategory = "harbor"
+	ActivityItemCategoryIncidents    ActivityItemCategory = "incidents"
 	ActivityItemCategoryMessages     ActivityItemCategory = "messages"
 	ActivityItemCategoryPayments     ActivityItemCategory = "payments"
 	ActivityItemCategoryPeople       ActivityItemCategory = "people"
@@ -172,6 +173,8 @@ func (e ActivityItemCategory) Valid() bool {
 	case ActivityItemCategoryEmail:
 		return true
 	case ActivityItemCategoryHarbor:
+		return true
+	case ActivityItemCategoryIncidents:
 		return true
 	case ActivityItemCategoryMessages:
 		return true

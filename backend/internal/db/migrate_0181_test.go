@@ -52,6 +52,11 @@ func TestMigration0181OneRowPerEntry(t *testing.T) {
 		VALUES ($1, 'incident.created', 'harbor', 'major', 'staff', 'Incident')`, tid)
 
 	must(m.Migrate(181))
+	var incidentCategory string
+	must(pool.QueryRow(ctx, `SELECT category FROM activity_feed WHERE kind = 'incident.created'`).Scan(&incidentCategory))
+	if incidentCategory != "incidents" {
+		t.Fatalf("incident category %q", incidentCategory)
+	}
 	var rows, tags int
 	var entry uuid.UUID
 	var summary, origType string

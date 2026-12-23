@@ -19,13 +19,14 @@ const (
 	CategoryEmail        = "email"
 	CategorySetup        = "setup"
 	CategorySystem       = "system"
-	CategoryHarbor       = "harbor"
+	CategoryHarbor       = "harbor"    // the log entries of staff
+	CategoryIncidents    = "incidents" // incidents, their reports and their shares
 )
 
 // Categories lists every category, in the order the page shows the chips.
 var Categories = []string{
 	CategoryApplications, CategoryPermits, CategoryMessages, CategoryPayments, CategorySales,
-	CategoryVessels, CategoryPeople, CategoryEmail, CategorySetup, CategorySystem, CategoryHarbor,
+	CategoryVessels, CategoryPeople, CategoryEmail, CategorySetup, CategorySystem, CategoryHarbor, CategoryIncidents,
 }
 
 // Prominence: major is what a person does; minor uses muted text.
@@ -198,16 +199,16 @@ var Kinds = map[string]Kind{
 
 	// harbor log entries and incident reports (#63)
 	"log_entry.created":                  major(CategoryHarbor), // one row for each entry (feed.UpdateLogEntry)
-	"incident.created":                   major(CategoryHarbor),
-	"incident.updated":                   major(CategoryHarbor),
-	"incident.entry_linked":              major(CategoryHarbor),
-	"incident.entry_unlinked":            major(CategoryHarbor),
-	"incident.evidence_added":            major(CategoryHarbor),
-	"incident.custody_recorded":          major(CategoryHarbor),
-	"incident.report_filed":              major(CategoryHarbor),
-	"incident.share_approved":            major(CategoryHarbor),
-	"incident.share_revoked":             major(CategoryHarbor),
-	"incident.shared_evidence_downloaded": major(CategoryHarbor),
+	"incident.created":                   major(CategoryIncidents),
+	"incident.updated":                   major(CategoryIncidents),
+	"incident.entry_linked":              major(CategoryIncidents),
+	"incident.entry_unlinked":            major(CategoryIncidents),
+	"incident.evidence_added":            major(CategoryIncidents),
+	"incident.custody_recorded":          major(CategoryIncidents),
+	"incident.report_filed":              major(CategoryIncidents),
+	"incident.share_approved":            major(CategoryIncidents),
+	"incident.share_revoked":             major(CategoryIncidents),
+	"incident.shared_evidence_downloaded": major(CategoryIncidents),
 
 	// system (all minor)
 	"system.waitlist_offer": minor(CategorySystem),

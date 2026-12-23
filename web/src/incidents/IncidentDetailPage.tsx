@@ -11,7 +11,7 @@ import { FactsBox } from "../tideline/FactsBox";
 import { Button } from "../ui/Button";
 import { SaveStatus } from "../ui/SaveStatus";
 import { usePageTitle } from "../usePageTitle";
-import { EvidenceGallery } from "./StaffLogPanel";
+import { EvidenceGallery } from "./EvidenceGallery";
 import {
   INCIDENT_TYPES,
   entryTypeLabel,

@@ -184,7 +184,7 @@ table activity_feed column vessel_id uuid
 table activity_feed column vessel_name text not null default ''::text
 table activity_feed constraint activity_feed_actor_identity_id_fkey FOREIGN KEY (actor_identity_id) REFERENCES identities(id) ON DELETE SET NULL
 table activity_feed constraint activity_feed_actor_kind_check CHECK (actor_kind = ANY (ARRAY['resident'::text, 'staff'::text, 'system'::text]))
-table activity_feed constraint activity_feed_category_check CHECK (category = ANY (ARRAY['applications'::text, 'permits'::text, 'messages'::text, 'payments'::text, 'sales'::text, 'vessels'::text, 'people'::text, 'email'::text, 'setup'::text, 'system'::text, 'harbor'::text]))
+table activity_feed constraint activity_feed_category_check CHECK (category = ANY (ARRAY['applications'::text, 'permits'::text, 'messages'::text, 'payments'::text, 'sales'::text, 'vessels'::text, 'people'::text, 'email'::text, 'setup'::text, 'system'::text, 'harbor'::text, 'incidents'::text]))
 table activity_feed constraint activity_feed_pkey PRIMARY KEY (id)
 table activity_feed constraint activity_feed_prominence_check CHECK (prominence = ANY (ARRAY['major'::text, 'minor'::text]))
 table activity_feed constraint activity_feed_tenant_id_actor_user_id_fkey FOREIGN KEY (tenant_id, actor_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (actor_user_id)

@@ -1357,7 +1357,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		"incidentType", "navigation",
 		"narrative", "Secured marker buoy.",
 	)), &incWalk)
-	if it := newest("incident.created"); it.Category != "harbor" {
+	if it := newest("incident.created"); it.Category != "incidents" {
 		t.Fatalf("incident.created: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/entries", obj("logEntryIds", []string{logEntryB.ID})); r.StatusCode != 200 {
@@ -1365,7 +1365,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.entry_linked"); it.Category != "harbor" {
+	if it := newest("incident.entry_linked"); it.Category != "incidents" {
 		t.Fatalf("incident.entry_linked: %+v", it)
 	}
 	if r := admin.del("/api/v1/admin/incidents/" + incWalk.ID + "/entries/" + logEntryB.ID); r.StatusCode != 200 {
@@ -1373,7 +1373,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.entry_unlinked"); it.Category != "harbor" {
+	if it := newest("incident.entry_unlinked"); it.Category != "incidents" {
 		t.Fatalf("incident.entry_unlinked: %+v", it)
 	}
 
@@ -1385,7 +1385,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("upload incident evidence: %d", upIncEv.StatusCode)
 	}
 	decode(t, upIncEv, &incAtt)
-	if it := newest("incident.evidence_added"); it.Category != "harbor" {
+	if it := newest("incident.evidence_added"); it.Category != "incidents" {
 		t.Fatalf("incident.evidence_added: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/custody", obj(
@@ -1398,7 +1398,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.custody_recorded"); it.Category != "harbor" {
+	if it := newest("incident.custody_recorded"); it.Category != "incidents" {
 		t.Fatalf("incident.custody_recorded: %+v", it)
 	}
 	if r := admin.patch("/api/v1/admin/incidents/"+incWalk.ID, obj("selectedAttachmentIds", []string{incAtt.ID}, "weatherText", "Clear 10 kt")); r.StatusCode != 200 {
@@ -1406,7 +1406,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.updated"); it.Category != "harbor" {
+	if it := newest("incident.updated"); it.Category != "incidents" {
 		t.Fatalf("incident.updated: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/reports", obj()); r.StatusCode != 201 {
@@ -1414,7 +1414,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		decode(t, r, &incWalk)
 	}
-	if it := newest("incident.report_filed"); it.Category != "harbor" {
+	if it := newest("incident.report_filed"); it.Category != "incidents" {
 		t.Fatalf("incident.report_filed: %+v", it)
 	}
 
@@ -1426,7 +1426,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		"recipientTenantId", wfID.String(),
 		"selectedAttachmentIds", []string{incAtt.ID},
 	)), &walkShare)
-	if it := newest("incident.share_approved"); it.Category != "harbor" {
+	if it := newest("incident.share_approved"); it.Category != "incidents" {
 		t.Fatalf("incident.share_approved: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/shares/"+walkShare.ID+"/revoke", obj("reason", "Complete")); r.StatusCode != 200 {
@@ -1434,7 +1434,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.share_revoked"); it.Category != "harbor" {
+	if it := newest("incident.share_revoked"); it.Category != "incidents" {
 		t.Fatalf("incident.share_revoked: %+v", it)
 	}
 
@@ -1480,7 +1480,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.shared_evidence_downloaded"); it.Category != "harbor" {
+	if it := newest("incident.shared_evidence_downloaded"); it.Category != "incidents" {
 		t.Fatalf("incident.shared_evidence_downloaded: %+v", it)
 	}
 

@@ -4,7 +4,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { act, fireEvent } from "@testing-library/react";
 import { Link } from "react-router";
-import { POLL_MS } from "../activity/Logbook";
+import { POLL_MS } from "../activity/useActivityFeed";
 import { logbookItem } from "../test/logbook";
 import VesselPage from "./VesselPage";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";

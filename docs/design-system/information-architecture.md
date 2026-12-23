@@ -102,8 +102,8 @@ One waitlist per permit type.
 Event is about any number of subjects. Audit records (sign-ins, field changes) are kept apart.
 Pages: Logbook at `/console/activity`, with scoped Logbook sections on admin vessel and user details; record histories and vessel timelines.
 **Actual:** several stores. The Logbook feed (with minor rows for sign-ins and email),
-the application events, the admin audit log, and timelines put together at read time. No
-staff-recorded or sensor Events.
+the application events, the admin audit log, and timelines put together at read time. Staff
+write Events as Logbook entries. There are no sensor Events.
 
 **Message** — a written communication in a Thread, about any number of subjects, to people or to
 an Audience. Sending one also records an Event.

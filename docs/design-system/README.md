@@ -229,15 +229,22 @@ No new visual values are introduced. Cards, input fields, spacing and status col
 
 ### Logbook
 
-The Helm Station menu calls the event feed **Logbook**. Its address stays `/admin/activity` for existing bookmarks.
-`web/src/activity/Logbook.tsx` supplies the same feed on the main page and admin vessel and user details.
-Person details show a **Logbook** section below their existing content. Vessel details combine these activity rows with their conversation and photos.
+The Helm Station menu calls the event feed **Logbook** (`/console/activity`). It is one timeline of staff entries and system activity.
+The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
+
+- **Entry box:** always at the top, with the prompt "What happened?". It is small when empty. The type, the time, the place and the links open when a person starts to write or adds a file. **Camera** shows on a phone only.
+- **Staff entry:** a white card with the time and a checkbox on the left. It shows the full note, large photos, the links and the incident numbers.
+- **Corrected:** a dotted text button beside the name. It opens the earlier text, struck through.
+- **System activity:** one plain line with an icon, no card. Two or more routine lines fold into "3 routine events" with **Show**.
+- **Filters:** one search box, one date choice and one row of groups. On a phone, the row scrolls sideways and the page does not.
+- **Ticked bar:** Abyss, sticky at the top. It replaces the hint and the live status. **Add to incident** is the one Chart magenta action in it.
+- **Held entries:** a white pill, "2 new entries", floats under the bar while the page is scrolled down.
+
+Record pages show the same entries in `web/src/activity/Logbook.tsx`, without checkboxes.
 The section locks reads to its record and hides that record's picker. Other filters stay inside the section.
-Date ranges, category counts, search, minor events, order, live updates and paging use the existing feed controls.
-The main page saves filters in its URL. Detail pages keep them local.
-The activity feed appears only in the admin area. The owner's vessel Logbook uses only authorized owner history.
+Person details show a **Logbook** section below their existing content. Vessel details combine these activity rows with their conversation and photos.
 The `before` and `renderItems` slots keep the vessel composer and combined rows inside the shared admin feed.
-It uses existing cards, type, spacing and colors.
+The activity feed appears only in the admin area. The owner's vessel Logbook uses only authorized owner history.
 
 ### Add vessel
 

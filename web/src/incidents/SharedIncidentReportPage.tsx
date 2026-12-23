@@ -6,7 +6,7 @@ import { serverMessage } from "../lib/apiCall";
 import { DetailsCard, DetailsLayout } from "../tideline/DetailsLayout";
 import { FactsBox } from "../tideline/FactsBox";
 import { usePageTitle } from "../usePageTitle";
-import { EvidenceGallery } from "./StaffLogPanel";
+import { EvidenceGallery } from "./EvidenceGallery";
 import {
   entryTypeLabel,
   formatDateTime,

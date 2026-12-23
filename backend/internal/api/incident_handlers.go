@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -1143,7 +1144,7 @@ func readMultipartFileBytes(fh *multipart.FileHeader, caption, location, tag str
 	}, 0, nil
 }
 
-func writeIncidentServiceError(w http.ResponseWriter, err error, notFoundMsg string) {
+func writeIncidentServiceError(ctx context.Context, w http.ResponseWriter, err error, notFoundMsg string) {
 	if fe, ok := incidentFieldError(err); ok {
 		writeAPIErrorField(w, http.StatusBadRequest, fe.Message, strOrEmpty(fe.Field))
 		return
@@ -1160,6 +1161,7 @@ func writeIncidentServiceError(w http.ResponseWriter, err error, notFoundMsg str
 	case errors.Is(err, incidents.ErrEntrySuperseded):
 		writeAPIErrorField(w, http.StatusConflict, "This entry was corrected. Add the file to the current entry.", "id")
 	default:
+		slog.ErrorContext(ctx, "incidents: request failed", "err", err)
 		writeAPIError(w, http.StatusInternalServerError, "The request failed. Please try again.")
 	}
 }
@@ -1247,7 +1249,7 @@ func (s *Server) handleCreateLogEntryWithEvidence(w http.ResponseWriter, r *http
 	}
 	entry, err := s.incidents.CreateEntryWithEvidence(ctx, t.ID, authIdentity(ctx), in, files)
 	if err != nil {
-		writeIncidentServiceError(w, err, "Not found.")
+		writeIncidentServiceError(ctx, w, err, "Not found.")
 		return
 	}
 	writeJSON(w, http.StatusCreated, logEntryToAPI(entry, t.Slug))
@@ -1294,7 +1296,7 @@ func (s *Server) handleUploadLogEntryEvidence(w http.ResponseWriter, r *http.Req
 	}
 	att, err := s.incidents.AttachEntryEvidence(ctx, t.ID, authIdentity(ctx), entryID, ev)
 	if err != nil {
-		writeIncidentServiceError(w, err, "Log entry not found.")
+		writeIncidentServiceError(ctx, w, err, "Log entry not found.")
 		return
 	}
 	writeJSON(w, http.StatusCreated, attachmentToEvidenceAPI(att, t.Slug))
@@ -1367,7 +1369,7 @@ func (s *Server) handleUploadIncidentEvidence(w http.ResponseWriter, r *http.Req
 	}
 	att, err := s.incidents.AttachIncidentEvidence(ctx, t.ID, authIdentity(ctx), incidentID, ev)
 	if err != nil {
-		writeIncidentServiceError(w, err, "Incident not found.")
+		writeIncidentServiceError(ctx, w, err, "Incident not found.")
 		return
 	}
 	writeJSON(w, http.StatusCreated, attachmentToEvidenceAPI(att, t.Slug))
