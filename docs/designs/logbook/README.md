@@ -13,7 +13,7 @@ a few seconds, tick entries to act on them, and turn entries into an incident re
 
 Most of this exists. Production already has staff entries with photos, links to records, incidents, filed
 reports, custody and sharing between towns. This plan fixes three faults, rebuilds the Logbook page and tidies the incident page.
-It uses only what PierKeeper already has, plus one small migration.
+It uses only what PierKeeper already has, plus small migrations.
 
 ## Decisions already made
 
@@ -27,7 +27,8 @@ Do not reopen these without the maintainer.
 - A checkbox is always visible under each staff entry's time. There is no "Select several" mode.
   Actions sit at the top right of the list and change with what is ticked.
 - An incident has one narrative, at the top. Below it are the entries, headed "Associated logbook entries".
-  There are no Findings, Actions taken, Outcome or Follow-up boxes.
+  Findings, Actions taken, Outcome and Follow-up are removed from the code and the database, not only hidden.
+- PierKeeper is Alpha. There is no legacy data to preserve, so do not write compatibility code for old incidents, reports or entries.
 
 ## Step 1: Fix the server faults
 
@@ -42,8 +43,7 @@ new entry and marks the old one superseded. It does not carry over:
 
 Expected result: an open incident and its next filed version use the current entry, with all its files. The
 original stays available as history. Files must still download, and selected files and custody records must still
-point to the right file. Reports already filed must not change. Entries corrected before this fix must also come out right.
-Finding the current entry and its files at read time would cover those without a data migration. Prefer that to moving evidence between records.
+point to the right file. Filing is a snapshot: a later correction must not change a version that is already filed.
 
 **1b. One log line per run of edits.** Every autosave in `UpdateIncident`
 (`backend/internal/incidents/incidents.go`) writes an "updated incident" line to the activity feed. Show one line per
@@ -51,7 +51,8 @@ person, incident and run of edits. Keep every audit row. The live feed polls by 
 that the approach works with it.
 
 **1c. Only filing makes an incident Filed.** `UpdateIncident` accepts `status: "filed"`, and the page offers it in a menu.
-Refuse that change on the server. `backend/internal/incidents/reports.go` already sets the status when a report is filed.
+Remove the status from the update request, and remove the `open` and `closed` statuses, which only the menu can set. An incident is
+Draft until a report is filed, then Filed. `backend/internal/incidents/reports.go` already sets that.
 
 ## Step 2: One timeline on the Logbook page
 
@@ -67,7 +68,7 @@ Replace them with the single timeline in the mockup.
 - Search must match the full note and the place, not only the summary. Keep the newest, oldest, live and count
   queries in `backend/queries/activity.sql` in agreement.
 - Add `customer` to the entry types: the check in a new migration, `openapi.yaml`, `types.go` and `labels.ts`. Keep `observation`
-  as the stored value for "no type" and keep `other` valid for old entries. Do not offer either as a choice.
+  as the stored value for "no type", and do not offer it as a choice. Remove `other`.
 
 **Page**
 
@@ -89,12 +90,26 @@ from `StaffLogPanel.tsx`. Keep those working. Residents must never see feed or s
 In `web/src/incidents/IncidentDetailPage.tsx`:
 
 - Put the narrative first, then "Associated logbook entries".
-- Remove the four extra boxes. If an incident already has text in them, show it read-only under the narrative.
-  Never delete it. Keep the database columns, and keep old filed reports displaying in full.
-- Remove the status menu. Show Draft or Filed from the record. Existing Open and Closed incidents still display correctly.
+- Remove Findings, Actions taken, Outcome and Follow-up everywhere (see below).
+- Remove the status menu. Show Draft or Filed from the record.
 - Choose people from PierKeeper records, or type a name when there is no record. The server already stores `UserID`.
 - Add the responsible staff member. The server already stores it.
 - List the vessels linked to the incident's entries, each linked to its vessel page.
+
+**Removing the four fields.** Drop `findings`, `actions_taken`, `outcome` and `follow_up` from `incidents` and
+`incident_reports` in a new migration. Do not edit migration `0175`. The function that serves shared reports to another town
+also returns these columns, so recreate it in the same migration. Then remove the fields from:
+
+- `backend/queries/incidents.sql`, `backend/internal/db/incident_shares.go` and the generated files
+- `backend/internal/incidents/` and `backend/internal/api/incident_handlers.go`
+- `openapi/openapi.yaml` (incident schemas only)
+- `IncidentDetailPage.tsx`, `SharedIncidentReportPage.tsx` and the tests
+
+**Leave the Compliance section alone.** `backend/internal/compliance/`, `backend/queries/compliance.sql` and `web/src/compliance/` have their
+own fields with similar names. They belong to a different feature.
+
+**Migrations must still run on every environment.** Test rows may exist. Before narrowing a check, change `open` and `closed` incidents to
+`filed` if they have a report and `draft` if not, and change `other` entries to `observation`. Include the down migration and its test.
 
 ## Not in this build
 
@@ -127,5 +142,6 @@ The mockup shows some of these. Leave them out, with no placeholder buttons:
 - A note longer than 90 characters shows in full, and a search for its last word finds it.
 - A new entry with a photo takes one screen on a phone.
 - Ticking one or several entries shows the right actions, and both ways of adding to an incident work.
-- An incident with old Findings text still shows that text.
+- The four fields are gone from the incident tables, API, pages and filed and shared reports. Sharing a report with another
+  town still works. Compliance is unchanged.
 - Full CI passes on the branch, and coverage has not dropped.
