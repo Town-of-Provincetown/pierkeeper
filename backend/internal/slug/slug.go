@@ -1,4 +1,5 @@
 // Package slug provides slug validation and normalization.
+// Rehearsal: this comment shows an ordinary change.
 package slug
 
 import (
