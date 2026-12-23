@@ -500,7 +500,7 @@ the full preview-environment architecture and demo-data rules.
       proxy, and previews seed demo data only from `backend/seed/seed.sql` via `previewdb.Seed`.
 - [ ] Open a test PR into staging. Confirm its environment deploys, `/migrate` seeds the four
       demo municipalities (`provincetown`, `gloucester`, `truro`, `wellfleet`), and
-      `https://web-harbormaster-pr-<N>.up.railway.app/provincetown` loads the Provincetown map.
+      `https://web-pierkeeper-pr-<N>.up.railway.app/provincetown` loads the Provincetown map.
 - [ ] Make the staging-only smoke account: create an account on
       `https://staging.pierkeeper.com/provincetown` with a non-personal address on
       `EMAIL_ALLOWLIST`. Add the repository secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD`. Do
