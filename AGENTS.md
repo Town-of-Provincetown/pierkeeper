@@ -1,5 +1,7 @@
 # AGENTS.md — PierKeeper
 
+<!-- Rehearsal: a rule-file change that nobody has approved. -->
+
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
 **Agents push to `development`, verify the result there, and stop.**
