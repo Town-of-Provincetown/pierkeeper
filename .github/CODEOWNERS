@@ -1,0 +1,12 @@
+# A change to these files needs approval from the other maintainer.
+# They tell agents what to do, or control what GitHub checks.
+AGENTS.md @Coniferish @petergene
+CLAUDE.md @Coniferish @petergene
+.claude/ @Coniferish @petergene
+.codex/ @Coniferish @petergene
+.agents/ @Coniferish @petergene
+.mcp.json @Coniferish @petergene
+/docs/process/ @Coniferish @petergene
+/docs/architecture/conventions.md @Coniferish @petergene
+/.githooks/ @Coniferish @petergene
+/.github/ @Coniferish @petergene

@@ -4,7 +4,7 @@ set -euo pipefail
 file=.github/workflows/ci.yml
 test "$(sed -n '/^on:$/,/^permissions:$/p' "$file")" = "on:
   pull_request:
-    branches: [staging, production]
+    branches: [rule-rehearsal, staging, production]
   workflow_dispatch:
 permissions:"
 jq -e '.conditions.ref_name.include == ["refs/heads/development","refs/heads/staging","refs/heads/production"]' .github/permanent-branches.json >/dev/null
