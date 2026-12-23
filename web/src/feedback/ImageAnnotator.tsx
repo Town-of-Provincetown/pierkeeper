@@ -340,7 +340,7 @@ export function ImageAnnotator({
           onPointerMove={handlePointerMove}
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
-          className="mx-auto block max-h-[60dvh] w-full cursor-crosshair touch-none object-contain" />
+          className="mx-auto block max-h-[40dvh] w-full cursor-crosshair touch-none object-contain sm:max-h-[60dvh]" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
