@@ -579,6 +579,7 @@ function ItemEditor({ item, onSaved }: { item: TrackerItem; onSaved: (it: Tracke
         municipalities={municipalities}
         onChange={(next, field) => applyChange(next, field)}
         onBlur={() => void autosave.flush()}
+        tuckEmpty={item.source === "feedback"}
       />
       <fieldset className="mb-4">
         <legend className="mb-1 text-sm font-medium text-tideline-slate">Labels</legend>

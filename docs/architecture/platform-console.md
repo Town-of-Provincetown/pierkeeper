@@ -347,7 +347,9 @@ creation (`internal/platform`).
     blobs if the transaction fails. Audit: `tracker.item.create` with `source` `feedback` and the
     sender as the actor. The item page shows a super user the card "Sent by" (`TrackerItem.sender`):
     the name, the email and the role of the account as it is now, and the municipality. The agent
-    API leaves the card out. The person sees the flash "Thank you. We got your message." and never sees
+    API leaves the card out. The sender never saw the optional parts of the template (`whatShouldHaveHappened`,
+    `stepsToRecreate`, `howItDoesIt`), so the item page keeps the empty ones behind "Add details"
+    (`ItemFields` `tuckEmpty`). The person sees the flash "Thank you. We got your message." and never sees
     the tracker.
   - **API keys for agents (#305, #423, migrations 0121 and 0139).** A super user creates a key on
     `/console/tracker/api-keys` (the "API keys" button on the tracker list,

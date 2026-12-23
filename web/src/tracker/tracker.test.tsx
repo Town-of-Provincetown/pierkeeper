@@ -1499,6 +1499,41 @@ describe("the sender of feedback", () => {
   });
 });
 
+describe("the empty parts of feedback", () => {
+  const open = (over: Partial<TrackerItem>) => {
+    server.use(http.get(`${API}/admin/tracker/items/12`, () => HttpResponse.json(item({
+      kind: "bug", whatItDoes: "", howItDoesIt: "", whatHappened: "The map is blank.", whatShouldHaveHappened: "", stepsToRecreate: "", ...over,
+    }))));
+    return renderWithProviders(<TrackerItemPage />, { route: "/console/tracker/12", path: "/console/tracker/:number", apex: true }).user;
+  };
+
+  it("wait behind Add details", async () => {
+    const user = open({ source: "feedback" });
+    expect(await screen.findByLabelText("What happened")).toHaveValue("The map is blank.");
+    expect(screen.queryByLabelText(/What should have happened/)).toBeNull();
+    expect(screen.queryByLabelText(/Steps to recreate/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    expect(screen.getByLabelText(/What should have happened/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Steps to recreate/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
+  });
+
+  it("show when they have text, and stay while the user empties them", async () => {
+    const user = open({ source: "feedback", stepsToRecreate: "Open the map." });
+    const steps = await screen.findByLabelText(/Steps to recreate/);
+    expect(screen.queryByLabelText(/What should have happened/)).toBeNull();
+    await user.clear(steps);
+    expect(screen.getByLabelText(/Steps to recreate/)).toHaveValue("");
+  });
+
+  it("always show for an item that a super user wrote", async () => {
+    open({ source: "console" });
+    expect(await screen.findByLabelText(/What should have happened/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
+  });
+});
+
 describe("compact launch summary strip (#491)", () => {
   const chartsFixture = (over: {
     done?: number;
