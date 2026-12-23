@@ -170,6 +170,7 @@ table activity_feed column id bigint not null default nextval('activity_feed_id_
 table activity_feed column invoice_id uuid
 table activity_feed column kind text not null
 table activity_feed column link text not null default ''::text
+table activity_feed column log_entry_id uuid
 table activity_feed column mooring_id uuid
 table activity_feed column occurred_at timestamp with time zone not null default now()
 table activity_feed column permit_id uuid
@@ -190,11 +191,13 @@ table activity_feed constraint activity_feed_tenant_id_actor_user_id_fkey FOREIG
 table activity_feed constraint activity_feed_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table activity_feed constraint activity_feed_tenant_id_id_key UNIQUE (tenant_id, id)
 table activity_feed constraint activity_feed_tenant_id_subject_user_id_fkey FOREIGN KEY (tenant_id, subject_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (subject_user_id)
+table activity_feed constraint activity_feed_tenant_log_entry_fkey FOREIGN KEY (tenant_id, log_entry_id) REFERENCES log_entries(tenant_id, id) ON DELETE SET NULL (log_entry_id)
 table activity_feed constraint activity_feed_tenant_mooring_fkey FOREIGN KEY (tenant_id, mooring_id) REFERENCES moorings(tenant_id, id) ON DELETE SET NULL (mooring_id)
 table activity_feed index idx_activity_feed_actor CREATE INDEX idx_activity_feed_actor ON public.activity_feed USING btree (tenant_id, actor_user_id)
 table activity_feed index idx_activity_feed_actor_identity CREATE INDEX idx_activity_feed_actor_identity ON public.activity_feed USING btree (tenant_id, actor_identity_id)
 table activity_feed index idx_activity_feed_category CREATE INDEX idx_activity_feed_category ON public.activity_feed USING btree (tenant_id, category, id DESC)
 table activity_feed index idx_activity_feed_id CREATE INDEX idx_activity_feed_id ON public.activity_feed USING btree (tenant_id, id DESC)
+table activity_feed index idx_activity_feed_log_entry CREATE UNIQUE INDEX idx_activity_feed_log_entry ON public.activity_feed USING btree (tenant_id, log_entry_id) WHERE (log_entry_id IS NOT NULL)
 table activity_feed index idx_activity_feed_mooring CREATE INDEX idx_activity_feed_mooring ON public.activity_feed USING btree (tenant_id, mooring_id) WHERE (mooring_id IS NOT NULL)
 table activity_feed index idx_activity_feed_occurred CREATE INDEX idx_activity_feed_occurred ON public.activity_feed USING btree (tenant_id, occurred_at DESC)
 table activity_feed index idx_activity_feed_recorded CREATE INDEX idx_activity_feed_recorded ON public.activity_feed USING btree (tenant_id, recorded_at)
@@ -1439,7 +1442,7 @@ table log_entries column superseded_by_id uuid
 table log_entries column tenant_id uuid not null
 table log_entries column updated_at timestamp with time zone not null default now()
 table log_entries constraint log_entries_author_identity_id_fkey FOREIGN KEY (author_identity_id) REFERENCES identities(id) ON DELETE SET NULL
-table log_entries constraint log_entries_entry_type_check CHECK (entry_type = ANY (ARRAY['observation'::text, 'patrol'::text, 'assist'::text, 'enforcement'::text, 'maintenance'::text, 'other'::text]))
+table log_entries constraint log_entries_entry_type_check CHECK (entry_type = ANY (ARRAY['observation'::text, 'patrol'::text, 'assist'::text, 'enforcement'::text, 'maintenance'::text, 'customer'::text]))
 table log_entries constraint log_entries_location_text_check CHECK (char_length(location_text) <= 200)
 table log_entries constraint log_entries_not_self_corrects CHECK (corrects_entry_id IS DISTINCT FROM id)
 table log_entries constraint log_entries_not_self_superseded CHECK (superseded_by_id IS DISTINCT FROM id)

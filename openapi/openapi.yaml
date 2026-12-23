@@ -9354,6 +9354,9 @@ components:
         summary: { type: string, description: "the sentence, plain text" }
         link: { type: string, description: "the admin path to open, or empty" }
         detail: { type: object, additionalProperties: true }
+        entry:
+          description: "the full current staff log entry, on the one row that shows it"
+          allOf: [{ $ref: "#/components/schemas/LogEntry" }]
     ActivityCounts:
       type: object
       required: [counts]
@@ -13776,7 +13779,8 @@ components:
         filterOptions: { $ref: "#/components/schemas/PermitsDirectoryFilterOptions" }
     LogEntryType:
       type: string
-      enum: [observation, patrol, assist, enforcement, maintenance, other]
+      description: "observation is the stored value for no type; clients do not offer it"
+      enum: [observation, patrol, assist, enforcement, maintenance, customer]
     LogEntrySubjectKind:
       type: string
       enum: [person, vessel, mooring, application, permit, invoice]

@@ -10,12 +10,12 @@ import (
 )
 
 const (
-	EntryTypeObservation = "observation"
+	EntryTypeObservation = "observation" // the stored value for "no type"
 	EntryTypePatrol      = "patrol"
 	EntryTypeAssist      = "assist"
 	EntryTypeEnforcement = "enforcement"
 	EntryTypeMaintenance = "maintenance"
-	EntryTypeOther       = "other"
+	EntryTypeCustomer    = "customer"
 
 	IncidentStatusDraft = "draft"
 	IncidentStatusFiled = "filed"
@@ -44,7 +44,7 @@ const (
 
 var validEntryTypes = []string{
 	EntryTypeObservation, EntryTypePatrol, EntryTypeAssist,
-	EntryTypeEnforcement, EntryTypeMaintenance, EntryTypeOther,
+	EntryTypeEnforcement, EntryTypeMaintenance, EntryTypeCustomer,
 }
 
 var validIncidentTypes = []string{

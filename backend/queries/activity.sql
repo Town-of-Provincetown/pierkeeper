@@ -4,13 +4,34 @@
 -- name: InsertActivity :one
 INSERT INTO activity_feed (tenant_id, occurred_at, kind, category, prominence, actor_kind,
     actor_user_id, actor_identity_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name,
-    mooring_id, application_id, permit_id, invoice_id, summary, link, detail)
+    mooring_id, application_id, permit_id, invoice_id, log_entry_id, summary, link, detail)
 VALUES (sqlc.arg(tenant_id), COALESCE(sqlc.narg(occurred_at)::timestamptz, now()), sqlc.arg(kind),
     sqlc.arg(category), sqlc.arg(prominence), sqlc.arg(actor_kind), sqlc.narg(actor_user_id),
     sqlc.narg(actor_identity_id), sqlc.arg(actor_name), sqlc.narg(subject_user_id), sqlc.arg(subject_name), sqlc.narg(vessel_id),
-    sqlc.arg(vessel_name), sqlc.narg(mooring_id), sqlc.narg(application_id), sqlc.narg(permit_id), sqlc.narg(invoice_id),
+    sqlc.arg(vessel_name), sqlc.narg(mooring_id), sqlc.narg(application_id), sqlc.narg(permit_id), sqlc.narg(invoice_id), sqlc.narg(log_entry_id),
     sqlc.arg(summary), sqlc.arg(link), sqlc.arg(detail))
 RETURNING id;
+
+-- name: UpdateLogEntryActivity :one
+-- Points the one feed row of a staff log entry to the current version of the entry. The new
+-- recorded_at brings the row into the live window of every open Logbook. The row keeps the
+-- person who wrote the entry first.
+UPDATE activity_feed
+SET log_entry_id = sqlc.arg(to_entry_id)::uuid,
+    occurred_at = sqlc.arg(occurred_at),
+    recorded_at = clock_timestamp(),
+    summary = actor_name || ' ' || sqlc.arg(summary_tail)::text,
+    detail = detail || sqlc.arg(detail)::jsonb
+WHERE log_entry_id = sqlc.arg(from_entry_id)::uuid
+RETURNING id;
+
+-- name: DeleteActivitySubjectTags :exec
+DELETE FROM activity_subject_tags WHERE activity_id = $1;
+
+-- name: TouchLogEntryActivity :exec
+-- Brings the rows of these entries into the live window again, after their incidents change.
+UPDATE activity_feed SET recorded_at = clock_timestamp()
+WHERE log_entry_id = ANY(sqlc.arg(entry_ids)::uuid[]);
 
 -- name: FeedMemberName :one
 -- A member's name now: the identity's display name, else the email, else the phone.
@@ -24,7 +45,8 @@ WHERE u.id = $1;
 -- One page, newest first. A NULL filter is not applied. person matches the actor, the
 -- subject, or a person tag; vessel and permit match direct columns or tags; mooring
 -- matches direct rows, explicit mooring tags, and tenure-bounded inherited holder rows.
--- before_id pages to older rows. The caller escapes % and _ in q.
+-- before_id pages to older rows. q also
+-- matches the full note and the place of a staff entry. The caller escapes % and _ in q.
 SELECT * FROM activity_feed
 WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR occurred_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR occurred_at <= sqlc.narg(to_at)::timestamptz)
@@ -208,7 +230,14 @@ WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR occurred_at >= sqlc.narg(from_
   AND (sqlc.narg(q)::text IS NULL OR summary ILIKE '%' || sqlc.narg(q)::text || '%'
        OR actor_name ILIKE '%' || sqlc.narg(q)::text || '%'
        OR subject_name ILIKE '%' || sqlc.narg(q)::text || '%'
-       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%')
+       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || sqlc.narg(q)::text || '%'
+                  OR le.location_text ILIKE '%' || sqlc.narg(q)::text || '%')
+       ))
   AND (sqlc.arg(include_minor)::boolean OR prominence = 'major')
   AND (sqlc.narg(before_id)::bigint IS NULL OR id < sqlc.narg(before_id)::bigint)
 ORDER BY id DESC
@@ -399,7 +428,14 @@ WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR occurred_at >= sqlc.narg(from_
   AND (sqlc.narg(q)::text IS NULL OR summary ILIKE '%' || sqlc.narg(q)::text || '%'
        OR actor_name ILIKE '%' || sqlc.narg(q)::text || '%'
        OR subject_name ILIKE '%' || sqlc.narg(q)::text || '%'
-       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%')
+       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || sqlc.narg(q)::text || '%'
+                  OR le.location_text ILIKE '%' || sqlc.narg(q)::text || '%')
+       ))
   AND (sqlc.arg(include_minor)::boolean OR prominence = 'major')
   AND (sqlc.narg(after_id)::bigint IS NULL OR id > sqlc.narg(after_id)::bigint)
 ORDER BY id ASC
@@ -595,7 +631,14 @@ WHERE recorded_at >= sqlc.arg(since)::timestamptz
   AND (sqlc.narg(q)::text IS NULL OR summary ILIKE '%' || sqlc.narg(q)::text || '%'
        OR actor_name ILIKE '%' || sqlc.narg(q)::text || '%'
        OR subject_name ILIKE '%' || sqlc.narg(q)::text || '%'
-       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%')
+       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || sqlc.narg(q)::text || '%'
+                  OR le.location_text ILIKE '%' || sqlc.narg(q)::text || '%')
+       ))
   AND (sqlc.arg(include_minor)::boolean OR prominence = 'major')
 ORDER BY recorded_at, id
 LIMIT sqlc.arg(row_limit);
@@ -784,7 +827,14 @@ WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR occurred_at >= sqlc.narg(from_
   AND (sqlc.narg(q)::text IS NULL OR summary ILIKE '%' || sqlc.narg(q)::text || '%'
        OR actor_name ILIKE '%' || sqlc.narg(q)::text || '%'
        OR subject_name ILIKE '%' || sqlc.narg(q)::text || '%'
-       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%')
+       OR vessel_name ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || sqlc.narg(q)::text || '%'
+                  OR le.location_text ILIKE '%' || sqlc.narg(q)::text || '%')
+       ))
   AND (sqlc.arg(include_minor)::boolean OR prominence = 'major')
 GROUP BY category;
 

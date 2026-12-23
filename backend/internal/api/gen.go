@@ -2543,10 +2543,10 @@ func (e LogEntrySubjectKind) Valid() bool {
 // Defines values for LogEntryType.
 const (
 	LogEntryTypeAssist      LogEntryType = "assist"
+	LogEntryTypeCustomer    LogEntryType = "customer"
 	LogEntryTypeEnforcement LogEntryType = "enforcement"
 	LogEntryTypeMaintenance LogEntryType = "maintenance"
 	LogEntryTypeObservation LogEntryType = "observation"
-	LogEntryTypeOther       LogEntryType = "other"
 	LogEntryTypePatrol      LogEntryType = "patrol"
 )
 
@@ -2555,13 +2555,13 @@ func (e LogEntryType) Valid() bool {
 	switch e {
 	case LogEntryTypeAssist:
 		return true
+	case LogEntryTypeCustomer:
+		return true
 	case LogEntryTypeEnforcement:
 		return true
 	case LogEntryTypeMaintenance:
 		return true
 	case LogEntryTypeObservation:
-		return true
-	case LogEntryTypeOther:
 		return true
 	case LogEntryTypePatrol:
 		return true
@@ -6205,8 +6205,11 @@ type ActivityItem struct {
 	ApplicationId *openapi_types.UUID   `json:"applicationId,omitempty"`
 	Category      ActivityItemCategory  `json:"category"`
 	Detail        map[string]any        `json:"detail"`
-	Id            int64                 `json:"id"`
-	InvoiceId     *openapi_types.UUID   `json:"invoiceId,omitempty"`
+
+	// Entry the full current staff log entry, on the one row that shows it
+	Entry     *LogEntry           `json:"entry,omitempty"`
+	Id        int64               `json:"id"`
+	InvoiceId *openapi_types.UUID `json:"invoiceId,omitempty"`
 
 	// Kind Example: application.submitted
 	Kind string `json:"kind"`
@@ -7999,6 +8002,7 @@ type ConversationLastFromRole string
 
 // CorrectLogEntryRequest defines model for CorrectLogEntryRequest.
 type CorrectLogEntryRequest struct {
+	// EntryType observation is the stored value for no type; clients do not offer it
 	EntryType    *LogEntryType           `json:"entryType,omitempty"`
 	LocationLat  *float64                `json:"locationLat,omitempty"`
 	LocationLng  *float64                `json:"locationLng,omitempty"`
@@ -8097,6 +8101,7 @@ type CreateInvoiceRequest struct {
 
 // CreateLogEntryRequest defines model for CreateLogEntryRequest.
 type CreateLogEntryRequest struct {
+	// EntryType observation is the stored value for no type; clients do not offer it
 	EntryType    *LogEntryType           `json:"entryType,omitempty"`
 	LocationLat  *float64                `json:"locationLat,omitempty"`
 	LocationLng  *float64                `json:"locationLng,omitempty"`
@@ -9080,12 +9085,14 @@ type IncidentReportTimelineEntry struct {
 	AuthorName      string               `json:"authorName"`
 	CorrectsEntryId *openapi_types.UUID  `json:"correctsEntryId,omitempty"`
 	EntryId         openapi_types.UUID   `json:"entryId"`
-	EntryType       LogEntryType         `json:"entryType"`
-	LocationText    string               `json:"locationText"`
-	Note            string               `json:"note"`
-	OccurredAt      time.Time            `json:"occurredAt"`
-	RecordedAt      time.Time            `json:"recordedAt"`
-	Subjects        []LogEntrySubject    `json:"subjects"`
+
+	// EntryType observation is the stored value for no type; clients do not offer it
+	EntryType    LogEntryType      `json:"entryType"`
+	LocationText string            `json:"locationText"`
+	Note         string            `json:"note"`
+	OccurredAt   time.Time         `json:"occurredAt"`
+	RecordedAt   time.Time         `json:"recordedAt"`
+	Subjects     []LogEntrySubject `json:"subjects"`
 }
 
 // IncidentReportVersion defines model for IncidentReportVersion.
@@ -10006,25 +10013,27 @@ type Location struct {
 
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
-	Attachments      []EvidenceAttachment    `json:"attachments"`
-	AuthorIdentityId *openapi_types.UUID     `json:"authorIdentityId,omitempty"`
-	AuthorName       string                  `json:"authorName"`
-	AuthorUserId     *openapi_types.UUID     `json:"authorUserId,omitempty"`
-	CorrectsEntryId  *openapi_types.UUID     `json:"correctsEntryId,omitempty"`
-	CreatedAt        time.Time               `json:"createdAt"`
-	EntryType        LogEntryType            `json:"entryType"`
-	Id               openapi_types.UUID      `json:"id"`
-	Incidents        []LinkedIncidentSummary `json:"incidents"`
-	LocationLat      *float64                `json:"locationLat,omitempty"`
-	LocationLng      *float64                `json:"locationLng,omitempty"`
-	LocationText     string                  `json:"locationText"`
-	Note             string                  `json:"note"`
-	OccurredAt       time.Time               `json:"occurredAt"`
-	RecordedAt       time.Time               `json:"recordedAt"`
-	Subjects         []LogEntrySubject       `json:"subjects"`
-	SupersededAt     *time.Time              `json:"supersededAt,omitempty"`
-	SupersededById   *openapi_types.UUID     `json:"supersededById,omitempty"`
-	UpdatedAt        time.Time               `json:"updatedAt"`
+	Attachments      []EvidenceAttachment `json:"attachments"`
+	AuthorIdentityId *openapi_types.UUID  `json:"authorIdentityId,omitempty"`
+	AuthorName       string               `json:"authorName"`
+	AuthorUserId     *openapi_types.UUID  `json:"authorUserId,omitempty"`
+	CorrectsEntryId  *openapi_types.UUID  `json:"correctsEntryId,omitempty"`
+	CreatedAt        time.Time            `json:"createdAt"`
+
+	// EntryType observation is the stored value for no type; clients do not offer it
+	EntryType      LogEntryType            `json:"entryType"`
+	Id             openapi_types.UUID      `json:"id"`
+	Incidents      []LinkedIncidentSummary `json:"incidents"`
+	LocationLat    *float64                `json:"locationLat,omitempty"`
+	LocationLng    *float64                `json:"locationLng,omitempty"`
+	LocationText   string                  `json:"locationText"`
+	Note           string                  `json:"note"`
+	OccurredAt     time.Time               `json:"occurredAt"`
+	RecordedAt     time.Time               `json:"recordedAt"`
+	Subjects       []LogEntrySubject       `json:"subjects"`
+	SupersededAt   *time.Time              `json:"supersededAt,omitempty"`
+	SupersededById *openapi_types.UUID     `json:"supersededById,omitempty"`
+	UpdatedAt      time.Time               `json:"updatedAt"`
 }
 
 // LogEntrySubject defines model for LogEntrySubject.
@@ -10046,7 +10055,7 @@ type LogEntrySubjectInput struct {
 // LogEntrySubjectKind defines model for LogEntrySubjectKind.
 type LogEntrySubjectKind string
 
-// LogEntryType defines model for LogEntryType.
+// LogEntryType observation is the stored value for no type; clients do not offer it
 type LogEntryType string
 
 // LoginRequest defines model for LoginRequest.

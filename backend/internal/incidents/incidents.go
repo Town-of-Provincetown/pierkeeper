@@ -308,6 +308,9 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			}
 		}
 
+		if err := feed.TouchLogEntries(ctx, q, entryIDs); err != nil {
+			return err
+		}
 		return recordAuditAndFeed(
 			ctx, q, tid, act,
 			"incident.create", pgtype.UUID{},
@@ -916,6 +919,9 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			return err
 		}
 
+		if err := feed.TouchLogEntries(ctx, q, entryIDs); err != nil {
+			return err
+		}
 		return recordAuditAndFeed(
 			ctx, q, tid, act,
 			"incident.entry.link", pgtype.UUID{},
@@ -995,6 +1001,9 @@ func (s *Service) UnlinkEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			return err
 		}
 
+		if err := feed.TouchLogEntries(ctx, q, []uuid.UUID{entryID}); err != nil {
+			return err
+		}
 		return recordAuditAndFeed(
 			ctx, q, tid, act,
 			"incident.entry.unlink", pgtype.UUID{},

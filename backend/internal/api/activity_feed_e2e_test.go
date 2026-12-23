@@ -1328,17 +1328,10 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("upload log entry evidence: %d", upEv.StatusCode)
 	}
 	upEv.Body.Close()
-	if it := newest("log_entry.evidence_added"); it.Category != "harbor" || it.ActorUserID == nil {
-		t.Fatalf("log_entry.evidence_added: %+v", it)
-	}
-
 	if r := admin.patch("/api/v1/admin/log-entries/"+logEntryA.ID, obj("locationText", "Channel Marker 4")); r.StatusCode != 200 {
 		t.Fatalf("update log entry: %d", r.StatusCode)
 	} else {
 		r.Body.Close()
-	}
-	if it := newest("log_entry.updated"); it.Category != "harbor" {
-		t.Fatalf("log_entry.updated: %+v", it)
 	}
 
 	if r := admin.post("/api/v1/admin/log-entries/"+logEntryA.ID+"/correct", obj("entryType", "patrol", "note", "Correction: Channel Marker 6.")); r.StatusCode != 201 {
@@ -1346,8 +1339,10 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		decode(t, r, &logEntryB)
 	}
-	if it := newest("log_entry.corrected"); it.Category != "harbor" {
-		t.Fatalf("log_entry.corrected: %+v", it)
+	check("log entry corrected", newest("log_entry.created"), "major", "staff", "Boss Admin", boss, "", "/console/activity",
+		"Boss Admin logged a harbor patrol: Correction: Channel Marker 6.")
+	if n := count("log_entry.created"); n != 1 {
+		t.Fatalf("a file, an edit and a correction must keep one row: %d", n)
 	}
 
 	var incWalk struct {

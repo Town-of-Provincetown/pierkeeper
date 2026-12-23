@@ -9862,6 +9862,8 @@ export interface components {
             detail: {
                 [key: string]: unknown;
             };
+            /** @description the full current staff log entry, on the one row that shows it */
+            entry?: components["schemas"]["LogEntry"];
         };
         ActivityCounts: {
             /** @description category → number of rows */
@@ -14581,8 +14583,11 @@ export interface components {
             meta: components["schemas"]["DirectoryPageMeta"];
             filterOptions: components["schemas"]["PermitsDirectoryFilterOptions"];
         };
-        /** @enum {string} */
-        LogEntryType: "observation" | "patrol" | "assist" | "enforcement" | "maintenance" | "other";
+        /**
+         * @description observation is the stored value for no type; clients do not offer it
+         * @enum {string}
+         */
+        LogEntryType: "observation" | "patrol" | "assist" | "enforcement" | "maintenance" | "customer";
         /** @enum {string} */
         LogEntrySubjectKind: "person" | "vessel" | "mooring" | "application" | "permit" | "invoice";
         LogEntrySubjectInput: {

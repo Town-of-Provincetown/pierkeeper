@@ -32,6 +32,7 @@ type ActivityFeed struct {
 	Detail          []byte             `json:"detail"`
 	ActorIdentityID pgtype.UUID        `json:"actor_identity_id"`
 	MooringID       pgtype.UUID        `json:"mooring_id"`
+	LogEntryID      pgtype.UUID        `json:"log_entry_id"`
 }
 
 type ActivitySubjectTag struct {

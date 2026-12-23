@@ -36,6 +36,7 @@ type Event struct {
 	ApplicationID   *uuid.UUID
 	PermitID        *uuid.UUID
 	InvoiceID       *uuid.UUID
+	LogEntryID      *uuid.UUID   // the staff log entry this row shows
 	Subjects        []SubjectTag // explicit subject tags validated inside Guard
 	Summary         string       // the sentence, plain text
 	Link            string       // the ADMIN path to open
@@ -126,7 +127,7 @@ func insert(ctx context.Context, q *gen.Queries, tid uuid.UUID, e Event) error {
 		SubjectUserID: pgID(e.SubjectUserID), SubjectName: validText(e.SubjectName),
 		VesselID: pgID(e.VesselID), VesselName: validText(e.VesselName),
 		MooringID:     pgID(e.MooringID),
-		ApplicationID: pgID(e.ApplicationID), PermitID: pgID(e.PermitID), InvoiceID: pgID(e.InvoiceID),
+		ApplicationID: pgID(e.ApplicationID), PermitID: pgID(e.PermitID), InvoiceID: pgID(e.InvoiceID), LogEntryID: pgID(e.LogEntryID),
 		Summary: validText(e.Summary), Link: validText(e.Link), Detail: detail,
 	})
 	if err != nil {

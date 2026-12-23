@@ -197,10 +197,7 @@ var Kinds = map[string]Kind{
 	"paton.photo_restored": major(CategorySetup),
 
 	// harbor log entries and incident reports (#63)
-	"log_entry.created":                  major(CategoryHarbor),
-	"log_entry.updated":                  major(CategoryHarbor),
-	"log_entry.corrected":                major(CategoryHarbor),
-	"log_entry.evidence_added":           major(CategoryHarbor),
+	"log_entry.created":                  major(CategoryHarbor), // one row for each entry (feed.UpdateLogEntry)
 	"incident.created":                   major(CategoryHarbor),
 	"incident.updated":                   major(CategoryHarbor),
 	"incident.entry_linked":              major(CategoryHarbor),

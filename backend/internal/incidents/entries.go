@@ -22,9 +22,41 @@ func normalizeEntryType(raw string) (string, error) {
 		return EntryTypeObservation, nil
 	}
 	if !isValidEntryType(et) {
-		return "", invalidField("entryType", "Choose observation, patrol, assist, enforcement, maintenance, or other.")
+		return "", invalidField("entryType", "Choose patrol, assist, enforcement, maintenance or customer, or leave the type empty.")
 	}
 	return et, nil
+}
+
+// entrySummaryTail is the sentence of an entry's feed row, without the name of the person.
+func entrySummaryTail(e LogEntry) string {
+	tail := "added a log entry"
+	if e.EntryType != EntryTypeObservation {
+		tail = "logged a harbor " + e.EntryType
+	}
+	if e.Note != "" {
+		return tail + ": " + feed.Excerpt(e.Note, 90)
+	}
+	if len(e.Attachments) > 0 {
+		return tail + " with evidence"
+	}
+	return tail
+}
+
+func entryFeedDetail(e LogEntry) map[string]any {
+	return map[string]any{
+		"entryId":       e.ID.String(),
+		"entryType":     e.EntryType,
+		"evidenceCount": len(e.Attachments),
+	}
+}
+
+// updateEntryRow brings the feed row of an entry to the entry's current form. An edit or a
+// correction never adds a second row.
+func updateEntryRow(ctx context.Context, q *gen.Queries, tid, from uuid.UUID, e LogEntry) error {
+	return feed.UpdateLogEntry(ctx, q, tid, feed.LogEntryUpdate{
+		FromID: from, ToID: e.ID, OccurredAt: e.OccurredAt,
+		SummaryTail: entrySummaryTail(e), Subjects: subjectsToFeedTags(e.Subjects), Detail: entryFeedDetail(e),
+	})
 }
 
 func validateEvidenceFields(ev EvidenceMetadata) error {
@@ -186,33 +218,28 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 		}
 		out = entries[0]
 
-		summary := act.name + " logged a harbor " + entryType
-		if note != "" {
-			summary += ": " + feed.Excerpt(note, 90)
-		} else if len(staged) > 0 {
-			summary += " with evidence"
-		}
 		occ := out.OccurredAt
-		return recordAuditAndFeed(
-			ctx, q, tid, act,
-			"log_entry.create", pgtype.UUID{},
-			map[string]any{
-				"entryId":       entryID.String(),
-				"entryType":     entryType,
-				"evidenceCount": len(staged),
-				"subjectCount":  len(subjects),
-			},
-			"log_entry.created",
-			&occ,
-			subjectInputsToFeedTags(subjects),
-			summary,
-			"/console/activity",
-			map[string]any{
-				"entryId":       entryID.String(),
-				"entryType":     entryType,
-				"evidenceCount": len(staged),
-			},
-		)
+		if err := recordAudit(ctx, q, tid, act, "log_entry.create", pgtype.UUID{}, map[string]any{
+			"entryId":       entryID.String(),
+			"entryType":     entryType,
+			"evidenceCount": len(staged),
+			"subjectCount":  len(subjects),
+		}); err != nil {
+			return err
+		}
+		return feed.Record(ctx, q, tid, feed.Event{
+			Kind:            "log_entry.created",
+			ActorKind:       feed.ActorStaff,
+			ActorUserID:     pgUUIDToPtr(act.userID),
+			ActorIdentityID: pgUUIDToPtr(act.identityID),
+			ActorName:       act.name,
+			LogEntryID:      &entryID,
+			Subjects:        subjectInputsToFeedTags(subjects),
+			Summary:         act.name + " " + entrySummaryTail(out),
+			Link:            "/console/activity",
+			Detail:          entryFeedDetail(out),
+			OccurredAt:      &occ,
+		})
 	})
 	if err != nil {
 		cleanupAll()
@@ -277,6 +304,34 @@ func (s *Service) ListEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			raws = append(raws, listRowToRaw(r))
 		}
 		out, err = s.hydrateEntriesTx(ctx, q, raws)
+		return err
+	})
+	return out, err
+}
+
+// EntriesByIDs returns these entries with their subjects, files and incidents, by id. The number
+// of queries does not depend on the number of entries.
+func (s *Service) EntriesByIDs(ctx context.Context, tid uuid.UUID, actor *auth.Identity, ids []uuid.UUID) (map[uuid.UUID]LogEntry, error) {
+	out := make(map[uuid.UUID]LogEntry, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if !isAdminForTenant(actor, tid) {
+		return nil, ErrForbidden
+	}
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		rows, err := q.ListLogEntriesByIDs(ctx, ids)
+		if err != nil {
+			return err
+		}
+		raws := make([]rawLogEntry, 0, len(rows))
+		for _, r := range rows {
+			raws = append(raws, byIDsRowToRaw(r))
+		}
+		entries, err := s.hydrateEntriesTx(ctx, q, raws)
+		for _, e := range entries {
+			out[e.ID] = e
+		}
 		return err
 	})
 	return out, err
@@ -379,22 +434,14 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			return err
 		}
 		out = items[0]
-		occ := out.OccurredAt
 
-		return recordAuditAndFeed(
-			ctx, q, tid, act,
-			"log_entry.update", pgtype.UUID{},
-			map[string]any{
-				"entryId":      entryID.String(),
-				"subjectCount": len(out.Subjects),
-			},
-			"log_entry.updated",
-			&occ,
-			subjectsToFeedTags(out.Subjects),
-			act.name+" updated details on a harbor log entry",
-			"/console/activity",
-			map[string]any{"entryId": entryID.String()},
-		)
+		if err := recordAudit(ctx, q, tid, act, "log_entry.update", pgtype.UUID{}, map[string]any{
+			"entryId":      entryID.String(),
+			"subjectCount": len(out.Subjects),
+		}); err != nil {
+			return err
+		}
+		return updateEntryRow(ctx, q, tid, entryID, out)
 	})
 	return out, err
 }
@@ -527,25 +574,14 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 			return err
 		}
 		out = items[0]
-		occ := out.OccurredAt
 
-		return recordAuditAndFeed(
-			ctx, q, tid, act,
-			"log_entry.correct", pgtype.UUID{},
-			map[string]any{
-				"entryId":         newID.String(),
-				"correctsEntryId": targetEntryID.String(),
-			},
-			"log_entry.corrected",
-			&occ,
-			subjectInputsToFeedTags(subjects),
-			act.name+" corrected a harbor log entry: "+feed.Excerpt(note, 90),
-			"/console/activity",
-			map[string]any{
-				"entryId":         newID.String(),
-				"correctsEntryId": targetEntryID.String(),
-			},
-		)
+		if err := recordAudit(ctx, q, tid, act, "log_entry.correct", pgtype.UUID{}, map[string]any{
+			"entryId":         newID.String(),
+			"correctsEntryId": targetEntryID.String(),
+		}); err != nil {
+			return err
+		}
+		return updateEntryRow(ctx, q, tid, targetEntryID, out)
 	})
 	return out, err
 }
@@ -627,37 +663,15 @@ func (s *Service) AttachEntryEvidence(ctx context.Context, tid uuid.UUID, actor 
 			return err
 		}
 
-		subRows, err := q.ListLogEntrySubjectsByEntryIDs(ctx, []uuid.UUID{entryID})
-		if err != nil {
+		if err := recordAudit(ctx, q, tid, act, "log_entry.evidence.add", pgtype.UUID{}, map[string]any{
+			"entryId":      entryID.String(),
+			"attachmentId": out.ID.String(),
+			"kind":         out.Kind,
+			"filename":     out.OriginalFilename,
+		}); err != nil {
 			return err
 		}
-		tags := make([]feed.SubjectTag, 0, len(subRows))
-		for _, sr := range subRows {
-			tags = append(tags, feed.SubjectTag{
-				Kind: feed.SubjectKind(sr.SubjectKind),
-				ID:   sr.SubjectID,
-			})
-		}
-
-		return recordAuditAndFeed(
-			ctx, q, tid, act,
-			"log_entry.evidence.add", pgtype.UUID{},
-			map[string]any{
-				"entryId":      entryID.String(),
-				"attachmentId": out.ID.String(),
-				"kind":         out.Kind,
-				"filename":     out.OriginalFilename,
-			},
-			"log_entry.evidence_added",
-			nil,
-			tags,
-			act.name+" added "+out.Kind+" evidence to a harbor log entry",
-			"/console/activity",
-			map[string]any{
-				"entryId":      entryID.String(),
-				"attachmentId": out.ID.String(),
-			},
-		)
+		return feed.TouchLogEntries(ctx, q, []uuid.UUID{entryID})
 	})
 	if err != nil {
 		cleanup()
