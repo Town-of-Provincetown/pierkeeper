@@ -1,8 +1,6 @@
-import { useEffect, useId, useState } from "react";
-import { api } from "../auth/csrf";
-import { serverMessage } from "../lib/apiCall";
-import { useTenant } from "../tenant/TenantThemeProvider";
+import { useId, useState } from "react";
 import type { LogEntrySubjectInput, LogEntrySubjectKind } from "./types";
+import { useRecordSearch, type RecordHit } from "./useRecordSearch";
 
 /** One record that an entry names. A locked record comes from the page and stays. */
 export type LinkedRecord = LogEntrySubjectInput & { displayLabel: string; locked?: boolean };
@@ -16,9 +14,6 @@ const KIND_LABEL: Record<LogEntrySubjectKind, string> = {
   invoice: "Invoice",
 };
 
-type Hit = { kind: LogEntrySubjectKind; id: string; label: string; detail: string };
-
-const SEARCH_DELAY_MS = 250;
 const MAX_HITS = 8;
 
 /** Finds people, vessels and moorings of this town by typing, and lists the chosen ones. */
@@ -27,39 +22,12 @@ export function RecordLinkPicker({ value, onChange }: {
   onChange: (next: LinkedRecord[]) => void;
 }) {
   const inputId = useId();
-  const slug = useTenant()?.slug;
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[] | null>(null);
-  const [problem, setProblem] = useState("");
-  const text = q.trim();
-
-  useEffect(() => {
-    setHits(null);
-    setProblem("");
-    if (!text) return;
-    let active = true;
-    const timer = setTimeout(async () => {
-      const { data, error } = await api.GET("/search", { params: { query: { q: text } } });
-      if (!active) return;
-      if (!data) {
-        setProblem(serverMessage(error) ?? "The search did not work. Try again.");
-        return;
-      }
-      // An admin of more than one town gets records of each. An entry names records of this town.
-      const here = (item: { tenantSlug?: string | null }) => !slug || !item.tenantSlug || item.tenantSlug === slug;
-      setHits([
-        ...data.moorings.filter(here).map((m) => ({ kind: "mooring" as const, id: m.id, label: m.label, detail: m.holderName ?? "" })),
-        ...data.vessels.filter(here).map((v) => ({ kind: "vessel" as const, id: v.id, label: v.name || "Unnamed vessel", detail: v.ownerName ?? "" })),
-        ...data.people.filter(here).flatMap((p) =>
-          p.userId ? [{ kind: "person" as const, id: p.userId, label: p.name, detail: p.email ?? p.phone ?? "" }] : []),
-      ]);
-    }, SEARCH_DELAY_MS);
-    return () => { active = false; clearTimeout(timer); };
-  }, [text, slug]);
+  const { hits, problem } = useRecordSearch(q);
 
   const open = (hits ?? []).filter((h) => !value.some((v) => v.kind === h.kind && v.id === h.id)).slice(0, MAX_HITS);
 
-  function add(hit: Hit) {
+  function add(hit: RecordHit) {
     onChange([...value, { kind: hit.kind, id: hit.id, displayLabel: hit.label }]);
     setQ("");
   }

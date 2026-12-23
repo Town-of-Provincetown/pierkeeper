@@ -6,7 +6,7 @@ function email_message_for_provider(text) md5=f022165d37b00097887fab4253c2d17d
 function enforce_admin_requires_email() md5=c5d9f09371b4af02a52d8caf24066b69
 function enforce_relationships_no_overlap() md5=e31065a1caa6e8b52b8913dc1a29907e
 function get_shared_incident_attachment_for_recipient(uuid,uuid,uuid) md5=65a7f390655b5fa3b2c35a6135b8e35e
-function get_shared_incident_report_for_recipient(uuid,uuid) md5=da16c75ec49bb18a8f9021da609f2671
+function get_shared_incident_report_for_recipient(uuid,uuid) md5=47fcd92bc4b6fd4b1837ec6f6ce97d01
 function identity_in_other_towns(uuid,uuid) md5=c208dc7a12433f2c91b40088ec3d98e6
 function identity_memberships(uuid) md5=9dedbd297069fdd3060a96d4129d5a38
 function identity_town_records(uuid) md5=ea277af5fdb0cfd27c65d674df3376c0
@@ -1204,15 +1204,12 @@ table incident_report_shares index idx_incident_report_shares_incident CREATE IN
 table incident_report_shares index idx_incident_report_shares_recipient CREATE INDEX idx_incident_report_shares_recipient ON public.incident_report_shares USING btree (recipient_tenant_id, status, approved_at DESC)
 table incident_report_shares policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table incident_report_shares rls=true forced=true
-table incident_reports column actions_taken text not null default ''::text
 table incident_reports column custody_snapshot jsonb not null default '[]'::jsonb
 table incident_reports column evidence_snapshot jsonb not null default '[]'::jsonb
 table incident_reports column filed_at timestamp with time zone not null default clock_timestamp()
 table incident_reports column filed_by_identity_id uuid
 table incident_reports column filed_by_name text not null default ''::text
 table incident_reports column filed_by_user_id uuid
-table incident_reports column findings text not null default ''::text
-table incident_reports column follow_up text not null default ''::text
 table incident_reports column id uuid not null default gen_random_uuid()
 table incident_reports column incident_id uuid not null
 table incident_reports column incident_number text not null
@@ -1221,7 +1218,6 @@ table incident_reports column involved_people jsonb not null default '[]'::jsonb
 table incident_reports column location_text text not null default ''::text
 table incident_reports column narrative text not null
 table incident_reports column occurred_at timestamp with time zone not null
-table incident_reports column outcome text not null default ''::text
 table incident_reports column report_kind text not null
 table incident_reports column responsible_name text not null default ''::text
 table incident_reports column status_at_filing text not null
@@ -1242,13 +1238,10 @@ table incident_reports constraint incident_reports_version_number_check CHECK (v
 table incident_reports policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table incident_reports rls=true forced=true
 table incident_reports trigger incident_reports_no_update CREATE TRIGGER incident_reports_no_update BEFORE UPDATE ON incident_reports FOR EACH ROW EXECUTE FUNCTION reject_incident_report_update()
-table incidents column actions_taken text not null default ''::text
 table incidents column created_at timestamp with time zone not null default now()
 table incidents column created_by_identity_id uuid
 table incidents column created_by_name text not null default ''::text
 table incidents column created_by_user_id uuid
-table incidents column findings text not null default ''::text
-table incidents column follow_up text not null default ''::text
 table incidents column id uuid not null default gen_random_uuid()
 table incidents column incident_number text not null
 table incidents column incident_type text not null default 'other'::text
@@ -1256,7 +1249,6 @@ table incidents column involved_people jsonb not null default '[]'::jsonb
 table incidents column location_text text not null default ''::text
 table incidents column narrative text not null default ''::text
 table incidents column occurred_at timestamp with time zone not null default now()
-table incidents column outcome text not null default ''::text
 table incidents column responsible_identity_id uuid
 table incidents column responsible_name text not null default ''::text
 table incidents column responsible_user_id uuid
@@ -1266,15 +1258,11 @@ table incidents column tenant_id uuid not null
 table incidents column title text not null
 table incidents column updated_at timestamp with time zone not null default now()
 table incidents column weather_text text not null default ''::text
-table incidents constraint incidents_actions_taken_check CHECK (char_length(actions_taken) <= 10000)
 table incidents constraint incidents_created_by_identity_id_fkey FOREIGN KEY (created_by_identity_id) REFERENCES identities(id) ON DELETE SET NULL
-table incidents constraint incidents_findings_check CHECK (char_length(findings) <= 10000)
-table incidents constraint incidents_follow_up_check CHECK (char_length(follow_up) <= 10000)
 table incidents constraint incidents_incident_number_check CHECK (char_length(TRIM(BOTH FROM incident_number)) > 0)
 table incidents constraint incidents_incident_type_check CHECK (incident_type = ANY (ARRAY['navigation'::text, 'grounding'::text, 'collision'::text, 'mooring'::text, 'salvage_debris'::text, 'assist'::text, 'enforcement'::text, 'medical'::text, 'environmental'::text, 'weather'::text, 'property_damage'::text, 'theft_vandalism'::text, 'patrol'::text, 'other'::text]))
 table incidents constraint incidents_location_text_check CHECK (char_length(location_text) <= 200)
 table incidents constraint incidents_narrative_check CHECK (char_length(narrative) <= 20000)
-table incidents constraint incidents_outcome_check CHECK (char_length(outcome) <= 10000)
 table incidents constraint incidents_pkey PRIMARY KEY (id)
 table incidents constraint incidents_responsible_identity_id_fkey FOREIGN KEY (responsible_identity_id) REFERENCES identities(id) ON DELETE SET NULL
 table incidents constraint incidents_status_check CHECK (status = ANY (ARRAY['draft'::text, 'filed'::text]))

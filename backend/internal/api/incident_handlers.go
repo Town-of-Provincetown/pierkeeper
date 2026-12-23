@@ -315,10 +315,6 @@ func reportVersionToAPI(rv incidents.ReportVersion, slug string) IncidentReportV
 		ResponsibleName:   rv.ResponsibleName,
 		InvolvedPeople:    incidentPeopleToAPI(rv.InvolvedPeople),
 		Narrative:         rv.Narrative,
-		Findings:          rv.Findings,
-		ActionsTaken:      rv.ActionsTaken,
-		Outcome:           rv.Outcome,
-		FollowUp:          rv.FollowUp,
 		Timeline:          timeline,
 		Evidence:          evidence,
 		Custody:           custody,
@@ -367,10 +363,6 @@ func incidentDetailToAPI(d incidents.IncidentDetail, slug string) IncidentDetail
 		InvolvedPeople:        incidentPeopleToAPI(d.InvolvedPeople),
 		SelectedAttachmentIds: selected,
 		Narrative:             d.Narrative,
-		Findings:              d.Findings,
-		ActionsTaken:          d.ActionsTaken,
-		Outcome:               d.Outcome,
-		FollowUp:              d.FollowUp,
 		Entries:               entries,
 		Attachments:           atts,
 		CustodyTransfers:      custody,
@@ -654,10 +646,6 @@ func (s *Server) CreateIncident(ctx context.Context, req CreateIncidentRequestOb
 		WeatherText:       strOrEmpty(b.WeatherText),
 		ResponsibleUserID: b.ResponsibleUserId,
 		Narrative:         strOrEmpty(b.Narrative),
-		Findings:          strOrEmpty(b.Findings),
-		ActionsTaken:      strOrEmpty(b.ActionsTaken),
-		Outcome:           strOrEmpty(b.Outcome),
-		FollowUp:          strOrEmpty(b.FollowUp),
 	}
 	if b.IncidentType != nil {
 		in.IncidentType = string(*b.IncidentType)
@@ -819,10 +807,6 @@ func (s *Server) GetSharedIncidentReport(ctx context.Context, req GetSharedIncid
 		ResponsibleName:       d.ResponsibleName,
 		InvolvedPeople:        incidentPeopleToAPI(d.InvolvedPeople),
 		Narrative:             d.Narrative,
-		Findings:              d.Findings,
-		ActionsTaken:          d.ActionsTaken,
-		Outcome:               d.Outcome,
-		FollowUp:              d.FollowUp,
 		Timeline:              timeline,
 		Evidence:              evidence,
 		Custody:               custody,
@@ -874,10 +858,6 @@ func (s *Server) UpdateIncident(ctx context.Context, req UpdateIncidentRequestOb
 		ResponsibleUserID:    b.ResponsibleUserId,
 		ClearResponsibleUser: b.ClearResponsibleUser != nil && *b.ClearResponsibleUser,
 		Narrative:            b.Narrative,
-		Findings:             b.Findings,
-		ActionsTaken:         b.ActionsTaken,
-		Outcome:              b.Outcome,
-		FollowUp:             b.FollowUp,
 	}
 	if b.IncidentType != nil {
 		v := string(*b.IncidentType)

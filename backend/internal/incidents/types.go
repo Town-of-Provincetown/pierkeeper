@@ -254,10 +254,6 @@ type ReportVersion struct {
 	ResponsibleName   string                  `json:"responsibleName"`
 	InvolvedPeople    []IncidentPerson        `json:"involvedPeople"`
 	Narrative         string                  `json:"narrative"`
-	Findings          string                  `json:"findings"`
-	ActionsTaken      string                  `json:"actionsTaken"`
-	Outcome           string                  `json:"outcome"`
-	FollowUp          string                  `json:"followUp"`
 	Timeline          []TimelineEntrySnapshot `json:"timeline"`
 	Evidence          []EvidenceSnapshot      `json:"evidence"`
 	Custody           []CustodyTransfer       `json:"custody"`
@@ -328,10 +324,6 @@ type IncidentDetail struct {
 	InvolvedPeople        []IncidentPerson         `json:"involvedPeople"`
 	SelectedAttachmentIDs []uuid.UUID              `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []LogEntry               `json:"entries"`
 	Attachments           []attachments.Attachment `json:"attachments"`
 	CustodyTransfers      []CustodyTransfer        `json:"custodyTransfers"`
@@ -360,10 +352,6 @@ type CreateIncidentInput struct {
 	ResponsibleUserID *uuid.UUID
 	InvolvedPeople    []IncidentPerson
 	Narrative         string
-	Findings          string
-	ActionsTaken      string
-	Outcome           string
-	FollowUp          string
 	LogEntryIDs       []uuid.UUID
 }
 
@@ -379,10 +367,6 @@ type UpdateIncidentInput struct {
 	InvolvedPeople        *[]IncidentPerson
 	SelectedAttachmentIDs *[]uuid.UUID
 	Narrative             *string
-	Findings              *string
-	ActionsTaken          *string
-	Outcome               *string
-	FollowUp              *string
 }
 
 // SharedReportSummary is one active share visible to a recipient Authority.
@@ -426,10 +410,6 @@ type SharedReportDetail struct {
 	ResponsibleName       string                  `json:"responsibleName"`
 	InvolvedPeople        []IncidentPerson        `json:"involvedPeople"`
 	Narrative             string                  `json:"narrative"`
-	Findings              string                  `json:"findings"`
-	ActionsTaken          string                  `json:"actionsTaken"`
-	Outcome               string                  `json:"outcome"`
-	FollowUp              string                  `json:"followUp"`
 	Timeline              []TimelineEntrySnapshot `json:"timeline"`
 	Evidence              []EvidenceSnapshot      `json:"evidence"`
 	Custody               []CustodyTransfer       `json:"custody"`

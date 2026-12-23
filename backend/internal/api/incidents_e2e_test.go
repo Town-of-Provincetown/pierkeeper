@@ -154,10 +154,6 @@ type testIncidentDetail struct {
 	InvolvedPeople        []map[string]any         `json:"involvedPeople"`
 	SelectedAttachmentIDs []string                 `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []testLogEntry           `json:"entries"`
 	Attachments           []testEvidenceAttachment `json:"attachments"`
 	CustodyTransfers      []struct {
@@ -173,7 +169,6 @@ type testIncidentDetail struct {
 		ReportKind    string                   `json:"reportKind"`
 		Title         string                   `json:"title"`
 		Narrative     string                   `json:"narrative"`
-		Findings      string                   `json:"findings"`
 		Timeline      []map[string]any         `json:"timeline"`
 		Evidence      []testEvidenceAttachment `json:"evidence"`
 		Custody       []map[string]any         `json:"custody"`
@@ -373,10 +368,6 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 		"locationText", "MacMillan Pier & West Breakwater",
 		"weatherText", "NW 15 kt, light chop",
 		"narrative", "Removed drifting piling and assisted disabled skiff back to Slip 4.",
-		"findings", "Old mooring chain parted in ebb current.",
-		"actionsTaken", "Secured piling alongside patrol boat; towed skiff.",
-		"outcome", "Vessel secured safely with no injuries.",
-		"followUp", "Notify DPW for piling disposal.",
 		"involvedPeople", []any{obj("userId", custUserID, "name", "Casey Boater", "role", "Operator")},
 		"logEntryIds", []string{correctedEntry.ID, officerEntry.ID, photoEntry.ID},
 	))
@@ -963,6 +954,7 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 		obj("title", ""),
 		obj("incidentType", "bad_type"),
 		obj("responsibleUserId", uuid.NewString()),
+		obj("responsibleUserId", custUserID), // a customer is not staff
 		obj("selectedAttachmentIds", []string{uuid.NewString()}),
 	} {
 		resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, badBody)
@@ -1030,10 +1022,6 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 		"responsibleUserId", adminAUserID,
 		"involvedPeople", []any{obj("name", "Sam Skipper", "role", "Owner")},
 		"narrative", "Inspected bent cleat and photographed damage.",
-		"findings", "Bracket bolt sheared.",
-		"actionsTaken", "Locked slip pending repair.",
-		"outcome", "Temporary fender installed.",
-		"followUp", "Schedule maintenance crew.",
 		"selectedAttachmentIds", []string{incPhoto.ID},
 	)); resp.StatusCode != 200 {
 		b, _ := io.ReadAll(resp.Body)

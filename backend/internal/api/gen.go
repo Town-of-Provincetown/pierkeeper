@@ -8074,16 +8074,12 @@ type CreateIncidentReportShareRequest struct {
 
 // CreateIncidentRequest defines model for CreateIncidentRequest.
 type CreateIncidentRequest struct {
-	ActionsTaken      *string               `json:"actionsTaken,omitempty"`
-	Findings          *string               `json:"findings,omitempty"`
-	FollowUp          *string               `json:"followUp,omitempty"`
 	IncidentType      *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople    *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText      *string               `json:"locationText,omitempty"`
 	LogEntryIds       *[]openapi_types.UUID `json:"logEntryIds,omitempty"`
 	Narrative         *string               `json:"narrative,omitempty"`
 	OccurredAt        *time.Time            `json:"occurredAt,omitempty"`
-	Outcome           *string               `json:"outcome,omitempty"`
 	ResponsibleUserId *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	Title             *string               `json:"title,omitempty"`
 	WeatherText       *string               `json:"weatherText,omitempty"`
@@ -9021,14 +9017,11 @@ type InboxPage struct {
 
 // IncidentDetail defines model for IncidentDetail.
 type IncidentDetail struct {
-	ActionsTaken          string                  `json:"actionsTaken"`
 	Attachments           []EvidenceAttachment    `json:"attachments"`
 	CreatedAt             time.Time               `json:"createdAt"`
 	CreatedByName         string                  `json:"createdByName"`
 	CustodyTransfers      []CustodyTransfer       `json:"custodyTransfers"`
 	Entries               []LogEntry              `json:"entries"`
-	Findings              string                  `json:"findings"`
-	FollowUp              string                  `json:"followUp"`
 	Id                    openapi_types.UUID      `json:"id"`
 	IncidentNumber        string                  `json:"incidentNumber"`
 	IncidentType          IncidentType            `json:"incidentType"`
@@ -9036,7 +9029,6 @@ type IncidentDetail struct {
 	LocationText          string                  `json:"locationText"`
 	Narrative             string                  `json:"narrative"`
 	OccurredAt            time.Time               `json:"occurredAt"`
-	Outcome               string                  `json:"outcome"`
 	Reports               []IncidentReportVersion `json:"reports"`
 	ResponsibleIdentityId *openapi_types.UUID     `json:"responsibleIdentityId,omitempty"`
 	ResponsibleName       string                  `json:"responsibleName"`
@@ -9100,15 +9092,12 @@ type IncidentReportTimelineEntry struct {
 
 // IncidentReportVersion defines model for IncidentReportVersion.
 type IncidentReportVersion struct {
-	ActionsTaken      string                        `json:"actionsTaken"`
 	Custody           []CustodyTransfer             `json:"custody"`
 	Evidence          []EvidenceAttachment          `json:"evidence"`
 	FiledAt           time.Time                     `json:"filedAt"`
 	FiledByIdentityId *openapi_types.UUID           `json:"filedByIdentityId,omitempty"`
 	FiledByName       string                        `json:"filedByName"`
 	FiledByUserId     *openapi_types.UUID           `json:"filedByUserId,omitempty"`
-	Findings          string                        `json:"findings"`
-	FollowUp          string                        `json:"followUp"`
 	Id                openapi_types.UUID            `json:"id"`
 	IncidentId        openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber    string                        `json:"incidentNumber"`
@@ -9117,7 +9106,6 @@ type IncidentReportVersion struct {
 	LocationText      string                        `json:"locationText"`
 	Narrative         string                        `json:"narrative"`
 	OccurredAt        time.Time                     `json:"occurredAt"`
-	Outcome           string                        `json:"outcome"`
 	ReportKind        IncidentReportKind            `json:"reportKind"`
 	ResponsibleName   string                        `json:"responsibleName"`
 	StatusAtFiling    IncidentStatus                `json:"statusAtFiling"`
@@ -12692,15 +12680,12 @@ type SettingsInputDepthUnit string
 
 // SharedIncidentReportDetail defines model for SharedIncidentReportDetail.
 type SharedIncidentReportDetail struct {
-	ActionsTaken          string                        `json:"actionsTaken"`
 	ApprovedAt            time.Time                     `json:"approvedAt"`
 	ApprovedByName        string                        `json:"approvedByName"`
 	Custody               []CustodyTransfer             `json:"custody"`
 	Evidence              []EvidenceAttachment          `json:"evidence"`
 	FiledAt               time.Time                     `json:"filedAt"`
 	FiledByName           string                        `json:"filedByName"`
-	Findings              string                        `json:"findings"`
-	FollowUp              string                        `json:"followUp"`
 	IncidentId            openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber        string                        `json:"incidentNumber"`
 	IncidentType          IncidentType                  `json:"incidentType"`
@@ -12712,7 +12697,6 @@ type SharedIncidentReportDetail struct {
 	OriginatingTenantId   openapi_types.UUID            `json:"originatingTenantId"`
 	OriginatingTenantName string                        `json:"originatingTenantName"`
 	OriginatingTenantSlug string                        `json:"originatingTenantSlug"`
-	Outcome               string                        `json:"outcome"`
 	ReportId              openapi_types.UUID            `json:"reportId"`
 	ReportKind            IncidentReportKind            `json:"reportKind"`
 	ResponsibleName       string                        `json:"responsibleName"`
@@ -13766,16 +13750,12 @@ type UpdateEvidenceMetadataRequest struct {
 
 // UpdateIncidentRequest defines model for UpdateIncidentRequest.
 type UpdateIncidentRequest struct {
-	ActionsTaken          *string               `json:"actionsTaken,omitempty"`
 	ClearResponsibleUser  *bool                 `json:"clearResponsibleUser,omitempty"`
-	Findings              *string               `json:"findings,omitempty"`
-	FollowUp              *string               `json:"followUp,omitempty"`
 	IncidentType          *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople        *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText          *string               `json:"locationText,omitempty"`
 	Narrative             *string               `json:"narrative,omitempty"`
 	OccurredAt            *time.Time            `json:"occurredAt,omitempty"`
-	Outcome               *string               `json:"outcome,omitempty"`
 	ResponsibleUserId     *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
 	Title                 *string               `json:"title,omitempty"`

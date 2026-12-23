@@ -246,6 +246,13 @@ Person details show a **Logbook** section below their existing content. Vessel d
 The `before` and `renderItems` slots keep the vessel composer and combined rows inside the shared admin feed.
 The activity feed appears only in the admin area. The owner's vessel Logbook uses only authorized owner history.
 
+### Incident page
+
+`/console/incidents/:id` uses `DetailsLayout` with `wide="left"`. The wide column has **Narrative** first, then **Associated logbook entries**.
+The narrow column has **Details**, **People involved** and **Vessels**. Evidence, filed reports and sharing are below, at full width.
+**Draft** or **Filed** is a label, not a menu. **Add a person** searches PierKeeper people and offers the typed name when there is no record.
+A record shows as a link to the person page. The page saves by itself and shows `SaveStatus`.
+
 ### Add vessel
 
 The Vessels page uses a brand-colored **Add vessel** link above the search box.

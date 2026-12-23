@@ -114,6 +114,9 @@ func resolveResponsibleStaff(ctx context.Context, q *gen.Queries, tid uuid.UUID,
 	if err != nil {
 		return pgtype.UUID{}, pgtype.UUID{}, "", err
 	}
+	if u.Role != auth.RoleAdmin {
+		return pgtype.UUID{}, pgtype.UUID{}, "", invalidField("responsibleUserId", "Choose a valid staff member in this municipality.")
+	}
 	name, err := feed.Name(ctx, q, requested, "")
 	if err != nil {
 		return pgtype.UUID{}, pgtype.UUID{}, "", err
@@ -153,10 +156,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 	locationText := strings.TrimSpace(in.LocationText)
 	weatherText := strings.TrimSpace(in.WeatherText)
 	narrative := strings.TrimSpace(in.Narrative)
-	findings := strings.TrimSpace(in.Findings)
-	actionsTaken := strings.TrimSpace(in.ActionsTaken)
-	outcome := strings.TrimSpace(in.Outcome)
-	followUp := strings.TrimSpace(in.FollowUp)
 
 	for _, c := range []struct {
 		v, field, msg string
@@ -166,10 +165,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 		{locationText, "locationText", "Keep locations under 200 characters.", 200},
 		{weatherText, "weatherText", "Keep weather notes under 200 characters.", 200},
 		{narrative, "narrative", "Keep narratives under 20,000 characters.", 20000},
-		{findings, "findings", "Keep findings under 10,000 characters.", 10000},
-		{actionsTaken, "actionsTaken", "Keep actions taken under 10,000 characters.", 10000},
-		{outcome, "outcome", "Keep outcomes under 10,000 characters.", 10000},
-		{followUp, "followUp", "Keep follow-up notes under 10,000 characters.", 10000},
 	} {
 		if err := checkLen(c.v, c.field, c.msg, c.max); err != nil {
 			return IncidentDetail{}, err
@@ -285,10 +280,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			InvolvedPeople:        peopleJSON,
 			SelectedAttachmentIds: selectedAtts,
 			Narrative:             narrative,
-			Findings:              findings,
-			ActionsTaken:          actionsTaken,
-			Outcome:               outcome,
-			FollowUp:              followUp,
 			CreatedByUserID:       act.userID,
 			CreatedByIdentityID:   act.identityID,
 			CreatedByName:         act.name,
@@ -586,10 +577,6 @@ func (s *Service) loadIncidentDetailTx(ctx context.Context, q *gen.Queries, inci
 		InvolvedPeople:        involved,
 		SelectedAttachmentIDs: selectedIDs,
 		Narrative:             inc.Narrative,
-		Findings:              inc.Findings,
-		ActionsTaken:          inc.ActionsTaken,
-		Outcome:               inc.Outcome,
-		FollowUp:              inc.FollowUp,
 		Entries:               entries,
 		Attachments:           allAtts,
 		CustodyTransfers:      custody,
@@ -700,34 +687,6 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 				return err
 			}
 		}
-		findings := inc.Findings
-		if in.Findings != nil {
-			findings = strings.TrimSpace(*in.Findings)
-			if err := checkLen(findings, "findings", "Keep findings under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		actionsTaken := inc.ActionsTaken
-		if in.ActionsTaken != nil {
-			actionsTaken = strings.TrimSpace(*in.ActionsTaken)
-			if err := checkLen(actionsTaken, "actionsTaken", "Keep actions taken under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		outcome := inc.Outcome
-		if in.Outcome != nil {
-			outcome = strings.TrimSpace(*in.Outcome)
-			if err := checkLen(outcome, "outcome", "Keep outcomes under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		followUp := inc.FollowUp
-		if in.FollowUp != nil {
-			followUp = strings.TrimSpace(*in.FollowUp)
-			if err := checkLen(followUp, "followUp", "Keep follow-up notes under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
 
 		respUser := inc.ResponsibleUserID
 		respIdent := inc.ResponsibleIdentityID
@@ -789,10 +748,6 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			InvolvedPeople:        peopleJSON,
 			SelectedAttachmentIds: selectedAtts,
 			Narrative:             narrative,
-			Findings:              findings,
-			ActionsTaken:          actionsTaken,
-			Outcome:               outcome,
-			FollowUp:              followUp,
 			ID:                    incidentID,
 		}); err != nil {
 			return err
@@ -913,8 +868,8 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -995,8 +950,8 @@ func (s *Service) UnlinkEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -1116,8 +1071,8 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}

@@ -64,6 +64,11 @@ function setupStatefulIncidentServer() {
         mooringFields: { type: "FeatureCollection", features: [] },
       }),
     ),
+    http.get(`${API}/admin/users`, () =>
+      HttpResponse.json([
+        { id: "00000000-0000-0000-0000-000000000053", email: "dana@example.com", displayName: "Deputy Dana", role: "admin", status: "active", emailVerified: true, canInvite: false },
+      ]),
+    ),
     http.get(`${API}/search`, () =>
       HttpResponse.json({
         people: [{ id: "00000000-0000-0000-0000-000000000052", userId: "00000000-0000-0000-0000-000000000051", name: "Casey Boater", tenantSlug: "provincetown" }],
@@ -308,10 +313,6 @@ function setupStatefulIncidentServer() {
         involvedPeople: [],
         selectedAttachmentIds: linked.flatMap((e) => e.attachments.map((a) => a.id)),
         narrative: "",
-        findings: "",
-        actionsTaken: "",
-        outcome: "",
-        followUp: "",
         entries: linked,
         attachments: linked.flatMap((e) => e.attachments),
         custodyTransfers: [],
@@ -366,11 +367,11 @@ function setupStatefulIncidentServer() {
       if (body.occurredAt !== undefined) inc.occurredAt = body.occurredAt;
       if (body.locationText !== undefined) inc.locationText = body.locationText;
       if (body.involvedPeople !== undefined) inc.involvedPeople = body.involvedPeople;
+      if (body.responsibleUserId) {
+        inc.responsibleUserId = body.responsibleUserId;
+        inc.responsibleName = "Deputy Dana";
+      }
       if (body.narrative !== undefined) inc.narrative = body.narrative;
-      if (body.findings !== undefined) inc.findings = body.findings;
-      if (body.actionsTaken !== undefined) inc.actionsTaken = body.actionsTaken;
-      if (body.outcome !== undefined) inc.outcome = body.outcome;
-      if (body.followUp !== undefined) inc.followUp = body.followUp;
       if (body.weatherText !== undefined) inc.weatherText = body.weatherText;
       if (body.selectedAttachmentIds !== undefined) inc.selectedAttachmentIds = body.selectedAttachmentIds;
       inc.updatedAt = new Date().toISOString();
@@ -475,10 +476,6 @@ function setupStatefulIncidentServer() {
         responsibleName: inc.responsibleName,
         involvedPeople: [...inc.involvedPeople],
         narrative: inc.narrative,
-        findings: inc.findings,
-        actionsTaken: inc.actionsTaken,
-        outcome: inc.outcome,
-        followUp: inc.followUp,
         timeline: inc.entries.map((e) => ({
           entryId: e.id,
           entryType: e.entryType,
@@ -546,10 +543,6 @@ function setupStatefulIncidentServer() {
         responsibleName: rep.responsibleName,
         involvedPeople: rep.involvedPeople,
         narrative: rep.narrative,
-        findings: rep.findings,
-        actionsTaken: rep.actionsTaken,
-        outcome: rep.outcome,
-        followUp: rep.followUp,
         timeline: rep.timeline.map((row) => ({
           ...row,
           subjects: row.subjects.map((s) => ({ kind: s.kind, id: s.id, label: s.label, roleLabel: s.roleLabel })),
@@ -634,7 +627,7 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(document.querySelectorAll("form form").length).toBe(0);
 
     // Autosave narrative & verify Saved ✓
-    const narrativeBox = screen.getByLabelText("Narrative");
+    const narrativeBox = screen.getByRole("textbox", { name: "Incident narrative" });
     await user.type(narrativeBox, "Initial secured piling report narrative.");
     await waitFor(() => {
       expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0);
@@ -655,8 +648,8 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(screen.getAllByText("Initial secured piling report narrative.").length).toBeGreaterThanOrEqual(2);
 
     // Edit draft & file supplemental v2; v1 stays frozen
-    await user.clear(screen.getByLabelText("Narrative"));
-    await user.type(screen.getByLabelText("Narrative"), "Updated supplemental narrative.");
+    await user.clear(screen.getByRole("textbox", { name: "Incident narrative" }));
+    await user.type(screen.getByRole("textbox", { name: "Incident narrative" }), "Updated supplemental narrative.");
     await waitFor(() => {
       expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0);
     }, { timeout: 3000 });
@@ -699,10 +692,6 @@ describe("Harbor logbook and incidents workflow", () => {
       responsibleName: "Harbor Tim",
       involvedPeople: [],
       narrative: "Frozen mutual-aid snapshot.",
-      findings: "Channel marker shifted.",
-      actionsTaken: "Broadcast notice.",
-      outcome: "Marked temporarily.",
-      followUp: "",
       timeline: [],
       evidence: [],
       custody: [],
@@ -826,10 +815,6 @@ describe("Harbor logbook and incidents workflow", () => {
       involvedPeople: [],
       selectedAttachmentIds: [],
       narrative: "",
-      findings: "",
-      actionsTaken: "",
-      outcome: "",
-      followUp: "",
       entries: [],
       attachments: [],
       custodyTransfers: [],
@@ -948,10 +933,6 @@ describe("Harbor logbook and incidents workflow", () => {
       involvedPeople: [],
       selectedAttachmentIds: [],
       narrative: "",
-      findings: "",
-      actionsTaken: "",
-      outcome: "",
-      followUp: "",
       entries: [],
       attachments: [],
       custodyTransfers: [],
@@ -975,7 +956,7 @@ describe("Harbor logbook and incidents workflow", () => {
     // Link entries via picker, then unlink one
     await user.click(screen.getByRole("button", { name: "Add entries" }));
     await user.click(await screen.findByLabelText(/Towed disabled skiff to slip 4/i));
-    await user.click(screen.getByLabelText(/Photo\/document observation/i));
+    await user.click(screen.getByLabelText(/Photo or file, no note/i));
     await user.click(screen.getByRole("button", { name: "Link selected" }));
     expect(await screen.findByText("Towed disabled skiff to slip 4.")).toBeInTheDocument();
 
@@ -983,23 +964,37 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.click(removeBtns[1]);
     await waitFor(() => expect(state.incidents[0].entries).toHaveLength(1));
 
+    // Filing without a narrative names the field
+    await user.click(screen.getByRole("button", { name: "File report" }));
+    expect(await screen.findByText("Enter a narrative before filing the report.", { selector: "main *" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Incident narrative" })).toHaveFocus();
+
     // Edit full incident fields and involved people
     await user.selectOptions(screen.getByLabelText("Incident type"), "mooring");
     expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Weather and sea conditions"), "NW 10 kt");
-    await user.type(screen.getByLabelText("Narrative"), "Assisted disabled skiff cleanly.");
-    await user.type(screen.getByLabelText("Findings"), "Fouled prop line.");
-    await user.type(screen.getByLabelText("Actions taken"), "Towed to Slip 4.");
-    await user.type(screen.getByLabelText("Outcome"), "Vessel moored safely.");
-    await user.type(screen.getByLabelText("Follow-up"), "Owner notified on dock.");
+    await user.type(screen.getByRole("textbox", { name: "Incident narrative" }), "Assisted disabled skiff cleanly.");
 
-    await user.click(screen.getByRole("button", { name: "Add person" }));
-    await user.type(screen.getByLabelText("Person 1 name"), "Sam Skipper");
-    await user.type(screen.getByLabelText("Person 1 role"), "operator");
-    await user.type(screen.getByPlaceholderText("Phone"), "508-555-0100");
-    await user.type(screen.getByPlaceholderText("Email"), "sam@example.com");
-    await user.click(screen.getByRole("button", { name: "Add person" }));
-    await user.click(screen.getAllByRole("button", { name: "Remove" })[1]);
+    // A person comes from a record, or from a typed name
+    await user.type(screen.getByLabelText("Add a person"), "Casey");
+    await user.click(await screen.findByRole("button", { name: /^Casey Boater/ }));
+    expect(screen.getByRole("link", { name: "Casey Boater" })).toHaveAttribute("href", "/console/users/00000000-0000-0000-0000-000000000051");
+    await user.type(screen.getByLabelText("Add a person"), "Sam Skipper");
+    await user.click(screen.getByRole("button", { name: "Add “Sam Skipper” without a record" }));
+    await user.type(screen.getByLabelText("Person 2 role"), "operator");
+    await user.type(screen.getByLabelText("Person 2 phone"), "508-555-0100");
+    await user.type(screen.getByLabelText("Person 2 email"), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: "Remove Casey Boater" }));
+    await waitFor(() => expect(state.incidents[0].involvedPeople).toEqual([
+      { name: "Sam Skipper", role: "operator", phone: "508-555-0100", email: "sam@example.com" },
+    ]));
+
+    // The responsible staff member is stored, and the vessels come from the entries
+    expect(screen.getByLabelText("Responsible staff member")).toHaveDisplayValue("Officer Lee");
+    await user.selectOptions(screen.getByLabelText("Responsible staff member"), "Deputy Dana");
+    await waitFor(() => expect(state.incidents[0].responsibleName).toBe("Deputy Dana"));
+    const vesselCard = within(screen.getByRole("heading", { name: "Vessels" }).closest("section")!);
+    expect(vesselCard.getByRole("link", { name: "Sea Breeze" })).toHaveAttribute("href", "/console/vessels/00000000-0000-0000-0000-000000000061");
 
     // Upload direct evidence validation & valid upload
     await user.click(screen.getByRole("button", { name: "Attach evidence" }));
@@ -1056,10 +1051,6 @@ describe("Harbor logbook and incidents workflow", () => {
     });
     expect(await screen.findByText("For mutual aid review.")).toBeInTheDocument();
     expect(screen.getByText(/Sam Skipper/i)).toBeInTheDocument();
-    expect(screen.getByText("Fouled prop line.")).toBeInTheDocument();
-    expect(screen.getByText("Towed to Slip 4.")).toBeInTheDocument();
-    expect(screen.getByText("Vessel moored safely.")).toBeInTheDocument();
-    expect(screen.getByText("Owner notified on dock.")).toBeInTheDocument();
     expect(screen.getByText("Operator statement")).toBeInTheDocument();
     expect(document.querySelectorAll("form form").length).toBe(0);
     sharedRender.unmount();

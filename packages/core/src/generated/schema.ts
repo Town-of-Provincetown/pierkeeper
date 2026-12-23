@@ -14793,10 +14793,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
@@ -14888,10 +14884,6 @@ export interface components {
             involvedPeople: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds: string[];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             entries: components["schemas"]["LogEntry"][];
             attachments: components["schemas"]["EvidenceAttachment"][];
             custodyTransfers: components["schemas"]["CustodyTransfer"][];
@@ -14914,10 +14906,6 @@ export interface components {
             responsibleUserId?: string | null;
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             narrative?: string;
-            findings?: string;
-            actionsTaken?: string;
-            outcome?: string;
-            followUp?: string;
             logEntryIds?: string[];
         };
         UpdateIncidentRequest: {
@@ -14933,10 +14921,6 @@ export interface components {
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds?: string[];
             narrative?: string | null;
-            findings?: string | null;
-            actionsTaken?: string | null;
-            outcome?: string | null;
-            followUp?: string | null;
         };
         LinkIncidentEntriesRequest: {
             logEntryIds: string[];
@@ -14993,10 +14977,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
