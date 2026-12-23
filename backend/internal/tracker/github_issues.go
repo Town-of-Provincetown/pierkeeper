@@ -35,7 +35,9 @@ type LinkedGitHubIssue struct {
 	UpdatedAt         *time.Time
 }
 
-// FormatGitHubIssueBody writes the item in the short form used by GitHub Issues.
+// FormatGitHubIssueBody writes the item in the short form used by GitHub Issues. The repository
+// is public, so the body never names the person who filed the item. The tracker number leads a
+// super user back to the sender.
 func FormatGitHubIssueBody(it Item) string {
 	r := it.GetTrackerItemByNumberRow
 	var b strings.Builder
@@ -60,7 +62,7 @@ func FormatGitHubIssueBody(it Item) string {
 	}
 
 	var meta []string
-	meta = append(meta, fmt.Sprintf("Tracker item #%d (%s)", r.Number, r.ReporterName))
+	meta = append(meta, fmt.Sprintf("Tracker item #%d", r.Number))
 	if r.MunicipalityName != nil && *r.MunicipalityName != "" {
 		meta = append(meta, "Municipality: "+*r.MunicipalityName)
 	}

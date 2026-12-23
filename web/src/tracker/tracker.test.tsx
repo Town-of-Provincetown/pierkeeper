@@ -1465,6 +1465,40 @@ describe("GitHub issue description and context (#441)", () => {
   });
 });
 
+describe("the sender of feedback", () => {
+  const open = (over: Partial<TrackerItem>) => {
+    server.use(http.get(`${API}/admin/tracker/items/12`, () => HttpResponse.json(item({ source: "feedback", ...over }))));
+    renderWithProviders(<TrackerItemPage />, { route: "/console/tracker/12", path: "/console/tracker/:number", apex: true });
+  };
+
+  it("shows the name, the email, the role and the municipality", async () => {
+    open({
+      sender: { name: "Jane Doe", email: "jane@x.test", role: "customer" },
+      municipality: { id: PTOWN, slug: "ptown", name: "Provincetown" },
+    });
+    const card = await screen.findByRole("region", { name: "Sent by" });
+    expect(within(card).getByText("Jane Doe")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "jane@x.test" })).toHaveAttribute("href", "mailto:jane@x.test");
+    expect(within(card).getByText("Customer")).toBeInTheDocument();
+    expect(within(card).getByText("Provincetown")).toBeInTheDocument();
+    expect(within(card).getByText(/never copies it to GitHub/)).toBeInTheDocument();
+  });
+
+  it("says when the account has no name or email", async () => {
+    open({ sender: { name: "", email: "", role: "admin" } });
+    const card = await screen.findByRole("region", { name: "Sent by" });
+    expect(within(card).getByText("No name on the account")).toBeInTheDocument();
+    expect(within(card).getByText("No email on the account")).toBeInTheDocument();
+    expect(within(card).getByText("Town admin")).toBeInTheDocument();
+  });
+
+  it("shows no card for an item that a super user wrote", async () => {
+    open({ source: "console" });
+    await screen.findByRole("region", { name: "GitHub issues" });
+    expect(screen.queryByRole("region", { name: "Sent by" })).toBeNull();
+  });
+});
+
 describe("compact launch summary strip (#491)", () => {
   const chartsFixture = (over: {
     done?: number;

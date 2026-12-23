@@ -139,6 +139,9 @@ curl -fsS -X POST -H "Authorization: Bearer $TRACKER_API_KEY" -H "Content-Type: 
   -d '{"body":"Your comment."}' "$TRACKER_BASE/api/v1/tracker/items/<number>/comments"
 ```
 
+GitHub is public. Never copy the name, the email or a picture of the person who sent feedback
+to an issue, a pull request or a commit. Give the tracker number instead.
+
 ## Example requests
 
 - “Add acceptance criteria to this Backlog issue and suggest the next status.”

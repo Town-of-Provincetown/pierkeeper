@@ -9746,6 +9746,14 @@ components:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
+    TrackerSender:
+      type: object
+      description: "The person who sent a feedback item, for the super users only. It never goes to GitHub, which is public. The account as it is now."
+      required: [name, email, role]
+      properties:
+        name: { type: string, description: "Empty when the account has no name." }
+        email: { type: string, description: "Empty when the account has no email." }
+        role: { type: string, enum: [superuser, admin, customer], description: "admin: an admin of the item's municipality." }
     TrackerLinkedGitHubIssue:
       type: object
       required: [githubIssueNumber, url, inMirror, assignees, pullRequests, createdAt]
@@ -9799,6 +9807,7 @@ components:
             githubIssues: { type: array, items: { $ref: "#/components/schemas/TrackerLinkedGitHubIssue" }, description: "GitHub issues created from or linked to this item (#354), with progress from the mirror." }
             sourceItems: { type: array, items: { $ref: "#/components/schemas/TrackerSourceItem" }, description: "Local tracker items that link to this GitHub issue (#441)." }
             attachments: { type: array, items: { $ref: "#/components/schemas/TrackerAttachment" }, description: "The files of the item and of its comments, oldest first." }
+            sender: { $ref: "#/components/schemas/TrackerSender" }
     TrackerAttachment:
       type: object
       required: [id, filename, contentType, sizeBytes, uploaderName, createdAt]

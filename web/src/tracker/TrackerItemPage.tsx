@@ -142,6 +142,7 @@ export default function TrackerItemPage() {
               <ItemEditor key={item.number} item={item} onSaved={setItem} />
             </div>
             <div className="min-w-0 space-y-6 lg:col-span-5 lg:col-start-8 min-[1800px]:col-span-3 min-[1800px]:col-start-auto">
+              {item.sender && <Sender item={item} sender={item.sender} />}
               <GitHubIssues key={item.number} item={item} onChanged={setItem} reload={load} />
               <Files item={item} onChanged={setItem} />
               <Links item={item} onChanged={setItem} />
@@ -153,6 +154,34 @@ export default function TrackerItemPage() {
         )}
       </div>
     </PageShell>
+  );
+}
+
+const SENDER_ROLES: Record<NonNullable<TrackerItem["sender"]>["role"], string> = {
+  superuser: "Superuser", admin: "Town admin", customer: "Customer",
+};
+
+// The person who sent the feedback. It stays in PierKeeper: the GitHub repository is public.
+function Sender({ item, sender }: { item: TrackerItem; sender: NonNullable<TrackerItem["sender"]> }) {
+  const rows = [
+    ["Name", sender.name || "No name on the account"],
+    ["Email", sender.email ? <a href={`mailto:${sender.email}`} className="underline decoration-tideline-line underline-offset-2 hover:text-tideline-magenta">{sender.email}</a> : "No email on the account"],
+    ["Role", SENDER_ROLES[sender.role]],
+    ...(item.municipality ? [["Municipality", item.municipality.name]] : []),
+  ] as const;
+  return (
+    <section aria-label="Sent by" className={`${tidelineCardClass} p-5`}>
+      <h2 className="font-semibold text-tideline-abyss">Sent by</h2>
+      <p className="mb-3 text-xs text-tideline-muted">Only superusers see this. PierKeeper never copies it to GitHub.</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={String(label)} className="contents">
+            <dt className="text-tideline-muted">{label}</dt>
+            <dd className="min-w-0 wrap-break-word text-tideline-abyss">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -378,7 +407,7 @@ function GitHubIssues({ item, onChanged, reload }: { item: TrackerItem; onChange
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold text-tideline-abyss">GitHub issues</h2>
-          <p className="text-xs text-tideline-muted">Turn this idea into one or more GitHub issues, or link existing issues to track their progress.</p>
+          <p className="text-xs text-tideline-muted">Turn this idea into one or more GitHub issues, or link existing issues to track their progress. GitHub is public: a new issue gets the title, the text and the page address, so remove any names from the text first. The sender and the files stay here.</p>
         </div>
         <Button type="button" size="sm" className={tidelinePrimaryButtonClass} disabled={creating || !!projectError} onClick={() => void createIssue()}>
           {creating ? "Creating…" : "Create GitHub issue"}

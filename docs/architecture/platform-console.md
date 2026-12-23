@@ -345,7 +345,9 @@ creation (`internal/platform`).
     server checks the real PNG or JPEG bytes and the hourly limit before uploading blobs under
     `tracker/`, writes `tracker_attachments` rows in the item transaction, and deletes uploaded
     blobs if the transaction fails. Audit: `tracker.item.create` with `source` `feedback` and the
-    sender as the actor. The person sees the flash "Thank you. We got your message." and never sees
+    sender as the actor. The item page shows a super user the card "Sent by" (`TrackerItem.sender`):
+    the name, the email and the role of the account as it is now, and the municipality. The agent
+    API leaves the card out. The person sees the flash "Thank you. We got your message." and never sees
     the tracker.
   - **API keys for agents (#305, #423, migrations 0121 and 0139).** A super user creates a key on
     `/console/tracker/api-keys` (the "API keys" button on the tracker list,
@@ -470,7 +472,8 @@ creation (`internal/platform`).
 - **Create and link GitHub issues from an idea (#354, migration 0124):** `tracker_item_github_issues`
   links a tracker idea or feedback item to one or more GitHub issues (`github_issue_number`).
   - `POST /admin/tracker/items/{number}/github-issues/create` creates the issue on GitHub in short
-    form. It sets the project status from the local item, with Backlog as the default for local resolutions.
+    form. The repository is public, so the issue holds the title, the text, the municipality, the page and the
+    tracker number, and never the sender or the files. It sets the project status from the local item, with Backlog as the default for local resolutions.
     It keeps kind, priority, and area labels. If the project write fails, the tracker keeps the link and reports the issue number.
     Set the status in GitHub and sync to recover. Do not create the issue again. It mirrors the issue into `tracker_items`, links it, and records
     `github_issue_created` (`tracker.item.github_issue.create`). After a successful project write it closes an open local item as

@@ -10302,6 +10302,18 @@ export interface components {
             slug: string;
             name: string;
         };
+        /** @description The person who sent a feedback item, for the super users only. It never goes to GitHub, which is public. The account as it is now. */
+        TrackerSender: {
+            /** @description Empty when the account has no name. */
+            name: string;
+            /** @description Empty when the account has no email. */
+            email: string;
+            /**
+             * @description admin: an admin of the item's municipality.
+             * @enum {string}
+             */
+            role: "superuser" | "admin" | "customer";
+        };
         TrackerLinkedGitHubIssue: {
             /** Format: int32 */
             githubIssueNumber: number;
@@ -10366,6 +10378,7 @@ export interface components {
             sourceItems: components["schemas"]["TrackerSourceItem"][];
             /** @description The files of the item and of its comments, oldest first. */
             attachments: components["schemas"]["TrackerAttachment"][];
+            sender?: components["schemas"]["TrackerSender"];
         };
         TrackerAttachment: {
             /** Format: uuid */

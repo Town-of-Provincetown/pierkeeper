@@ -184,7 +184,7 @@ func (s *Server) AgentGetTrackerItem(ctx context.Context, req AgentGetTrackerIte
 	if err != nil {
 		return nil, err
 	}
-	return AgentGetTrackerItem200JSONResponse{Item: trackerItemOut(it), Timeline: trackerTimelineOut(tl)}, nil
+	return AgentGetTrackerItem200JSONResponse{Item: trackerItemForAgent(it), Timeline: trackerTimelineOut(tl)}, nil
 }
 
 func (s *Server) AgentAddTrackerComment(ctx context.Context, req AgentAddTrackerCommentRequestObject) (AgentAddTrackerCommentResponseObject, error) {
@@ -224,5 +224,12 @@ func (s *Server) AgentSetTrackerStatus(ctx context.Context, req AgentSetTrackerS
 	} else if err != nil {
 		return nil, err
 	}
-	return AgentSetTrackerStatus200JSONResponse(trackerItemOut(it)), nil
+	return AgentSetTrackerStatus200JSONResponse(trackerItemForAgent(it)), nil
+}
+
+// trackerItemForAgent leaves out the sender card: only a signed-in super user sees it.
+func trackerItemForAgent(it tracker.Item) TrackerItem {
+	out := trackerItemOut(it)
+	out.Sender = nil
+	return out
 }

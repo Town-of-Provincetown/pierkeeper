@@ -4649,6 +4649,27 @@ func (e TrackerPriority) Valid() bool {
 	}
 }
 
+// Defines values for TrackerSenderRole.
+const (
+	TrackerSenderRoleAdmin     TrackerSenderRole = "admin"
+	TrackerSenderRoleCustomer  TrackerSenderRole = "customer"
+	TrackerSenderRoleSuperuser TrackerSenderRole = "superuser"
+)
+
+// Valid indicates whether the value is a known member of the TrackerSenderRole enum.
+func (e TrackerSenderRole) Valid() bool {
+	switch e {
+	case TrackerSenderRoleAdmin:
+		return true
+	case TrackerSenderRoleCustomer:
+		return true
+	case TrackerSenderRoleSuperuser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerSource.
 const (
 	TrackerSourceConsole  TrackerSource = "console"
@@ -13450,6 +13471,9 @@ type TrackerItem struct {
 	// ReporterName Who filed it: an email, or a GitHub login for an import.
 	ReporterName string `json:"reporterName"`
 
+	// Sender The person who sent a feedback item, for the super users only. It never goes to GitHub, which is public. The account as it is now.
+	Sender *TrackerSender `json:"sender,omitempty"`
+
 	// Source console: filed on the tracker page. feedback: the feedback button (#25). import: copied from GitHub (#305). github: mirrored from GitHub (#353).
 	Source TrackerSource `json:"source"`
 
@@ -13614,6 +13638,21 @@ type TrackerMunicipality struct {
 
 // TrackerPriority P1 needed to launch, P2 soon after launch, P3 nice to have.
 type TrackerPriority string
+
+// TrackerSender The person who sent a feedback item, for the super users only. It never goes to GitHub, which is public. The account as it is now.
+type TrackerSender struct {
+	// Email Empty when the account has no email.
+	Email string `json:"email"`
+
+	// Name Empty when the account has no name.
+	Name string `json:"name"`
+
+	// Role admin: an admin of the item's municipality.
+	Role TrackerSenderRole `json:"role"`
+}
+
+// TrackerSenderRole admin: an admin of the item's municipality.
+type TrackerSenderRole string
 
 // TrackerSource console: filed on the tracker page. feedback: the feedback button (#25). import: copied from GitHub (#305). github: mirrored from GitHub (#353).
 type TrackerSource string
