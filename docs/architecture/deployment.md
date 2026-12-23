@@ -409,7 +409,7 @@ Railway deletes the environment and its database when the pull request merges or
   staging comes back at the next deploy.
 - **The preview host.** A preview's platform host is `RAILWAY_PUBLIC_DOMAIN`, the generated
   host of the PR `web` service (`previewdb.PlatformHostFor`, called in `cmd/server`). The
-  towns are paths under it, e.g. `https://web-pierkeeper-pr-<N>.up.railway.app/provincetown`.
+  towns are paths under it, e.g. `https://web-pierkeeper-pr-<N>.up.railway.app/provincetown-ma`.
   Every link and redirect names that host. When the variable is missing or not a host name,
   the server logs one line and keeps the inherited `PLATFORM_HOST`.
 - **Reviewers.** `PREVIEW_ADMIN_EMAILS` (comma-separated, set on staging, which ignores it)
