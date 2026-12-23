@@ -1,9 +1,9 @@
-# The full suite runs on each pull request into staging or production, and on request.
-# Development deploys without it, so that people can try ideas fast.
+# The full suite runs on each pull request into development, staging or production, and on request.
+# GitHub refuses the merge until "Release checks" passes.
 name: CI
 on:
   pull_request:
-    branches: [staging, production]
+    branches: [development, staging, production]
   workflow_dispatch:
 permissions:
   contents: read

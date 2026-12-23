@@ -1,4 +1,4 @@
-# A push to development deploys at once. People open the pull requests into staging and production.
+# A merge into development deploys at once. People open the pull requests into staging and production.
 name: Release
 on:
   push:

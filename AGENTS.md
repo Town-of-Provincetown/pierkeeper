@@ -2,7 +2,7 @@
 
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
-**Agents push to `development`, verify the result there, and stop.**
+**Agents merge finished work into `development` through a pull request, verify the result there, and stop.**
 Humans alone decide when to promote from `development` to `staging` and from `staging` to `production`.
 Agents must never push to either target, open, approve or merge promotion PRs, or trigger deployments to either environment.
 
@@ -27,8 +27,11 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
    or directly on `staging`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
-3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
-4. **Push to development.** Rebase on `origin/development` and push the finished commit to `development`. Target any task PR there.
+3. **Alpha.** Run focused tests for your change. Full CI runs on each pull request.
+4. **Merge into development through a pull request.** Rebase on `origin/development`, push your task branch and open a pull request into `development`.
+   Merge it when **Release checks** passes. Keep unfinished work on its own pull request.
+   Put a change to a rule file in its own pull request. The other maintainer must approve it. Do not approve it on your own
+   ([rule files](docs/process/git-and-release.md#rule-files)).
    Never force-push a shared branch. Never use `--no-verify`. Never bypass a failed check.
 5. **Verify development and stop.** Confirm the remote commit and report the applicable checks and development deployment result.
    See the [release procedure](docs/process/git-and-release.md).

@@ -29,6 +29,7 @@ Review environment:
 
 - [ ] This pull request links a GitHub issue (`Refs #N`) and stays small (under about 1,000 changed lines, not counting generated code, lockfiles, and docs). Otherwise add the label `large-change` and say why it cannot be split.
 - [ ] I pulled the latest `development` before I started.
+- [ ] A change to a rule file (`docs/process/git-and-release.md`, "Rule files") is in its own pull request.
 - [ ] API change? I edited `openapi/openapi.yaml` first and ran `make generate`.
 - [ ] New database migration? It has an up-and-down test.
 - [ ] New table holding municipality data? It has `tenant_id` and forced row-level security.
