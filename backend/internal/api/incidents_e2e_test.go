@@ -492,7 +492,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	v1Narrative := inc.Reports[0].Narrative
 	v1TimelineLen := len(inc.Reports[0].Timeline)
 
-	// Re-link correctedEntry + edit narrative and status after v1 filing.
+	// Re-link correctedEntry + edit narrative after v1 filing.
 	if r := adminA.post("/api/v1/admin/incidents/"+inc.ID+"/entries", obj("logEntryIds", []string{correctedEntry.ID})); r.StatusCode != 200 {
 		t.Fatalf("link entry after v1: %d", r.StatusCode)
 	} else {
@@ -500,7 +500,6 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	if r := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"narrative", "Updated narrative for supplemental filing.",
-		"status", "open",
 	)); r.StatusCode != 200 {
 		t.Fatalf("patch incident after v1: %d", r.StatusCode)
 	} else {
@@ -963,7 +962,6 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	for _, badBody := range []map[string]any{
 		obj("title", ""),
 		obj("incidentType", "bad_type"),
-		obj("status", "bad_status"),
 		obj("responsibleUserId", uuid.NewString()),
 		obj("selectedAttachmentIds", []string{uuid.NewString()}),
 	} {
@@ -1026,7 +1024,6 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	if resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"title", "Float damage inspection updated",
 		"incidentType", "mooring",
-		"status", "open",
 		"occurredAt", nowStr,
 		"locationText", "South Pier Slip 1",
 		"weatherText", "SW 8 kt",

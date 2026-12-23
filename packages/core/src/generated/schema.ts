@@ -14632,7 +14632,7 @@ export interface components {
         /** @enum {string} */
         IncidentType: "navigation" | "grounding" | "collision" | "mooring" | "salvage_debris" | "assist" | "enforcement" | "medical" | "environmental" | "weather" | "property_damage" | "theft_vandalism" | "patrol" | "other";
         /** @enum {string} */
-        IncidentStatus: "draft" | "open" | "filed" | "closed";
+        IncidentStatus: "draft" | "filed";
         LinkedIncidentSummary: {
             /** Format: uuid */
             id: string;
@@ -14918,7 +14918,6 @@ export interface components {
         UpdateIncidentRequest: {
             title?: string | null;
             incidentType?: components["schemas"]["IncidentType"];
-            status?: components["schemas"]["IncidentStatus"];
             /** Format: date-time */
             occurredAt?: string | null;
             locationText?: string | null;
@@ -39327,6 +39326,15 @@ export interface operations {
             };
             /** @description not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already superseded */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

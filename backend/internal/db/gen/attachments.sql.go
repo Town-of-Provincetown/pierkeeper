@@ -632,6 +632,23 @@ func (q *Queries) ListEvidenceAttachmentsForEntities(ctx context.Context, arg Li
 	return items, nil
 }
 
+const moveAttachmentsToEntity = `-- name: MoveAttachmentsToEntity :exec
+UPDATE attachments
+SET entity_id = $1
+WHERE entity_type = $2 AND entity_id = $3
+`
+
+type MoveAttachmentsToEntityParams struct {
+	ToEntityID   uuid.UUID `json:"to_entity_id"`
+	EntityType   string    `json:"entity_type"`
+	FromEntityID uuid.UUID `json:"from_entity_id"`
+}
+
+func (q *Queries) MoveAttachmentsToEntity(ctx context.Context, arg MoveAttachmentsToEntityParams) error {
+	_, err := q.db.Exec(ctx, moveAttachmentsToEntity, arg.ToEntityID, arg.EntityType, arg.FromEntityID)
+	return err
+}
+
 const restoreAttachment = `-- name: RestoreAttachment :one
 UPDATE attachments
 SET removed_at = NULL

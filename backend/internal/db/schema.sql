@@ -1274,7 +1274,7 @@ table incidents constraint incidents_narrative_check CHECK (char_length(narrativ
 table incidents constraint incidents_outcome_check CHECK (char_length(outcome) <= 10000)
 table incidents constraint incidents_pkey PRIMARY KEY (id)
 table incidents constraint incidents_responsible_identity_id_fkey FOREIGN KEY (responsible_identity_id) REFERENCES identities(id) ON DELETE SET NULL
-table incidents constraint incidents_status_check CHECK (status = ANY (ARRAY['draft'::text, 'open'::text, 'filed'::text, 'closed'::text]))
+table incidents constraint incidents_status_check CHECK (status = ANY (ARRAY['draft'::text, 'filed'::text]))
 table incidents constraint incidents_tenant_id_created_by_user_id_fkey FOREIGN KEY (tenant_id, created_by_user_id) REFERENCES users(tenant_id, id) ON DELETE SET NULL (created_by_user_id)
 table incidents constraint incidents_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 table incidents constraint incidents_tenant_id_id_key UNIQUE (tenant_id, id)

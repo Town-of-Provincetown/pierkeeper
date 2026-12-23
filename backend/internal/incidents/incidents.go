@@ -187,12 +187,13 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 
 		var entries []LogEntry
 		if len(entryIDs) > 0 {
-			rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
+			entryIDs, err = lockCurrentEntryIDs(ctx, q, entryIDs)
 			if err != nil {
 				return err
 			}
-			if len(rows) != len(entryIDs) {
-				return invalidField("logEntryIds", "Choose valid log entries in this municipality.")
+			rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
+			if err != nil {
+				return err
 			}
 			raws := make([]rawLogEntry, 0, len(rows))
 			for _, r := range rows {
@@ -341,7 +342,7 @@ func (s *Service) ListIncidents(ctx context.Context, tid uuid.UUID, actor *auth.
 	if strings.TrimSpace(f.Status) != "" {
 		st := strings.TrimSpace(strings.ToLower(f.Status))
 		if !isValidIncidentStatus(st) {
-			return nil, invalidField("status", "Choose draft, open, filed, or closed.")
+			return nil, invalidField("status", "Choose draft or filed.")
 		}
 		statusPtr = &st
 	}
@@ -671,14 +672,6 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 				return err
 			}
 		}
-		status := inc.Status
-		if in.Status != nil {
-			st := strings.TrimSpace(strings.ToLower(*in.Status))
-			if !isValidIncidentStatus(st) {
-				return invalidField("status", "Choose draft, open, filed, or closed.")
-			}
-			status = st
-		}
 		occ := inc.OccurredAt
 		if in.OccurredAt != nil && !in.OccurredAt.IsZero() {
 			occ = pgtype.Timestamptz{Time: in.OccurredAt.UTC(), Valid: true}
@@ -783,7 +776,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 		if _, err := q.UpdateIncident(ctx, gen.UpdateIncidentParams{
 			Title:                 title,
 			IncidentType:          incType,
-			Status:                status,
+			Status:                inc.Status,
 			OccurredAt:            occ,
 			LocationText:          locationText,
 			WeatherText:           weatherText,
@@ -802,24 +795,34 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			return err
 		}
 
+		// Each autosave keeps its audit row. The Logbook shows one line for a run of edits: the
+		// first edit writes it, and later edits add nothing, so the live feed never repeats it.
+		sameRun, err := q.IncidentEditRunOpen(ctx, gen.IncidentEditRunOpenParams{
+			TenantID:        tid,
+			ActorIdentityID: act.identityID,
+			ActorUserID:     act.userID,
+			IncidentID:      incidentID.String(),
+		})
+		if err != nil {
+			return err
+		}
+		detail := map[string]any{
+			"incidentId":     incidentID.String(),
+			"incidentNumber": inc.IncidentNumber,
+		}
+		if sameRun {
+			return recordAudit(ctx, q, tid, act, "incident.update", pgtype.UUID{}, detail)
+		}
 		return recordAuditAndFeed(
 			ctx, q, tid, act,
 			"incident.update", pgtype.UUID{},
-			map[string]any{
-				"incidentId":     incidentID.String(),
-				"incidentNumber": inc.IncidentNumber,
-				"status":         status,
-			},
+			detail,
 			"incident.updated",
 			nil,
 			nil,
 			act.name+" updated incident "+inc.IncidentNumber,
 			"/console/incidents/"+incidentID.String(),
-			map[string]any{
-				"incidentId":     incidentID.String(),
-				"incidentNumber": inc.IncidentNumber,
-				"status":         status,
-			},
+			detail,
 		)
 	})
 	if err != nil {
@@ -853,12 +856,13 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		if err != nil {
 			return err
 		}
-		rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
+		entryIDs, err = lockCurrentEntryIDs(ctx, q, entryIDs)
 		if err != nil {
 			return err
 		}
-		if len(rows) != len(entryIDs) {
-			return invalidField("logEntryIds", "Choose valid log entries in this municipality.")
+		rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
+		if err != nil {
+			return err
 		}
 		raws := make([]rawLogEntry, 0, len(rows))
 		for _, r := range rows {

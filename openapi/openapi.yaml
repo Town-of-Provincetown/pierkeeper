@@ -7110,6 +7110,7 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: already superseded, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/log-entries/{id}/correct:
     post:
       operationId: correctLogEntry
@@ -13854,7 +13855,7 @@ components:
         - other
     IncidentStatus:
       type: string
-      enum: [draft, open, filed, closed]
+      enum: [draft, filed]
     LinkedIncidentSummary:
       type: object
       required: [id, incidentNumber, title, status]
@@ -14266,7 +14267,6 @@ components:
       properties:
         title: { type: string, nullable: true }
         incidentType: { $ref: "#/components/schemas/IncidentType", nullable: true }
-        status: { $ref: "#/components/schemas/IncidentStatus", nullable: true }
         occurredAt: { type: string, format: date-time, nullable: true }
         locationText: { type: string, nullable: true }
         weatherText: { type: string, nullable: true }

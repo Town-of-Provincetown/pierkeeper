@@ -99,6 +99,31 @@ func resolveActor(ctx context.Context, q *gen.Queries, actor *auth.Identity, tid
 	return out, nil
 }
 
+// recordAudit writes one admin audit row in the caller's transaction.
+func recordAudit(
+	ctx context.Context,
+	q *gen.Queries,
+	tid uuid.UUID,
+	act actorInfo,
+	auditAction string,
+	targetUserID pgtype.UUID,
+	auditDetail map[string]any,
+) error {
+	b, err := json.Marshal(auditDetail)
+	if err != nil {
+		return err
+	}
+	return q.InsertAdminAudit(ctx, gen.InsertAdminAuditParams{
+		TenantID:        tid,
+		ActorUserID:     act.userID,
+		ActorIdentityID: act.identityID,
+		ActorEmail:      act.email,
+		Action:          auditAction,
+		TargetUserID:    targetUserID,
+		Detail:          b,
+	})
+}
+
 func recordAuditAndFeed(
 	ctx context.Context,
 	q *gen.Queries,
@@ -114,19 +139,7 @@ func recordAuditAndFeed(
 	link string,
 	feedDetail map[string]any,
 ) error {
-	b, err := json.Marshal(auditDetail)
-	if err != nil {
-		return err
-	}
-	if err := q.InsertAdminAudit(ctx, gen.InsertAdminAuditParams{
-		TenantID:        tid,
-		ActorUserID:     act.userID,
-		ActorIdentityID: act.identityID,
-		ActorEmail:      act.email,
-		Action:          auditAction,
-		TargetUserID:    targetUserID,
-		Detail:          b,
-	}); err != nil {
+	if err := recordAudit(ctx, q, tid, act, auditAction, targetUserID, auditDetail); err != nil {
 		return err
 	}
 	if feedDetail == nil {

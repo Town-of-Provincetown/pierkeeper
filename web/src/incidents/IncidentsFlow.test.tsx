@@ -335,7 +335,6 @@ function setupStatefulIncidentServer() {
       const body = (await request.json()) as Partial<IncidentDetail>;
       if (body.title !== undefined) inc.title = body.title;
       if (body.incidentType !== undefined) inc.incidentType = body.incidentType;
-      if (body.status !== undefined) inc.status = body.status;
       if (body.occurredAt !== undefined) inc.occurredAt = body.occurredAt;
       if (body.locationText !== undefined) inc.locationText = body.locationText;
       if (body.involvedPeople !== undefined) inc.involvedPeople = body.involvedPeople;
@@ -784,7 +783,7 @@ describe("Harbor logbook and incidents workflow", () => {
       incidentNumber: "INC-2026-099",
       title: "Existing piling review",
       incidentType: "mooring",
-      status: "open",
+      status: "draft",
       occurredAt: "2026-12-15T08:00:00Z",
       locationText: "MacMillan Float",
       weatherText: "",
@@ -954,7 +953,7 @@ describe("Harbor logbook and incidents workflow", () => {
 
     // Edit full incident fields and involved people
     await user.selectOptions(screen.getByLabelText("Incident type"), "mooring");
-    await user.selectOptions(screen.getByLabelText("Status"), "open");
+    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Weather and sea conditions"), "NW 10 kt");
     await user.type(screen.getByLabelText("Narrative"), "Assisted disabled skiff cleanly.");
     await user.type(screen.getByLabelText("Findings"), "Fouled prop line.");
@@ -1049,9 +1048,7 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(incidentStatusLabel("filed")).toBe("Filed");
     expect(incidentStatusLabel("custom")).toBe("custom");
     expect(incidentTidelineState("draft")).toBe("open");
-    expect(incidentTidelineState("open")).toBe("asked_for");
     expect(incidentTidelineState("filed")).toBe("held");
-    expect(incidentTidelineState("closed")).toBe("in_grace");
     expect(formatDateTime(null)).toBe("—");
     expect(formatDateTime("not-a-date")).toBe("not-a-date");
     expect(toDatetimeLocal(null)).toBe("");

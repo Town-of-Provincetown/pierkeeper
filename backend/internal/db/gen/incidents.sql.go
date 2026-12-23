@@ -890,6 +890,44 @@ func (q *Queries) GetTenantBasicByID(ctx context.Context, id uuid.UUID) (GetTena
 	return i, err
 }
 
+const incidentEditRunOpen = `-- name: IncidentEditRunOpen :one
+SELECT EXISTS (
+    SELECT 1 FROM admin_audit_log a
+    WHERE a.tenant_id = $1
+      AND a.action = 'incident.update'
+      AND a.created_at > now() - interval '30 minutes'
+      AND a.actor_identity_id IS NOT DISTINCT FROM $2::uuid
+      AND a.actor_user_id IS NOT DISTINCT FROM $3::uuid
+      AND a.detail->>'incidentId' = $4::text
+      AND NOT EXISTS (
+          SELECT 1 FROM incident_reports r
+          WHERE r.tenant_id = a.tenant_id AND r.incident_id::text = a.detail->>'incidentId'
+            AND r.filed_at >= a.created_at
+      )
+) AS open
+`
+
+type IncidentEditRunOpenParams struct {
+	TenantID        uuid.UUID   `json:"tenant_id"`
+	ActorIdentityID pgtype.UUID `json:"actor_identity_id"`
+	ActorUserID     pgtype.UUID `json:"actor_user_id"`
+	IncidentID      string      `json:"incident_id"`
+}
+
+// True while this person's run of edits to the incident continues: an edit by the same person in
+// the last 30 minutes, and no report filed since that edit. Call it before the audit insert.
+func (q *Queries) IncidentEditRunOpen(ctx context.Context, arg IncidentEditRunOpenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, incidentEditRunOpen,
+		arg.TenantID,
+		arg.ActorIdentityID,
+		arg.ActorUserID,
+		arg.IncidentID,
+	)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const insertIncidentEntry = `-- name: InsertIncidentEntry :exec
 INSERT INTO incident_entries (tenant_id, incident_id, log_entry_id, added_by_user_id, added_by_identity_id)
 VALUES ($1, $2, $3, $4, $5)
@@ -1615,6 +1653,39 @@ func (q *Queries) ListOtherTenantsForSharing(ctx context.Context, id uuid.UUID) 
 	return items, nil
 }
 
+const lockLogEntriesByIDs = `-- name: LockLogEntriesByIDs :many
+SELECT id, superseded_by_id
+FROM log_entries
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR SHARE
+`
+
+type LockLogEntriesByIDsRow struct {
+	ID             uuid.UUID   `json:"id"`
+	SupersededByID pgtype.UUID `json:"superseded_by_id"`
+}
+
+func (q *Queries) LockLogEntriesByIDs(ctx context.Context, ids []uuid.UUID) ([]LockLogEntriesByIDsRow, error) {
+	rows, err := q.db.Query(ctx, lockLogEntriesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockLogEntriesByIDsRow
+	for rows.Next() {
+		var i LockLogEntriesByIDsRow
+		if err := rows.Scan(&i.ID, &i.SupersededByID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markLogEntrySuperseded = `-- name: MarkLogEntrySuperseded :exec
 UPDATE log_entries
 SET superseded_at = now(),
@@ -1630,6 +1701,23 @@ type MarkLogEntrySupersededParams struct {
 
 func (q *Queries) MarkLogEntrySuperseded(ctx context.Context, arg MarkLogEntrySupersededParams) error {
 	_, err := q.db.Exec(ctx, markLogEntrySuperseded, arg.SupersededByID, arg.ID)
+	return err
+}
+
+const moveIncidentEntryLinks = `-- name: MoveIncidentEntryLinks :exec
+UPDATE incident_entries
+SET log_entry_id = $1
+WHERE log_entry_id = $2
+`
+
+type MoveIncidentEntryLinksParams struct {
+	ToEntryID   uuid.UUID `json:"to_entry_id"`
+	FromEntryID uuid.UUID `json:"from_entry_id"`
+}
+
+// A correction takes the place of the original entry in every incident.
+func (q *Queries) MoveIncidentEntryLinks(ctx context.Context, arg MoveIncidentEntryLinksParams) error {
+	_, err := q.db.Exec(ctx, moveIncidentEntryLinks, arg.ToEntryID, arg.FromEntryID)
 	return err
 }
 

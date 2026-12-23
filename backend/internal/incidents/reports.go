@@ -141,11 +141,6 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			reportKind = ReportKindSupplemental
 		}
 
-		nextStatus := inc.Status
-		if nextStatus == IncidentStatusDraft || nextStatus == IncidentStatusOpen {
-			nextStatus = IncidentStatusFiled
-		}
-
 		timelineJSON, err := json.Marshal(timelineSnap)
 		if err != nil {
 			return err
@@ -169,7 +164,7 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			Title:             inc.Title,
 			IncidentNumber:    inc.IncidentNumber,
 			IncidentType:      inc.IncidentType,
-			StatusAtFiling:    nextStatus,
+			StatusAtFiling:    IncidentStatusFiled,
 			OccurredAt:        inc.OccurredAt,
 			LocationText:      inc.LocationText,
 			WeatherText:       inc.WeatherText,
@@ -194,7 +189,7 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			chosenIDs = []uuid.UUID{}
 		}
 		if _, err := q.UpdateIncident(ctx, gen.UpdateIncidentParams{
-			Title: inc.Title, IncidentType: inc.IncidentType, Status: nextStatus,
+			Title: inc.Title, IncidentType: inc.IncidentType, Status: IncidentStatusFiled,
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: chosenIDs,

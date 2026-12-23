@@ -17,10 +17,8 @@ const (
 	EntryTypeMaintenance = "maintenance"
 	EntryTypeOther       = "other"
 
-	IncidentStatusDraft  = "draft"
-	IncidentStatusOpen   = "open"
-	IncidentStatusFiled  = "filed"
-	IncidentStatusClosed = "closed"
+	IncidentStatusDraft = "draft"
+	IncidentStatusFiled = "filed"
 
 	IncidentTypeNavigation     = "navigation"
 	IncidentTypeGrounding      = "grounding"
@@ -58,17 +56,17 @@ var validIncidentTypes = []string{
 }
 
 var validIncidentStatuses = []string{
-	IncidentStatusDraft, IncidentStatusOpen, IncidentStatusFiled, IncidentStatusClosed,
+	IncidentStatusDraft, IncidentStatusFiled,
 }
 
 var validSubjectKinds = []string{
 	"person", "vessel", "mooring", "application", "permit", "invoice",
 }
 
-func isValidEntryType(v string) bool     { return slices.Contains(validEntryTypes, v) }
-func isValidIncidentType(v string) bool  { return slices.Contains(validIncidentTypes, v) }
+func isValidEntryType(v string) bool      { return slices.Contains(validEntryTypes, v) }
+func isValidIncidentType(v string) bool   { return slices.Contains(validIncidentTypes, v) }
 func isValidIncidentStatus(v string) bool { return slices.Contains(validIncidentStatuses, v) }
-func isValidSubjectKind(v string) bool   { return slices.Contains(validSubjectKinds, v) }
+func isValidSubjectKind(v string) bool    { return slices.Contains(validSubjectKinds, v) }
 
 // SubjectInput names one record linked to a log entry.
 type SubjectInput struct {
@@ -207,15 +205,15 @@ type CreateCustodyTransferInput struct {
 
 // TimelineEntrySnapshot stores a frozen observation inside a filed report version.
 type TimelineEntrySnapshot struct {
-	EntryID         uuid.UUID  `json:"entryId"`
-	EntryType       string     `json:"entryType"`
-	OccurredAt      time.Time  `json:"occurredAt"`
-	RecordedAt      time.Time  `json:"recordedAt"`
-	Note            string     `json:"note"`
-	LocationText    string     `json:"locationText"`
-	AuthorName      string     `json:"authorName"`
-	CorrectsEntryID *uuid.UUID `json:"correctsEntryId,omitempty"`
-	Subjects        []Subject  `json:"subjects"`
+	EntryID         uuid.UUID   `json:"entryId"`
+	EntryType       string      `json:"entryType"`
+	OccurredAt      time.Time   `json:"occurredAt"`
+	RecordedAt      time.Time   `json:"recordedAt"`
+	Note            string      `json:"note"`
+	LocationText    string      `json:"locationText"`
+	AuthorName      string      `json:"authorName"`
+	CorrectsEntryID *uuid.UUID  `json:"correctsEntryId,omitempty"`
+	Subjects        []Subject   `json:"subjects"`
 	AttachmentIDs   []uuid.UUID `json:"attachmentIds"`
 }
 
@@ -373,7 +371,6 @@ type CreateIncidentInput struct {
 type UpdateIncidentInput struct {
 	Title                 *string
 	IncidentType          *string
-	Status                *string
 	OccurredAt            *time.Time
 	LocationText          *string
 	WeatherText           *string

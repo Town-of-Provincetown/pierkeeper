@@ -337,9 +337,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		if err != nil {
 			return err
 		}
-		if _, err := q.GetLogEntryForUpdate(ctx, entryID); errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
+		if _, err := lockCurrentEntry(ctx, q, entryID); err != nil {
 			return err
 		}
 
@@ -402,6 +400,9 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 }
 
 // CorrectEntry records a new entry referencing targetEntryID and marks the original superseded.
+// The new entry takes over the incident links and the files of the original. Each file keeps its
+// id, so selected files, custody records and filed versions still point to it. A filed version is
+// a snapshot, so a correction never changes it.
 func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.Identity, targetEntryID uuid.UUID, in CreateEntryInput) (LogEntry, error) {
 	if !isAdminForTenant(actor, tid) {
 		return LogEntry{}, ErrForbidden
@@ -430,15 +431,9 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 		if err != nil {
 			return err
 		}
-		orig, err := q.GetLogEntryForUpdate(ctx, targetEntryID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
+		orig, err := lockCurrentEntry(ctx, q, targetEntryID)
 		if err != nil {
 			return err
-		}
-		if orig.SupersededAt.Valid {
-			return ErrEntrySuperseded
 		}
 
 		entryType := orig.EntryType
@@ -455,6 +450,10 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 		}
 		if locationText == "" {
 			locationText = orig.LocationText
+		}
+		lat, lng := in.LocationLat, in.LocationLng
+		if lat == nil {
+			lat, lng = parseGeoJSONPoint(orig.LocationGeomJson)
 		}
 
 		var subjects []SubjectInput
@@ -485,8 +484,8 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 			OccurredAt:       occPG,
 			Note:             note,
 			LocationText:     locationText,
-			LocationLng:      in.LocationLng,
-			LocationLat:      in.LocationLat,
+			LocationLng:      lng,
+			LocationLat:      lat,
 			AuthorUserID:     act.userID,
 			AuthorIdentityID: act.identityID,
 			AuthorName:       act.name,
@@ -498,6 +497,16 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 		if err := q.MarkLogEntrySuperseded(ctx, gen.MarkLogEntrySupersededParams{
 			SupersededByID: pgtype.UUID{Bytes: newID, Valid: true},
 			ID:             targetEntryID,
+		}); err != nil {
+			return err
+		}
+		if err := q.MoveIncidentEntryLinks(ctx, gen.MoveIncidentEntryLinksParams{
+			ToEntryID: newID, FromEntryID: targetEntryID,
+		}); err != nil {
+			return err
+		}
+		if err := q.MoveAttachmentsToEntity(ctx, gen.MoveAttachmentsToEntityParams{
+			EntityType: attachments.EntityLogEntry, ToEntityID: newID, FromEntityID: targetEntryID,
 		}); err != nil {
 			return err
 		}
@@ -600,10 +609,7 @@ func (s *Service) AttachEntryEvidence(ctx context.Context, tid uuid.UUID, actor 
 		if err != nil {
 			return err
 		}
-		entry, err := q.GetLogEntry(ctx, entryID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
+		entry, err := lockCurrentEntry(ctx, q, entryID)
 		if err != nil {
 			return err
 		}
@@ -677,8 +683,28 @@ func (s *Service) OpenEntryEvidence(ctx context.Context, tid uuid.UUID, actor *a
 		if err != nil {
 			return err
 		}
-		belongs = row.EntityType == attachments.EntityLogEntry && row.EntityID == entryID
-		return nil
+		if row.EntityType != attachments.EntityLogEntry {
+			return nil
+		}
+		// A correction moves the files to the new entry. An address with the original entry
+		// still opens them.
+		for id := entryID; ; {
+			if row.EntityID == id {
+				belongs = true
+				return nil
+			}
+			entry, err := q.GetLogEntry(ctx, id)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !entry.SupersededByID.Valid {
+				return nil
+			}
+			id = entry.SupersededByID.Bytes
+		}
 	})
 	if err != nil {
 		return nil, "", "", err
@@ -691,6 +717,50 @@ func (s *Service) OpenEntryEvidence(ctx context.Context, tid uuid.UUID, actor *a
 		return nil, "", "", ErrNotFound
 	}
 	return b, ct, name, err
+}
+
+// lockCurrentEntry locks one entry and refuses an entry that a correction replaced.
+func lockCurrentEntry(ctx context.Context, q *gen.Queries, entryID uuid.UUID) (gen.GetLogEntryForUpdateRow, error) {
+	row, err := q.GetLogEntryForUpdate(ctx, entryID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, ErrNotFound
+	}
+	if err != nil {
+		return row, err
+	}
+	if row.SupersededAt.Valid {
+		return row, ErrEntrySuperseded
+	}
+	return row, nil
+}
+
+// lockCurrentEntryIDs locks the entries to link to an incident and returns their current
+// versions. A page can still show an entry that a coworker corrected a moment ago. The lock
+// makes a correction wait until the link is saved, so the correction then moves the link.
+func lockCurrentEntryIDs(ctx context.Context, q *gen.Queries, ids []uuid.UUID) ([]uuid.UUID, error) {
+	for {
+		rows, err := q.LockLogEntriesByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != len(ids) {
+			return nil, invalidField("logEntryIds", "Choose valid log entries in this municipality.")
+		}
+		replaced := false
+		next := make([]uuid.UUID, 0, len(rows))
+		for _, r := range rows {
+			if r.SupersededByID.Valid {
+				replaced = true
+				next = append(next, r.SupersededByID.Bytes)
+			} else {
+				next = append(next, r.ID)
+			}
+		}
+		if !replaced {
+			return ids, nil
+		}
+		ids = dedupeUUIDs(next)
+	}
 }
 
 func createRowToRaw(r gen.CreateLogEntryRow) rawLogEntry {

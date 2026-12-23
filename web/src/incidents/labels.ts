@@ -29,9 +29,7 @@ export const INCIDENT_TYPES: readonly { value: IncidentType; label: string }[] =
 
 export const INCIDENT_STATUSES: readonly { value: IncidentStatus; label: string }[] = [
   { value: "draft", label: "Draft" },
-  { value: "open", label: "Open" },
   { value: "filed", label: "Filed" },
-  { value: "closed", label: "Closed" },
 ];
 
 export function entryTypeLabel(value: string): string {
@@ -47,16 +45,7 @@ export function incidentStatusLabel(value: string): string {
 }
 
 export function incidentTidelineState(status: string): TidelineState {
-  switch (status) {
-    case "filed":
-      return "held";
-    case "open":
-      return "asked_for";
-    case "closed":
-      return "in_grace";
-    default:
-      return "open";
-  }
+  return status === "filed" ? "held" : "open";
 }
 
 export function formatDateTime(iso?: string | null): string {

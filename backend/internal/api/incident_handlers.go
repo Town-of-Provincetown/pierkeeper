@@ -527,6 +527,9 @@ func (s *Server) UpdateLogEntry(ctx context.Context, req UpdateLogEntryRequestOb
 	if fe, ok := incidentFieldError(err); ok {
 		return UpdateLogEntry400JSONResponse(fe), nil
 	}
+	if errors.Is(err, incidents.ErrEntrySuperseded) {
+		return UpdateLogEntry409JSONResponse{Message: err.Error(), Field: fieldPtr("id")}, nil
+	}
 	if errors.Is(err, incidents.ErrForbidden) {
 		return UpdateLogEntry403Response{}, nil
 	}
@@ -879,10 +882,6 @@ func (s *Server) UpdateIncident(ctx context.Context, req UpdateIncidentRequestOb
 		v := string(*b.IncidentType)
 		in.IncidentType = &v
 	}
-	if b.Status != nil {
-		v := string(*b.Status)
-		in.Status = &v
-	}
 	if b.InvolvedPeople != nil {
 		people := incidentPeopleFromAPI(*b.InvolvedPeople)
 		in.InvolvedPeople = &people
@@ -1158,6 +1157,8 @@ func writeIncidentServiceError(w http.ResponseWriter, err error, notFoundMsg str
 		writeAPIError(w, http.StatusForbidden, "Forbidden.")
 	case errors.Is(err, incidents.ErrNotFound), errors.Is(err, attachments.ErrNotFound):
 		writeAPIError(w, http.StatusNotFound, notFoundMsg)
+	case errors.Is(err, incidents.ErrEntrySuperseded):
+		writeAPIErrorField(w, http.StatusConflict, "This entry was corrected. Add the file to the current entry.", "id")
 	default:
 		writeAPIError(w, http.StatusInternalServerError, "The request failed. Please try again.")
 	}

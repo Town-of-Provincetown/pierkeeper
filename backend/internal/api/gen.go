@@ -2050,22 +2050,16 @@ func (e IncidentShareStatus) Valid() bool {
 
 // Defines values for IncidentStatus.
 const (
-	IncidentStatusClosed IncidentStatus = "closed"
-	IncidentStatusDraft  IncidentStatus = "draft"
-	IncidentStatusFiled  IncidentStatus = "filed"
-	IncidentStatusOpen   IncidentStatus = "open"
+	Draft IncidentStatus = "draft"
+	Filed IncidentStatus = "filed"
 )
 
 // Valid indicates whether the value is a known member of the IncidentStatus enum.
 func (e IncidentStatus) Valid() bool {
 	switch e {
-	case IncidentStatusClosed:
+	case Draft:
 		return true
-	case IncidentStatusDraft:
-		return true
-	case IncidentStatusFiled:
-		return true
-	case IncidentStatusOpen:
+	case Filed:
 		return true
 	default:
 		return false
@@ -13772,7 +13766,6 @@ type UpdateIncidentRequest struct {
 	Outcome               *string               `json:"outcome,omitempty"`
 	ResponsibleUserId     *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
-	Status                *IncidentStatus       `json:"status,omitempty"`
 	Title                 *string               `json:"title,omitempty"`
 	WeatherText           *string               `json:"weatherText,omitempty"`
 }
@@ -44788,6 +44781,20 @@ func (response UpdateLogEntry404JSONResponse) VisitUpdateLogEntryResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLogEntry409JSONResponse ErrorResponse
+
+func (response UpdateLogEntry409JSONResponse) VisitUpdateLogEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

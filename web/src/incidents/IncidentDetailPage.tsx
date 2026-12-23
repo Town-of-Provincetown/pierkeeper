@@ -13,7 +13,6 @@ import { SaveStatus } from "../ui/SaveStatus";
 import { usePageTitle } from "../usePageTitle";
 import { EvidenceGallery } from "./StaffLogPanel";
 import {
-  INCIDENT_STATUSES,
   INCIDENT_TYPES,
   entryTypeLabel,
   formatDateTime,
@@ -28,7 +27,6 @@ import type {
   IncidentDetail,
   IncidentPerson,
   IncidentShareTarget,
-  IncidentStatus,
   IncidentType,
   LogEntry,
 } from "./types";
@@ -36,7 +34,6 @@ import type {
 type DraftState = {
   title: string;
   incidentType: IncidentType;
-  status: IncidentStatus;
   occurredAtLocal: string;
   locationText: string;
   weatherText: string;
@@ -53,7 +50,6 @@ function draftFromDetail(d: IncidentDetail): DraftState {
   return {
     title: d.title || "",
     incidentType: d.incidentType,
-    status: d.status,
     occurredAtLocal: toDatetimeLocal(d.occurredAt),
     locationText: d.locationText || "",
     weatherText: d.weatherText || "",
@@ -169,7 +165,6 @@ export default function IncidentDetailPage() {
         body: {
           title: current.title,
           incidentType: current.incidentType,
-          status: current.status,
           ...(occurredIso ? { occurredAt: occurredIso } : {}),
           locationText: current.locationText,
           weatherText: current.weatherText,
@@ -473,8 +468,8 @@ export default function IncidentDetailPage() {
           statusGlyphs={[
             {
               key: "status",
-              state: incidentTidelineState(draft.status),
-              label: incidentStatusLabel(draft.status),
+              state: incidentTidelineState(detail.status),
+              label: incidentStatusLabel(detail.status),
             },
           ]}
           facts={[
@@ -520,23 +515,6 @@ export default function IncidentDetailPage() {
                   {INCIDENT_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="inc-status" className="block text-xs font-medium text-tideline-slate">
-                  Status
-                </label>
-                <select
-                  id="inc-status"
-                  value={draft.status}
-                  onChange={(e) => patchDraft({ status: e.target.value as IncidentStatus }, true)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                >
-                  {INCIDENT_STATUSES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
                     </option>
                   ))}
                 </select>

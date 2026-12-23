@@ -122,6 +122,13 @@ SET superseded_at = now(),
     updated_at = now()
 WHERE id = sqlc.arg(id) AND superseded_at IS NULL;
 
+-- name: LockLogEntriesByIDs :many
+SELECT id, superseded_by_id
+FROM log_entries
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY id
+FOR SHARE;
+
 -- name: InsertLogEntrySubject :exec
 INSERT INTO log_entry_subjects (tenant_id, log_entry_id, subject_kind, subject_id, role_label)
 VALUES (sqlc.arg(tenant_id), sqlc.arg(log_entry_id), sqlc.arg(subject_kind), sqlc.arg(subject_id), sqlc.arg(role_label))
@@ -258,10 +265,34 @@ RETURNING id, tenant_id, incident_number, title, incident_type, status, occurred
     involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at;
 
+-- name: IncidentEditRunOpen :one
+-- True while this person's run of edits to the incident continues: an edit by the same person in
+-- the last 30 minutes, and no report filed since that edit. Call it before the audit insert.
+SELECT EXISTS (
+    SELECT 1 FROM admin_audit_log a
+    WHERE a.tenant_id = sqlc.arg(tenant_id)
+      AND a.action = 'incident.update'
+      AND a.created_at > now() - interval '30 minutes'
+      AND a.actor_identity_id IS NOT DISTINCT FROM sqlc.narg(actor_identity_id)::uuid
+      AND a.actor_user_id IS NOT DISTINCT FROM sqlc.narg(actor_user_id)::uuid
+      AND a.detail->>'incidentId' = sqlc.arg(incident_id)::text
+      AND NOT EXISTS (
+          SELECT 1 FROM incident_reports r
+          WHERE r.tenant_id = a.tenant_id AND r.incident_id::text = a.detail->>'incidentId'
+            AND r.filed_at >= a.created_at
+      )
+) AS open;
+
 -- name: InsertIncidentEntry :exec
 INSERT INTO incident_entries (tenant_id, incident_id, log_entry_id, added_by_user_id, added_by_identity_id)
 VALUES (sqlc.arg(tenant_id), sqlc.arg(incident_id), sqlc.arg(log_entry_id), sqlc.narg(added_by_user_id), sqlc.narg(added_by_identity_id))
 ON CONFLICT (incident_id, log_entry_id) DO NOTHING;
+
+-- name: MoveIncidentEntryLinks :exec
+-- A correction takes the place of the original entry in every incident.
+UPDATE incident_entries
+SET log_entry_id = sqlc.arg(to_entry_id)
+WHERE log_entry_id = sqlc.arg(from_entry_id);
 
 -- name: DeleteIncidentEntry :execrows
 DELETE FROM incident_entries
