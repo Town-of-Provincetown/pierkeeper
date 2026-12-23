@@ -231,6 +231,18 @@ describe("Logbook", () => {
     expect(status).toHaveTextContent("Live");
   });
 
+  it("shows a person their own new entry at once, also when they scrolled down to log it", async () => {
+    mockFeed({ live: () => [row(9, { summary: "The new entry", occurredAt: new Date().toISOString() })] });
+    server.use(http.post("*/api/v1/admin/log-entries", () => HttpResponse.json(staffEntry(), { status: 201 })));
+    const { user } = page();
+    await screen.findByText(/applied for a Kayak rack permit/);
+    await user.type(screen.getByLabelText("Note"), "Checked the float.");
+    Object.defineProperty(window, "scrollY", { value: 400, configurable: true, writable: true });
+    fireEvent.scroll(window);
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    expect(await screen.findByTestId("activity-9")).toBeInTheDocument();
+  });
+
   it("sends the filters, keeps the text of a search and clears a vessel", async () => {
     const { pages, counts } = mockFeed();
     const { user } = page();

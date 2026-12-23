@@ -73,7 +73,8 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
 
   return (
     <div ref={rootRef} className="tideline-type space-y-3">
-      <LogEntryComposer onCreated={() => void feed.refresh()} />
+      {/* The person scrolls down to press Log it. Go back up, so that the new entry shows at once. */}
+      <LogEntryComposer onCreated={() => { feed.showNow(); void feed.refresh(); }} />
       <TimelineFilters filters={filters} counts={feed.counts} personName={personName} vesselName={vesselName} onChange={change} />
 
       <div className="sticky top-0 z-20">
