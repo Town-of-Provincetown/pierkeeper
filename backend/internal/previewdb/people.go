@@ -76,6 +76,16 @@ func ensureDemoPeople(ctx context.Context, conn *pgx.Conn) error {
 			return fmt.Errorf("add the demo person %s: %w", p.email, err)
 		}
 	}
+	// The harbormaster sees only the vessels that are registered in the municipality. This runs on
+	// each deploy, so an older preview gets the registration too.
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id)
+		SELECT v.origin_tenant_id, v.id FROM vessels v
+		JOIN identity_emails e ON e.identity_id = v.identity_id AND e.email = $1
+		WHERE v.origin_tenant_id IS NOT NULL
+		ON CONFLICT DO NOTHING`, CustomerEmail); err != nil {
+		return fmt.Errorf("register the demo vessel: %w", err)
+	}
 	log.Print("preview seed: the demo people for the sign-in page are ready")
 	return nil
 }

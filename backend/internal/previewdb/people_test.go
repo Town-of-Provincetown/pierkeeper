@@ -70,6 +70,22 @@ func TestSeedMakesTheDemoPeopleOfAPreview(t *testing.T) {
 		t.Fatalf("records = %q, %v", records, err)
 	}
 
+	// The harbormaster can find the vessel. A preview from before the registration gets it too.
+	registered := func() (n int) {
+		t.Helper()
+		if err := conn.QueryRow(ctx, `SELECT count(*) FROM tenant_vessel_usage u JOIN vessels v ON v.id = u.vessel_id
+			JOIN tenants t ON t.id = u.tenant_id AND t.slug = 'provincetown-ma'
+			JOIN identity_emails e ON e.identity_id = v.identity_id WHERE e.email = $1`, previewdb.CustomerEmail).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if n := registered(); n != 1 {
+		t.Fatalf("the municipality sees %d demo vessels, want 1", n)
+	}
+	if _, err := conn.Exec(ctx, `DELETE FROM tenant_vessel_registrations`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := conn.Exec(ctx, `UPDATE vessels SET name = 'Renamed' WHERE name = 'Demo Tide'`); err != nil {
 		t.Fatal(err)
 	}
@@ -79,5 +95,8 @@ func TestSeedMakesTheDemoPeopleOfAPreview(t *testing.T) {
 	var vessels string
 	if err := conn.QueryRow(ctx, `SELECT string_agg(v.name, ',') FROM vessels v JOIN identity_emails e ON e.identity_id = v.identity_id WHERE e.email = $1`, previewdb.CustomerEmail).Scan(&vessels); err != nil || vessels != "Renamed" {
 		t.Fatalf("the customer's vessels after the next deploy = %q, %v; want the renamed one", vessels, err)
+	}
+	if n := registered(); n != 1 {
+		t.Fatalf("after the next deploy the municipality sees %d demo vessels, want 1", n)
 	}
 }
