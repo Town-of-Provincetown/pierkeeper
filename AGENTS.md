@@ -210,3 +210,5 @@ Read the file for an area before you change that area.
 | `docs/superpowers/` | Specs and plans |
 | `docs/prod-launch-checklist.md` | The checks before a release |
 | `docs/security/` | Security program draft, control assessment and incident procedure; adoption and evidence remain open |
+
+Rehearsal: this line is only on a temporary branch.
