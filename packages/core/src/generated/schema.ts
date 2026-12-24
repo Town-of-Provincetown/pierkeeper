@@ -3335,6 +3335,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/map-catalogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public data catalogs approved for the map (super user) */
+        get: operations["listMapCatalogs"];
+        put?: never;
+        /** Approve a data catalog by the address of its map layer list (super user) */
+        post: operations["approveMapCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/map-catalogs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a data catalog and take its layers off every map (super user) */
+        delete: operations["removeMapCatalog"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/catalog-layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The layers of the approved catalogs, and which ones this map offers (admin) */
+        get: operations["listCatalogLayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/catalog-layers/{catalogId}/{layerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a catalog layer to this map, or take it off (admin) */
+        put: operations["chooseCatalogLayer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/survey-layer/{kind}": {
         parameters: {
             query?: never;
@@ -8193,8 +8262,81 @@ export interface components {
             };
             /** @description Active area-mode permit types with their designated map shapes. */
             permitAreas?: components["schemas"]["PermitArea"][];
+            /** @description The layers of public data catalogs that this map offers. Each address is the latest file. */
+            catalogLayers?: components["schemas"]["CatalogLayer"][];
             /** @description Applications currently waiting or offered on this municipality's waitlists. */
             waitlistCount?: number;
+        };
+        /** @description A layer of a public data catalog, ready to draw. */
+        CatalogLayer: {
+            /** Format: uuid */
+            catalogId: string;
+            catalogTitle: string;
+            /** @description the stable name of the layer in its catalog */
+            id: string;
+            title: string;
+            description?: string;
+            /** @description vector or raster */
+            kind: string;
+            /** @description pmtiles or xyz */
+            format: string;
+            url: string;
+            /** @description the layer inside a vector file */
+            sourceLayer?: string;
+            minZoom: number;
+            maxZoom: number;
+            tileSize: number;
+            /** @description west, south, east, north */
+            bounds?: number[];
+            attribution?: string;
+            draw?: components["schemas"]["CatalogLayerDraw"];
+            /** @description the fields to show about a feature, in order */
+            facts?: {
+                field: string;
+                label: string;
+            }[];
+        };
+        /** @description The look of a vector layer. The catalog sets it, so every tool draws the same colors. */
+        CatalogLayerDraw: {
+            /** @description polygon, line or point */
+            geometry: string[];
+            color: string;
+            outline?: string;
+            /** Format: double */
+            opacity?: number;
+            /** Format: double */
+            width?: number;
+            dashed?: boolean;
+            labelField?: string;
+            colorBy?: {
+                field: string;
+                values: {
+                    value: string;
+                    label: string;
+                    color: string;
+                }[];
+            };
+        };
+        CatalogLayerChoice: {
+            layer: components["schemas"]["CatalogLayer"];
+            selected: boolean;
+            /** @description the layer reaches the center of this map */
+            coversHarbor: boolean;
+        };
+        MapCatalog: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            title: string;
+            /** @description the titles of its layers */
+            layers: string[];
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description why the last read failed; empty after a good read */
+            checkError: string;
+        };
+        MapCatalogInput: {
+            url: string;
         };
         /** @description An active area-mode permit type and its designated map shape. */
         PermitArea: {
@@ -25559,6 +25701,221 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMapCatalogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description catalogs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapCatalog"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveMapCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapCatalog"];
+                };
+            };
+            /** @description the address is not a map layer list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description already approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeMapCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCatalogLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description layers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogLayerChoice"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chooseCatalogLayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalogId: string;
+                layerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    selected: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no approved catalog has this layer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

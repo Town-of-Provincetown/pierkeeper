@@ -7575,6 +7575,74 @@ type BulkMooringInspectionsResponse struct {
 	SavedCount int                               `json:"savedCount"`
 }
 
+// CatalogLayer A layer of a public data catalog, ready to draw.
+type CatalogLayer struct {
+	Attribution *string `json:"attribution,omitempty"`
+
+	// Bounds west, south, east, north
+	Bounds       *[]float64         `json:"bounds,omitempty"`
+	CatalogId    openapi_types.UUID `json:"catalogId"`
+	CatalogTitle string             `json:"catalogTitle"`
+	Description  *string            `json:"description,omitempty"`
+
+	// Draw The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+	Draw *CatalogLayerDraw `json:"draw,omitempty"`
+
+	// Facts the fields to show about a feature, in order
+	Facts *[]struct {
+		Field string `json:"field"`
+		Label string `json:"label"`
+	} `json:"facts,omitempty"`
+
+	// Format pmtiles or xyz
+	Format string `json:"format"`
+
+	// Id the stable name of the layer in its catalog
+	Id string `json:"id"`
+
+	// Kind vector or raster
+	Kind    string `json:"kind"`
+	MaxZoom int    `json:"maxZoom"`
+	MinZoom int    `json:"minZoom"`
+
+	// SourceLayer the layer inside a vector file
+	SourceLayer *string `json:"sourceLayer,omitempty"`
+	TileSize    int     `json:"tileSize"`
+	Title       string  `json:"title"`
+	Url         string  `json:"url"`
+}
+
+// CatalogLayerChoice defines model for CatalogLayerChoice.
+type CatalogLayerChoice struct {
+	// CoversHarbor the layer reaches the center of this map
+	CoversHarbor bool `json:"coversHarbor"`
+
+	// Layer A layer of a public data catalog, ready to draw.
+	Layer    CatalogLayer `json:"layer"`
+	Selected bool         `json:"selected"`
+}
+
+// CatalogLayerDraw The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+type CatalogLayerDraw struct {
+	Color   string `json:"color"`
+	ColorBy *struct {
+		Field  string `json:"field"`
+		Values []struct {
+			Color string `json:"color"`
+			Label string `json:"label"`
+			Value string `json:"value"`
+		} `json:"values"`
+	} `json:"colorBy,omitempty"`
+	Dashed *bool `json:"dashed,omitempty"`
+
+	// Geometry polygon, line or point
+	Geometry   []string `json:"geometry"`
+	LabelField *string  `json:"labelField,omitempty"`
+	Opacity    *float64 `json:"opacity,omitempty"`
+	Outline    *string  `json:"outline,omitempty"`
+	Width      *float64 `json:"width,omitempty"`
+}
+
 // Charge defines model for Charge.
 type Charge struct {
 	AmountCents   int                 `json:"amountCents"`
@@ -10140,9 +10208,30 @@ type LoginRequest struct {
 	Password string              `json:"password"`
 }
 
+// MapCatalog defines model for MapCatalog.
+type MapCatalog struct {
+	// CheckError why the last read failed; empty after a good read
+	CheckError string             `json:"checkError"`
+	CheckedAt  time.Time          `json:"checkedAt"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Layers the titles of its layers
+	Layers []string `json:"layers"`
+	Title  string   `json:"title"`
+	Url    string   `json:"url"`
+}
+
+// MapCatalogInput defines model for MapCatalogInput.
+type MapCatalogInput struct {
+	Url string `json:"url"`
+}
+
 // MapData defines model for MapData.
 type MapData struct {
 	ApprovedWaters *map[string]any `json:"approvedWaters,omitempty"`
+
+	// CatalogLayers The layers of public data catalogs that this map offers. Each address is the latest file.
+	CatalogLayers *[]CatalogLayer `json:"catalogLayers,omitempty"`
 
 	// Eelgrass FeatureCollection of survey eelgrass beds (display-only, NOT a placement gate)
 	Eelgrass *map[string]any `json:"eelgrass,omitempty"`
@@ -14693,6 +14782,11 @@ type UploadAdminAuthorityLogoMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// ChooseCatalogLayerJSONBody defines body for ChooseCatalogLayer for application/json ContentType.
+type ChooseCatalogLayerJSONBody struct {
+	Selected bool `json:"selected"`
+}
+
 // ListChargesParams defines parameters for ListCharges.
 type ListChargesParams struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
@@ -15730,6 +15824,9 @@ type DecideAuthorityResearchFactJSONRequestBody = DecideAuthorityFactRequest
 // DecideAuthorityResearchFieldJSONRequestBody defines body for DecideAuthorityResearchField for application/json ContentType.
 type DecideAuthorityResearchFieldJSONRequestBody = DecideAuthorityFieldRequest
 
+// ChooseCatalogLayerJSONRequestBody defines body for ChooseCatalogLayer for application/json ContentType.
+type ChooseCatalogLayerJSONRequestBody ChooseCatalogLayerJSONBody
+
 // RecordChargePaymentJSONRequestBody defines body for RecordChargePayment for application/json ContentType.
 type RecordChargePaymentJSONRequestBody RecordChargePaymentJSONBody
 
@@ -15888,6 +15985,9 @@ type UpdateLogEntryJSONRequestBody = UpdateLogEntryRequest
 
 // CorrectLogEntryJSONRequestBody defines body for CorrectLogEntry for application/json ContentType.
 type CorrectLogEntryJSONRequestBody = CorrectLogEntryRequest
+
+// ApproveMapCatalogJSONRequestBody defines body for ApproveMapCatalog for application/json ContentType.
+type ApproveMapCatalogJSONRequestBody = MapCatalogInput
 
 // SendBroadcastJSONRequestBody defines body for SendBroadcast for application/json ContentType.
 type SendBroadcastJSONRequestBody = BroadcastRequest
@@ -16531,6 +16631,12 @@ type ServerInterface interface {
 	// ListAuthorityTrackedSources List tracked research source URLs and check status for an Authority (super-admin only)
 	// (GET /admin/authorities/{slug}/sources)
 	ListAuthorityTrackedSources(w http.ResponseWriter, r *http.Request, slug string)
+	// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+	// (GET /admin/catalog-layers)
+	ListCatalogLayers(w http.ResponseWriter, r *http.Request)
+	// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+	// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+	ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string)
 	// ListCharges All charges for the tenant (admin), optionally filtered by status
 	// (GET /admin/charges)
 	ListCharges(w http.ResponseWriter, r *http.Request, params ListChargesParams)
@@ -16849,6 +16955,15 @@ type ServerInterface interface {
 	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
 	// (POST /admin/log-entries/{id}/correct)
 	CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListMapCatalogs The public data catalogs approved for the map (super user)
+	// (GET /admin/map-catalogs)
+	ListMapCatalogs(w http.ResponseWriter, r *http.Request)
+	// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+	// (POST /admin/map-catalogs)
+	ApproveMapCatalog(w http.ResponseWriter, r *http.Request)
+	// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+	// (DELETE /admin/map-catalogs/{id})
+	RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(w http.ResponseWriter, r *http.Request)
@@ -18167,6 +18282,18 @@ func (_ Unimplemented) ListAuthorityTrackedSources(w http.ResponseWriter, r *htt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+// (GET /admin/catalog-layers)
+func (_ Unimplemented) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+func (_ Unimplemented) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCharges All charges for the tenant (admin), optionally filtered by status
 // (GET /admin/charges)
 func (_ Unimplemented) ListCharges(w http.ResponseWriter, r *http.Request, params ListChargesParams) {
@@ -18798,6 +18925,24 @@ func (_ Unimplemented) UpdateLogEntry(w http.ResponseWriter, r *http.Request, id
 // CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
 // (POST /admin/log-entries/{id}/correct)
 func (_ Unimplemented) CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMapCatalogs The public data catalogs approved for the map (super user)
+// (GET /admin/map-catalogs)
+func (_ Unimplemented) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+// (POST /admin/map-catalogs)
+func (_ Unimplemented) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+// (DELETE /admin/map-catalogs/{id})
+func (_ Unimplemented) RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22575,6 +22720,55 @@ func (siw *ServerInterfaceWrapper) ListAuthorityTrackedSources(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// ListCatalogLayers operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogLayers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChooseCatalogLayer operation middleware
+func (siw *ServerInterfaceWrapper) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "catalogId" -------------
+	var catalogId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "catalogId", chi.URLParam(r, "catalogId"), &catalogId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "catalogId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "layerId" -------------
+	var layerId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layerId", chi.URLParam(r, "layerId"), &layerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseCatalogLayer(w, r, catalogId, layerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCharges operation middleware
 func (siw *ServerInterfaceWrapper) ListCharges(w http.ResponseWriter, r *http.Request) {
 
@@ -25273,6 +25467,60 @@ func (siw *ServerInterfaceWrapper) CorrectLogEntry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CorrectLogEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMapCatalogs operation middleware
+func (siw *ServerInterfaceWrapper) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMapCatalogs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMapCatalog operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMapCatalog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMapCatalog operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMapCatalog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMapCatalog(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36000,6 +36248,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/admin/survey-layers/archived", wrapper.ListArchivedSurveyLayers)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/map-catalogs", wrapper.ListMapCatalogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/map-catalogs", wrapper.ApproveMapCatalog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/map-catalogs/{id}", wrapper.RemoveMapCatalog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/catalog-layers", wrapper.ListCatalogLayers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/admin/catalog-layers/{catalogId}/{layerId}", wrapper.ChooseCatalogLayer)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/survey-layer/{kind}", wrapper.DeleteSurveyLayer)
 	})
 	r.Group(func(r chi.Router) {
@@ -39169,6 +39432,91 @@ func (response ListAuthorityTrackedSources403Response) VisitListAuthorityTracked
 type ListAuthorityTrackedSources404JSONResponse ErrorResponse
 
 func (response ListAuthorityTrackedSources404JSONResponse) VisitListAuthorityTrackedSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogLayersRequestObject struct {
+}
+
+type ListCatalogLayersResponseObject interface {
+	VisitListCatalogLayersResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogLayers200JSONResponse []CatalogLayerChoice
+
+func (response ListCatalogLayers200JSONResponse) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogLayers401Response struct {
+}
+
+func (response ListCatalogLayers401Response) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListCatalogLayers403Response struct {
+}
+
+func (response ListCatalogLayers403Response) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ChooseCatalogLayerRequestObject struct {
+	CatalogId openapi_types.UUID `json:"catalogId"`
+	LayerId   string             `json:"layerId"`
+	Body      *ChooseCatalogLayerJSONRequestBody
+}
+
+type ChooseCatalogLayerResponseObject interface {
+	VisitChooseCatalogLayerResponse(w http.ResponseWriter) error
+}
+
+type ChooseCatalogLayer204Response struct {
+}
+
+func (response ChooseCatalogLayer204Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChooseCatalogLayer401Response struct {
+}
+
+func (response ChooseCatalogLayer401Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ChooseCatalogLayer403Response struct {
+}
+
+func (response ChooseCatalogLayer403Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ChooseCatalogLayer404JSONResponse ErrorResponse
+
+func (response ChooseCatalogLayer404JSONResponse) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -45113,6 +45461,149 @@ func (response CorrectLogEntry409JSONResponse) VisitCorrectLogEntryResponse(w ht
 	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListMapCatalogsRequestObject struct {
+}
+
+type ListMapCatalogsResponseObject interface {
+	VisitListMapCatalogsResponse(w http.ResponseWriter) error
+}
+
+type ListMapCatalogs200JSONResponse []MapCatalog
+
+func (response ListMapCatalogs200JSONResponse) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMapCatalogs401Response struct {
+}
+
+func (response ListMapCatalogs401Response) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListMapCatalogs403Response struct {
+}
+
+func (response ListMapCatalogs403Response) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ApproveMapCatalogRequestObject struct {
+	Body *ApproveMapCatalogJSONRequestBody
+}
+
+type ApproveMapCatalogResponseObject interface {
+	VisitApproveMapCatalogResponse(w http.ResponseWriter) error
+}
+
+type ApproveMapCatalog200JSONResponse MapCatalog
+
+func (response ApproveMapCatalog200JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMapCatalog400JSONResponse ErrorResponse
+
+func (response ApproveMapCatalog400JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMapCatalog401Response struct {
+}
+
+func (response ApproveMapCatalog401Response) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ApproveMapCatalog403Response struct {
+}
+
+func (response ApproveMapCatalog403Response) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ApproveMapCatalog409JSONResponse ErrorResponse
+
+func (response ApproveMapCatalog409JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMapCatalogRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RemoveMapCatalogResponseObject interface {
+	VisitRemoveMapCatalogResponse(w http.ResponseWriter) error
+}
+
+type RemoveMapCatalog204Response struct {
+}
+
+func (response RemoveMapCatalog204Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMapCatalog401Response struct {
+}
+
+func (response RemoveMapCatalog401Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RemoveMapCatalog403Response struct {
+}
+
+func (response RemoveMapCatalog403Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RemoveMapCatalog404Response struct {
+}
+
+func (response RemoveMapCatalog404Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
 }
 
 type ListBroadcastsRequestObject struct {
@@ -64408,6 +64899,12 @@ type StrictServerInterface interface {
 	// ListAuthorityTrackedSources List tracked research source URLs and check status for an Authority (super-admin only)
 	// (GET /admin/authorities/{slug}/sources)
 	ListAuthorityTrackedSources(ctx context.Context, request ListAuthorityTrackedSourcesRequestObject) (ListAuthorityTrackedSourcesResponseObject, error)
+	// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+	// (GET /admin/catalog-layers)
+	ListCatalogLayers(ctx context.Context, request ListCatalogLayersRequestObject) (ListCatalogLayersResponseObject, error)
+	// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+	// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+	ChooseCatalogLayer(ctx context.Context, request ChooseCatalogLayerRequestObject) (ChooseCatalogLayerResponseObject, error)
 	// ListCharges All charges for the tenant (admin), optionally filtered by status
 	// (GET /admin/charges)
 	ListCharges(ctx context.Context, request ListChargesRequestObject) (ListChargesResponseObject, error)
@@ -64726,6 +65223,15 @@ type StrictServerInterface interface {
 	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
 	// (POST /admin/log-entries/{id}/correct)
 	CorrectLogEntry(ctx context.Context, request CorrectLogEntryRequestObject) (CorrectLogEntryResponseObject, error)
+	// ListMapCatalogs The public data catalogs approved for the map (super user)
+	// (GET /admin/map-catalogs)
+	ListMapCatalogs(ctx context.Context, request ListMapCatalogsRequestObject) (ListMapCatalogsResponseObject, error)
+	// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+	// (POST /admin/map-catalogs)
+	ApproveMapCatalog(ctx context.Context, request ApproveMapCatalogRequestObject) (ApproveMapCatalogResponseObject, error)
+	// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+	// (DELETE /admin/map-catalogs/{id})
+	RemoveMapCatalog(ctx context.Context, request RemoveMapCatalogRequestObject) (RemoveMapCatalogResponseObject, error)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(ctx context.Context, request ListBroadcastsRequestObject) (ListBroadcastsResponseObject, error)
@@ -67021,6 +67527,64 @@ func (sh *strictHandler) ListAuthorityTrackedSources(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAuthorityTrackedSourcesResponseObject); ok {
 		if err := validResponse.VisitListAuthorityTrackedSourcesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogLayers operation middleware
+func (sh *strictHandler) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogLayersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogLayers(ctx, request.(ListCatalogLayersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogLayers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogLayersResponseObject); ok {
+		if err := validResponse.VisitListCatalogLayersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChooseCatalogLayer operation middleware
+func (sh *strictHandler) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string) {
+	var request ChooseCatalogLayerRequestObject
+
+	request.CatalogId = catalogId
+	request.LayerId = layerId
+
+	var body ChooseCatalogLayerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseCatalogLayer(ctx, request.(ChooseCatalogLayerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseCatalogLayer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseCatalogLayerResponseObject); ok {
+		if err := validResponse.VisitChooseCatalogLayerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -70079,6 +70643,87 @@ func (sh *strictHandler) CorrectLogEntry(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CorrectLogEntryResponseObject); ok {
 		if err := validResponse.VisitCorrectLogEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMapCatalogs operation middleware
+func (sh *strictHandler) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+	var request ListMapCatalogsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMapCatalogs(ctx, request.(ListMapCatalogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMapCatalogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMapCatalogsResponseObject); ok {
+		if err := validResponse.VisitListMapCatalogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveMapCatalog operation middleware
+func (sh *strictHandler) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+	var request ApproveMapCatalogRequestObject
+
+	var body ApproveMapCatalogJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveMapCatalog(ctx, request.(ApproveMapCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveMapCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveMapCatalogResponseObject); ok {
+		if err := validResponse.VisitApproveMapCatalogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMapCatalog operation middleware
+func (sh *strictHandler) RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RemoveMapCatalogRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMapCatalog(ctx, request.(RemoveMapCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMapCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMapCatalogResponseObject); ok {
+		if err := validResponse.VisitRemoveMapCatalogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

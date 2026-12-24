@@ -901,6 +901,16 @@ type LogEntrySubject struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
+type MapCatalog struct {
+	ID         uuid.UUID          `json:"id"`
+	Url        string             `json:"url"`
+	Title      string             `json:"title"`
+	Layers     []byte             `json:"layers"`
+	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
+	CheckError string             `json:"check_error"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type Mooring struct {
 	ID                    uuid.UUID          `json:"id"`
 	TenantID              uuid.UUID          `json:"tenant_id"`
@@ -1696,6 +1706,13 @@ type Tenant struct {
 	Features            []byte             `json:"features"`
 	TwoFactorEmployees  bool               `json:"two_factor_employees"`
 	TwoFactorCustomers  bool               `json:"two_factor_customers"`
+}
+
+type TenantCatalogLayer struct {
+	TenantID  uuid.UUID          `json:"tenant_id"`
+	CatalogID uuid.UUID          `json:"catalog_id"`
+	LayerID   string             `json:"layer_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type TenantSlugAlias struct {
