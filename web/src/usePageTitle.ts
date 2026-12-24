@@ -12,3 +12,5 @@ export function usePageTitle(title: string) {
     document.title = (site ? `[${site}] ` : "") + (title ? `${title} · ${brand}` : brand);
   }, [title, tenant]);
 }
+
+// Rehearsal: an ordinary web change.
