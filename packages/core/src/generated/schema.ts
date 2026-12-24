@@ -14004,6 +14004,10 @@ export interface components {
             registrationNumber?: string | null;
             townPermitNumber?: string | null;
             hullId?: string | null;
+            /** @description USCG documentation number */
+            documentationNumber?: string | null;
+            /** @description manufacturer serial number */
+            serialNumber?: string | null;
             /** Format: double */
             draftFt?: number | null;
             makeModel?: string | null;

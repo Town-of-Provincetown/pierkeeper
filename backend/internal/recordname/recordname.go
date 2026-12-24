@@ -13,7 +13,7 @@ import (
 // Name is the plain name of a record and the label that tells it from the others.
 type Name struct {
 	Name, Label string
-	Number      string // the registration number or the hull ID of a vessel
+	Number      string // the first known number of a vessel: state registration, USCG documentation, hull ID, serial
 }
 
 // label adds the first detail that is known to a name that another record shares.

@@ -14235,7 +14235,10 @@ type VesselsDirectoryInsuranceStatus string
 
 // VesselsDirectoryItem One row in the paged Vessels directory (#181).
 type VesselsDirectoryItem struct {
-	Commercial          bool                            `json:"commercial"`
+	Commercial bool `json:"commercial"`
+
+	// DocumentationNumber USCG documentation number
+	DocumentationNumber *string                         `json:"documentationNumber,omitempty"`
 	DraftFt             *float64                        `json:"draftFt,omitempty"`
 	FieldValues         map[string]any                  `json:"fieldValues"`
 	HeroPhotoId         *openapi_types.UUID             `json:"heroPhotoId,omitempty"`
@@ -14254,9 +14257,12 @@ type VesselsDirectoryItem struct {
 	OwnerName           *string                         `json:"ownerName,omitempty"`
 	RegistrationNumber  *string                         `json:"registrationNumber,omitempty"`
 	RemovedAt           *time.Time                      `json:"removedAt,omitempty"`
-	TownPermitNumber    *string                         `json:"townPermitNumber,omitempty"`
-	TypeName            string                          `json:"typeName"`
-	VesselTypeId        openapi_types.UUID              `json:"vesselTypeId"`
+
+	// SerialNumber manufacturer serial number
+	SerialNumber     *string            `json:"serialNumber,omitempty"`
+	TownPermitNumber *string            `json:"townPermitNumber,omitempty"`
+	TypeName         string             `json:"typeName"`
+	VesselTypeId     openapi_types.UUID `json:"vesselTypeId"`
 }
 
 // VesselsDirectoryLocation Active permitted mooring or inventory unit currently assigned to a vessel (#181).

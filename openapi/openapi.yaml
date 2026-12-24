@@ -13038,6 +13038,8 @@ components:
         registrationNumber: { type: string, nullable: true }
         townPermitNumber: { type: string, nullable: true }
         hullId: { type: string, nullable: true }
+        documentationNumber: { type: string, nullable: true, description: "USCG documentation number" }
+        serialNumber: { type: string, nullable: true, description: "manufacturer serial number" }
         draftFt: { type: number, format: double, nullable: true }
         makeModel: { type: string, nullable: true }
         insuranceStatus: { $ref: "#/components/schemas/VesselsDirectoryInsuranceStatus" }

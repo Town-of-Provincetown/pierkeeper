@@ -122,6 +122,7 @@ const DEFAULT_MONO_KEYS = new Set([
   "hull_id",
   "registration_number",
   "documentation_number",
+  "serial_number",
   "uscg_number",
   "permit_number",
   "llnr",

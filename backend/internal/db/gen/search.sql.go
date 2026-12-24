@@ -96,7 +96,9 @@ const listVesselNames = `-- name: ListVesselNames :many
 SELECT v.id,
        btrim(v.name)::text AS name,
        COALESCE(NULLIF(btrim(v.field_values->>'registration_number'), ''),
-                NULLIF(btrim(v.field_values->>'hull_id'), ''), '')::text AS number,
+                NULLIF(btrim(v.field_values->>'documentation_number'), ''),
+                NULLIF(btrim(v.field_values->>'hull_id'), ''),
+                NULLIF(btrim(v.field_values->>'serial_number'), ''), '')::text AS number,
        COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
        EXISTS (
          SELECT 1 FROM tenant_vessel_usage tvu
@@ -118,8 +120,8 @@ type ListVesselNamesRow struct {
 	NameShared bool      `json:"name_shared"`
 }
 
-// What tells one vessel of this municipality from another: the name, the registration number
-// (or the hull ID), the owner, and whether another vessel here has the same name.
+// What tells one vessel of this municipality from another: the name, the first number that
+// is known (state registration, USCG documentation, hull ID, serial), the owner, and whether another vessel here has the same name.
 func (q *Queries) ListVesselNames(ctx context.Context, ids []uuid.UUID) ([]ListVesselNamesRow, error) {
 	rows, err := q.db.Query(ctx, listVesselNames, ids)
 	if err != nil {
@@ -1037,8 +1039,10 @@ WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
   AND (
     v.name ILIKE '%' || $1::text || '%' ESCAPE '\'
     -- "Sea Breeze MS1234": the name and the number together, as ListVesselNames gives them.
-    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'registration_number'), '')) ILIKE '%' || $1::text || '%' ESCAPE '\'
-    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'hull_id'), '')) ILIKE '%' || $1::text || '%' ESCAPE '\'
+    OR EXISTS (
+      SELECT 1 FROM unnest(ARRAY['registration_number', 'documentation_number', 'hull_id', 'serial_number']) AS k(key)
+      WHERE concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>k.key), '')) ILIKE '%' || $1::text || '%' ESCAPE '\'
+    )
     OR v.vessel_type_name ILIKE '%' || $1::text || '%' ESCAPE '\'
     OR v.field_values::text ILIKE '%' || $1::text || '%' ESCAPE '\'
     OR COALESCE(i.display_name, '') ILIKE '%' || $1::text || '%' ESCAPE '\'

@@ -56,6 +56,8 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 	}
 	registered := vessel(jo, "Sea Breeze", `{"registration_number": " MS1234 "}`, true)
 	hull := vessel(jo, "sea breeze", `{"hull_id": "US-ABC12345"}`, true)
+	documented := vessel(jo, "Sea Breeze", `{"documentation_number": "1234567", "hull_id": "US-XYZ"}`, true)
+	serial := vessel(jo, "Sea Breeze", `{"serial_number": "SN-88"}`, true)
 	noNumber := vessel(dana, "Sea Breeze", `{}`, true)
 	alone := vessel(dana, "Kestrel", `{"registration_number": "MS777"}`, true)
 	vessel(jo, "Kestrel", `{"registration_number": "MS888"}`, false) // not known here
@@ -63,6 +65,7 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 
 	want := map[string]string{
 		registered: "Sea Breeze MS1234", hull: "sea breeze US-ABC12345", noNumber: "Sea Breeze Dana Lee",
+		documented: "Sea Breeze 1234567", serial: "Sea Breeze SN-88",
 		alone: "Kestrel", unnamed: "MS999",
 	}
 	search := func(q string) api.SearchResult {
@@ -78,12 +81,17 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 			}
 		}
 	}
-	if n := len(search("sea breeze").Vessels); n != 3 {
-		t.Errorf("sea breeze found %d vessels, want 3", n)
+	if n := len(search("sea breeze").Vessels); n != 5 {
+		t.Errorf("sea breeze found %d vessels, want 5", n)
 	}
 	// The name and the number together find the one vessel.
 	if got := search("Sea Breeze MS12").Vessels; len(got) != 1 || got[0].Id.String() != registered || got[0].Number != "MS1234" {
 		t.Errorf("name and number found %+v", got)
+	}
+	for q, id := range map[string]string{"Sea Breeze 1234": documented, "Sea Breeze SN-": serial, "Sea Breeze US-ABC": hull} {
+		if got := search(q).Vessels; len(got) != 1 || got[0].Id.String() != id {
+			t.Errorf("search %q found %+v", q, got)
+		}
 	}
 	people := map[string]bool{}
 	for _, p := range search("jo shore").People {
