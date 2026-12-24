@@ -6,6 +6,7 @@ import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { depthUnitOf, formatDepth } from "../lib/depthUnits";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -609,6 +610,11 @@ export default function AdminAreas() {
       pageTitle={false}
       subtitle="Mooring fields, restricted areas, mooring counts, and field waitlists."
       storageKey={AREAS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/areas/directory/export",
+        noun: { one: "field or area", many: "fields and areas" },
+        filters: { ...directoryExportFilters(urlState.state), sortBy: listQueryParams.sort },
+      }}
       primaryAction={{ label: "Edit in Harbor settings", to: "/console/harbor" }}
       onChart
       items={data?.items ?? []}

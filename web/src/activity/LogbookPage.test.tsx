@@ -291,6 +291,30 @@ describe("Logbook", () => {
     await waitFor(() => expect(pages.at(-1)!.has("vessel")).toBe(false));
   });
 
+  it("exports the rows that the filters match", async () => {
+    mockFeed();
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post("*/api/v1/admin/activity/export", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.text("When\r\n");
+      }),
+    );
+    const { user } = renderWithProviders(<LogbookPage />, {
+      route: `/console/activity?q=float&cat=harbor&person=${JANE}&minor=0&order=oldest`,
+      path: "/console/activity",
+    });
+    await user.click(await screen.findByRole("button", { name: "Export" }));
+    const dialog = screen.getByRole("dialog", { name: "Export the Logbook" });
+    await user.click(within(dialog).getByRole("checkbox", { name: "Customer" }));
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      columns: ["when", "category", "by", "activity", "note", "place", "vessel"],
+      filters: { q: "float", sortDir: "asc", criteria: { categories: "harbor", person: JANE, minor: "false" } },
+    });
+  });
+
   it("reads the filters of an old address and names each one", async () => {
     const { pages } = mockFeed();
     renderWithProviders(<LogbookPage />, { route: `/console/activity?cat=payments&person=${JANE}&minor=0&order=oldest`, path: "/console/activity" });

@@ -7,6 +7,7 @@ import { roomText } from "../inventory/tree";
 import { serverMessage } from "../lib/apiCall";
 import { formatDay } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -767,6 +768,11 @@ export default function AdminInventoryRecords() {
       pageTitle={false}
       subtitle={subtitle}
       storageKey={PLACES_LIST_KEY}
+      exportCsv={{
+        path: `/admin/inventory/${encodeURIComponent(rootId)}/records/export`,
+        noun: { one: "place", many: "places" },
+        filters: directoryExportFilters(urlState.state),
+      }}
       onChart
       headerActions={
         <Link

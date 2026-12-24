@@ -2770,6 +2770,18 @@ export default function AdminHarbor() {
             </Button>
           </div>
         </div>
+
+        {/* A full archive is a request to PierKeeper administration (#26). The request has no
+            workflow yet, so the button has no action. */}
+        <section aria-labelledby="data-archive" className="border-t pt-3 space-y-2 min-w-0">
+          <h2 id="data-archive" className="font-medium text-slate-700">Full data archive</h2>
+          <p className="text-xs text-slate-600">
+            To get a copy of all your data in one archive, ask PierKeeper administration. To get one list as a CSV file, use Export on that list.
+          </p>
+          <Button type="button" size="sm" variant="secondary" className="text-xs max-w-full whitespace-normal">
+            Contact PierKeeper administration
+          </Button>
+        </section>
       </aside>
       {restoreConflict && (
         <RestoreConflictDialog

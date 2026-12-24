@@ -561,6 +561,17 @@ export function toDirectoryApiQuery<
   return query;
 }
 
+/** The search, view, sort and filters of a list, as its CSV export takes them. */
+export function directoryExportFilters(state: IndexUrlState): components["schemas"]["CsvExportFilter"] {
+  return {
+    q: state.q.trim(),
+    view: state.view,
+    sortBy: state.sort,
+    sortDir: state.dir,
+    criteria: { ...state.filters },
+  };
+}
+
 /** Validate that a return path is a safe same-origin relative path (rejecting protocol-relative/external URLs). */
 export function isSafeInternalPath(raw: unknown): raw is string {
   if (typeof raw !== "string" || raw.length === 0) return false;
