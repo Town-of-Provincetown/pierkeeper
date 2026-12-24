@@ -23,7 +23,7 @@ export type FixedLogSubject = {
 };
 
 const LOG_BUTTON =
-  "min-h-11 rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
+  "rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
 
 /**
  * The entry box of the Logbook and of the record pages. The note comes first. The other
@@ -203,7 +203,7 @@ export function LogEntryComposer({
   }
 
   const logButton = (
-    <button type={embedded ? "button" : "submit"} className={LOG_BUTTON} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
+    <button type={embedded ? "button" : "submit"} className={`${LOG_BUTTON} min-h-11 ${showDetails ? "sm:min-h-9" : ""}`} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
       {percent !== null ? `Uploading ${percent}%` : saving ? "Saving…" : "Log it"}
     </button>
   );
@@ -269,7 +269,7 @@ export function LogEntryComposer({
               />
             </div>
           )}
-          <div className={showDetails ? "min-w-0 flex-1 @md:w-28 @md:flex-none @2xl:w-32" : "min-w-0 flex-1 @md:flex-none"}>
+          <div className={showDetails ? "min-w-0 flex-[1.7] @md:w-28 @md:flex-none @2xl:w-32" : "min-w-0 flex-1 @md:flex-none"}>
             <EntryDropZone shape={showDetails ? "tile" : "slim"} active={nearby} disabled={saving} onFiles={addFiles} />
           </div>
           {!showDetails && logButton}

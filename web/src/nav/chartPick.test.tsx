@@ -129,6 +129,7 @@ describe("The place of a log entry on Chart", () => {
     expect(created[0]).toMatchObject({ locationLat: 42.045, locationLng: -70.185 });
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue(""));
     expect(screen.queryByRole("region", { name: "Place of the log entry" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("textbox", { name: "Note" }));
     expect(screen.getByRole("button", { name: "Add a pin on Chart" })).toBeInTheDocument();
   });
 

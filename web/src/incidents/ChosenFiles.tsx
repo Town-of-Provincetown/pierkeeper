@@ -104,7 +104,12 @@ export function EntryDropZone({ active, disabled = false, shape = "wide", onFile
         </svg>
         {shape !== "wide" ? (
           <span className="min-w-0 text-xs font-medium text-tideline-abyss">
-            {active ? "Drop files here" : "Drop or choose files"}
+            {active ? "Drop files here" : (
+              <>
+                <span className="hidden sm:inline">Drop or choose files</span>
+                <span className="sm:hidden">Add files</span>
+              </>
+            )}
             <span className={shape === "tile" ? "block font-normal text-tideline-slate" : "sr-only"}> Up to 100 MB</span>
           </span>
         ) : <span className="min-w-0">
