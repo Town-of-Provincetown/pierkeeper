@@ -148,6 +148,7 @@ var routeTable = []route{
 	{[]string{"console", "areas"}, "Fields & areas", "Harbor administration — {M}."},
 	{[]string{"console", "areas", ":kind", ":id"}, "Area details", "Harbor administration — {M}."},
 	{[]string{"console", "security"}, "Sign-in security", "Sign-in security — {M}."},
+	{[]string{"console", "schema"}, "Schema", "How the parts of PierKeeper work together — {M}."},
 	{[]string{"console", "moorings"}, "Moorings", "Harbor administration — {M}."},
 	{[]string{"console", "moorings", "log-inspections"}, "Log inspections", "Harbor administration — {M}."},
 	{[]string{"console", "moorings", ":id"}, "Mooring", "Harbor administration — {M}."},

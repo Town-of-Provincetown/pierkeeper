@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "schema-map": "node schema-map/schemaMap.ts"
   },
   "dependencies": {
     "@harbor/core": "workspace:*",
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "5.1.2",
+    "elkjs": "0.12.2",
     "jsdom": "31.0.1",
     "msw": "3.0.12",
     "tailwindcss": "^4.3.5",

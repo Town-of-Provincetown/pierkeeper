@@ -63,6 +63,7 @@ import AdminHarbor from "./pages/AdminHarbor";
 import AdminAreas from "./pages/AdminAreas";
 import AreaPage from "./areas/AreaPage";
 import AdminSecurity from "./pages/AdminSecurity";
+import SchemaPage from "./schema/SchemaPage";
 import BulkInspectionsPage from "./moorings/BulkInspectionsPage";
 import AdminMoorings from "./pages/AdminMoorings";
 import MooringPage from "./moorings/MooringPage";
@@ -393,6 +394,14 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminSecurity />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/console/schema"
+            element={
+              <RequireAdmin>
+                <SchemaPage />
               </RequireAdmin>
             }
           />

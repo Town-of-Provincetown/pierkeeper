@@ -90,6 +90,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       { to: "/console/products", label: "Manage Products" },
       { to: "/console/vessel-types", label: "Set up Vessels" },
       { to: "/console/profile-fields", label: "Edit Applications" },
+      { to: "/console/schema", label: "Schema" },
     ],
   },
 ];

@@ -106,7 +106,7 @@ The full text of each convention, with its reasons and examples, is in
    ends. The contract never drifts.
 2. **sqlc is the DB boundary.** Write raw SQL in `backend/queries/` and run `sqlc generate`.
    No SQL strings in handlers. **Change the schema only with a migration**, then run
-   `make schema` and commit `backend/internal/db/schema.sql`. A deploy stops when a database
+   `make schema` and commit `backend/internal/db/schema.sql` and `web/src/schema/diagram.json`. A deploy stops when a database
    differs from that file, or when an older migration never ran.
 3. **Every tenant-scoped table carries `tenant_id`** and has RLS enabled and forced. Treat
    any unscoped tenant access as a defect.

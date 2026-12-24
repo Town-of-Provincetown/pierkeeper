@@ -23,7 +23,7 @@ var adminNavigationLinks = map[string]bool{
 	"/console/permits?tab=queue": true, "/console/permits?tab=permits": true, "/console/messages": true, "/console/accounting": true,
 	"/console/users": true, "/console/vessels": true, "/console/moorings": true, "/console/areas": true, "/console/waitlists": true, "/console/patons": true, "/console/harbor": true,
 	"/console/security": true, "/console/finances": true, "/console/permit-types": true, "/console/products": true,
-	"/console/inventory": true, "/console/vessel-types": true, "/console/profile-fields": true,
+	"/console/inventory": true, "/console/vessel-types": true, "/console/profile-fields": true, "/console/schema": true,
 	"/console/authorities": true, "/console/platform/people": true, "/console/platform/two-factor": true,
 	"/console/compliance": true, "/console/compliance/program": true, "/console/compliance/evidence": true,
 	"/console/compliance/providers": true, "/console/compliance/devices": true,

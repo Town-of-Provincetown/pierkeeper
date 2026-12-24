@@ -152,6 +152,7 @@ func TestRouteMetaMatcher(t *testing.T) {
 		{"/admin/areas/restricted_area/r-123", "Area details", true},
 		{"/console/areas/mooring_field/a-123/extra", "", false},
 		{"/console/security", "Sign-in security", true},
+		{"/console/schema", "Schema", true},
 		{"/console/platform/two-factor", "Two-factor sign-in", true},
 		{"/console/moorings/log-inspections", "Log inspections", true},
 		{"/admin/moorings/log-inspections", "Log inspections", true},

@@ -59,7 +59,8 @@ APP_DATABASE_URL=postgres://harbor_app:harbor_app_dev_pw@localhost:5544/harbor?s
 
 make dev-web                     # Vite proxies /api and /<slug>/api → :8080, preserving Host
 make generate                    # regenerate Go + TS from the OpenAPI spec
-make schema                      # rewrite backend/internal/db/schema.sql after a migration (needs PostGIS)
+make schema                      # rewrite backend/internal/db/schema.sql and the Schema page diagram after a migration (needs PostGIS)
+pnpm --filter web schema-map     # rewrite only the Schema page diagram, after a change to web/schema-map/words.json
 ```
 
 > **Links in emails:** set `PLATFORM_HOST=localhost:5173` for local development. Every link
