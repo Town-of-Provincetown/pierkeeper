@@ -434,7 +434,7 @@ describe("AdminAreas page (#185, #204)", () => {
     // Map moves the Console to Left side. The chart highlights the areas of the list.
     await user.click(within(screen.getByRole("group", { name: "Display mode" })).getByRole("button", { name: "Map" }));
     expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "left");
-    expect(await screen.findByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "In view on the chart" })).toBeNull();
     await waitFor(() => {
       const marks = mapMock.last().sources.get("console-records")?.data as GeoJSON.FeatureCollection | undefined;
       expect(marks?.features.map((f) => f.properties?.id)).toEqual(["mf-alpha"]);
@@ -443,7 +443,7 @@ describe("AdminAreas page (#185, #204)", () => {
 
     unmount();
 
-    // An area with no shape is not on the chart. The compact list counts it.
+    // An area with no shape is not on the chart. The panel counts it.
     const second = renderWithProviders(<InConsole />, { route: "/console/areas?view=mooring_fields&geometry=missing" });
     await second.user.click(await screen.findByRole("button", { name: "Map" }));
     expect(await screen.findByText("1 area in the list has no location on the chart.")).toBeInTheDocument();
@@ -473,7 +473,9 @@ describe("AdminAreas page (#185, #204)", () => {
     expect(mapButtons).toHaveLength(1);
     await user.click(mapButtons[0]);
 
-    expect(await screen.findByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
+    // The cards and the controls stay in the side panel.
+    expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "left");
+    expect(screen.getByRole("link", { name: "Charlie No Geom Field" })).toBeInTheDocument();
   });
 
   it("handles 403 access denial and 500 error recovery via Retry", async () => {

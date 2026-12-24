@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -715,7 +714,7 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
           ? undefined
           : "Full-queue FIFO order across permits, spot offers, and public waitlist visibility."
       }
-      headerActions={<ListMapSwitch />}
+      onChart
       backLink={embedded ? undefined : { to: "/console", label: "Console" }}
       primaryAction={primaryAction}
       storageKey={WAITLISTS_LIST_KEY}

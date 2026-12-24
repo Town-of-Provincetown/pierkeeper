@@ -839,15 +839,19 @@ The Console floats over the chart. The page in the Console decides what the char
   camera stays. It checks again when the records change or the Console moves to another position.
 - **A click on a record opens its Record Page** in the same position. The chart then shows only that
   record, with a magenta halo, and nothing fades.
-- **Visor, Left side and Right side list the records of the page** that are in view (`ConsoleInView`). The
-  list counts the records that have no location. A page with no located records, such as the Logbook,
-  lists the moorings, and the chart shows the whole harbor.
+- **Left side and Right side keep the page.** An index page with `onChart` shows the same title, buttons,
+  View Tabs, search, filters, density, columns and rows as in Half down (`useOwnSidePanel`). A change of the
+  query keeps the Console there. `ChartNotes` counts the records that have no location.
+- **Visor lists the records of the page** that are in view (`ConsoleInView`). The queue and a page with no
+  located records use this list in Left side and Right side too. A page with no located records, such as
+  the Logbook, lists the moorings, and the chart shows the whole harbor.
 - **Retracted keeps the records** of the page on the chart.
 - **List and Map** (`web/src/nav/ListMapSwitch.tsx`) is on each list that has locations: PATONs,
   Moorings, Fields and areas, Vessels, People, Permits, the queue, Waitlists and Places. **Map** moves the
-  Console to Left side: the panel lists the records and the chart highlights them. **List** brings the full
-  list back in Half down. The page has no map of its own, and the page address does not keep the choice.
-  The panel says when the chart shows only the first records or one page of the list, and offers **Try again** when they did not load.
+  Console to Left side, and the chart highlights the records of the list. **List** brings the page back to
+  Half down. The page has no map of its own, and the page address does not keep the choice. The panel
+  says when the chart shows only the first records or one page of the list, and offers **Try again** when
+  the records did not load. `IndexPage` shows the switch when it has `onChart`.
 - A record that a link opened shows on the chart when it is a mooring, a PATON or an area. A person, a
   vessel, a permit or a place shows when its list opened it.
 - `mooringId` on a People hold, and `mooringId` and `mooringFieldId` on a Permits directory item, give the place.

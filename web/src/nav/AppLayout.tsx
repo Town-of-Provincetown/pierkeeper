@@ -36,11 +36,12 @@ import {
   canAccessConsole,
   ConsoleProvider,
   isDetailOnlyPosition,
+  isSidePosition,
   useConsole,
   type ConsolePosition,
 } from "./consoleState";
 import { framePadding, RECORD_MAX_ZOOM, recordsBbox, showsWell } from "./chartFrame";
-import { ChartRecordsProvider, useConsoleChartView, type ConsoleChartView } from "./chartRecords";
+import { ChartRecordsProvider, useConsoleChartView, type ConsoleChartView, usePageOwnsSidePanel } from "./chartRecords";
 import { ConsoleInView } from "./ConsoleInView";
 import { ImpersonationBar } from "./ImpersonationBar";
 import { ResidentBar } from "./ResidentBar";
@@ -478,7 +479,10 @@ function AppLayoutShell({
 }) {
   const { position, previewPosition, requestPosition, selectedRecord, showInView: showInViewList } = useConsole();
   // Visor, Left side and Right side without a record list the records in view on the chart (#843).
-  const showInView = isDetailOnlyPosition(position) && selectedRecord === null;
+  // A List Page with locations keeps its own controls and rows in Left side and Right side.
+  const pageOwnsSidePanel = usePageOwnsSidePanel();
+  const showInView =
+    isDetailOnlyPosition(position) && selectedRecord === null && !(pageOwnsSidePanel && isSidePosition(position));
   const compactRecord = isDetailOnlyPosition(position) && selectedRecord !== null;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);

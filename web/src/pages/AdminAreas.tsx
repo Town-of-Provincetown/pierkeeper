@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords, useHasChartRecords, type ChartRecordSet } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -611,7 +610,7 @@ export default function AdminAreas() {
       subtitle="Mooring fields, restricted areas, mooring counts, and field waitlists."
       storageKey={AREAS_LIST_KEY}
       primaryAction={{ label: "Edit in Harbor settings", to: "/console/harbor" }}
-      headerActions={<ListMapSwitch />}
+      onChart
       items={data?.items ?? []}
       meta={data?.meta ?? null}
       columns={columns}

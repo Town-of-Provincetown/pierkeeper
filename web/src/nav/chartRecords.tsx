@@ -68,10 +68,13 @@ type Snapshot = {
   page: Published | null;
   /** The last List Page. It stays while one of its records is open, and while the Console is retracted. */
   last: Published | null;
+  /** The page shows its own list in Left side and Right side. */
+  ownsSidePanel: boolean;
 };
 
 class ChartRecordsStore {
-  private snap: Snapshot = { page: null, last: null };
+  private snap: Snapshot = { page: null, last: null, ownsSidePanel: false };
+  private sideOwners = 0;
   private owner: symbol | null = null;
   private listeners = new Set<() => void>();
 
@@ -89,14 +92,28 @@ class ChartRecordsStore {
     if (this.owner === owner && page && page.slug === slug && page.at === at && sameSet(page.set, set)) return;
     this.owner = owner;
     const next = { slug, at, set };
-    this.emit({ page: next, last: next });
+    this.emit({ ...this.snap, page: next, last: next });
   }
 
   // Only the page that published can clear, so a page that leaves late does not clear a new page.
   clear(owner: symbol) {
     if (this.owner !== owner) return;
     this.owner = null;
-    this.emit({ page: null, last: this.snap.last });
+    this.emit({ ...this.snap, page: null });
+  }
+
+  ownSidePanel() {
+    this.sideOwners += 1;
+    this.syncSideOwners();
+    return () => {
+      this.sideOwners -= 1;
+      this.syncSideOwners();
+    };
+  }
+
+  private syncSideOwners() {
+    const ownsSidePanel = this.sideOwners > 0;
+    if (ownsSidePanel !== this.snap.ownsSidePanel) this.emit({ ...this.snap, ownsSidePanel });
   }
 
   private emit(snap: Snapshot) {
@@ -106,7 +123,7 @@ class ChartRecordsStore {
 }
 
 const ChartRecordsCtx = createContext<ChartRecordsStore | null>(null);
-const NO_SNAPSHOT: Snapshot = { page: null, last: null };
+const NO_SNAPSHOT: Snapshot = { page: null, last: null, ownsSidePanel: false };
 const noSubscribe = () => () => {};
 const noSnapshot = () => NO_SNAPSHOT;
 
@@ -142,6 +159,22 @@ export function useChartRecords(set: ChartRecordSet | null): void {
     const token = owner.current!;
     return () => store?.clear(token);
   }, [store]);
+}
+
+/**
+ * A List Page calls this with true when it shows its own controls and rows in Left side and Right side.
+ * The Console then keeps the page there and does not put the compact list over it.
+ */
+export function useOwnSidePanel(active: boolean): void {
+  const store = useContext(ChartRecordsCtx);
+  useLayoutEffect(() => (active ? store?.ownSidePanel() : undefined), [store, active]);
+}
+
+/** Reports whether the page that is open shows its own list in Left side and Right side. */
+export function usePageOwnsSidePanel(): boolean {
+  const store = useContext(ChartRecordsCtx);
+  const read = () => (store ? store.getSnapshot() : NO_SNAPSHOT).ownsSidePanel;
+  return useSyncExternalStore(store ? store.subscribe : noSubscribe, read, read);
 }
 
 /** What the chart and the compact list show for the Console now. */

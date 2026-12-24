@@ -1,4 +1,8 @@
 import { isValidElement, useEffect, useId, useMemo, type ReactNode } from "react";
+import { ChartNotes, ChartProblem } from "../nav/ChartNotes";
+import { useOwnSidePanel } from "../nav/chartRecords";
+import { isSidePosition, useOptionalConsole } from "../nav/consoleState";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useInRouterContext } from "react-router";
 import type { components } from "@harbor/core";
 import { isSafeInternalPath } from "../lib/indexUrlState";
@@ -61,6 +65,11 @@ export interface IndexPageProps<T, V extends string = string> {
   exportAction?: IndexPageExportAction | ReactNode;
   /** Optional extra controls rendered in the header action bar before Export / primaryAction. */
   headerActions?: ReactNode;
+  /**
+   * The page gives its records to the chart (`useChartRecords`). It then has the List and Map switch, and
+   * it keeps its controls and rows in Left side and Right side.
+   */
+  onChart?: boolean;
   /** Optional content rendered between the header and table (e.g. banners or summaries). */
   aboveTable?: ReactNode;
 
@@ -278,6 +287,7 @@ export function IndexPage<T, V extends string = string>({
   primaryAction,
   exportAction,
   headerActions,
+  onChart = false,
   aboveTable,
   items,
   meta,
@@ -341,6 +351,9 @@ export function IndexPage<T, V extends string = string>({
   }, [pageTitle, title, tenant]);
 
   const inRouter = useInRouterContext();
+  const console = useOptionalConsole();
+  const inSidePanel = onChart && Boolean(console?.enabled && isSidePosition(console.position));
+  useOwnSidePanel(onChart);
   const isPhone = useIsPhone();
   const forbiddenHeadingId = useId();
 
@@ -567,9 +580,9 @@ export function IndexPage<T, V extends string = string>({
 
   return (
     <main
-      className={`tideline-surface tideline-type min-h-full p-4 sm:p-6 ${className}`.trim()}
+      className={`tideline-surface tideline-type min-h-full ${inSidePanel ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${className}`.trim()}
     >
-      <div className={`${maxWidth} mx-auto space-y-5`}>
+      <div className={`${maxWidth} mx-auto ${inSidePanel ? "space-y-3" : "space-y-5"}`}>
         <header className="space-y-2">
           {safeBackLink && (
             <nav aria-label="Breadcrumb">
@@ -586,7 +599,7 @@ export function IndexPage<T, V extends string = string>({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-semibold tracking-tight text-tideline-abyss">
+                <h1 className={`${inSidePanel ? "text-lg" : "text-2xl"} font-semibold tracking-tight text-tideline-abyss`}>
                   {title}
                 </h1>
                 {!error && showTotalBadge && meta && (
@@ -607,15 +620,16 @@ export function IndexPage<T, V extends string = string>({
                   </span>
                 )}
               </div>
-              {subtitle && (
+              {subtitle && !inSidePanel && (
                 <p className="text-[13.5px] leading-[1.45] text-tideline-slate">
                   {subtitle}
                 </p>
               )}
             </div>
 
-            {(headerActions || exportAction || primaryAction) && (
+            {(onChart || headerActions || exportAction || primaryAction) && (
               <div className="flex flex-wrap items-center gap-2">
+                {onChart && <ListMapSwitch />}
                 {headerActions}
                 {renderExportControl()}
                 {renderPrimaryControl()}
@@ -625,6 +639,7 @@ export function IndexPage<T, V extends string = string>({
         </header>
 
         {aboveTable}
+        {inSidePanel && <ChartProblem />}
 
         <SortableTable<T, V>
           label={tableLabel ?? title}
@@ -672,6 +687,7 @@ export function IndexPage<T, V extends string = string>({
           hideBody={hideTable}
         />
 
+        {inSidePanel && <ChartNotes />}
         {children}
       </div>
     </main>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mooringMark, useChartRecords, useHasChartRecords } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { mooringsFromMapData } from "../nav/ConsoleInView";
 import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import type { InspectionMeta } from "../moorings/BulkInspectionsPage";
@@ -743,7 +742,7 @@ export default function AdminMoorings() {
       subtitle="Moorings, permit tenure, physical gear states, and inspection status."
       storageKey={MOORINGS_LIST_KEY}
       primaryAction={{ label: "Add a mooring", to: "/console/harbor" }}
-      headerActions={<ListMapSwitch />}
+      onChart
       selectable
       selectedIds={selection.selectedIds}
       onSelectionChange={selection.setSelectedIds}

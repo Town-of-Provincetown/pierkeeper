@@ -135,17 +135,38 @@ describe("the chart shows the records of the page in the Console", () => {
     await waitFor(() => expect(markLabels()).toEqual(["Old buoy"]));
   });
 
-  it("keeps the PATONs on the chart in each position and lists them in the compact positions", async () => {
+  it("keeps the PATONs on the chart in each position and lists them in Visor", async () => {
     mount("/console/patons");
     await waitFor(() => expect(markLabels()).toHaveLength(2));
-    for (const name of ["Left side", "Right side", "Visor"]) {
-      goTo(name);
-      expect(await screen.findByRole("list", { name: "PATONs in view" })).toBeInTheDocument();
-      expect(markLabels()).toHaveLength(2);
-    }
+    goTo("Visor");
+    expect(await screen.findByRole("list", { name: "PATONs in view" })).toBeInTheDocument();
+    expect(markLabels()).toHaveLength(2);
     goTo("Retracted");
     expect(screen.queryByRole("heading", { name: "Private aids to navigation" })).toBeNull();
     expect(markLabels()).toHaveLength(2);
+  });
+
+  it.each(["Left side", "Right side"])("keeps the controls of the page in %s, and they work there", async (name) => {
+    const { user, container } = mount("/console/patons");
+    await waitFor(() => expect(markLabels()).toHaveLength(2));
+    goTo(name);
+    expect(screen.queryByRole("region", { name: "In view on the chart" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Private aids to navigation" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Display mode" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add PATON" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Row density" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeVisible();
+
+    // A View Tab and the search change the list and the chart, and the Console stays there.
+    await user.type(screen.getByRole("searchbox", { name: "Search PATONs" }), "buoy 2");
+    await waitFor(() => expect(markLabels()).toEqual(["Harbor buoy 2"]));
+    await user.clear(screen.getByRole("searchbox", { name: "Search PATONs" }));
+    await user.click(screen.getByRole("tab", { name: /^Archived/ }));
+    await waitFor(() => expect(markLabels()).toEqual(["Old buoy"]));
+    expect(container.querySelector("[data-console-shell]")).toHaveAttribute(
+      "data-console-position",
+      name === "Left side" ? "left" : "right",
+    );
   });
 
   it("opens the record that was clicked on the chart, and shows only that record", async () => {
@@ -162,7 +183,7 @@ describe("the chart shows the records of the page in the Console", () => {
 
     // The way back shows the PATONs again, not the moorings.
     fireEvent.click(screen.getByRole("button", { name: "In view on the chart" }));
-    expect(await screen.findByRole("list", { name: "PATONs in view" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Private aids to navigation" })).toBeInTheDocument();
     await waitFor(() => expect(markLabels()).toHaveLength(2));
   });
 
@@ -219,7 +240,7 @@ describe("the chart shows the records of the page in the Console", () => {
     mount("/console/users");
     await waitFor(() => expect(markLabels()).toEqual(["Jane Doe"]));
     expect(marks()?.features[0].geometry).toEqual(point(-70.18, 42.05));
-    goTo("Left side");
+    goTo("Visor");
     const list = await screen.findByRole("list", { name: "People in view" });
     expect(within(list).getAllByRole("button")).toHaveLength(1);
     expect(screen.getByText("1 person in the list has no location on the chart.")).toBeInTheDocument();
@@ -249,7 +270,10 @@ describe("the List and Map switch", () => {
     const shell = () => container.querySelector("[data-console-shell]")?.getAttribute("data-console-position");
     await user.click(await screen.findByRole("button", { name: "Map" }));
     await waitFor(() => expect(shell()).toBe("left"));
-    expect(await screen.findByRole("searchbox", { name: `Filter ${many} in view` })).toBeInTheDocument();
+    // The queue is not an index page, so it shows the compact list. Each other page keeps its controls.
+    const compact = screen.queryByRole("searchbox", { name: `Filter ${many} in view` });
+    if (route.endsWith("queue")) expect(compact).toBeInTheDocument();
+    else expect(compact).toBeNull();
     await user.click(screen.getByRole("button", { name: "List" }));
     await waitFor(() => expect(shell()).toBe("half"));
   });

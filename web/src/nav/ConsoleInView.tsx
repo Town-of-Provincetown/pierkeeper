@@ -12,6 +12,7 @@ import {
   type ChartRecordStatus,
   type LocatedRecord,
 } from "./chartRecords";
+import { ChartNotes, ChartProblem } from "./ChartNotes";
 import { ListMapSwitch } from "./ListMapSwitch";
 import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 
@@ -99,7 +100,6 @@ export function ConsoleInView() {
     [page, tenant, data],
   );
   const located = useMemo(() => all.filter((r) => r.geometries.length > 0), [all]);
-  const withoutPlace = all.length - located.length + (set?.withoutLocation ?? 0);
   const viewportW = typeof window === "undefined" ? 1440 : window.innerWidth;
   const inView = useMemo(() => {
     if (!view) return located;
@@ -179,12 +179,7 @@ export function ConsoleInView() {
 
   const list =
     set?.problem ? (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">
-        <span>{set.problem.message}</span>
-        <button type="button" onClick={set.problem.retry} className="min-h-9 rounded-lg border border-rose-300 bg-tideline-paper px-3 py-1 font-medium hover:bg-rose-100">
-          Try again
-        </button>
-      </div>
+      <ChartProblem />
     ) : loading && !data ? (
       <p className="px-1 py-2 text-sm text-tideline-slate">Loading the chart…</p>
     ) : inView.length === 0 ? (
@@ -264,21 +259,7 @@ export function ConsoleInView() {
         )}
       </div>
       {list}
-      {set?.total !== undefined && (
-        <p className="px-1 text-xs text-tideline-slate">
-          The chart shows {all.length} of {set.total} {noun.many}. Use the filters of the list to show fewer.
-        </p>
-      )}
-      {set?.matching !== undefined && set.matching > all.length && (
-        <p className="px-1 text-xs text-tideline-slate">
-          The chart shows one page of the list: {all.length} of {set.matching} {noun.many}. Go to List to change the page.
-        </p>
-      )}
-      {withoutPlace > 0 && (
-        <p className="px-1 text-xs text-tideline-slate">
-          {withoutPlace} {withoutPlace === 1 ? `${noun.one} in the list has` : `${noun.many} in the list have`} no location on the chart.
-        </p>
-      )}
+      <ChartNotes />
     </section>
   );
 }

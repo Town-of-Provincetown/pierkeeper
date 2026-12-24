@@ -270,7 +270,9 @@ export function ConsoleProvider({
       return;
     }
 
-    if (isDetailOnlyPosition(positionRef.current) && !detail) {
+    // A filter, a View Tab or a page number changes only the query, so the Console stays where it is.
+    const samePage = prevLoc.split("?")[0] === pathname;
+    if (isDetailOnlyPosition(positionRef.current) && !detail && !samePage) {
       setPosition("half");
     }
   }, [enabled, area, pathname, search]);

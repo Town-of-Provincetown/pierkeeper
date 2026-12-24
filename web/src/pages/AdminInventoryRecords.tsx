@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useLocation, useParams } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -768,16 +767,14 @@ export default function AdminInventoryRecords() {
       pageTitle={false}
       subtitle={subtitle}
       storageKey={PLACES_LIST_KEY}
+      onChart
       headerActions={
-        <>
-          <ListMapSwitch />
-          <Link
-            to={`/console/inventory/${rootSlugOrId}`}
-            className="inline-flex min-h-11 items-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog"
-          >
-            Manage this inventory
-          </Link>
-        </>
+        <Link
+          to={`/console/inventory/${rootSlugOrId}`}
+          className="inline-flex min-h-11 items-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog"
+        >
+          Manage this inventory
+        </Link>
       }
       aboveTable={aboveTable}
       items={activeData?.items ?? []}

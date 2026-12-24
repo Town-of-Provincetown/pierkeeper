@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { patonMark, patonRecordStatus, useChartRecords } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link } from "react-router";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
@@ -271,16 +270,14 @@ export default function AdminPatons() {
     <IndexPage<Paton, PatonView>
       title="Private aids to navigation"
       subtitle="Manage CG-2554 station records and log dock or boat field checks."
+      onChart
       headerActions={
-        <>
-          <ListMapSwitch />
-          <Link
-            to="/console/harbor"
-            className="inline-flex min-h-11 items-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog"
-          >
-            Harbor map
-          </Link>
-        </>
+        <Link
+          to="/console/harbor"
+          className="inline-flex min-h-11 items-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog"
+        >
+          Harbor map
+        </Link>
       }
       primaryAction={{
         label: showAdd ? "Close form" : "Add PATON",

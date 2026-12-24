@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChartRecords } from "../nav/chartRecords";
-import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { components, paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
@@ -1021,7 +1020,7 @@ function TenantPeopleDirectory() {
         pageTitle={false}
         subtitle="Harbor customers, permit holders, waitlisted applicants, and staff."
         storageKey={PEOPLE_LIST_KEY}
-        headerActions={<ListMapSwitch />}
+        onChart
         primaryAction={
           !adding
             ? {

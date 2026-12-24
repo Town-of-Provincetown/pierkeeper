@@ -521,10 +521,12 @@ describe("AdminMoorings page (#253)", () => {
     expect(spy.mapRequests[0].searchParams.get("view")).toBe("off_position");
     expect(spy.mapRequests[0].searchParams.get("useClass")).toBe("commercial");
 
-    // Map moves the Console to Left side. The panel lists the moorings and the chart highlights them.
+    // Map moves the Console to Left side. The chart highlights the moorings of the list.
     await user.click(within(screen.getByRole("group", { name: "Display mode" })).getByRole("button", { name: "Map" }));
-    const list = await screen.findByRole("list", { name: "Moorings in view" });
-    expect(within(list).getAllByRole("button").map((b) => b.dataset.inViewRecord)).toEqual(["m-102"]);
+    // The panel keeps the rows and each control of the page.
+    expect(within(await screen.findByRole("table")).getByRole("row", { name: /M-102/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Row density" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
     expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "left");
     await waitFor(() => {
       const marks = mapMock.last().sources.get("console-records")?.data as GeoJSON.FeatureCollection | undefined;
@@ -565,7 +567,9 @@ describe("AdminMoorings page (#253)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Map read failed.");
     fail = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("list", { name: "Moorings in view" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    const marks = mapMock.last().sources.get("console-records")?.data as GeoJSON.FeatureCollection | undefined;
+    expect(marks?.features.map((f) => f.properties?.id)).toEqual(["m-101"]);
   });
 
   it("tells how many moorings the chart leaves out, and supports 390px phone cards and segmented List | Map bar", async () => {
