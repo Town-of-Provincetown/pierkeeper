@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { clientFor } from "../auth/csrf";
 import { currentSlug } from "../tenant/context";
+import type { components } from "@harbor/core";
 
 export type MapSettings = {
   centerLng?: number | null;
@@ -58,6 +59,8 @@ export type MapData = {
   patons?: GeoJSON.FeatureCollection;
   // Active area-mode permit types with their designated map shapes.
   permitAreas?: PermitArea[];
+  // The layers of public data catalogs that this map offers (map/catalogLayers.ts).
+  catalogLayers?: components["schemas"]["CatalogLayer"][];
   // Not part of /map: the harbor map page adds the inventory layers (one marker per placed
   // inventory group, from /inventory/available — see inventory/mapLayer.ts).
   inventoryGroups?: unknown;

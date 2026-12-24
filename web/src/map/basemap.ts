@@ -152,12 +152,12 @@ export function buildChartStyle(depthUnit: DepthUnit = "ft"): StyleSpecification
       shoals: {
         type: "vector",
         url: "pmtiles:///tiles/shoals-new-england.pmtiles",
-        attribution: "NOAA ENC (not for navigation)",
+        attribution: "NOAA ENC",
       },
       noaa: {
         type: "vector",
         url: "pmtiles:///tiles/noaa-enc-new-england.pmtiles",
-        attribution: "NOAA ENC (not for navigation)",
+        attribution: "NOAA ENC",
       },
       graticule: {
         type: "geojson",

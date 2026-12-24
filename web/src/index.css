@@ -155,6 +155,27 @@
   z-index: 11;
 }
 
+/* A long "Map layers" panel scrolls. On the chart it ends above the bottom-right controls. In
+   Half down there is no room above them, so it moves to their left. */
+.map-layers-panel {
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-controls-position="bottom-right"] .map-layers-panel {
+  max-height: calc(100dvh - 22rem);
+}
+
+[data-console-position="visor"] [data-console-chart-layer="1"] .map-layers-panel {
+  max-height: calc(75dvh - 17.5rem);
+}
+
+[data-console-position="half"] [data-console-chart-layer="1"] .map-layers-panel {
+  max-height: calc(50dvh - 7.5rem);
+  margin-right: 3rem;
+}
+
 /* Keep top-right map controls ("Map layers") and desktop depth readout clear of the floating chart top bar. */
 [data-floating-bar="true"] [data-controls-position="bottom-right"] .maplibregl-ctrl-top-right,
 [data-console-shell="true"] [data-console-chart-layer="1"] .maplibregl-ctrl-top-right {

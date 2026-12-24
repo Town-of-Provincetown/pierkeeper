@@ -108,7 +108,7 @@ creation (`internal/platform`).
   three-column Town-Sheet-centered research review workspace (left `Moorings, slips & transient` rail with `Proposed new fields`, center live Town Sheet preview with `Desktop` / `390 px` toggle, `+ Add fact`, inline `FormShell` row editor, drag-to-approve/reorder/remove, and right `Office, ramp & links` rail with `Changed only` toggle), plus a 4-panel collapsible bottom drawer (**Authority details** with tier, per-transaction fee, and feature controls, **Tracked sources**, **Auto-approve settings**, and **Audit log**). Legacy `/console/municipalities*` routes redirect to `/console/authorities*`, and
   saved navigation entries normalize `/console/municipalities` to `/console/authorities`. Both
   routes work at the apex and inside `/<slug>/console/*`, and the sidebar shows `Platform`
-  (with `Authority`, `User Accounts` and `Two-factor sign-in`), `Compliance`, and `Tracker` for Superusers everywhere. The
+  (with `Authority`, `User Accounts`, `Two-factor sign-in` and `Map catalogs`), `Compliance`, and `Tracker` for Superusers everywhere. The
   list and the detail page show each town's address, `<platform host>/<slug>`, as a link to
   `/<slug>` (the **Address** line). The detail screen uses the reusable
   `map/LocationPicker.tsx` (a `HarborMap` with `layers="none"` + a fixed center pin →
@@ -136,6 +136,10 @@ creation (`internal/platform`).
   switches "Staff" and "Customers" and a `SaveStatus` for each row. The rules are in
   `docs/architecture/auth.md` ("Two-factor visibility and recovery by a super user").
   User Accounts shows each person's kinds of factor and the action "Remove two-factor".
+- **Map catalogs (`/console/platform/map-catalogs`).** A Superuser approves a data catalog with the
+  address of its layer list, or removes it. Each row shows the layers, the last read and the reason
+  when the last read failed. Each change writes `platform_audit_log`. The rules are in
+  `docs/architecture/maps.md` ("Catalog layers").
 - **User Accounts (`/console/platform/people`, #315, #418).** The page "Accounts" became "User Accounts" (the
   menu link, document title, and page heading). It renders inside a full-width Tideline `.tideline-surface`
   `SortableTable` with saved views (`All`, `Superusers`, `Blocked`, `Locked`, `No password`, and
