@@ -427,7 +427,7 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   Unknown columns return `400` (`field: "columns"`).
   The handler prints `ft` units, keeps `0 ft` distinct from blank, shows `Commercial` or `Recreational`, and writes `Owner unknown` when no owner exists.
   It loads active locations in batches through `ListVesselsDirectoryLocations` and never prints raw `field_values` JSON.
-  The export is read-only and writes no audit or Logbook rows.
+  Each export writes one audit row and one Logbook row ([conventions](conventions.md), number 26).
   Tests live in [`api/export_vessels_e2e_test.go`](../../backend/internal/api/export_vessels_e2e_test.go).
 
 ## Insurance certificate reading (built; migration 0087, `internal/insurance`, `web/src/account/`)

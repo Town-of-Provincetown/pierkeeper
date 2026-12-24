@@ -496,6 +496,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/accounting/owed", si.GetOwedReport)
 			// The live activity feed: every interaction in the municipality (admin).
 			r.Get("/admin/activity", si.ListActivity)
+			r.Post("/admin/activity/export", server.handleExportLogbookCSV) // CSV stream: hand-mounted
 			r.Get("/admin/activity/counts", si.GetActivityCounts)
 			r.Get("/admin/activity/vessels", si.ListActivityVessels)
 			// The people and vessels that staff link with "@" in a staff text (admin).
@@ -528,10 +529,12 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/incidents/{id}/reports/{reportId}/shares", si.CreateIncidentReportShare)
 			r.Post("/admin/incidents/{id}/shares/{shareId}/revoke", si.RevokeIncidentReportShare)
 			r.Get("/admin/charges", si.ListCharges)
+			r.Post("/admin/charges/export", server.handleExportChargesCSV) // CSV stream: hand-mounted
 			r.Post("/admin/charges/{id}/record-payment", si.RecordChargePayment)
 			r.Post("/admin/charges/{id}/void", si.VoidCharge)
 			// Invoices (HM): list, manual create, resend email, void, invoice-level payment.
 			r.Get("/admin/invoices", si.ListInvoices)
+			r.Post("/admin/invoices/export", server.handleExportInvoicesCSV) // CSV stream: hand-mounted
 			r.Post("/admin/invoices", si.CreateInvoice)
 			r.Post("/admin/invoices/{id}/resend", si.ResendInvoice)
 			r.Post("/admin/invoices/send-open", si.SendOpenInvoices)

@@ -550,7 +550,7 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 	superClient := newPrefTestClient(t, addr, "ptown")
 	loginPrefClient(t, superClient, "invexp-super@harbor.app")
 
-	// Record baseline audit/feed counts after logins so exports stay strictly read-only.
+	// Record baseline audit/feed counts after logins so the test can count what the exports write.
 	var auditBefore, feedBefore int64
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditBefore); err != nil {
 		t.Fatal(err)
@@ -971,7 +971,7 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 		t.Fatalf("superuser foreign root status = %d, want 404", code)
 	}
 
-	// 8. Verify read-only export wrote zero audit or Logbook rows.
+	// 8. Verify each export wrote one audit row and one Logbook row.
 	var auditAfter, feedAfter int64
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditAfter); err != nil {
 		t.Fatal(err)
@@ -979,7 +979,5 @@ func TestExportInventoryRecordsE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed`).Scan(&feedAfter); err != nil {
 		t.Fatal(err)
 	}
-	if auditAfter != auditBefore || feedAfter != feedBefore {
-		t.Fatalf("export wrote audit/feed rows: audit %d->%d, feed %d->%d", auditBefore, auditAfter, feedBefore, feedAfter)
-	}
+	checkExportsRecorded(t, int64(auditAfter-auditBefore), int64(feedAfter-feedBefore))
 }

@@ -6,6 +6,7 @@ import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { formatDay } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -616,6 +617,11 @@ export default function AdminVessels() {
       pageTitle={false}
       subtitle="Vessels registered or permitted in this municipality."
       storageKey={VESSELS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/vessels/directory/export",
+        noun: { one: "vessel", many: "vessels" },
+        filters: directoryExportFilters(urlState.state),
+      }}
       onChart
       primaryAction={{ label: "Add vessel", to: "/console/vessels/new" }}
       items={data?.items ?? []}

@@ -476,7 +476,7 @@ Moorings are NOT inventory; they keep their own model (see "Geospatial / maps").
   `GET /admin/inventory/{rootId}/records` without a row limit. The allowlist covers `place`, `status`,
   `holder`, `term`, `vessel`, `permitTypes`, `level`, `width`, and `power`. The `level`, `width`, and
   `power` columns read only the traits in `inventory_trait_defs` for that root. They keep `0` and `false`
-  distinct from blank cells, and ignore unconfigured JSONB keys and private notes. The export is
-  read-only and writes no audit or Logbook entries.
+  distinct from blank cells, and ignore unconfigured JSONB keys and private notes. 
+  Each export writes one audit row and one Logbook row ([conventions](conventions.md), number 26).
   Tests: [`backend/internal/api/export_inventory_e2e_test.go`](../../backend/internal/api/export_inventory_e2e_test.go).
 

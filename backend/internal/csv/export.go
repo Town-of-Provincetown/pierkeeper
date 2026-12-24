@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -40,6 +41,17 @@ type Request struct {
 	SelectedIDs []uuid.UUID `json:"selectedIds,omitempty"`
 	Filters     *Filter     `json:"filters,omitempty"`
 	Columns     []string    `json:"columns,omitempty"`
+	TimeZone    string      `json:"timeZone,omitempty"`
+
+	location *time.Location
+}
+
+// Location is the time zone that the caller asked for. It is UTC when the request names none.
+func (r Request) Location() *time.Location {
+	if r.location == nil {
+		return time.UTC
+	}
+	return r.location
 }
 
 // ValidationError describes a 400 refusal matching ErrorResponse { message, field }.
@@ -57,7 +69,10 @@ type apiErrorBody struct {
 
 // Config configures one authorized, tenant-scoped CSV export endpoint.
 type Config[T any] struct {
-	Name                string
+	Name string
+	// Records is the plural name of the records in the Logbook sentence, such as "moorings".
+	// When it is empty, the sentence uses Name.
+	Records             string
 	Filename            string
 	Store               *db.Store
 	Columns             *ColumnSet[T]
@@ -160,6 +175,14 @@ func ValidateRequest(req *Request) error {
 		}
 		req.SelectedIDs = dedup
 	}
+	req.TimeZone = strings.TrimSpace(req.TimeZone)
+	if req.TimeZone != "" {
+		loc, err := time.LoadLocation(req.TimeZone)
+		if err != nil || req.TimeZone == "Local" {
+			return &ValidationError{Message: "Unknown time zone.", Field: "timeZone"}
+		}
+		req.location = loc
+	}
 	if req.Filters != nil {
 		req.Filters.View = strings.TrimSpace(req.Filters.View)
 		req.Filters.SortBy = strings.TrimSpace(req.Filters.SortBy)
@@ -233,7 +256,7 @@ func Serve[T any](w http.ResponseWriter, r *http.Request, cfg Config[T]) {
 		return
 	}
 
-	_, tenant, denyStatus, denyMsg := Authorize(r.Context(), cfg.RequiredPermissions...)
+	id, tenant, denyStatus, denyMsg := Authorize(r.Context(), cfg.RequiredPermissions...)
 	if denyStatus != 0 {
 		writeErrorJSON(w, denyStatus, denyMsg, "")
 		return
@@ -275,6 +298,23 @@ func Serve[T any](w http.ResponseWriter, r *http.Request, cfg Config[T]) {
 			writeErrorJSON(w, http.StatusInternalServerError, "The export could not be completed. Please try again.", "")
 			return
 		}
+	}
+
+	// Record the export in its own transaction before the first row leaves the server. A
+	// connection that breaks later cannot remove the record.
+	if err := cfg.Store.WithTenantTx(r.Context(), tenant.ID, func(q *gen.Queries) error {
+		return recordExport(r.Context(), q, tenant.ID, id, exportFacts(cfg, req, cols))
+	}); err != nil {
+		if clientClosed(r, err) {
+			writeErrorJSON(w, 499, "The request was canceled.", "")
+			return
+		}
+		slog.ErrorContext(r.Context(), "csv: export audit failed",
+			"export", safeExportName(cfg.Name),
+			"tenant_id", tenant.ID.String(),
+			"err", sanitizeErrorValue(err))
+		writeErrorJSON(w, http.StatusInternalServerError, "The export could not be completed. Please try again.", "")
+		return
 	}
 
 	headers := make([]string, len(cols))
@@ -334,8 +374,11 @@ func Serve[T any](w http.ResponseWriter, r *http.Request, cfg Config[T]) {
 			"err", sanitizeErrorValue(txErr))
 		if !started {
 			writeErrorJSON(w, http.StatusInternalServerError, "The export could not be completed. Please try again.", "")
+			return
 		}
-		return
+		// Rows are already on the way. Break the connection, so the browser sees a failed
+		// download and not a short file that looks complete.
+		panic(http.ErrAbortHandler)
 	}
 
 	if !started {

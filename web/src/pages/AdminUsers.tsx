@@ -16,6 +16,7 @@ import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bu
 import { formatDay, money } from "../lib/format";
 import { useFormErrors } from "../lib/formErrors";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   toDirectoryApiQuery,
   useAbortableDirectoryFetch,
@@ -1020,6 +1021,11 @@ function TenantPeopleDirectory() {
         pageTitle={false}
         subtitle="Harbor customers, permit holders, waitlisted applicants, and staff."
         storageKey={PEOPLE_LIST_KEY}
+        exportCsv={{
+          path: "/admin/people/directory/export",
+          noun: { one: "person", many: "people" },
+          filters: directoryExportFilters(urlState.state),
+        }}
         onChart
         primaryAction={
           !adding

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { BrowserRouter } from "react-router";
 import { FlashProvider } from "../flash/FlashProvider";
+import { ExportProvider } from "../export/ExportProvider";
 import { FrameMapProvider } from "../map/MapFrame";
 import { RecordDraftProvider } from "../nav/recordDraftStore";
 import { ContextSlugCtx, currentSlug, registerShell, subscribeContext, syncContextFromLocation } from "./context";
@@ -25,16 +26,19 @@ export function ContextShell({ children }: { children: ReactNode }) {
   }, []);
   return (
     <FlashProvider>
-      <ContextSlugCtx value={slug}>
-        {/* The one map lives here, above the router: a switch of town does not remount it. */}
-        <FrameMapProvider>
-          <RecordDraftProvider>
-            <BrowserRouter key={slug ?? "root"} basename={slug ? `/${slug}` : "/"}>
-              {children}
-            </BrowserRouter>
-          </RecordDraftProvider>
-        </FrameMapProvider>
-      </ContextSlugCtx>
+      {/* An export runs here, above the router, so it goes on when the person opens another page. */}
+      <ExportProvider>
+        <ContextSlugCtx value={slug}>
+          {/* The one map lives here, above the router: a switch of town does not remount it. */}
+          <FrameMapProvider>
+            <RecordDraftProvider>
+              <BrowserRouter key={slug ?? "root"} basename={slug ? `/${slug}` : "/"}>
+                {children}
+              </BrowserRouter>
+            </RecordDraftProvider>
+          </FrameMapProvider>
+        </ContextSlugCtx>
+      </ExportProvider>
     </FlashProvider>
   );
 }

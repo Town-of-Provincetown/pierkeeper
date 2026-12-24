@@ -104,6 +104,7 @@ func (s *Server) handleExportWaitlistDirectoryCSV(w http.ResponseWriter, r *http
 
 	csv.Serve(w, r, csv.Config[gen.ExportWaitlistDirectoryRow]{
 		Name:     "waitlists",
+		Records:  "waitlist entries",
 		Filename: filename,
 		Store:    s.store,
 		Columns:  waitlistExportColumns,
