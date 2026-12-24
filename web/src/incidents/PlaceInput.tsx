@@ -34,9 +34,10 @@ export function PlaceInput({ id, text, point, onText, onPoint, className, error,
   const button = useRef<HTMLButtonElement>(null);
 
   async function choose() {
-    const place = await chart?.pick("Place of the log entry", point);
+    if (chart?.task?.id === id) return chart.finish(null); // the icon again: stop
+    const place = await chart?.pick(id, "Place of the log entry", point);
     if (place) onPoint({ lng: place.lng, lat: place.lat }, text.trim() ? undefined : place.name);
-    // The Console shows again after this render.
+    // After the click on the bar, which goes away.
     setTimeout(() => button.current?.focus({ preventScroll: true }));
   }
 
@@ -46,7 +47,7 @@ export function PlaceInput({ id, text, point, onText, onPoint, className, error,
         <input id={id} type="text" maxLength={200} value={text} placeholder={placeholder} onChange={(e) => onText(e.target.value)}
           className={`${className} ${chart ? "pr-11" : ""} ${fieldBorder(error)}`} />
         {chart && (
-          <button ref={button} type="button" onClick={() => void choose()} aria-label={point ? "Change the place on Chart" : "Choose the place on Chart"} title="Choose on Chart"
+          <button ref={button} type="button" aria-pressed={chart.task?.id === id} onClick={() => void choose()} aria-label={point ? "Change the place on Chart" : "Choose the place on Chart"} title="Choose on Chart"
             className={`${PIN_BUTTON} absolute bottom-0 right-0 h-11 w-11 ${point ? "text-tideline-magenta" : "text-tideline-slate hover:text-tideline-abyss"}`}>
             <MapIcon className="h-5 w-5" />
           </button>

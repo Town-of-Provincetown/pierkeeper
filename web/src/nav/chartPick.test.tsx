@@ -68,15 +68,15 @@ describe("The place of a log entry on Chart", () => {
     );
   });
 
-  it("hides the Console, takes the point, and keeps the note", async () => {
+  it("leaves the Console as it is, focuses Chart, and takes the point", async () => {
     const user = userEvent.setup();
     const { click, panel, pin } = await mount();
     const note = await screen.findByRole("textbox", { name: "Note" });
     await user.type(note, "Oil on the water");
     await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
     const bar = screen.getByRole("region", { name: "Place of the log entry" });
-    expect(panel()).toHaveAttribute("inert");
-    expect(document.querySelector("[data-chart-picking]")).not.toBeNull();
+    expect(panel()).toHaveAttribute("data-console-panel-position", "half");
+    expect(note).toBeVisible();
     expect(within(bar).getByRole("button", { name: "Use this place" })).toBeDisabled();
 
     click(-70.185, 42.045);
@@ -85,13 +85,49 @@ describe("The place of a log entry on Chart", () => {
     click(-70.186, 42.046);
     await user.click(within(bar).getByRole("button", { name: "Use this place" }));
 
-    expect(panel()).not.toHaveAttribute("inert");
+    expect(panel()).toHaveAttribute("data-console-panel-position", "half");
     expect(note).toHaveValue("Oil on the water");
     expect(screen.getByRole("textbox", { name: "Place" })).toHaveValue("");
     await waitFor(() => expect(screen.getByRole("button", { name: "Change the place on Chart" })).toHaveFocus());
     await user.click(screen.getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(created).toHaveLength(1));
     expect(created[0]).toMatchObject({ note: "Oil on the water", locationLat: 42.046, locationLng: -70.186 });
+  });
+
+  it("moves a Full Console to Left side with the form in view, and back after the choice", async () => {
+    const user = userEvent.setup();
+    const { click, panel } = await mount();
+    const move = async (name: string) => user.click(within(screen.getByRole("group", { name: "Console position" })).getByRole("button", { name }));
+    await move("Full down");
+    const note = await screen.findByRole("textbox", { name: "Note" });
+    await user.type(note, "Oil");
+    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    expect(panel()).toHaveAttribute("data-console-panel-position", "left");
+    expect(note).toBeVisible();
+    click(-70.185, 42.045);
+    await user.click(screen.getByRole("button", { name: "Use this place" }));
+    expect(panel()).toHaveAttribute("data-console-panel-position", "full");
+    expect(note).toHaveValue("Oil");
+
+    // A person who moves the Console during the choice keeps their own position.
+    await user.click(screen.getByRole("button", { name: "Change the place on Chart" }));
+    await move("Half down");
+    await user.click(within(screen.getByRole("region", { name: "Place of the log entry" })).getByRole("button", { name: "Cancel" }));
+    expect(panel()).toHaveAttribute("data-console-panel-position", "half");
+  });
+
+  it("takes the place of the pin when the person logs the entry during the choice", async () => {
+    const user = userEvent.setup();
+    const { click } = await mount();
+    await user.type(await screen.findByRole("textbox", { name: "Note" }), "Oil");
+    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    click(-70.185, 42.045);
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ locationLat: 42.045, locationLng: -70.185 });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue(""));
+    expect(screen.queryByRole("region", { name: "Place of the log entry" })).not.toBeInTheDocument();
+    expect(screen.queryByText("On Chart:", { exact: false })).not.toBeInTheDocument();
   });
 
   it("takes the point and the name of a mooring, and Escape cancels only the choice", async () => {

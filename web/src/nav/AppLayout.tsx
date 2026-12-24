@@ -355,8 +355,7 @@ function ConsoleChartLayer({
   identity?: string;
 }) {
   const { position } = useConsole();
-  const choosing = !!useChartPick()?.task;
-  const isFull = position === "full" && !choosing;
+  const isFull = position === "full";
   return (
     <div
       data-console-chart-layer="1"
@@ -407,10 +406,10 @@ function AppLayoutShell({
   identity?: string;
 }) {
   const { position, previewPosition, requestPosition, selectedRecord, showInView: showInViewList } = useConsole();
-  // The Console hides while a person chooses a place on Chart (chartPick.tsx, index.css). It stays mounted.
+  // While a person chooses a place on Chart, the page that asks stays in view in each position (chartPick.tsx).
   const choosing = !!useChartPick()?.task;
   // Visor, Left side and Right side without a record list the records in view on the chart (#843).
-  const showInView = isDetailOnlyPosition(position) && selectedRecord === null;
+  const showInView = isDetailOnlyPosition(position) && selectedRecord === null && !choosing;
   const compactRecord = isDetailOnlyPosition(position) && selectedRecord !== null;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -547,10 +546,9 @@ function AppLayoutShell({
       ref={shellRef}
       style={layoutStyle}
       data-console-shell={showConsoleShell ? "true" : undefined}
-      data-chart-picking={choosing ? "true" : undefined}
-      data-console-position={showConsoleShell ? (choosing ? "retracted" : position) : undefined}
+      data-console-position={showConsoleShell ? position : undefined}
       data-console-preview={showConsoleShell && previewPosition ? previewPosition : undefined}
-      data-console-full={showConsoleShell && position === "full" && !choosing ? "true" : undefined}
+      data-console-full={showConsoleShell && position === "full" ? "true" : undefined}
       data-floating-bar={showFloatingBarAttr ? "true" : undefined}
       className={`${
         showConsoleShell ? "tideline-surface tideline-type " : ""
@@ -602,7 +600,6 @@ function AppLayoutShell({
             {position === "full" && (
               <div
                 aria-hidden="true"
-                data-console-veil="true"
                 className="fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-15 bg-tideline-fog/35 print:hidden"
               />
             )}
@@ -611,7 +608,6 @@ function AppLayoutShell({
               ref={panelRef}
               data-sheet-card="1"
               data-console-panel="true"
-              inert={choosing || undefined}
               data-console-panel-position={position}
               className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:block print:h-auto print:min-h-0 print:w-full print:overflow-visible print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
             >

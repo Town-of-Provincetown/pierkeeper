@@ -634,12 +634,6 @@
   pointer-events: none;
 }
 
-/* A person chooses a place on Chart (nav/chartPick.tsx). The Console hides and keeps its scroll. */
-[data-chart-picking="true"] :is([data-console-panel], [data-console-veil], [data-console-pill], [data-console-grip-anchor], [data-admin-menu-drawer], [data-chart-placement-bar], [data-feedback-button]) {
-  visibility: hidden;
-  pointer-events: none;
-}
-
 /* The admin menu drawer in the Console positions other than Half and Full (#843).
    It slides out from the left edge, or from the right edge in Right side. */
 @keyframes tideline-admin-menu-in-left {

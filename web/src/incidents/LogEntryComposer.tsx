@@ -61,7 +61,8 @@ export function LogEntryComposer({
   const [occurredAtLocal, setOccurredAtLocal] = useState("");
   const [locationText, setLocationText] = useState("");
   const [point, setPoint] = useState<Point | null>(null);
-  const choosing = !!useChartPick()?.task;
+  const chart = useChartPick();
+  const choosing = !!chart?.task;
   const [subjects, setSubjects] = useState<LinkedRecord[]>(fixedLinks);
 
   const [saving, setSaving] = useState(false);
@@ -103,6 +104,12 @@ export function LogEntryComposer({
       ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}),
     }));
 
+    // "Log it" with the pin on Chart takes the place of the pin.
+    const pinned = chart?.task?.id === `${ids}-place` ? chart.task.place : null;
+    const at = pinned ?? point;
+    const place = locationText.trim() || pinned?.name || "";
+    if (chart?.task?.id === `${ids}-place`) chart.finish(pinned);
+
     setSaving(true);
     try {
       if (files.length > 0) {
@@ -110,10 +117,10 @@ export function LogEntryComposer({
         fd.append("entryType", entryType);
         if (trimmedNote) fd.append("note", trimmedNote);
         if (occurredAtIso) fd.append("occurredAt", occurredAtIso);
-        if (locationText.trim()) fd.append("locationText", locationText.trim());
-        if (point) {
-          fd.append("locationLat", String(point.lat));
-          fd.append("locationLng", String(point.lng));
+        if (place) fd.append("locationText", place);
+        if (at) {
+          fd.append("locationLat", String(at.lat));
+          fd.append("locationLng", String(at.lng));
         }
         if (subjectPayload.length > 0) {
           fd.append("subjectsJson", JSON.stringify(subjectPayload));
@@ -144,8 +151,8 @@ export function LogEntryComposer({
           entryType,
           note: trimmedNote,
           ...(occurredAtIso ? { occurredAt: occurredAtIso } : {}),
-          ...(locationText.trim() ? { locationText: locationText.trim() } : {}),
-          ...(point ? { locationLat: point.lat, locationLng: point.lng } : {}),
+          ...(place ? { locationText: place } : {}),
+          ...(at ? { locationLat: at.lat, locationLng: at.lng } : {}),
           ...(subjectPayload.length > 0 ? { subjects: subjectPayload } : {}),
         },
       });
