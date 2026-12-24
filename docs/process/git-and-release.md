@@ -24,10 +24,12 @@ Close the pull request if nobody wants the experiment.
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
 3. Rebase the task branch on `origin/development`. Push the task branch and open a pull request into `development`.
-4. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then merge without an approval.
+4. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then add the pull request to the merge queue without an approval.
    Auto-merge can do this step: `gh pr merge --auto`.
-5. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
-6. Record the deployment result separately from the [issue status](lifecycle.md).
+5. The queue runs all the tests with the latest `development` and the pull requests ahead of yours. This usually takes 6 more minutes. Then it merges your pull request.
+   If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and add it again.
+6. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
+7. Record the deployment result separately from the [issue status](lifecycle.md).
 
 **Done** means the complete change merged into `development`. If the work has two linked pull requests, both must merge.
 After review, confirm the status and any issue closure with the user.

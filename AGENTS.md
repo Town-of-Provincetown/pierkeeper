@@ -29,7 +29,8 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI runs on each pull request. It runs the tests for the parts that the change touches.
 4. **Merge into development through a pull request.** Rebase on `origin/development`, push your task branch and open a pull request into `development`.
-   Merge it when **Release checks** passes. Keep unfinished work on its own pull request.
+   When **Release checks** passes, add it to the merge queue, or use `gh pr merge --auto`. The queue tests it with the latest `development` and merges it.
+   Do not update it by hand unless it conflicts. Keep unfinished work on its own pull request.
    Put a change to a rule file in its own pull request. If a code change needs it, open both pull requests together and link them.
    Use one pull request only if you cannot split them. The other maintainer must approve a change to a rule file. Do not approve it on your own
    ([rule files](docs/process/git-and-release.md#rule-files)).
