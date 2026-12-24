@@ -22,6 +22,7 @@ Refs #
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
 - [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A session that did not build this verifies it against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:
+- [ ] I listed each page, role or behavior that I did not test:
 
 Review environment:
 
@@ -29,7 +30,7 @@ Review environment:
 
 - [ ] This pull request links a GitHub issue (`Refs #N`) and stays small (under about 1,000 changed lines, not counting generated code, lockfiles, and docs). Otherwise add the label `large-change` and say why it cannot be split.
 - [ ] I pulled the latest `development` before I started.
-- [ ] A change to a rule file (`docs/process/git-and-release.md`, "Rule files") is in its own pull request.
+- [ ] A change to a rule file (`docs/process/git-and-release.md`, "Rule files") is in its own pull request. If this change needs one, its link is here:
 - [ ] API change? I edited `openapi/openapi.yaml` first and ran `make generate`.
 - [ ] New database migration? It has an up-and-down test.
 - [ ] New table holding municipality data? It has `tenant_id` and forced row-level security.

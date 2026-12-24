@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
-# All three shared branches change only through pull requests. GitHub refuses a direct push to development.
+# All three shared branches change only through pull requests. GitHub refuses a direct push too.
+# This hook stops the push first, so that the message can say what to do.
 set -euo pipefail
-zero=0000000000000000000000000000000000000000
-while read -r _ local_sha remote_ref remote_sha; do
+while read -r _ _ remote_ref _; do
   branch=${remote_ref#refs/heads/}
   case "$remote_ref" in
-    refs/heads/dev|refs/heads/development) ;;
+    refs/heads/dev|refs/heads/development)
+      echo "pre-push: $branch changes only through a pull request. Push your task branch and open one (docs/process/git-and-release.md)." >&2
+      exit 1 ;;
     refs/heads/staging|refs/heads/prod|refs/heads/production|refs/heads/main|refs/heads/master)
       echo "pre-push: $branch changes only through a pull request that a person opens (docs/process/git-and-release.md)." >&2
       exit 1 ;;
-    *) continue ;;
   esac
-  [ "$local_sha" = "$zero" ] && { echo "pre-push: deleting $branch is not allowed." >&2; exit 1; }
-  if [ "$remote_sha" != "$zero" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
-    echo "pre-push: $branch can only move forward (no force push)." >&2; exit 1
-  fi
 done

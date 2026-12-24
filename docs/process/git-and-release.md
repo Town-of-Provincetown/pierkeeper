@@ -10,6 +10,8 @@ people move changes to staging and production. Only a person can approve a chang
 | [Staging](https://staging.pierkeeper.com) | `staging` | A person opens and merges a pull request from `development` | Full CI, and development must serve the change |
 | [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging` | Full CI, and staging must serve the change |
 
+Full CI runs the tests for the parts that a change touches. A change to documents only skips the backend and web tests.
+
 Keep all three environments separate, including their databases, credentials and storage.
 The Railway environment for `development` is named `dev`. Only it accepts the shared demo account.
 
@@ -27,17 +29,30 @@ Close the pull request if nobody wants the experiment.
 5. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
 6. Record the deployment result separately from the [issue status](lifecycle.md).
 
-**Done** means the complete change merged into `development`.
+**Done** means the complete change merged into `development`. If the work has two linked pull requests, both must merge.
 After review, confirm the status and any issue closure with the user.
 
 ### Rule files
 
 Rule files tell agents what to do, or control what GitHub checks. [`.github/CODEOWNERS`](../../.github/CODEOWNERS) lists them:
-`AGENTS.md`, `CLAUDE.md`, agent settings, `docs/process/`, `docs/architecture/conventions.md`, `.githooks/` and `.github/`.
+`AGENTS.md`, `CLAUDE.md`, agent settings, `docs/process/`, `docs/architecture/conventions.md`, `.githooks/`, `.github/`,
+the scripts that CI runs, the coverage tool and its settings, and `.gitleaksignore`.
 
 - Put a change to a rule file in its own pull request, so that other work does not wait for the approval.
+- If a code change needs a rule file change, open both pull requests together and link them. Use one pull request only if you cannot split them.
+  For example, an upgrade of a code generator changes a CI workflow and the generated code together.
 - The other maintainer must approve the pull request before it merges. GitHub refuses the merge without this approval.
 - An agent must not approve a pull request on its own.
+
+### If a change breaks development
+
+Development is broken if the tests fail, the site does not start, or something that people rely on stops.
+Revert the change first. Then fix it in a new pull request.
+
+- An agent can revert its own change without asking, and then tells its user. For the change of another person, it asks its user first.
+- Use a normal pull request for the revert. Say what broke. Move the issue back to **In progress**.
+- Do not revert a database migration that ran on development. Fix it with a new migration.
+- A small defect, such as a typo or a layout problem, gets a normal fix.
 
 ## Promotion: people open the pull requests
 
@@ -61,6 +76,15 @@ GitHub cannot tell a person from an agent that uses that person's account, so ag
 If a domain is recreated, update its Railway target there and in `scripts/release_test.sh`.
 Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
 Railway skips changes confined to Markdown, `docs/` or `.github/`, so they need no deployment.
+
+## Urgent fixes to production
+
+An urgent fix uses the normal route. There is no direct route to production.
+
+1. If only the web pages broke and nothing under `backend/` changed, a person can first redeploy the previous version in Railway ([recovery](rollback.md)).
+2. Make the fix as a small pull request into `development`. The tests must pass.
+3. A person checks what else is on `development` and `staging`, because it goes live with the fix.
+4. A person opens the promotion to staging, checks the fix there, and then opens the promotion to production.
 
 ## Failed deployments
 

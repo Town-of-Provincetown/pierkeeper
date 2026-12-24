@@ -48,7 +48,7 @@ Use `Refs #N` in commits and pull requests to avoid closing an issue before the 
 A separate session or a person verifies the build against the issue. The builder still runs focused tests.
 Review can start at any status. Report the result to the user before changing the status.
 
-- **Application, API, schema, or asset changes** — Check the temporary site of the pull request before the merge. Check [development](https://dev.pierkeeper.com) after the merge, when Railway deploys the change. Never sign in to production for verification.
+- **Application, API, schema, or asset changes** — Check the temporary site of the pull request before the merge. Sign in there as each role that the change affects. Check [development](https://dev.pierkeeper.com) after the merge, when Railway deploys the change. Never sign in to production for verification.
 - **Documentation only** — Inspect the exact commit on `development`. The [Release workflow](../../.github/workflows/release.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
 
 ### Steps for deployed changes
