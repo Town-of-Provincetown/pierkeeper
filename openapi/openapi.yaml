@@ -278,6 +278,19 @@ paths:
         "200": { description: signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
         "403": { description: reviewer access or eligible account required }
         "404": { description: disabled }
+  /auth/preview-sign-in:
+    post:
+      operationId: previewSignIn
+      summary: Sign in as a demo person with no password. Only a pull request preview serves it; every other site answers 404
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewSignInRequest" }
+      responses:
+        "200": { description: signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "400": { description: unknown role, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: not a preview site }
   /auth/logout:
     post:
       operationId: logout
@@ -1538,6 +1551,14 @@ paths:
         "403": { description: forbidden (not a super user, or the own account), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "404": { description: no such account }
         "409": { description: the person has no second factor, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/platform/schema/counts:
+    get:
+      operationId: getPlatformSchemaCounts
+      summary: How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+      responses:
+        "200": { description: the counts, content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSchemaCounts" } } } }
+        "401": { description: not authenticated }
+        "403": { description: forbidden }
   /admin/platform/two-factor:
     get:
       operationId: listTownTwoFactorPolicies
@@ -3265,6 +3286,57 @@ paths:
         "200": { description: archived survey layers, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ArchivedSurveyLayer" } } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/map-catalogs:
+    get:
+      operationId: listMapCatalogs
+      summary: The public data catalogs approved for the map (super user)
+      responses:
+        "200": { description: catalogs, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/MapCatalog" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+    post:
+      operationId: approveMapCatalog
+      summary: Approve a data catalog by the address of its map layer list (super user)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MapCatalogInput" } } } }
+      responses:
+        "200": { description: approved, content: { application/json: { schema: { $ref: "#/components/schemas/MapCatalog" } } } }
+        "400": { description: "the address is not a map layer list", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "409": { description: already approved, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/map-catalogs/{id}:
+    delete:
+      operationId: removeMapCatalog
+      summary: Remove a data catalog and take its layers off every map (super user)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: removed }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found }
+  /admin/catalog-layers:
+    get:
+      operationId: listCatalogLayers
+      summary: The layers of the approved catalogs, and which ones this map offers (admin)
+      responses:
+        "200": { description: layers, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CatalogLayerChoice" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+  /admin/catalog-layers/{catalogId}/{layerId}:
+    put:
+      operationId: chooseCatalogLayer
+      summary: Add a catalog layer to this map, or take it off (admin)
+      parameters:
+        - { in: path, name: catalogId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: layerId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [selected], properties: { selected: { type: boolean } } } } }
+      responses:
+        "204": { description: saved }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no approved catalog has this layer, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/survey-layer/{kind}:
     post:
       operationId: importSurveyLayer
@@ -5396,6 +5468,42 @@ paths:
         "400": { description: "invalid input; a refused line names it in field, e.g. lines[1].glCodeId (an inactive GL code)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/invoices/export:
+    post:
+      operationId: exportInvoicesCsv
+      summary: Export invoices as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or an invoice status."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/invoices/{id}/resend:
     post:
       operationId: resendInvoice
@@ -5501,6 +5609,42 @@ paths:
         "200": { description: charges, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Charge" } } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/charges/export:
+    post:
+      operationId: exportChargesCsv
+      summary: Export charges as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or a charge status."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/charges/{id}/record-payment:
     post:
       operationId: recordChargePayment
@@ -5584,6 +5728,42 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: no municipality (the root) }
+  /admin/activity/export:
+    post:
+      operationId: exportLogbookCsv
+      summary: Export the filtered Logbook as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. filters.criteria takes from, to, person, vessel, mooring, permit, categories and minor as text, as GET /admin/activity does. sortDir asc gives the oldest row first."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/activity/counts:
     get:
       operationId: getActivityCounts
@@ -6225,6 +6405,14 @@ paths:
       responses:
         "200": { description: the saved policy, content: { application/json: { schema: { $ref: "#/components/schemas/TwoFactorPolicy" } } } }
         "400": { description: invalid policy, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+  /admin/schema/counts:
+    get:
+      operationId: getSchemaCounts
+      summary: How many records of each kind this authority has, for the Schema page (admin)
+      responses:
+        "200": { description: the counts, content: { application/json: { schema: { $ref: "#/components/schemas/SchemaCounts" } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
   /admin/waitlist/settings:
@@ -7052,6 +7240,40 @@ paths:
       responses:
         "200": { description: "the account (the zero account when the person has nothing in this town)", content: { application/json: { schema: { $ref: "#/components/schemas/MyAccount" } } } }
         "401": { description: "no session. A signed-in person with no record in this town is never refused with 401" }
+  /admin/record-mentions:
+    get:
+      operationId: listLinkableRecords
+      summary: List every person and vessel that a staff text can name with "@" (admin)
+      responses:
+        "200": { description: the people and vessels of this municipality, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/LinkableRecord" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      operationId: saveRecordMention
+      summary: Keep which person or vessel an "@" name in a staff text means (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RecordMention" } } }
+      responses:
+        "204": { description: saved }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no such record in this municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/record-mentions/find:
+    post:
+      operationId: findRecordMentions
+      summary: Find the people and vessels that "@" names in a staff text mean (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FindRecordMentionsRequest" } } }
+      responses:
+        "200": { description: the linked names, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RecordMention" } } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/log-entries:
     get:
       operationId: listLogEntries
@@ -7110,6 +7332,7 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: already superseded, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/log-entries/{id}/correct:
     post:
       operationId: correctLogEntry
@@ -7537,6 +7760,13 @@ components:
       properties:
         enabled: { type: boolean }
         unlocked: { type: boolean }
+        preview: { type: boolean, description: "true only on a pull request preview: the sign-in page offers the demo people with no password" }
+    PreviewSignInRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: { type: string, enum: [customer, admin, superuser] }
     TestLoginUser:
       type: object
       required: [identityId, email, displayName, group]
@@ -7949,7 +8179,77 @@ components:
           type: array
           description: "Active area-mode permit types with their designated map shapes."
           items: { $ref: "#/components/schemas/PermitArea" }
+        catalogLayers:
+          type: array
+          description: "The layers of public data catalogs that this map offers. Each address is the latest file."
+          items: { $ref: "#/components/schemas/CatalogLayer" }
         waitlistCount: { type: integer, description: "Applications currently waiting or offered on this municipality's waitlists." }
+    CatalogLayer:
+      type: object
+      description: A layer of a public data catalog, ready to draw.
+      required: [catalogId, catalogTitle, id, title, kind, format, url, minZoom, maxZoom, tileSize]
+      properties:
+        catalogId: { type: string, format: uuid }
+        catalogTitle: { type: string }
+        id: { type: string, description: "the stable name of the layer in its catalog" }
+        title: { type: string }
+        description: { type: string }
+        kind: { type: string, description: "vector or raster" }
+        format: { type: string, description: "pmtiles or xyz" }
+        url: { type: string }
+        sourceLayer: { type: string, description: "the layer inside a vector file" }
+        minZoom: { type: integer }
+        maxZoom: { type: integer }
+        tileSize: { type: integer }
+        bounds: { type: array, items: { type: number, format: double }, description: "west, south, east, north" }
+        attribution: { type: string }
+        draw: { $ref: "#/components/schemas/CatalogLayerDraw" }
+        facts:
+          type: array
+          description: "the fields to show about a feature, in order"
+          items: { type: object, required: [field, label], properties: { field: { type: string }, label: { type: string } } }
+    CatalogLayerDraw:
+      type: object
+      description: The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+      required: [geometry, color]
+      properties:
+        geometry: { type: array, items: { type: string }, description: "polygon, line or point" }
+        color: { type: string }
+        outline: { type: string }
+        opacity: { type: number, format: double }
+        width: { type: number, format: double }
+        dashed: { type: boolean }
+        labelField: { type: string }
+        colorBy:
+          type: object
+          required: [field, values]
+          properties:
+            field: { type: string }
+            values:
+              type: array
+              items: { type: object, required: [value, label, color], properties: { value: { type: string }, label: { type: string }, color: { type: string } } }
+    CatalogLayerChoice:
+      type: object
+      required: [layer, selected, coversHarbor]
+      properties:
+        layer: { $ref: "#/components/schemas/CatalogLayer" }
+        selected: { type: boolean }
+        coversHarbor: { type: boolean, description: "the layer reaches the center of this map" }
+    MapCatalog:
+      type: object
+      required: [id, url, title, layers, checkedAt, checkError]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        title: { type: string }
+        layers: { type: array, items: { type: string }, description: "the titles of its layers" }
+        checkedAt: { type: string, format: date-time }
+        checkError: { type: string, description: "why the last read failed; empty after a good read" }
+    MapCatalogInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
     PermitArea:
       type: object
       description: An active area-mode permit type and its designated map shape.
@@ -9334,7 +9634,7 @@ components:
         occurredAt: { type: string, format: date-time }
         recordedAt: { type: string, format: date-time }
         kind: { type: string, example: application.submitted }
-        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system, harbor] }
+        category: { type: string, enum: [applications, permits, messages, payments, sales, vessels, people, email, setup, system, harbor, incidents] }
         prominence: { type: string, enum: [major, minor] }
         actorKind: { type: string, enum: [resident, staff, system] }
         actorUserId: { type: string, format: uuid }
@@ -9353,6 +9653,9 @@ components:
         summary: { type: string, description: "the sentence, plain text" }
         link: { type: string, description: "the admin path to open, or empty" }
         detail: { type: object, additionalProperties: true }
+        entry:
+          description: "the full current staff log entry, on the one row that shows it"
+          allOf: [{ $ref: "#/components/schemas/LogEntry" }]
     ActivityCounts:
       type: object
       required: [counts]
@@ -9722,6 +10025,14 @@ components:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
+    TrackerSender:
+      type: object
+      description: "The person who sent a feedback item, for the super users only. It never goes to GitHub, which is public. The account as it is now."
+      required: [name, email, role]
+      properties:
+        name: { type: string, description: "Empty when the account has no name." }
+        email: { type: string, description: "Empty when the account has no email." }
+        role: { type: string, enum: [superuser, admin, customer], description: "admin: an admin of the item's municipality." }
     TrackerLinkedGitHubIssue:
       type: object
       required: [githubIssueNumber, url, inMirror, assignees, pullRequests, createdAt]
@@ -9775,6 +10086,7 @@ components:
             githubIssues: { type: array, items: { $ref: "#/components/schemas/TrackerLinkedGitHubIssue" }, description: "GitHub issues created from or linked to this item (#354), with progress from the mirror." }
             sourceItems: { type: array, items: { $ref: "#/components/schemas/TrackerSourceItem" }, description: "Local tracker items that link to this GitHub issue (#441)." }
             attachments: { type: array, items: { $ref: "#/components/schemas/TrackerAttachment" }, description: "The files of the item and of its comments, oldest first." }
+            sender: { $ref: "#/components/schemas/TrackerSender" }
     TrackerAttachment:
       type: object
       required: [id, filename, contentType, sizeBytes, uploaderName, createdAt]
@@ -11782,6 +12094,47 @@ components:
       properties:
         employees: { type: boolean, description: "people with an admin grant in this town need a strong factor" }
         customers: { type: boolean, description: "every other signed-in person in this town needs a factor; an email code is enough" }
+    SchemaCounts:
+      type: object
+      description: Records of one authority. Each number follows the rule of its list page.
+      required: [people, admins, customers, organizations, moorings, areas, vessels, patons, vesselTypes, permitTypes, products, applicationsInReview, waitlistPlaces, activePermits, sales, chargesOwed, openInvoices, payments, inspections, logEntries, messages, notices]
+      properties:
+        people: { type: integer, description: "people with a record here, also those with no account" }
+        admins: { type: integer }
+        customers: { type: integer }
+        organizations: { type: integer, description: "active organizations" }
+        moorings: { type: integer }
+        areas: { type: integer, description: "mooring fields and restricted areas" }
+        vessels: { type: integer }
+        patons: { type: integer, description: "private aids to navigation" }
+        vesselTypes: { type: integer }
+        permitTypes: { type: integer }
+        products: { type: integer }
+        applicationsInReview: { type: integer, description: "applications that wait for a decision" }
+        waitlistPlaces: { type: integer }
+        activePermits: { type: integer }
+        sales: { type: integer }
+        chargesOwed: { type: integer }
+        openInvoices: { type: integer }
+        payments: { type: integer, description: "payments that succeeded" }
+        inspections: { type: integer, description: "mooring inspections" }
+        logEntries: { type: integer }
+        messages: { type: integer, description: "questions and replies" }
+        notices: { type: integer, description: "messages that staff sent to a group" }
+    PlatformSchemaCounts:
+      description: Records of all authorities together, and of the parts that only Superusers have.
+      allOf:
+        - $ref: "#/components/schemas/SchemaCounts"
+        - type: object
+          required: [authorities, superusers, trackerItems, complianceProviders, complianceDevices, researchSources, researchLogos]
+          properties:
+            authorities: { type: integer }
+            superusers: { type: integer }
+            trackerItems: { type: integer, description: "bugs and feature requests about PierKeeper" }
+            complianceProviders: { type: integer }
+            complianceDevices: { type: integer }
+            researchSources: { type: integer, description: "web pages that the research about Authorities reads" }
+            researchLogos: { type: integer }
     TownTwoFactorPolicy:
       type: object
       required: [tenantId, slug, name, employees, customers]
@@ -12064,11 +12417,12 @@ components:
         email: { type: string, nullable: true }
     SearchPersonItem:
       type: object
-      required: [id, name, to, authorizedContacts, quickAction]
+      required: [id, name, label, to, authorizedContacts, quickAction]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid, nullable: true }
         name: { type: string }
+        label: { type: string, description: "the name, with the email or the phone when another person here has the same name" }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         role: { type: string, nullable: true }
@@ -12084,10 +12438,12 @@ components:
         quickAction: { $ref: "#/components/schemas/SearchQuickAction" }
     SearchVesselItem:
       type: object
-      required: [id, name, typeName, lengthFt, to, quickAction]
+      required: [id, name, label, number, typeName, lengthFt, to, quickAction]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        label: { type: string, description: "the name, with the number or the owner when another vessel here has the same name" }
+        number: { type: string, description: "the registration number, or the hull ID when there is none; empty when neither is known" }
         typeName: { type: string }
         lengthFt: { type: number, format: double }
         ownerName: { type: string, nullable: true }
@@ -12214,6 +12570,10 @@ components:
           type: array
           items: { type: string, minLength: 1, maxLength: 100 }
           description: "Ordered column keys that match visible UI columns. Omit or pass empty to use the default column order. Unknown keys return 400 ErrorResponse."
+        timeZone:
+          type: string
+          maxLength: 100
+          description: "IANA time zone of the dates in the Invoices, Charges and Logbook files. The default is UTC. An unknown zone returns 400 ErrorResponse."
     AuthorityFieldGroup:
       type: string
       enum: [office, moorings, slips, transient, launch_ramp, links]
@@ -12913,6 +13273,7 @@ components:
         label: { type: string }
         permitTypeName: { type: string }
         locationLabel: { type: string, nullable: true }
+        mooringId: { type: string, format: uuid, nullable: true, description: "The mooring of the permit, or the mooring that the application is offered. The chart shows the person there." }
         href: { type: string }
     PeopleDirectoryItem:
       type: object
@@ -13011,6 +13372,8 @@ components:
         registrationNumber: { type: string, nullable: true }
         townPermitNumber: { type: string, nullable: true }
         hullId: { type: string, nullable: true }
+        documentationNumber: { type: string, nullable: true, description: "USCG documentation number" }
+        serialNumber: { type: string, nullable: true, description: "manufacturer serial number" }
         draftFt: { type: number, format: double, nullable: true }
         makeModel: { type: string, nullable: true }
         insuranceStatus: { $ref: "#/components/schemas/VesselsDirectoryInsuranceStatus" }
@@ -13755,6 +14118,8 @@ components:
         periodStart: { type: string, format: date, nullable: true }
         periodEnd: { type: string, format: date, nullable: true }
         spotLabel: { type: string, nullable: true }
+        mooringId: { type: string, format: uuid, nullable: true, description: "The mooring of the record. The chart shows the record there." }
+        mooringFieldId: { type: string, format: uuid, nullable: true, description: "The mooring field that the application asks for. Null for a granted permit." }
         vesselId: { type: string, format: uuid, nullable: true }
         vesselName: { type: string, nullable: true }
         vesselLengthFt: { type: number, format: double, nullable: true }
@@ -13775,7 +14140,8 @@ components:
         filterOptions: { $ref: "#/components/schemas/PermitsDirectoryFilterOptions" }
     LogEntryType:
       type: string
-      enum: [observation, patrol, assist, enforcement, maintenance, other]
+      description: "observation is the stored value for no type; clients do not offer it"
+      enum: [observation, patrol, assist, enforcement, maintenance, customer]
     LogEntrySubjectKind:
       type: string
       enum: [person, vessel, mooring, application, permit, invoice]
@@ -13788,11 +14154,12 @@ components:
         roleLabel: { type: string }
     LogEntrySubject:
       type: object
-      required: [kind, id, label, roleLabel]
+      required: [kind, id, name, label, roleLabel]
       properties:
         kind: { $ref: "#/components/schemas/LogEntrySubjectKind" }
         id: { type: string, format: uuid }
-        label: { type: string }
+        name: { type: string, description: "the plain name, which another record can have too" }
+        label: { type: string, description: "the name that tells this record from the others here, such as \"Sea Breeze MS1234\" when two vessels are named Sea Breeze" }
         roleLabel: { type: string }
         link: { type: string }
     EvidenceAttachmentKind:
@@ -13854,7 +14221,7 @@ components:
         - other
     IncidentStatus:
       type: string
-      enum: [draft, open, filed, closed]
+      enum: [draft, filed]
     LinkedIncidentSummary:
       type: object
       required: [id, incidentNumber, title, status]
@@ -13904,6 +14271,28 @@ components:
           items: { $ref: "#/components/schemas/LinkedIncidentSummary" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    RecordMention:
+      type: object
+      required: [name, kind, id]
+      description: "The name after \"@\" in a staff text, and the record that it means. Two records can have one name; then the page shows no link."
+      properties:
+        name: { type: string, maxLength: 300 }
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+    LinkableRecord:
+      type: object
+      required: [kind, id, label, details, removed]
+      properties:
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+        label: { type: string, description: "a name that no other record of the kind has in this municipality" }
+        details: { type: array, items: { type: string }, description: "what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person" }
+        removed: { type: boolean, description: "true for a vessel that its owner removed" }
+    FindRecordMentionsRequest:
+      type: object
+      required: [texts]
+      properties:
+        texts: { type: array, maxItems: 200, items: { type: string, maxLength: 300 }, description: "the text after each \"@\"" }
     CreateLogEntryRequest:
       type: object
       properties:
@@ -14038,10 +14427,6 @@ components:
         - responsibleName
         - involvedPeople
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - timeline
         - evidence
         - custody
@@ -14064,10 +14449,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         timeline:
           type: array
           items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }
@@ -14188,10 +14569,6 @@ components:
         - involvedPeople
         - selectedAttachmentIds
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - entries
         - attachments
         - custodyTransfers
@@ -14219,10 +14596,6 @@ components:
           type: array
           items: { type: string, format: uuid }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         entries:
           type: array
           items: { $ref: "#/components/schemas/LogEntry" }
@@ -14254,10 +14627,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         logEntryIds:
           type: array
           items: { type: string, format: uuid }
@@ -14266,7 +14635,6 @@ components:
       properties:
         title: { type: string, nullable: true }
         incidentType: { $ref: "#/components/schemas/IncidentType", nullable: true }
-        status: { $ref: "#/components/schemas/IncidentStatus", nullable: true }
         occurredAt: { type: string, format: date-time, nullable: true }
         locationText: { type: string, nullable: true }
         weatherText: { type: string, nullable: true }
@@ -14279,10 +14647,6 @@ components:
           type: array
           items: { type: string, format: uuid }
         narrative: { type: string, nullable: true }
-        findings: { type: string, nullable: true }
-        actionsTaken: { type: string, nullable: true }
-        outcome: { type: string, nullable: true }
-        followUp: { type: string, nullable: true }
     LinkIncidentEntriesRequest:
       type: object
       required: [logEntryIds]
@@ -14355,10 +14719,6 @@ components:
         - responsibleName
         - involvedPeople
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - timeline
         - evidence
         - custody
@@ -14388,10 +14748,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         timeline:
           type: array
           items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }

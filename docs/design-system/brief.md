@@ -139,8 +139,9 @@ open mooring (a green ring), taken mooring (a small filled dot).
   brand color identify the town. Chart magenta fills primary buttons in every town so one
   accent means one thing. This replaces the old rule where the brand color filled the
   primary button (`README.md`, "Color").
-- **The mark.** Today PierKeeper has an app icon (a pin over two waves) and no wordmark. Keep
-  the current pin and waves for `#343` and `#345`, and design a wordmark later.
+- **The mark.** The mark is the keeper: a dock cleat with a striped mooring ball above it. Together
+  they show a person with open arms. The name beside it stays in plain Geist. See "Iconography" in
+  `README.md`. The magenta ball is the one use of chart magenta that does not mark an action.
 
 ## 6. Not designed yet
 
@@ -159,7 +160,7 @@ open mooring (a green ring), taken mooring (a small filled dot).
 2. **Primary button color:** Yes. Chart magenta (`#C8197C`) replaces the town brand color as
    the fill of the primary button.
 3. **PierKeeper mark:** Keep the current pin and waves for `#343` and `#345`. Design a
-   wordmark later.
+   wordmark later. (Replaced on Dec 23, 2026 by the keeper mark. See section 5.)
 4. **Mobile apps:** Yes. Plan native mobile apps for iOS and Android alongside the web app.
 5. **First page:** Move the public chart and town page first (after the scoped foundation
    and sign-in proof).
@@ -167,6 +168,7 @@ open mooring (a green ring), taken mooring (a small filled dot).
 
 ## Changes
 
+- Dec 23, 2026: the keeper mark replaces the pin and waves. The name beside it stays plain.
 - Dec 7, 2026: recorded decisions on terminology, magenta primary buttons, brand mark,
   native mobile apps, and rollout order.
 - Dec 5, 2026: first draft, from Tideline, High Level, the product requirements and the

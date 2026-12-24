@@ -261,7 +261,14 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
   AND ($7::text IS NULL OR summary ILIKE '%' || $7::text || '%'
        OR actor_name ILIKE '%' || $7::text || '%'
        OR subject_name ILIKE '%' || $7::text || '%'
-       OR vessel_name ILIKE '%' || $7::text || '%')
+       OR vessel_name ILIKE '%' || $7::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || $7::text || '%'
+                  OR le.location_text ILIKE '%' || $7::text || '%')
+       ))
   AND ($8::boolean OR prominence = 'major')
 GROUP BY category
 `
@@ -310,6 +317,15 @@ func (q *Queries) CountActivityByCategory(ctx context.Context, arg CountActivity
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteActivitySubjectTags = `-- name: DeleteActivitySubjectTags :exec
+DELETE FROM activity_subject_tags WHERE activity_id = $1
+`
+
+func (q *Queries) DeleteActivitySubjectTags(ctx context.Context, activityID int64) error {
+	_, err := q.db.Exec(ctx, deleteActivitySubjectTags, activityID)
+	return err
 }
 
 const feedApplication = `-- name: FeedApplication :one
@@ -675,12 +691,12 @@ const insertActivity = `-- name: InsertActivity :one
 
 INSERT INTO activity_feed (tenant_id, occurred_at, kind, category, prominence, actor_kind,
     actor_user_id, actor_identity_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name,
-    mooring_id, application_id, permit_id, invoice_id, summary, link, detail)
+    mooring_id, application_id, permit_id, invoice_id, log_entry_id, summary, link, detail)
 VALUES ($1, COALESCE($2::timestamptz, now()), $3,
     $4, $5, $6, $7,
     $8, $9, $10, $11, $12,
-    $13, $14, $15, $16, $17,
-    $18, $19, $20)
+    $13, $14, $15, $16, $17, $18,
+    $19, $20, $21)
 RETURNING id
 `
 
@@ -702,6 +718,7 @@ type InsertActivityParams struct {
 	ApplicationID   pgtype.UUID        `json:"application_id"`
 	PermitID        pgtype.UUID        `json:"permit_id"`
 	InvoiceID       pgtype.UUID        `json:"invoice_id"`
+	LogEntryID      pgtype.UUID        `json:"log_entry_id"`
 	Summary         string             `json:"summary"`
 	Link            string             `json:"link"`
 	Detail          []byte             `json:"detail"`
@@ -728,6 +745,7 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 		arg.ApplicationID,
 		arg.PermitID,
 		arg.InvoiceID,
+		arg.LogEntryID,
 		arg.Summary,
 		arg.Link,
 		arg.Detail,
@@ -761,7 +779,7 @@ func (q *Queries) InsertActivitySubjectTag(ctx context.Context, arg InsertActivi
 }
 
 const listActivityNewest = `-- name: ListActivityNewest :many
-SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id FROM activity_feed
+SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id, log_entry_id FROM activity_feed
 WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
   AND ($2::timestamptz IS NULL OR occurred_at <= $2::timestamptz)
   AND ($3::uuid IS NULL
@@ -944,7 +962,14 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
   AND ($8::text IS NULL OR summary ILIKE '%' || $8::text || '%'
        OR actor_name ILIKE '%' || $8::text || '%'
        OR subject_name ILIKE '%' || $8::text || '%'
-       OR vessel_name ILIKE '%' || $8::text || '%')
+       OR vessel_name ILIKE '%' || $8::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || $8::text || '%'
+                  OR le.location_text ILIKE '%' || $8::text || '%')
+       ))
   AND ($9::boolean OR prominence = 'major')
   AND ($10::bigint IS NULL OR id < $10::bigint)
 ORDER BY id DESC
@@ -968,7 +993,8 @@ type ListActivityNewestParams struct {
 // One page, newest first. A NULL filter is not applied. person matches the actor, the
 // subject, or a person tag; vessel and permit match direct columns or tags; mooring
 // matches direct rows, explicit mooring tags, and tenure-bounded inherited holder rows.
-// before_id pages to older rows. The caller escapes % and _ in q.
+// before_id pages to older rows. q also
+// matches the full note and the place of a staff entry. The caller escapes % and _ in q.
 func (q *Queries) ListActivityNewest(ctx context.Context, arg ListActivityNewestParams) ([]ActivityFeed, error) {
 	rows, err := q.db.Query(ctx, listActivityNewest,
 		arg.FromAt,
@@ -1013,6 +1039,7 @@ func (q *Queries) ListActivityNewest(ctx context.Context, arg ListActivityNewest
 			&i.Detail,
 			&i.ActorIdentityID,
 			&i.MooringID,
+			&i.LogEntryID,
 		); err != nil {
 			return nil, err
 		}
@@ -1025,7 +1052,7 @@ func (q *Queries) ListActivityNewest(ctx context.Context, arg ListActivityNewest
 }
 
 const listActivityOldest = `-- name: ListActivityOldest :many
-SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id FROM activity_feed
+SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id, log_entry_id FROM activity_feed
 WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
   AND ($2::timestamptz IS NULL OR occurred_at <= $2::timestamptz)
   AND ($3::uuid IS NULL
@@ -1208,7 +1235,14 @@ WHERE ($1::timestamptz IS NULL OR occurred_at >= $1::timestamptz)
   AND ($8::text IS NULL OR summary ILIKE '%' || $8::text || '%'
        OR actor_name ILIKE '%' || $8::text || '%'
        OR subject_name ILIKE '%' || $8::text || '%'
-       OR vessel_name ILIKE '%' || $8::text || '%')
+       OR vessel_name ILIKE '%' || $8::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || $8::text || '%'
+                  OR le.location_text ILIKE '%' || $8::text || '%')
+       ))
   AND ($9::boolean OR prominence = 'major')
   AND ($10::bigint IS NULL OR id > $10::bigint)
 ORDER BY id ASC
@@ -1274,6 +1308,7 @@ func (q *Queries) ListActivityOldest(ctx context.Context, arg ListActivityOldest
 			&i.Detail,
 			&i.ActorIdentityID,
 			&i.MooringID,
+			&i.LogEntryID,
 		); err != nil {
 			return nil, err
 		}
@@ -1286,7 +1321,7 @@ func (q *Queries) ListActivityOldest(ctx context.Context, arg ListActivityOldest
 }
 
 const listActivitySince = `-- name: ListActivitySince :many
-SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id FROM activity_feed
+SELECT id, tenant_id, occurred_at, recorded_at, kind, category, prominence, actor_kind, actor_user_id, actor_name, subject_user_id, subject_name, vessel_id, vessel_name, application_id, permit_id, invoice_id, summary, link, detail, actor_identity_id, mooring_id, log_entry_id FROM activity_feed
 WHERE recorded_at >= $1::timestamptz
   AND ($2::timestamptz IS NULL
        OR (recorded_at, id) > ($2::timestamptz, $3::bigint))
@@ -1472,7 +1507,14 @@ WHERE recorded_at >= $1::timestamptz
   AND ($11::text IS NULL OR summary ILIKE '%' || $11::text || '%'
        OR actor_name ILIKE '%' || $11::text || '%'
        OR subject_name ILIKE '%' || $11::text || '%'
-       OR vessel_name ILIKE '%' || $11::text || '%')
+       OR vessel_name ILIKE '%' || $11::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM log_entries le
+           WHERE le.tenant_id = activity_feed.tenant_id
+             AND le.id = activity_feed.log_entry_id
+             AND (le.note ILIKE '%' || $11::text || '%'
+                  OR le.location_text ILIKE '%' || $11::text || '%')
+       ))
   AND ($12::boolean OR prominence = 'major')
 ORDER BY recorded_at, id
 LIMIT $13
@@ -1543,6 +1585,7 @@ func (q *Queries) ListActivitySince(ctx context.Context, arg ListActivitySincePa
 			&i.Detail,
 			&i.ActorIdentityID,
 			&i.MooringID,
+			&i.LogEntryID,
 		); err != nil {
 			return nil, err
 		}
@@ -1722,4 +1765,50 @@ SELECT set_config('app.current_tenant_id', $1::text, true)
 func (q *Queries) SetFeedTenant(ctx context.Context, tenantID string) error {
 	_, err := q.db.Exec(ctx, setFeedTenant, tenantID)
 	return err
+}
+
+const touchLogEntryActivity = `-- name: TouchLogEntryActivity :exec
+UPDATE activity_feed SET recorded_at = clock_timestamp()
+WHERE log_entry_id = ANY($1::uuid[])
+`
+
+// Brings the rows of these entries into the live window again, after their incidents change.
+func (q *Queries) TouchLogEntryActivity(ctx context.Context, entryIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchLogEntryActivity, entryIds)
+	return err
+}
+
+const updateLogEntryActivity = `-- name: UpdateLogEntryActivity :one
+UPDATE activity_feed
+SET log_entry_id = $1::uuid,
+    occurred_at = $2,
+    recorded_at = clock_timestamp(),
+    summary = actor_name || ' ' || $3::text,
+    detail = detail || $4::jsonb
+WHERE log_entry_id = $5::uuid
+RETURNING id
+`
+
+type UpdateLogEntryActivityParams struct {
+	ToEntryID   uuid.UUID          `json:"to_entry_id"`
+	OccurredAt  pgtype.Timestamptz `json:"occurred_at"`
+	SummaryTail string             `json:"summary_tail"`
+	Detail      []byte             `json:"detail"`
+	FromEntryID uuid.UUID          `json:"from_entry_id"`
+}
+
+// Points the one feed row of a staff log entry to the current version of the entry. The new
+// recorded_at brings the row into the live window of every open Logbook. The row keeps the
+// person who wrote the entry first.
+func (q *Queries) UpdateLogEntryActivity(ctx context.Context, arg UpdateLogEntryActivityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, updateLogEntryActivity,
+		arg.ToEntryID,
+		arg.OccurredAt,
+		arg.SummaryTail,
+		arg.Detail,
+		arg.FromEntryID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }

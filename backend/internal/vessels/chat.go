@@ -97,19 +97,21 @@ func (e VesselMessageEmail) MorePhotos() int {
 
 // VesselReplyNotice tells the active admins that the owner wrote about a vessel.
 type VesselReplyNotice struct {
-	MessageID          uuid.UUID
-	VesselID           uuid.UUID
-	VesselName         string
-	VesselType         string
-	VesselLoaFt        float64
-	VesselRegistration string
-	VesselHullID       string
-	OwnerMemberID      uuid.UUID
-	OwnerEmail         string
-	OwnerPhone         string
-	OwnerName          string
-	Body               string
-	PhotoCount         int
+	MessageID           uuid.UUID
+	VesselID            uuid.UUID
+	VesselName          string
+	VesselType          string
+	VesselLoaFt         float64
+	VesselRegistration  string
+	VesselHullID        string
+	VesselDocumentation string
+	VesselSerial        string
+	OwnerMemberID       uuid.UUID
+	OwnerEmail          string
+	OwnerPhone          string
+	OwnerName           string
+	Body                string
+	PhotoCount          int
 }
 
 func vesselFieldString(fv map[string]any, key string) string {
@@ -490,19 +492,21 @@ func (s *Service) ReplyFromOwnerWithDraftsAndUploader(ctx context.Context, tid, 
 			CreatedAt: m.CreatedAt.Time, Photos: photos,
 		}
 		notice = &VesselReplyNotice{
-			MessageID:          m.ID,
-			VesselID:           vid,
-			VesselName:         v.Name,
-			VesselType:         v.TypeName,
-			VesselLoaFt:        v.LengthFt,
-			VesselRegistration: vesselFieldString(v.FieldValues, "registration_number"),
-			VesselHullID:       vesselFieldString(v.FieldValues, "hull_id"),
-			OwnerMemberID:      *v.OwnerMemberID,
-			OwnerEmail:         v.OwnerEmail,
-			OwnerPhone:         v.OwnerPhone,
-			OwnerName:          owner,
-			Body:               body,
-			PhotoCount:         len(photoIDs),
+			MessageID:           m.ID,
+			VesselID:            vid,
+			VesselName:          v.Name,
+			VesselType:          v.TypeName,
+			VesselLoaFt:         v.LengthFt,
+			VesselRegistration:  vesselFieldString(v.FieldValues, "registration_number"),
+			VesselHullID:        vesselFieldString(v.FieldValues, "hull_id"),
+			VesselDocumentation: vesselFieldString(v.FieldValues, "documentation_number"),
+			VesselSerial:        vesselFieldString(v.FieldValues, "serial_number"),
+			OwnerMemberID:       *v.OwnerMemberID,
+			OwnerEmail:          v.OwnerEmail,
+			OwnerPhone:          v.OwnerPhone,
+			OwnerName:           owner,
+			Body:                body,
+			PhotoCount:          len(photoIDs),
 		}
 		return nil
 	})

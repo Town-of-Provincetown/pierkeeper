@@ -333,10 +333,20 @@ func (q *Queries) GetTrackerItemByGithubIssue(ctx context.Context, githubIssueNu
 
 const getTrackerItemByNumber = `-- name: GetTrackerItemByNumber :one
 SELECT i.id, i.number, i.kind, i.title, i.what_it_does, i.how_it_does_it, i.what_happened, i.what_should_have_happened, i.steps_to_recreate, i.status, i.duplicate_of_id, i.priority, i.areas, i.verified, i.partly_built, i.tenant_id, i.page_url, i.reporter_identity_id, i.reporter_name, i.source, i.github_issue_number, i.created_at, i.updated_at, i.closed_at, i.origin_key, i.github_state, i.github_assignees, i.github_url, i.github_body, t.slug AS municipality_slug, t.name AS municipality_name, d.number AS duplicate_of_number,
-  d.origin_key AS duplicate_of_origin_key
+  d.origin_key AS duplicate_of_origin_key,
+  (s.id IS NOT NULL)::boolean AS sender_known,
+  COALESCE(s.display_name, '')::text AS sender_name,
+  COALESCE(se.email, '')::text AS sender_email,
+  COALESCE(s.is_platform_admin, false)::boolean AS sender_is_superuser,
+  EXISTS (
+    SELECT 1 FROM identity_memberships(i.reporter_identity_id) AS m
+    WHERE to_jsonb(m) ->> 'tenant_id' = i.tenant_id::text AND to_jsonb(m) ->> 'role' = 'admin'
+  )::boolean AS sender_is_town_admin
 FROM tracker_items i
 LEFT JOIN tenants t ON t.id = i.tenant_id
 LEFT JOIN tracker_items d ON d.id = i.duplicate_of_id
+LEFT JOIN identities s ON s.id = i.reporter_identity_id
+LEFT JOIN identity_emails se ON se.identity_id = s.id AND se.is_primary
 WHERE i.number = $1
 `
 
@@ -374,8 +384,16 @@ type GetTrackerItemByNumberRow struct {
 	MunicipalityName       *string            `json:"municipality_name"`
 	DuplicateOfNumber      *int32             `json:"duplicate_of_number"`
 	DuplicateOfOriginKey   *string            `json:"duplicate_of_origin_key"`
+	SenderKnown            bool               `json:"sender_known"`
+	SenderName             string             `json:"sender_name"`
+	SenderEmail            string             `json:"sender_email"`
+	SenderIsSuperuser      bool               `json:"sender_is_superuser"`
+	SenderIsTownAdmin      bool               `json:"sender_is_town_admin"`
 }
 
+// The sender_* columns describe the account that filed the item, as it is now. They are for the
+// super users only and never go to GitHub (FormatGitHubIssueBody). identity_memberships() is
+// SECURITY DEFINER; sqlc cannot see its columns, so the row is read as JSON.
 func (q *Queries) GetTrackerItemByNumber(ctx context.Context, number int32) (GetTrackerItemByNumberRow, error) {
 	row := q.db.QueryRow(ctx, getTrackerItemByNumber, number)
 	var i GetTrackerItemByNumberRow
@@ -413,6 +431,11 @@ func (q *Queries) GetTrackerItemByNumber(ctx context.Context, number int32) (Get
 		&i.MunicipalityName,
 		&i.DuplicateOfNumber,
 		&i.DuplicateOfOriginKey,
+		&i.SenderKnown,
+		&i.SenderName,
+		&i.SenderEmail,
+		&i.SenderIsSuperuser,
+		&i.SenderIsTownAdmin,
 	)
 	return i, err
 }

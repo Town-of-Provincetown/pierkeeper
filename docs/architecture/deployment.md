@@ -350,6 +350,10 @@ and its own `harbor-db` service with a NEW EMPTY volume, and it inherits the var
 staging. Staging's `DATABASE_URL` uses the private host `harbor-db.railway.internal`; inside
 the PR environment that name is the PR's own database.
 
+A draft pull request also gets an environment. Use one to try a feature on its own site before
+it goes to `development`. Railway deploys each push to the branch that changes the application.
+Railway deletes the environment and its database when the pull request merges or closes.
+
 - **Two settings keep PR environments working** (found on PR 146, October 26, 2026):
   - **Focused PR Environments must stay OFF** (project setting). When on, Railway deploys
     only the services whose files the PR changes. `harbor-db` is an image with no files in
@@ -361,7 +365,7 @@ the PR environment that name is the PR's own database.
     never tried again.
 - **To start a skipped or failed PR environment by hand:** deploy `harbor-db` first, then
   `web` at the PR's head commit (`railway api` mutation `serviceInstanceDeployV2(serviceId,
-  environmentId, commitSha)`). Check `https://web-harbormaster-pr-<N>.up.railway.app/api/v1/health`.
+  environmentId, commitSha)`). Check `https://web-pierkeeper-pr-<N>.up.railway.app/api/v1/health`.
 
 - **A preview gets demo data, never another environment's data.** `/migrate` runs the
   migrations of the PR branch, rotates the `harbor_app` password, imports the towns, then calls
@@ -405,7 +409,7 @@ the PR environment that name is the PR's own database.
   staging comes back at the next deploy.
 - **The preview host.** A preview's platform host is `RAILWAY_PUBLIC_DOMAIN`, the generated
   host of the PR `web` service (`previewdb.PlatformHostFor`, called in `cmd/server`). The
-  towns are paths under it, e.g. `https://web-harbormaster-pr-<N>.up.railway.app/provincetown`.
+  towns are paths under it, e.g. `https://web-pierkeeper-pr-<N>.up.railway.app/provincetown-ma`.
   Every link and redirect names that host. When the variable is missing or not a host name,
   the server logs one line and keeps the inherited `PLATFORM_HOST`.
 - **Reviewers.** `PREVIEW_ADMIN_EMAILS` (comma-separated, set on staging, which ignores it)
@@ -413,6 +417,10 @@ the PR environment that name is the PR's own database.
   reviewer sets a password at `/reset`. The email reaches them only when the inherited
   `EMAIL_ALLOWLIST` allows the address; otherwise the link is in the deploy log. An existing
   identity keeps its password.
+- **Sign-in with no password.** Each deploy makes three demo people that are missing: a Customer
+  with a vessel, an Admin of Provincetown, and a Superuser (`previewdb/people.go`). The sign-in page
+  offers them and Visitor (`auth.md`, "Preview sign-in"). Everyone with the address can use them, so
+  the preview reads GitHub without a key and cannot write to it.
 - **What differs from the inherited staging variables.** The server names the preview in
   the banner ("Preview · harbor-main-pr-12", `previewdb.Banner`) instead of staging's
   `ENVIRONMENT_BANNER`. `cmd/server` turns `STORAGE_DELETE_DISABLED` on, because a preview

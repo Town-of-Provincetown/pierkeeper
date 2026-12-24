@@ -47,6 +47,27 @@ describe("AdminHarbor — archive and restore", () => {
     );
   });
 
+  it("offers the contact for a full data archive", async () => {
+    server.use(
+      http.get("*/api/v1/map", () =>
+        HttpResponse.json({
+          settings: baseSettings,
+          harbors: { type: "FeatureCollection", features: [] },
+          restrictedAreas: { type: "FeatureCollection", features: [] },
+          mooringFields: { type: "FeatureCollection", features: [] },
+          moorings: { type: "FeatureCollection", features: [] },
+        }),
+      ),
+      http.get("*/api/v1/admin/harbors", () => HttpResponse.json([])),
+      http.get("*/api/v1/admin/moorings", () => HttpResponse.json([])),
+      http.get("*/api/v1/admin/restricted-areas", () => HttpResponse.json([])),
+      http.get("*/api/v1/admin/mooring-fields", () => HttpResponse.json([])),
+    );
+    renderWithProviders(<AdminHarbor />);
+    const section = await screen.findByRole("region", { name: "Full data archive" });
+    expect(within(section).getByRole("button", { name: "Contact PierKeeper administration" })).toBeInTheDocument();
+  });
+
   it("shows archived spatial items and restores cleanly or via inline rename dialog on conflict", async () => {
     let activeHarbors = [
       {

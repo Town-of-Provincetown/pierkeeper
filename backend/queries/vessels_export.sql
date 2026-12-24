@@ -43,6 +43,8 @@ base AS (
     NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    NULLIF(TRIM(COALESCE(v.field_values->>'documentation_number', '')), '')::text AS documentation_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'serial_number', '')), '')::text AS serial_number,
     CASE
       WHEN (v.field_values->>'draft_ft') ~ '^-?[0-9]+(\.[0-9]+)?$'
       THEN (v.field_values->>'draft_ft')::double precision
@@ -83,6 +85,8 @@ scoped AS (
       OR COALESCE(b.registration_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
       OR COALESCE(b.town_permit_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
       OR COALESCE(b.hull_id, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+      OR COALESCE(b.documentation_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
+      OR COALESCE(b.serial_number, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
       OR COALESCE(b.owner_name, '') ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
       OR b.owner_email ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
       OR b.owner_phone ILIKE sqlc.arg(q_pattern)::text ESCAPE '\'
@@ -120,6 +124,8 @@ SELECT
   COALESCE(registration_number, '')::text AS registration_number,
   COALESCE(town_permit_number, '')::text AS town_permit_number,
   COALESCE(hull_id, '')::text AS hull_id,
+  COALESCE(documentation_number, '')::text AS documentation_number,
+  COALESCE(serial_number, '')::text AS serial_number,
   draft_ft,
   COALESCE(make_model, '')::text AS make_model,
   insurance_status,

@@ -1,15 +1,10 @@
+import { townColors } from "./town";
+
 /**
  * Tideline color and glass material tokens matching tideline.css and brief.md.
  */
 export const TIDELINE_COLORS = {
-  abyss: "#0D1B1E",
-  magenta: "#C8197C",
-  magentaHover: "#A8146A",
-  slate: "#3F5157",
-  muted: "#5F7075",
-  paper: "#FBFCFB",
-  fog: "#EDF0EF",
-  line: "#D9E0E0",
+  ...townColors,
   shoal: "#D2E4EB",
   deep: "#F6F9F9",
   land: "#E8EAE4",

@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { formatOffsetDistance, type DepthUnit } from "../lib/depthUnits";
 import { StateGlyph } from "../tideline/StateGlyph";
 import { categoryInfo, sentenceParts, timeOfDay, type ActivityItem } from "./feedState";
+import { StaffEntry } from "./StaffEntry";
 import { activityItemSubjects, SubjectPills, type SubjectScope, type ViewerMode } from "./SubjectPills";
 
 const FOCUS_RING =
@@ -37,6 +38,7 @@ export function ActivityRow({
   scope,
   mode = "admin",
   depthUnit = "ft",
+  compact = false,
   onVessel,
 }: {
   item: ActivityItem;
@@ -44,8 +46,14 @@ export function ActivityRow({
   scope?: SubjectScope;
   mode?: ViewerMode;
   depthUnit?: DepthUnit;
+  /** The Logbook page: an icon in place of the category name, and no links under the sentence. */
+  compact?: boolean;
   onVessel?: (id: string, name: string) => void;
 }) {
+  // A staff entry shows in full everywhere. The feed is only for admins, so a resident never has one.
+  if (item.entry) {
+    return <StaffEntry rowId={item.id} entry={item.entry} author={item.actorName || item.entry.authorName} highlight={highlight} scope={scope} />;
+  }
   const cat = categoryInfo(item.category);
   const minor = item.prominence === "minor";
   const detail = (item.detail ?? {}) as Record<string, unknown>;
@@ -150,12 +158,13 @@ export function ActivityRow({
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span
             data-category-badge={item.category}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-tideline-line bg-tideline-paper px-2 py-0.5 text-xs font-medium text-tideline-slate ${minor ? "opacity-75" : ""}`}
+            title={compact ? cat.label : undefined}
+            className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium text-tideline-slate ${compact ? "w-4 justify-center" : "rounded-full border border-tideline-line bg-tideline-paper px-2 py-0.5"} ${minor ? "opacity-75" : ""}`}
           >
             <span aria-hidden="true" style={{ color: cat.color }}>
               {cat.icon}
             </span>
-            <span>{cat.label}</span>
+            <span className={compact ? "sr-only" : undefined}>{cat.label}</span>
           </span>
           <span className={`min-w-0 flex-1 wrap-break-word ${minor ? "truncate whitespace-nowrap" : ""}`}>
             {parts.map(part)}
@@ -189,7 +198,7 @@ export function ActivityRow({
             </span>
           </div>
         )}
-        <SubjectPills subjects={subjects} mode={mode} scope={scope} className="mt-1.5" />
+        {!compact && <SubjectPills subjects={subjects} mode={mode} scope={scope} className="mt-1.5" />}
       </div>
       {openHref && (
         <Link

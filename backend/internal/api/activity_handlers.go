@@ -9,6 +9,7 @@ import (
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/tenancy"
 )
 
 // ListActivity reads the municipality's activity feed: a page by id, or the live window
@@ -52,8 +53,39 @@ func (s *Server) ListActivity(ctx context.Context, req ListActivityRequestObject
 		k := page.NextSinceKey
 		out.NextSinceKey = &k
 	}
+	entries, err := s.activityEntries(ctx, tid, page.Items)
+	if err != nil {
+		return nil, err
+	}
 	for _, r := range page.Items {
-		out.Items = append(out.Items, activityItemToAPI(r, page.Subjects[r.ID]))
+		item := activityItemToAPI(r, page.Subjects[r.ID])
+		if e, ok := entries[uuid.UUID(r.LogEntryID.Bytes)]; ok && r.LogEntryID.Valid {
+			item.Entry = &e
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
+}
+
+// activityEntries reads the staff log entries of one page together, not one for each row.
+func (s *Server) activityEntries(ctx context.Context, tid uuid.UUID, rows []gen.ActivityFeed) (map[uuid.UUID]LogEntry, error) {
+	var ids []uuid.UUID
+	for _, r := range rows {
+		if r.LogEntryID.Valid {
+			ids = append(ids, r.LogEntryID.Bytes)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	t, _ := tenancy.FromContext(ctx)
+	entries, err := s.incidents.EntriesByIDs(ctx, tid, authIdentity(ctx), ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]LogEntry, len(entries))
+	for id, e := range entries {
+		out[id] = logEntryToAPI(e, t.Slug)
 	}
 	return out, nil
 }

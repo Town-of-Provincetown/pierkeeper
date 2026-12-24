@@ -910,7 +910,7 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 		t.Fatalf("glou cross-tenant selectedIds leaked rows: %v", crossRecs)
 	}
 
-	// 8. Verify read-only export wrote ZERO admin_audit_log and ZERO activity_feed rows.
+	// 8. Verify each export wrote one audit row and one Logbook row.
 	var auditCount, feedCount int
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log WHERE tenant_id = $1`, ptownID).Scan(&auditCount); err != nil {
 		t.Fatal(err)
@@ -918,7 +918,5 @@ func TestExportMooringsDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedCount); err != nil {
 		t.Fatal(err)
 	}
-	if auditCount != auditBefore || feedCount != feedBefore {
-		t.Fatalf("read-only export wrote audit/feed rows: audit=%d->%d feed=%d->%d", auditBefore, auditCount, feedBefore, feedCount)
-	}
+	checkExportsRecorded(t, int64(auditCount-auditBefore), int64(feedCount-feedBefore))
 }

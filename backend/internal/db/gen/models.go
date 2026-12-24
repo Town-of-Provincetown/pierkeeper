@@ -32,6 +32,7 @@ type ActivityFeed struct {
 	Detail          []byte             `json:"detail"`
 	ActorIdentityID pgtype.UUID        `json:"actor_identity_id"`
 	MooringID       pgtype.UUID        `json:"mooring_id"`
+	LogEntryID      pgtype.UUID        `json:"log_entry_id"`
 }
 
 type ActivitySubjectTag struct {
@@ -707,10 +708,6 @@ type Incident struct {
 	InvolvedPeople        []byte             `json:"involved_people"`
 	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
 	Narrative             string             `json:"narrative"`
-	Findings              string             `json:"findings"`
-	ActionsTaken          string             `json:"actions_taken"`
-	Outcome               string             `json:"outcome"`
-	FollowUp              string             `json:"follow_up"`
 	CreatedByUserID       pgtype.UUID        `json:"created_by_user_id"`
 	CreatedByIdentityID   pgtype.UUID        `json:"created_by_identity_id"`
 	CreatedByName         string             `json:"created_by_name"`
@@ -750,10 +747,6 @@ type IncidentReport struct {
 	ResponsibleName   string             `json:"responsible_name"`
 	InvolvedPeople    []byte             `json:"involved_people"`
 	Narrative         string             `json:"narrative"`
-	Findings          string             `json:"findings"`
-	ActionsTaken      string             `json:"actions_taken"`
-	Outcome           string             `json:"outcome"`
-	FollowUp          string             `json:"follow_up"`
 	TimelineSnapshot  []byte             `json:"timeline_snapshot"`
 	EvidenceSnapshot  []byte             `json:"evidence_snapshot"`
 	CustodySnapshot   []byte             `json:"custody_snapshot"`
@@ -906,6 +899,16 @@ type LogEntrySubject struct {
 	SubjectID   uuid.UUID          `json:"subject_id"`
 	RoleLabel   string             `json:"role_label"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type MapCatalog struct {
+	ID         uuid.UUID          `json:"id"`
+	Url        string             `json:"url"`
+	Title      string             `json:"title"`
+	Layers     []byte             `json:"layers"`
+	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
+	CheckError string             `json:"check_error"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
 type Mooring struct {
@@ -1584,6 +1587,14 @@ type PurchaseToken struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
+type RecordMention struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	Name        string             `json:"name"`
+	SubjectKind string             `json:"subject_kind"`
+	SubjectID   uuid.UUID          `json:"subject_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type Relationship struct {
 	ID                   uuid.UUID          `json:"id"`
 	TenantID             uuid.UUID          `json:"tenant_id"`
@@ -1695,6 +1706,13 @@ type Tenant struct {
 	Features            []byte             `json:"features"`
 	TwoFactorEmployees  bool               `json:"two_factor_employees"`
 	TwoFactorCustomers  bool               `json:"two_factor_customers"`
+}
+
+type TenantCatalogLayer struct {
+	TenantID  uuid.UUID          `json:"tenant_id"`
+	CatalogID uuid.UUID          `json:"catalog_id"`
+	LayerID   string             `json:"layer_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type TenantSlugAlias struct {

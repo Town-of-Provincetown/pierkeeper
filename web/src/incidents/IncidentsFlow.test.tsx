@@ -5,6 +5,7 @@ import { renderWithProviders, screen, waitFor, within } from "../test/renderWith
 import { server } from "../test/server";
 import { readForm } from "../test/readForm";
 import LogbookPage from "../activity/LogbookPage";
+import type { ActivityItem } from "../activity/feedState";
 import { Logbook } from "../activity/Logbook";
 import IncidentsPage from "./IncidentsPage";
 import IncidentDetailPage from "./IncidentDetailPage";
@@ -64,14 +65,44 @@ function setupStatefulIncidentServer() {
       }),
     ),
     http.get(`${API}/admin/users`, () =>
-      HttpResponse.json([{ id: "00000000-0000-0000-0000-000000000051", email: "casey@example.com", displayName: "Casey Boater", role: "resident", status: "active" }]),
+      HttpResponse.json([
+        { id: "00000000-0000-0000-0000-000000000053", email: "dana@example.com", displayName: "Deputy Dana", role: "admin", status: "active", emailVerified: true, canInvite: false },
+      ]),
     ),
-    http.get(`${API}/admin/vessels`, () =>
-      HttpResponse.json([{ id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze" }]),
+    http.get("*/api/v1/admin/record-mentions", () => HttpResponse.json([
+      { kind: "person", id: "00000000-0000-0000-0000-000000000051", label: "Casey Boater", details: [], removed: false },
+    ])),
+    http.get(`${API}/search`, () =>
+      HttpResponse.json({
+        people: [{ id: "00000000-0000-0000-0000-000000000052", userId: "00000000-0000-0000-0000-000000000051", name: "Casey Boater", label: "Casey Boater", tenantSlug: "provincetown" }],
+        vessels: [
+          { id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze", label: "Sea Breeze", number: "", tenantSlug: "provincetown" },
+          { id: "00000000-0000-0000-0000-000000000062", name: "Other Town Vessel", label: "Other Town Vessel", number: "", tenantSlug: "gloucester" },
+        ],
+        moorings: [{ id: "00000000-0000-0000-0000-000000000071", label: "M-114", tenantSlug: "provincetown" }],
+        permits: [], applications: [],
+      }),
     ),
-    http.get(`${API}/admin/moorings`, () =>
-      HttpResponse.json([{ id: "00000000-0000-0000-0000-000000000071", label: "M-114" }]),
+    // One Logbook row for each entry, with its current version.
+    http.get(`${API}/admin/activity`, () => {
+      const items = entries.filter((e) => !e.supersededAt).map((e): ActivityItem => {
+        let first = e;
+        while (first.correctsEntryId) first = findEntry(first.correctsEntryId)!;
+        return {
+          id: Number(first.id.slice(-4)), occurredAt: e.occurredAt, recordedAt: e.updatedAt, kind: "log_entry.created",
+          category: "harbor", prominence: "major", actorKind: "staff", actorName: first.authorName, subjectName: "",
+          vesselName: "", summary: "Wrote an entry", link: "", detail: {}, entry: { ...e },
+        };
+      });
+      return HttpResponse.json({ items, latestRecordedAt: new Date().toISOString() });
+    }),
+    http.get(`${API}/admin/activity/counts`, () =>
+      HttpResponse.json({ counts: { harbor: entries.filter((e) => !e.supersededAt).length } }),
     ),
+    http.get(`${API}/admin/log-entries/:id`, ({ params }) => {
+      const entry = findEntry(String(params.id));
+      return entry ? HttpResponse.json(entry) : HttpResponse.json({ message: "Not found" }, { status: 404 });
+    }),
     http.get(`${API}/admin/log-entries`, ({ request }) => {
       const url = new URL(request.url);
       const incSup = url.searchParams.get("includeSuperseded") === "true";
@@ -101,6 +132,7 @@ function setupStatefulIncidentServer() {
         subjects: (body.subjects ?? []).map((s) => ({
           kind: s.kind,
           id: s.id,
+          name: s.kind === "vessel" ? "Sea Breeze" : "Record",
           label: s.kind === "vessel" ? "Sea Breeze" : "Record",
           roleLabel: "",
         })),
@@ -156,6 +188,7 @@ function setupStatefulIncidentServer() {
         subjects: parsedSubjects.map((s) => ({
           kind: s.kind,
           id: s.id,
+          name: s.kind === "vessel" ? "Sea Breeze" : "Record",
           label: s.kind === "vessel" ? "Sea Breeze" : "Record",
           roleLabel: "",
         })),
@@ -193,13 +226,17 @@ function setupStatefulIncidentServer() {
         createdAt: now,
       };
       entry.attachments.push(att);
+      entry.updatedAt = now;
       return HttpResponse.json(att, { status: 201 });
     }),
     http.patch(`${API}/admin/log-entries/:id`, async ({ params, request }) => {
       const entry = findEntry(String(params.id));
       if (!entry) return HttpResponse.json({ message: "Not found" }, { status: 404 });
-      const body = (await request.json()) as { occurredAt?: string; locationText?: string };
+      const body = (await request.json()) as { occurredAt?: string; locationText?: string; subjects?: { kind: LogEntry["subjects"][number]["kind"]; id: string }[] };
       if (body.occurredAt) entry.occurredAt = body.occurredAt;
+      if (body.subjects) {
+        entry.subjects = body.subjects.map((x) => ({ kind: x.kind, id: x.id, name: x.kind === "mooring" ? "M-114" : "Sea Breeze", label: x.kind === "mooring" ? "M-114" : "Sea Breeze", roleLabel: "" }));
+      }
       if (body.locationText !== undefined) entry.locationText = body.locationText;
       entry.updatedAt = new Date().toISOString();
       return HttpResponse.json(entry);
@@ -207,7 +244,7 @@ function setupStatefulIncidentServer() {
     http.post(`${API}/admin/log-entries/:id/correct`, async ({ params, request }) => {
       const orig = findEntry(String(params.id));
       if (!orig) return HttpResponse.json({ message: "Not found" }, { status: 404 });
-      const body = (await request.json()) as { note: string; locationText?: string; occurredAt?: string };
+      const body = (await request.json()) as { note: string; entryType?: LogEntry["entryType"]; locationText?: string; occurredAt?: string };
       const now = new Date().toISOString();
       const corrId = `00000000-0000-0000-0000-00000000040${nextSeq++}`;
       orig.supersededAt = now;
@@ -215,6 +252,7 @@ function setupStatefulIncidentServer() {
       const corr: LogEntry = {
         ...orig,
         id: corrId,
+        entryType: body.entryType ?? orig.entryType,
         note: body.note,
         locationText: body.locationText ?? orig.locationText,
         occurredAt: body.occurredAt ?? orig.occurredAt,
@@ -280,10 +318,6 @@ function setupStatefulIncidentServer() {
         involvedPeople: [],
         selectedAttachmentIds: linked.flatMap((e) => e.attachments.map((a) => a.id)),
         narrative: "",
-        findings: "",
-        actionsTaken: "",
-        outcome: "",
-        followUp: "",
         entries: linked,
         attachments: linked.flatMap((e) => e.attachments),
         custodyTransfers: [],
@@ -335,15 +369,14 @@ function setupStatefulIncidentServer() {
       const body = (await request.json()) as Partial<IncidentDetail>;
       if (body.title !== undefined) inc.title = body.title;
       if (body.incidentType !== undefined) inc.incidentType = body.incidentType;
-      if (body.status !== undefined) inc.status = body.status;
       if (body.occurredAt !== undefined) inc.occurredAt = body.occurredAt;
       if (body.locationText !== undefined) inc.locationText = body.locationText;
       if (body.involvedPeople !== undefined) inc.involvedPeople = body.involvedPeople;
+      if (body.responsibleUserId) {
+        inc.responsibleUserId = body.responsibleUserId;
+        inc.responsibleName = "Deputy Dana";
+      }
       if (body.narrative !== undefined) inc.narrative = body.narrative;
-      if (body.findings !== undefined) inc.findings = body.findings;
-      if (body.actionsTaken !== undefined) inc.actionsTaken = body.actionsTaken;
-      if (body.outcome !== undefined) inc.outcome = body.outcome;
-      if (body.followUp !== undefined) inc.followUp = body.followUp;
       if (body.weatherText !== undefined) inc.weatherText = body.weatherText;
       if (body.selectedAttachmentIds !== undefined) inc.selectedAttachmentIds = body.selectedAttachmentIds;
       inc.updatedAt = new Date().toISOString();
@@ -448,10 +481,6 @@ function setupStatefulIncidentServer() {
         responsibleName: inc.responsibleName,
         involvedPeople: [...inc.involvedPeople],
         narrative: inc.narrative,
-        findings: inc.findings,
-        actionsTaken: inc.actionsTaken,
-        outcome: inc.outcome,
-        followUp: inc.followUp,
         timeline: inc.entries.map((e) => ({
           entryId: e.id,
           entryType: e.entryType,
@@ -519,13 +548,9 @@ function setupStatefulIncidentServer() {
         responsibleName: rep.responsibleName,
         involvedPeople: rep.involvedPeople,
         narrative: rep.narrative,
-        findings: rep.findings,
-        actionsTaken: rep.actionsTaken,
-        outcome: rep.outcome,
-        followUp: rep.followUp,
         timeline: rep.timeline.map((row) => ({
           ...row,
-          subjects: row.subjects.map((s) => ({ kind: s.kind, id: s.id, label: s.label, roleLabel: s.roleLabel })),
+          subjects: row.subjects.map((s) => ({ kind: s.kind, id: s.id, name: s.name, label: s.label, roleLabel: s.roleLabel })),
         })),
         evidence: rep.evidence.filter((ev) => selectedIds.includes(ev.id)),
         custody: rep.custody,
@@ -570,40 +595,44 @@ describe("Harbor logbook and incidents workflow", () => {
       ],
     });
 
-    expect(await screen.findByText("Harbor observations")).toBeInTheDocument();
-    expect(document.querySelectorAll("form form").length).toBe(0);
-
     // Log a photo-only entry with no text note
-    await user.click(screen.getByRole("button", { name: "Log entry" }));
-    const fileInput = screen.getByLabelText(/Photos or documents/i) as HTMLInputElement;
-    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "dock.png", { type: "image/png" });
-    await user.upload(fileInput, pngFile);
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
-
-    expect(await screen.findByText("dock.png")).toBeInTheDocument();
+    await user.click(await screen.findByLabelText("Note"));
+    await user.upload(screen.getByLabelText("Photos or documents"), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "dock.png", { type: "image/png" }));
+    expect(screen.getByRole("list", { name: "Chosen files" })).toHaveTextContent("dock.png");
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    expect(await screen.findByRole("img", { name: "dock.png" })).toBeInTheDocument();
     expect(state.entries).toHaveLength(1);
-    const photoEntry = state.entries[0];
 
-    // Record a correction: original becomes superseded, new entry marked Correction
-    await user.click(screen.getByRole("button", { name: "Record correction" }));
-    await user.type(screen.getByPlaceholderText("Enter the corrected note..."), "Clarified piling location near Float C.");
-    await user.click(screen.getByRole("button", { name: "Submit correction" }));
+    // Correct it: the page keeps one entry with its photo, and the earlier text stays readable.
+    const tick = () => screen.getByRole("checkbox", { name: /entry by Test Admin/ });
+    await user.click(tick());
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Correct this entry" }));
+    await user.click(dialog.getByRole("button", { name: "Save correction" }));
+    expect(dialog.getByText("Enter the corrected note.")).toBeInTheDocument();
+    await user.type(dialog.getByLabelText("Corrected note"), "Clarified piling location near Float C.");
+    await user.click(dialog.getByRole("button", { name: "Save correction" }));
     expect(await screen.findByText("Clarified piling location near Float C.")).toBeInTheDocument();
-
-    await user.click(screen.getByLabelText("Include superseded"));
-    expect(await screen.findByText("Superseded")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "dock.png" })).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Corrected" }));
+    expect((await screen.findByText("No note")).tagName).toBe("DEL");
     expect(document.querySelectorAll("form form").length).toBe(0);
 
-    // Select photo observation -> Start incident
-    await user.click(screen.getByLabelText(`Select observation ${photoEntry.id}`));
-    await user.type(screen.getByLabelText("New incident title"), "Float C piling hazard");
+    // Start an incident with the ticked entry
+    await user.click(tick());
+    await user.click(screen.getByRole("button", { name: "Add to incident" }));
+    await user.click(await screen.findByRole("button", { name: "Start incident" }));
+    expect(screen.getByText("Enter a title for the incident.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Title"), "Float C piling hazard");
     await user.click(screen.getByRole("button", { name: "Start incident" }));
 
     expect(await screen.findByRole("heading", { name: /INC-2026-001 — Float C piling hazard/i })).toBeInTheDocument();
+    expect(state.incidents[0].entries[0].note).toBe("Clarified piling location near Float C.");
     expect(document.querySelectorAll("form form").length).toBe(0);
 
     // Autosave narrative & verify Saved ✓
-    const narrativeBox = screen.getByLabelText("Narrative");
+    const narrativeBox = screen.getByRole("textbox", { name: "Incident narrative" });
     await user.type(narrativeBox, "Initial secured piling report narrative.");
     await waitFor(() => {
       expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0);
@@ -624,8 +653,8 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(screen.getAllByText("Initial secured piling report narrative.").length).toBeGreaterThanOrEqual(2);
 
     // Edit draft & file supplemental v2; v1 stays frozen
-    await user.clear(screen.getByLabelText("Narrative"));
-    await user.type(screen.getByLabelText("Narrative"), "Updated supplemental narrative.");
+    await user.clear(screen.getByRole("textbox", { name: "Incident narrative" }));
+    await user.type(screen.getByRole("textbox", { name: "Incident narrative" }), "Updated supplemental narrative.");
     await waitFor(() => {
       expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0);
     }, { timeout: 3000 });
@@ -668,10 +697,6 @@ describe("Harbor logbook and incidents workflow", () => {
       responsibleName: "Harbor Tim",
       involvedPeople: [],
       narrative: "Frozen mutual-aid snapshot.",
-      findings: "Channel marker shifted.",
-      actionsTaken: "Broadcast notice.",
-      outcome: "Marked temporarily.",
-      followUp: "",
       timeline: [],
       evidence: [],
       custody: [],
@@ -706,7 +731,10 @@ describe("Harbor logbook and incidents workflow", () => {
     const logBtn = await screen.findByRole("button", { name: "Log entry" });
     await user.click(logBtn);
     await user.type(screen.getByLabelText("Note"), "Checked Sea Breeze stern line.");
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    // A record page shows the entry in full, without a tick.
+    expect((await screen.findAllByText("Checked Sea Breeze stern line.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("checkbox", { name: /Select the/ })).not.toBeInTheDocument();
     expect(state.entries[0]?.subjects[0]?.id).toBe("00000000-0000-0000-0000-000000000061");
 
     renderWithProviders(
@@ -754,13 +782,13 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(await screen.findByText("No harbor incidents match these filters.")).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText("Search incidents"));
-    await user.selectOptions(screen.getByLabelText("Filter incident status"), "draft");
+    await user.click(screen.getByRole("tab", { name: /Draft/ }));
     await user.selectOptions(screen.getByLabelText("Filter incident type"), "property_damage");
     expect(await screen.findAllByText("Broken cleat at Float A")).not.toHaveLength(0);
 
     await user.click(screen.getByRole("link", { name: "Shared with us" }));
     expect(await screen.findByText("No active incident report shares from other municipalities.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "View our incidents" }));
+    await user.click(screen.getByRole("link", { name: "Incidents" }));
     expect(await screen.findByLabelText("Search incidents")).toBeInTheDocument();
 
     // Server refusal on create surfaces inline field error
@@ -776,7 +804,7 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
   });
 
-  it("supports composer details/subjects validation, log panel edits/evidence, filtering, and adding to an existing incident", async () => {
+  it("writes an entry with details and links, edits them, adds a file, shares the text and adds the entry to an incident that exists", async () => {
     const user = userEvent.setup();
     const state = setupStatefulIncidentServer();
     state.incidents.push({
@@ -784,7 +812,7 @@ describe("Harbor logbook and incidents workflow", () => {
       incidentNumber: "INC-2026-099",
       title: "Existing piling review",
       incidentType: "mooring",
-      status: "open",
+      status: "draft",
       occurredAt: "2026-12-15T08:00:00Z",
       locationText: "MacMillan Float",
       weatherText: "",
@@ -792,10 +820,6 @@ describe("Harbor logbook and incidents workflow", () => {
       involvedPeople: [],
       selectedAttachmentIds: [],
       narrative: "",
-      findings: "",
-      actionsTaken: "",
-      outcome: "",
-      followUp: "",
       entries: [],
       attachments: [],
       custodyTransfers: [],
@@ -811,65 +835,67 @@ describe("Harbor logbook and incidents workflow", () => {
       routes: [{ path: "/console/activity", element: <LogbookPage /> }],
     });
 
-    await user.click(await screen.findByRole("button", { name: "Log entry" }));
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
+    await user.click(await screen.findByRole("button", { name: "Log it" }));
     expect(await screen.findByText("Write a short note or attach at least one photo or file.")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Activity type"), "patrol");
-    const patrolPhoto = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "patrol.png", { type: "image/png" });
-    await user.upload(screen.getByLabelText(/Photos or documents/i), patrolPhoto);
-    await user.click(screen.getByRole("button", { name: /Details & links/i }));
-    await user.type(screen.getByLabelText(/Event date and time/i), "2026-12-15T09:00");
-    await user.type(screen.getByLabelText("Location"), "South Wharf");
-    await user.type(screen.getByLabelText("Evidence caption"), "South pier photo");
-    await user.type(screen.getByLabelText("Evidence tag"), "EV-101");
-    await user.type(screen.getByLabelText("Collection location"), "Finger pier 2");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText("Link customer").querySelectorAll("option").length).toBeGreaterThan(1);
-    });
-    await user.selectOptions(screen.getByLabelText("Link customer"), "00000000-0000-0000-0000-000000000051");
-    await user.selectOptions(screen.getByLabelText("Link vessel"), "00000000-0000-0000-0000-000000000061");
-    await user.selectOptions(screen.getByLabelText("Link mooring"), "00000000-0000-0000-0000-000000000071");
-    expect(screen.getByText(/Linking a customer never sends an email/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remove Sea Breeze" }));
-
     await user.type(screen.getByLabelText("Note"), "Routine south wharf patrol.");
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
-    expect(await screen.findByText("Routine south wharf patrol.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Patrol" }));
+    await user.upload(screen.getByLabelText("Photos or documents"), new File([new Uint8Array([0x89])], "patrol.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: "Time: now. Change it" }));
+    await user.type(screen.getByLabelText("Time (empty means now)"), "2026-12-15T09:00");
+    await user.type(screen.getByLabelText("Place"), "South Wharf");
+    const finder = () => screen.getByLabelText("Link a person, vessel or mooring");
+    await user.type(finder(), "a");
+    // Records of another town are not offered.
+    expect(await screen.findByRole("button", { name: /Sea Breeze/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Other Town Vessel/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Casey Boater/ }));
+    expect(screen.getByText(/A link to a person sends no email/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove Casey Boater" }));
+    await user.type(finder(), "sea");
+    await user.click(await screen.findByRole("button", { name: /Sea Breeze/ }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    expect(await screen.findByText("Routine south wharf patrol.", { selector: "p" })).toBeInTheDocument();
+    expect(state.entries[0].entryType).toBe("patrol");
+    expect(state.entries[0].subjects.map((x) => x.id)).toEqual(["00000000-0000-0000-0000-000000000061"]);
 
-    const createdId = state.entries[0].id;
+    // The details and links save by themselves
+    await user.click(screen.getByRole("button", { name: /Edit details and links/ }));
+    const edit = within(screen.getByRole("dialog", { name: "Edit details and links" }));
+    await user.clear(edit.getByLabelText("Place"));
+    await user.type(edit.getByLabelText("Place"), "South Wharf B");
+    await user.click(edit.getByRole("button", { name: "Remove Sea Breeze" }));
+    await user.type(edit.getByLabelText("Link a person, vessel or mooring"), "114");
+    await user.click(await edit.findByRole("button", { name: /M-114/ }));
+    await waitFor(() => expect(state.entries[0].subjects.map((x) => x.id)).toEqual(["00000000-0000-0000-0000-000000000071"]));
+    expect(state.entries[0].locationText).toBe("South Wharf B");
+    expect(await edit.findByText("Saved ✓")).toBeInTheDocument();
+    await user.type(edit.getByLabelText("Evidence tag (optional)"), "EV-09");
+    await user.upload(edit.getByLabelText("Photos or documents"), new File(["log"], "field-note.pdf", { type: "application/pdf" }));
+    // Files that wait keep the dialog open once
+    await user.click(edit.getByRole("button", { name: "Close" }));
+    expect(edit.getByText(/These files are not added yet/)).toBeInTheDocument();
+    await user.click(edit.getByRole("button", { name: "Add 1 file" }));
+    await waitFor(() => expect(state.entries[0].attachments.map((x) => x.evidenceTag)).toEqual(["", "EV-09"]));
+    await user.click(edit.getByRole("button", { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByRole("link", { name: "field-note.pdf" })).toBeInTheDocument();
 
-    // Edit entry details inline
-    await user.click(screen.getByRole("button", { name: "Edit details & links" }));
-    const editForm = screen.getByRole("button", { name: "Update details" }).closest("form")!;
-    const editLoc = within(editForm).getByDisplayValue("South Wharf");
-    await user.clear(editLoc);
-    await user.type(editLoc, "South Wharf B");
-    await user.click(screen.getByRole("button", { name: "Update details" }));
-    await waitFor(() => expect(state.entries[0].locationText).toBe("South Wharf B"));
+    // Share the text, then add the entry to the incident
+    await user.click(screen.getByRole("checkbox", { name: /entry by Test Admin/ }));
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const share = within(screen.getByRole("dialog", { name: "Share this entry" }));
+    expect((share.getByLabelText("Text to share") as HTMLTextAreaElement).value).toBe(
+      "Dec 15, 9:00 AM, Test Admin (Patrol)\nRoutine south wharf patrol.\nSouth Wharf B, M-114",
+    );
+    await user.click(share.getByRole("button", { name: "Copy text" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await navigator.clipboard.readText()).toContain("Routine south wharf patrol.");
 
-    // Attach additional evidence to existing entry
-    await user.click(screen.getByRole("button", { name: "Add evidence" }));
-    const evForm = screen.getByRole("button", { name: "Attach file" }).closest("form")!;
-    const evInput = evForm.querySelector('input[type="file"]') as HTMLInputElement;
-    await user.upload(evInput, new File(["log"], "field-note.pdf", { type: "application/pdf" }));
-    await user.type(within(evForm).getByPlaceholderText("EV-01"), "EV-09");
-    await user.click(screen.getByRole("button", { name: "Attach file" }));
-    await waitFor(() => expect(state.entries[0].attachments.length).toBe(2));
-
-    // Link observation to existing incident
-    await user.click(screen.getByLabelText(`Select observation ${createdId}`));
-    await user.selectOptions(screen.getByLabelText("Existing incident"), "00000000-0000-0000-0000-000000000599");
     await user.click(screen.getByRole("button", { name: "Add to incident" }));
+    await user.click(await screen.findByRole("button", { name: /Existing piling review/ }));
     await waitFor(() => expect(state.incidents[0].entries.length).toBe(1));
-
-    // Search & filter entry types
-    await user.selectOptions(screen.getByLabelText("Filter observation type"), "maintenance");
-    expect(await screen.findByText(/No staff observations yet/i)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Filter observation type"), "");
-    await user.type(screen.getByLabelText("Search harbor observations"), "Routine");
-    expect(await screen.findByText("Routine south wharf patrol.")).toBeInTheDocument();
+    expect(await screen.findByText("Tick an entry to correct it, share it or add it to an incident.")).toBeInTheDocument();
   });
 
   it("edits all incident fields, people rows, links/unlinks entries, uploads direct evidence, shares selected files, and handles missing incidents", async () => {
@@ -883,7 +909,7 @@ describe("Harbor logbook and incidents workflow", () => {
       note: "Towed disabled skiff to slip 4.",
       locationText: "Outer channel",
       authorName: "Officer Lee",
-      subjects: [{ kind: "vessel", id: "00000000-0000-0000-0000-000000000061", label: "Sea Breeze", roleLabel: "", link: "/console/vessels/00000000-0000-0000-0000-000000000061" }],
+      subjects: [{ kind: "vessel", id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze", label: "Sea Breeze", roleLabel: "", link: "/console/vessels/00000000-0000-0000-0000-000000000061" }],
       attachments: [],
       incidents: [],
       createdAt: "2026-12-15T11:05:00Z",
@@ -917,10 +943,6 @@ describe("Harbor logbook and incidents workflow", () => {
       involvedPeople: [],
       selectedAttachmentIds: [],
       narrative: "",
-      findings: "",
-      actionsTaken: "",
-      outcome: "",
-      followUp: "",
       entries: [],
       attachments: [],
       custodyTransfers: [],
@@ -944,7 +966,7 @@ describe("Harbor logbook and incidents workflow", () => {
     // Link entries via picker, then unlink one
     await user.click(screen.getByRole("button", { name: "Add entries" }));
     await user.click(await screen.findByLabelText(/Towed disabled skiff to slip 4/i));
-    await user.click(screen.getByLabelText(/Photo\/document observation/i));
+    await user.click(screen.getByLabelText(/Photo or file, no note/i));
     await user.click(screen.getByRole("button", { name: "Link selected" }));
     expect(await screen.findByText("Towed disabled skiff to slip 4.")).toBeInTheDocument();
 
@@ -952,23 +974,37 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.click(removeBtns[1]);
     await waitFor(() => expect(state.incidents[0].entries).toHaveLength(1));
 
+    // Filing without a narrative names the field
+    await user.click(screen.getByRole("button", { name: "File report" }));
+    expect(await screen.findByText("Enter a narrative before filing the report.", { selector: "main *" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Incident narrative" })).toHaveFocus();
+
     // Edit full incident fields and involved people
     await user.selectOptions(screen.getByLabelText("Incident type"), "mooring");
-    await user.selectOptions(screen.getByLabelText("Status"), "open");
+    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Weather and sea conditions"), "NW 10 kt");
-    await user.type(screen.getByLabelText("Narrative"), "Assisted disabled skiff cleanly.");
-    await user.type(screen.getByLabelText("Findings"), "Fouled prop line.");
-    await user.type(screen.getByLabelText("Actions taken"), "Towed to Slip 4.");
-    await user.type(screen.getByLabelText("Outcome"), "Vessel moored safely.");
-    await user.type(screen.getByLabelText("Follow-up"), "Owner notified on dock.");
+    await user.type(screen.getByRole("textbox", { name: "Incident narrative" }), "Assisted disabled skiff cleanly.");
 
-    await user.click(screen.getByRole("button", { name: "Add person" }));
-    await user.type(screen.getByLabelText("Person 1 name"), "Sam Skipper");
-    await user.type(screen.getByLabelText("Person 1 role"), "operator");
-    await user.type(screen.getByPlaceholderText("Phone"), "508-555-0100");
-    await user.type(screen.getByPlaceholderText("Email"), "sam@example.com");
-    await user.click(screen.getByRole("button", { name: "Add person" }));
-    await user.click(screen.getAllByRole("button", { name: "Remove" })[1]);
+    // A person comes from a record, or from a typed name
+    await user.type(screen.getByLabelText("Add a person"), "Casey");
+    await user.click(await screen.findByRole("button", { name: /^Casey Boater/ }));
+    expect(screen.getByRole("link", { name: "Casey Boater" })).toHaveAttribute("href", "/console/users/00000000-0000-0000-0000-000000000051");
+    await user.type(screen.getByLabelText("Add a person"), "Sam Skipper");
+    await user.click(screen.getByRole("button", { name: "Add “Sam Skipper” without a record" }));
+    await user.type(screen.getByLabelText("Person 2 role"), "operator");
+    await user.type(screen.getByLabelText("Person 2 phone"), "508-555-0100");
+    await user.type(screen.getByLabelText("Person 2 email"), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: "Remove Casey Boater" }));
+    await waitFor(() => expect(state.incidents[0].involvedPeople).toEqual([
+      { name: "Sam Skipper", role: "operator", phone: "508-555-0100", email: "sam@example.com" },
+    ]));
+
+    // The responsible staff member is stored, and the vessels come from the entries
+    expect(screen.getByLabelText("Responsible staff member")).toHaveDisplayValue("Officer Lee");
+    await user.selectOptions(screen.getByLabelText("Responsible staff member"), "Deputy Dana");
+    await waitFor(() => expect(state.incidents[0].responsibleName).toBe("Deputy Dana"));
+    const vesselCard = within(screen.getByRole("heading", { name: "Vessels" }).closest("section")!);
+    expect(vesselCard.getByRole("link", { name: "Sea Breeze" })).toHaveAttribute("href", "/console/vessels/00000000-0000-0000-0000-000000000061");
 
     // Upload direct evidence validation & valid upload
     await user.click(screen.getByRole("button", { name: "Attach evidence" }));
@@ -997,9 +1033,33 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.type(screen.getByPlaceholderText("To custodian"), "Records Desk");
     await user.type(screen.getByPlaceholderText("Evidence tag"), "EV-201");
     await user.type(screen.getByPlaceholderText("Transfer location"), "Office Vault");
-    await user.type(screen.getByPlaceholderText("Custody notes"), "Sealed envelope");
+    // An "@" name links a person in the notes. The server keeps which record the name means.
+    const mentions: { name: string; kind: string; id: string }[] = [];
+    let refuse = true;
+    server.use(
+      http.post("*/api/v1/admin/record-mentions", async ({ request }) => {
+        if (refuse) return HttpResponse.json({ message: "The record has another name now.", field: "name" }, { status: 400 });
+        mentions.push((await request.json()) as (typeof mentions)[number]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/v1/admin/record-mentions/find", async ({ request }) => {
+        const { texts } = (await request.json()) as { texts: string[] };
+        return HttpResponse.json(mentions.filter((m) => texts.some((t) => t.startsWith(m.name))));
+      }),
+    );
+    const custodyNotes = screen.getByRole("textbox", { name: "Custody notes" });
+    await user.type(custodyNotes, "Sealed by @cas");
+    await user.click(await screen.findByRole("option", { name: /Casey Boater/ }));
+    expect(await screen.findByText(/Casey Boater is not linked. The record has another name now./)).toHaveAttribute("role", "alert");
+    refuse = false;
+    await user.clear(custodyNotes);
+    await user.type(custodyNotes, "Sealed by @cas");
+    await user.click(await screen.findByRole("option", { name: /Casey Boater/ }));
+    expect(custodyNotes).toHaveValue("Sealed by @Casey Boater ");
+    expect(await screen.findByTitle("Person: Casey Boater")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Record custody transfer" }));
     expect(await screen.findByText(/Signed statement/i)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "@Casey Boater" })).toHaveAttribute("href", expect.stringContaining(`/console/users/${mentions[0].id}`));
 
     await waitFor(() => expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0), { timeout: 3000 });
     await user.click(screen.getByRole("button", { name: "File report" }));
@@ -1025,10 +1085,6 @@ describe("Harbor logbook and incidents workflow", () => {
     });
     expect(await screen.findByText("For mutual aid review.")).toBeInTheDocument();
     expect(screen.getByText(/Sam Skipper/i)).toBeInTheDocument();
-    expect(screen.getByText("Fouled prop line.")).toBeInTheDocument();
-    expect(screen.getByText("Towed to Slip 4.")).toBeInTheDocument();
-    expect(screen.getByText("Vessel moored safely.")).toBeInTheDocument();
-    expect(screen.getByText("Owner notified on dock.")).toBeInTheDocument();
     expect(screen.getByText("Operator statement")).toBeInTheDocument();
     expect(document.querySelectorAll("form form").length).toBe(0);
     sharedRender.unmount();
@@ -1049,9 +1105,7 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(incidentStatusLabel("filed")).toBe("Filed");
     expect(incidentStatusLabel("custom")).toBe("custom");
     expect(incidentTidelineState("draft")).toBe("open");
-    expect(incidentTidelineState("open")).toBe("asked_for");
     expect(incidentTidelineState("filed")).toBe("held");
-    expect(incidentTidelineState("closed")).toBe("in_grace");
     expect(formatDateTime(null)).toBe("—");
     expect(formatDateTime("not-a-date")).toBe("not-a-date");
     expect(toDatetimeLocal(null)).toBe("");
@@ -1063,7 +1117,7 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(formatFileSize(2 * 1024 * 1024)).toBe("2.0 MB");
   });
 
-  it("handles validation, cancel, error, and embedded submission branches cleanly", async () => {
+  it("keeps a refused change open with its reason, and handles the embedded entry box", async () => {
     const user = userEvent.setup();
     const state = setupStatefulIncidentServer();
     const entry: LogEntry = {
@@ -1087,26 +1141,32 @@ describe("Harbor logbook and incidents workflow", () => {
       routes: [{ path: "/console/activity", element: <LogbookPage /> }],
     });
 
-    await user.click(await screen.findByLabelText(`Select observation ${entry.id}`));
-    await user.click(screen.getByLabelText(`Select observation ${entry.id}`));
+    // Ticks do not survive Clear
+    await user.click(await screen.findByRole("checkbox", { name: /entry by Officer Ray/ }));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("checkbox", { name: /entry by Officer Ray/ })).not.toBeChecked();
 
-    // Edit details & Cancel
-    await user.click(screen.getByRole("button", { name: "Edit details & links" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // A correction with no change stops before the server
+    await user.click(screen.getByRole("checkbox", { name: /entry by Officer Ray/ }));
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+    expect(screen.getByText("Change the note or the type first.")).toBeInTheDocument();
+    server.use(http.post(`${API}/admin/log-entries/:id/correct`, () =>
+      HttpResponse.json({ message: "This entry has a newer version.", field: "note" }, { status: 409 }), { once: true }));
+    await user.type(screen.getByLabelText("Corrected note"), " Sound.");
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+    expect(await screen.findByText("This entry has a newer version.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /close/i }));
 
-    // Add evidence missing file & Cancel
-    await user.click(screen.getByRole("button", { name: "Add evidence" }));
-    await user.click(screen.getByRole("button", { name: "Attach file" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-    // Record correction empty note, location/occurred inputs, & Cancel
-    await user.click(screen.getByRole("button", { name: "Record correction" }));
-    await user.click(screen.getByRole("button", { name: "Submit correction" }));
-    const corrForm = screen.getByRole("button", { name: "Submit correction" }).closest("form")!;
-    const corrLoc = within(corrForm).getByPlaceholderText("Location");
-    await user.clear(corrLoc);
-    await user.type(corrLoc, "Float D East");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // A refused detail holds the dialog open once
+    server.use(http.patch(`${API}/admin/log-entries/:id`, () =>
+      HttpResponse.json({ message: "The place is too long.", field: "locationText" }, { status: 400 })));
+    await user.click(screen.getByRole("button", { name: /Edit details and links/ }));
+    await user.type(screen.getByLabelText("Place", { selector: "[role=dialog] input" }), " East");
+    await user.click(screen.getByRole("button", { name: /close/i }));
+    expect((await screen.findAllByText("The place is too long.")).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     logRender.unmount();
 
     // Embedded composer cancel + server 400 error paths
@@ -1127,7 +1187,7 @@ describe("Harbor logbook and incidents workflow", () => {
       </form>,
     );
     await user.type(screen.getByLabelText("Note"), "Embedded observation.");
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(createdInEmbedded).toBe(true));
 
     server.use(
@@ -1142,14 +1202,14 @@ describe("Harbor logbook and incidents workflow", () => {
       ),
     );
     await user.type(screen.getByLabelText("Note"), "Will be refused");
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
     expect((await screen.findAllByText("Note rejected by server.")).length).toBeGreaterThanOrEqual(1);
 
     await user.upload(
       screen.getByLabelText(/Photos or documents/i),
       new File(["bad"], "bad.png", { type: "image/png" }),
     );
-    await user.click(screen.getByRole("button", { name: "Add to log" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
     expect((await screen.findAllByText("Unsupported attachment.")).length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));

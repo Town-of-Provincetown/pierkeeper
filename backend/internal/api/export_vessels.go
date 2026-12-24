@@ -73,6 +73,16 @@ var vesselsExportColumns = csv.MustColumnSet(
 		Value:  func(r vesselsExportRow) string { return strings.TrimSpace(r.row.HullID) },
 	},
 	csv.Column[vesselsExportRow]{
+		Key:    "documentation",
+		Header: "USCG documentation",
+		Value:  func(r vesselsExportRow) string { return strings.TrimSpace(r.row.DocumentationNumber) },
+	},
+	csv.Column[vesselsExportRow]{
+		Key:    "serial",
+		Header: "Manufacturer serial",
+		Value:  func(r vesselsExportRow) string { return strings.TrimSpace(r.row.SerialNumber) },
+	},
+	csv.Column[vesselsExportRow]{
 		Key:    "draft",
 		Header: "Draft",
 		Value:  func(r vesselsExportRow) string { return formatVesselDraftCell(r.row.DraftFt) },
@@ -92,6 +102,7 @@ func (s *Server) handleExportVesselsDirectoryCSV(w http.ResponseWriter, r *http.
 	}
 	csv.Serve(w, r, csv.Config[vesselsExportRow]{
 		Name:            "vessels",
+		Records:         "vessels",
 		Filename:        vesselsExportFilename(r),
 		Store:           store,
 		Columns:         vesselsExportColumns,

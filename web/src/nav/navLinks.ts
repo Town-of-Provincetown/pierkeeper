@@ -90,6 +90,7 @@ export const ADMIN_GROUPS: AdminNavGroup[] = [
       { to: "/console/products", label: "Manage Products" },
       { to: "/console/vessel-types", label: "Set up Vessels" },
       { to: "/console/profile-fields", label: "Edit Applications" },
+      { to: "/console/schema", label: "Schema" },
     ],
   },
 ];
@@ -102,8 +103,10 @@ export const PLATFORM_GROUP: AdminNavGroup = {
   heading: "Platform",
   links: [
     { to: "/console/authorities", label: "Authority" },
+    { to: "/console/platform/schema", label: "Schema" },
     { to: "/console/platform/people", label: "User Accounts" },
     { to: "/console/platform/two-factor", label: "Two-factor sign-in" },
+    { to: "/console/platform/map-catalogs", label: "Map catalogs" },
   ],
 };
 

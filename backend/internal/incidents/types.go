@@ -10,17 +10,15 @@ import (
 )
 
 const (
-	EntryTypeObservation = "observation"
+	EntryTypeObservation = "observation" // the stored value for "no type"
 	EntryTypePatrol      = "patrol"
 	EntryTypeAssist      = "assist"
 	EntryTypeEnforcement = "enforcement"
 	EntryTypeMaintenance = "maintenance"
-	EntryTypeOther       = "other"
+	EntryTypeCustomer    = "customer"
 
-	IncidentStatusDraft  = "draft"
-	IncidentStatusOpen   = "open"
-	IncidentStatusFiled  = "filed"
-	IncidentStatusClosed = "closed"
+	IncidentStatusDraft = "draft"
+	IncidentStatusFiled = "filed"
 
 	IncidentTypeNavigation     = "navigation"
 	IncidentTypeGrounding      = "grounding"
@@ -46,7 +44,7 @@ const (
 
 var validEntryTypes = []string{
 	EntryTypeObservation, EntryTypePatrol, EntryTypeAssist,
-	EntryTypeEnforcement, EntryTypeMaintenance, EntryTypeOther,
+	EntryTypeEnforcement, EntryTypeMaintenance, EntryTypeCustomer,
 }
 
 var validIncidentTypes = []string{
@@ -58,17 +56,17 @@ var validIncidentTypes = []string{
 }
 
 var validIncidentStatuses = []string{
-	IncidentStatusDraft, IncidentStatusOpen, IncidentStatusFiled, IncidentStatusClosed,
+	IncidentStatusDraft, IncidentStatusFiled,
 }
 
 var validSubjectKinds = []string{
 	"person", "vessel", "mooring", "application", "permit", "invoice",
 }
 
-func isValidEntryType(v string) bool     { return slices.Contains(validEntryTypes, v) }
-func isValidIncidentType(v string) bool  { return slices.Contains(validIncidentTypes, v) }
+func isValidEntryType(v string) bool      { return slices.Contains(validEntryTypes, v) }
+func isValidIncidentType(v string) bool   { return slices.Contains(validIncidentTypes, v) }
 func isValidIncidentStatus(v string) bool { return slices.Contains(validIncidentStatuses, v) }
-func isValidSubjectKind(v string) bool   { return slices.Contains(validSubjectKinds, v) }
+func isValidSubjectKind(v string) bool    { return slices.Contains(validSubjectKinds, v) }
 
 // SubjectInput names one record linked to a log entry.
 type SubjectInput struct {
@@ -81,7 +79,8 @@ type SubjectInput struct {
 type Subject struct {
 	Kind      string    `json:"kind"`
 	ID        uuid.UUID `json:"id"`
-	Label     string    `json:"label"`
+	Name      string    `json:"name"`  // the plain name, which another record can have too
+	Label     string    `json:"label"` // the name that tells this record from the others
 	RoleLabel string    `json:"roleLabel"`
 	Link      string    `json:"link,omitempty"`
 }
@@ -156,13 +155,12 @@ type UpdateEntryInput struct {
 
 // EvidenceMetadata holds collector, time, location, tag, and caption details for an upload.
 type EvidenceMetadata struct {
-	Caption             string
-	OriginalFilename    string
-	DeclaredContentType string
-	CollectedAt         *time.Time
-	CollectedLocation   string
-	EvidenceTag         string
-	Raw                 []byte
+	Caption           string
+	OriginalFilename  string
+	CollectedAt       *time.Time
+	CollectedLocation string
+	EvidenceTag       string
+	Source            attachments.Source
 }
 
 // IncidentPerson captures one person involved in an incident and their role.
@@ -207,15 +205,15 @@ type CreateCustodyTransferInput struct {
 
 // TimelineEntrySnapshot stores a frozen observation inside a filed report version.
 type TimelineEntrySnapshot struct {
-	EntryID         uuid.UUID  `json:"entryId"`
-	EntryType       string     `json:"entryType"`
-	OccurredAt      time.Time  `json:"occurredAt"`
-	RecordedAt      time.Time  `json:"recordedAt"`
-	Note            string     `json:"note"`
-	LocationText    string     `json:"locationText"`
-	AuthorName      string     `json:"authorName"`
-	CorrectsEntryID *uuid.UUID `json:"correctsEntryId,omitempty"`
-	Subjects        []Subject  `json:"subjects"`
+	EntryID         uuid.UUID   `json:"entryId"`
+	EntryType       string      `json:"entryType"`
+	OccurredAt      time.Time   `json:"occurredAt"`
+	RecordedAt      time.Time   `json:"recordedAt"`
+	Note            string      `json:"note"`
+	LocationText    string      `json:"locationText"`
+	AuthorName      string      `json:"authorName"`
+	CorrectsEntryID *uuid.UUID  `json:"correctsEntryId,omitempty"`
+	Subjects        []Subject   `json:"subjects"`
 	AttachmentIDs   []uuid.UUID `json:"attachmentIds"`
 }
 
@@ -256,10 +254,6 @@ type ReportVersion struct {
 	ResponsibleName   string                  `json:"responsibleName"`
 	InvolvedPeople    []IncidentPerson        `json:"involvedPeople"`
 	Narrative         string                  `json:"narrative"`
-	Findings          string                  `json:"findings"`
-	ActionsTaken      string                  `json:"actionsTaken"`
-	Outcome           string                  `json:"outcome"`
-	FollowUp          string                  `json:"followUp"`
 	Timeline          []TimelineEntrySnapshot `json:"timeline"`
 	Evidence          []EvidenceSnapshot      `json:"evidence"`
 	Custody           []CustodyTransfer       `json:"custody"`
@@ -330,10 +324,6 @@ type IncidentDetail struct {
 	InvolvedPeople        []IncidentPerson         `json:"involvedPeople"`
 	SelectedAttachmentIDs []uuid.UUID              `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []LogEntry               `json:"entries"`
 	Attachments           []attachments.Attachment `json:"attachments"`
 	CustodyTransfers      []CustodyTransfer        `json:"custodyTransfers"`
@@ -362,10 +352,6 @@ type CreateIncidentInput struct {
 	ResponsibleUserID *uuid.UUID
 	InvolvedPeople    []IncidentPerson
 	Narrative         string
-	Findings          string
-	ActionsTaken      string
-	Outcome           string
-	FollowUp          string
 	LogEntryIDs       []uuid.UUID
 }
 
@@ -373,7 +359,6 @@ type CreateIncidentInput struct {
 type UpdateIncidentInput struct {
 	Title                 *string
 	IncidentType          *string
-	Status                *string
 	OccurredAt            *time.Time
 	LocationText          *string
 	WeatherText           *string
@@ -382,10 +367,6 @@ type UpdateIncidentInput struct {
 	InvolvedPeople        *[]IncidentPerson
 	SelectedAttachmentIDs *[]uuid.UUID
 	Narrative             *string
-	Findings              *string
-	ActionsTaken          *string
-	Outcome               *string
-	FollowUp              *string
 }
 
 // SharedReportSummary is one active share visible to a recipient Authority.
@@ -429,10 +410,6 @@ type SharedReportDetail struct {
 	ResponsibleName       string                  `json:"responsibleName"`
 	InvolvedPeople        []IncidentPerson        `json:"involvedPeople"`
 	Narrative             string                  `json:"narrative"`
-	Findings              string                  `json:"findings"`
-	ActionsTaken          string                  `json:"actionsTaken"`
-	Outcome               string                  `json:"outcome"`
-	FollowUp              string                  `json:"followUp"`
 	Timeline              []TimelineEntrySnapshot `json:"timeline"`
 	Evidence              []EvidenceSnapshot      `json:"evidence"`
 	Custody               []CustodyTransfer       `json:"custody"`

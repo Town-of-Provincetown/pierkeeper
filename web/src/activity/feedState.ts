@@ -14,12 +14,31 @@ export const CATEGORIES: { key: Category; label: string; color: string; icon: st
   { key: "payments", label: "Payments", color: "#16a34a", icon: "$" },
   { key: "sales", label: "Sales", color: "#ca8a04", icon: "◆" },
   { key: "vessels", label: "Vessels", color: "#0f766e", icon: "⚓" },
-  { key: "harbor", label: "Harbor log", color: "#0d9488", icon: "◫" },
+  { key: "harbor", label: "Staff entries", color: "#0d9488", icon: "◫" },
+  { key: "incidents", label: "Incidents", color: "#b45309", icon: "△" },
   { key: "people", label: "People", color: "#db2777", icon: "●" },
   { key: "email", label: "Email", color: "#64748b", icon: "@" },
   { key: "setup", label: "Setup", color: "#475569", icon: "⚙" },
   { key: "system", label: "System", color: "#94a3b8", icon: "↻" },
 ];
+
+// The one row of filters on the Logbook page. Each choice covers one or more categories.
+export const ACTIVITY_GROUPS: { key: string; label: string; categories: Category[] }[] = [
+  { key: "all", label: "Everything", categories: [] },
+  { key: "staff", label: "Staff entries", categories: ["harbor"] },
+  { key: "permits", label: "Permits", categories: ["applications", "permits"] },
+  { key: "money", label: "Money", categories: ["payments", "sales"] },
+  { key: "incidents", label: "Incidents", categories: ["incidents"] },
+  { key: "messages", label: "Messages", categories: ["messages", "email"] },
+  { key: "records", label: "Vessels and people", categories: ["vessels", "people"] },
+  { key: "system", label: "System", categories: ["setup", "system"] },
+];
+
+/** The rows of a group. "Everything" is the sum of all categories. */
+export function groupCount(categories: Category[], counts: Record<string, number>): number {
+  if (categories.length === 0) return Object.values(counts).reduce((sum, n) => sum + n, 0);
+  return categories.reduce((sum, c) => sum + (counts[c] ?? 0), 0);
+}
 
 const CATEGORY_KEYS = new Set<string>(CATEGORIES.map((c) => c.key));
 
@@ -199,26 +218,66 @@ export function countsQuery(f: Filters, now: Date): Omit<FeedQuery, "categories"
   return q;
 }
 
-// mergeNew adds the incoming rows that the list does not have yet. The list stays in id order
-// (newest first, or oldest first). `added` names the ids that are new.
+// replaceChanged puts the newer copy of a row in the place of the old one. A staff entry has one
+// row, so an edit, a correction or a file sends the same row again with a later recordedAt.
+export function replaceChanged(items: ActivityItem[], incoming: ActivityItem[]): ActivityItem[] {
+  const newer = new Map(incoming.map((i) => [i.id, i]));
+  let changed = false;
+  const out = items.map((i) => {
+    const n = newer.get(i.id);
+    if (!n || new Date(n.recordedAt).getTime() <= new Date(i.recordedAt).getTime()) return i;
+    changed = true;
+    return n;
+  });
+  return changed ? out : items;
+}
+
+// mergeNew adds the incoming rows that the list does not have yet, and takes the newer copy of
+// a row it has. The list stays in id order (newest first, or oldest first). `added` names the
+// ids that are new.
 export function mergeNew(
   items: ActivityItem[],
   incoming: ActivityItem[],
   order: Order = "newest",
 ): { items: ActivityItem[]; added: number[] } {
-  const seen = new Set(items.map((i) => i.id));
-  const added: number[] = [];
-  const fresh: ActivityItem[] = [];
-  for (const i of incoming) {
-    if (seen.has(i.id)) continue;
-    seen.add(i.id);
-    added.push(i.id);
-    fresh.push(i);
-  }
-  if (fresh.length === 0) return { items, added };
-  const all = [...items, ...fresh];
+  const current = replaceChanged(items, incoming);
+  const fresh = unseen(items, incoming);
+  if (fresh.length === 0) return { items: current, added: [] };
+  const all = [...current, ...fresh];
   all.sort((a, b) => (order === "newest" ? b.id - a.id : a.id - b.id));
-  return { items: all, added };
+  return { items: all, added: fresh.map((i) => i.id) };
+}
+
+// byEventTime puts the rows in the order of when they happened. An entry that staff write later
+// about this morning takes its place in this morning.
+export function byEventTime(items: ActivityItem[], order: Order): ActivityItem[] {
+  const sign = order === "newest" ? -1 : 1;
+  return [...items].sort(
+    (a, b) => sign * (new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime() || a.id - b.id),
+  );
+}
+
+export type TimelineBlock = { kind: "row"; item: ActivityItem } | { kind: "routine"; items: ActivityItem[] };
+
+// foldRoutine puts each run of two or more minor rows in one block.
+export function foldRoutine(items: ActivityItem[]): TimelineBlock[] {
+  const out: TimelineBlock[] = [];
+  let run: ActivityItem[] = [];
+  const close = () => {
+    if (run.length > 1) out.push({ kind: "routine", items: run });
+    else if (run.length === 1) out.push({ kind: "row", item: run[0] });
+    run = [];
+  };
+  for (const item of items) {
+    if (item.prominence === "minor") {
+      run.push(item);
+      continue;
+    }
+    close();
+    out.push({ kind: "row", item });
+  }
+  close();
+  return out;
 }
 
 // unseen gives the incoming rows the list does not have yet (for the "N new" count).

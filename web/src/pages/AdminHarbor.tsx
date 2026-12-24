@@ -17,6 +17,7 @@ import { trailingThrottle, type Throttled } from "../lib/throttle";
 import { useAutosave } from "../lib/useAutosave";
 import { findOverlappingMooringIds } from "../map/placementValidation";
 import { useMapEditor } from "../map/useMapEditor";
+import { CatalogLayerPicker } from "../map/CatalogLayerPicker";
 import { useEditorMap } from "../map/useEditorMap";
 import { FEATURE_STYLES, MOORING_PHYSICAL_STATE_LABELS, MOORING_PHYSICAL_STATE_OPTIONS, MOORING_STATUS_OPTIONS, MOORING_STATUS_LABELS, PATON_STATUS_MARKERS, patonIsAlertStatus, patonStatusLabel, patonStatusValue, structureKindLabel, type MooringPhysicalState } from "../map/featureStyles";
 import { EMPTY_PATON_FORM, PatonFieldsGrid, patonToFormValues, type Paton, type PatonFormValues } from "../patons/shared";
@@ -2445,6 +2446,8 @@ export default function AdminHarbor() {
           )}
         </div>
 
+        <CatalogLayerPicker />
+
         {/* ── Survey data: the bathymetry GeoTIFF that drives depth validation ── */}
         <div className="border-t pt-3 space-y-2 min-w-0">
           <div className="font-medium text-slate-700">Survey data</div>
@@ -2770,6 +2773,18 @@ export default function AdminHarbor() {
             </Button>
           </div>
         </div>
+
+        {/* A full archive is a request to PierKeeper administration (#26). The request has no
+            workflow yet, so the button has no action. */}
+        <section aria-labelledby="data-archive" className="border-t pt-3 space-y-2 min-w-0">
+          <h2 id="data-archive" className="font-medium text-slate-700">Full data archive</h2>
+          <p className="text-xs text-slate-600">
+            To get a copy of all your data in one archive, ask PierKeeper administration. To get one list as a CSV file, use Export on that list.
+          </p>
+          <Button type="button" size="sm" variant="secondary" className="text-xs max-w-full whitespace-normal">
+            Contact PierKeeper administration
+          </Button>
+        </section>
       </aside>
       {restoreConflict && (
         <RestoreConflictDialog

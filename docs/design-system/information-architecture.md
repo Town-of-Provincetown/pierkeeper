@@ -102,8 +102,8 @@ One waitlist per permit type.
 Event is about any number of subjects. Audit records (sign-ins, field changes) are kept apart.
 Pages: Logbook at `/console/activity`, with scoped Logbook sections on admin vessel and user details; record histories and vessel timelines.
 **Actual:** several stores. The Logbook feed (with minor rows for sign-ins and email),
-the application events, the admin audit log, and timelines put together at read time. No
-staff-recorded or sensor Events.
+the application events, the admin audit log, and timelines put together at read time. Staff
+write Events as Logbook entries. There are no sensor Events.
 
 **Message** — a written communication in a Thread, about any number of subjects, to people or to
 an Audience. Sending one also records an Event.
@@ -184,8 +184,8 @@ Account menu: My account · Payments · Messages · My profile · My vessels · 
 **Actual.** Grouped by purpose under `/<slug>/console/*` (for town admins and Superusers) and `/console/*` (root platform console for Superusers only via `RequireSuperAdmin`). An admin can save a personal arrangement without changing these application defaults.
 - **Helm Station:** Logbook (`/console/activity`, with in-page sub-navigation to Incidents `/console/incidents`, incident detail `/console/incidents/:id`, and Shared with us `/console/incidents?tab=shared` / `/console/incidents/shared/:shareId`) · Needs you (`/console/desk`) · Issue a permit (`/console/issue`) · Sell a Product (`/console/sell`) · Review Applications (`/console/permits?tab=queue`) · Send Messages (`/console/messages`)
 - **Manifest:** one named entry per municipality inventory tree (`/console/inventory-records/:rootId`) · Accounting (`/console/accounting`) · People (`/console/users`) · Vessels (`/console/vessels`) · Moorings (`/console/moorings`) · Fields & areas (`/console/areas`) · Waitlists (`/console/waitlists`) · Permits & applications (`/console/permits?tab=permits`) · PATONs (`/console/patons`)
-- **Engine Room:** Harbor settings (`/console/harbor`) · Sign-in security (`/console/security`) · Finances (`/console/finances`) · Permits (`/console/permit-types`) · Manage Products (`/console/products`) · Set up Vessels (`/console/vessel-types`) · Edit Applications (`/console/profile-fields`)
-- **Platform:** Authority (`/console/authorities`) · User Accounts (`/console/platform/people`) · Two-factor sign-in (`/console/platform/two-factor`) (Superuser only, at the root `/console/*` and inside a town console; hidden from regular town admins)
+- **Engine Room:** Harbor settings (`/console/harbor`) · Sign-in security (`/console/security`) · Finances (`/console/finances`) · Permits (`/console/permit-types`) · Manage Products (`/console/products`) · Set up Vessels (`/console/vessel-types`) · Edit Applications (`/console/profile-fields`) · Schema (`/console/schema`, the diagram of how the parts work together)
+- **Platform:** Authority (`/console/authorities`) · Schema (`/console/platform/schema`) · User Accounts (`/console/platform/people`) · Two-factor sign-in (`/console/platform/two-factor`) (Superuser only, at the root `/console/*` and inside a town console; hidden from regular town admins)
 - **Compliance:** Overview · Program · Evidence · Providers · Devices · Training · Offboarding · Incidents and drills · Monitoring (Superuser only, at the root `/console/compliance/*`; never in a town menu; the town's security program, #266)
 - **Tracker:** Items (Superuser only, at the root `/console/tracker/*`; never in a town menu; the bugs and feature requests about PierKeeper, #301). An item opens at `/console/tracker/<number>`; its comments and history close the page (#303).
 

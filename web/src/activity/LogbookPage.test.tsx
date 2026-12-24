@@ -4,8 +4,10 @@ import { http, HttpResponse } from "msw";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
 import LogbookPage from "./LogbookPage";
-import { Logbook, POLL_MS } from "./Logbook";
+import { Logbook } from "./Logbook";
+import { POLL_MS } from "./useActivityFeed";
 import type { ActivityItem } from "./feedState";
+import type { LogEntry } from "../incidents/types";
 
 const MOORING = "00000000-0000-0000-0000-0000000000dd";
 const PERMIT = "00000000-0000-0000-0000-0000000000ee";
@@ -67,6 +69,20 @@ const FIRST: ActivityItem[] = [
     link: "/console/invoices/inv-1",
   }),
 ];
+
+function staffEntry(over: Partial<LogEntry> = {}): LogEntry {
+  return {
+    id: "00000000-0000-0000-0000-0000000000e1", entryType: "patrol", occurredAt: at(0, 2), recordedAt: at(0, 2), note: "Checked the float.",
+    locationText: "Visitor float", authorName: "Officer Ray", subjects: [], attachments: [], incidents: [], createdAt: at(0, 2), updatedAt: at(0, 2), ...over,
+  };
+}
+
+function entryRow(id: number, entry: LogEntry, over: Partial<ActivityItem> = {}): ActivityItem {
+  return row(id, {
+    occurredAt: entry.occurredAt, recordedAt: entry.recordedAt, kind: "log_entry.created", category: "harbor", actorKind: "staff",
+    actorName: "Officer Ray", subjectUserId: undefined, subjectName: "", summary: "Officer Ray wrote an entry", link: "", entry, ...over,
+  });
+}
 
 type Seen = URLSearchParams[];
 
@@ -141,12 +157,13 @@ describe("Logbook", () => {
     expect(within(screen.getByTestId("activity-2")).queryByRole("link", { name: /^Open/ })).toBeNull();
     expect(screen.getByRole("status", { name: "Feed status" })).toHaveTextContent("Live");
     // The counts fill the chips.
-    expect(await screen.findByRole("button", { name: "People 7" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Vessels and people 7" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Everything 13" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("adds a polled row at the top with a highlight", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { polls } = mockFeed({ live: () => [row(4, { summary: "Jane Doe wrote a message", occurredAt: new Date().toISOString() }), FIRST[0]] });
+    const { polls } = mockFeed({ live: () => [row(4, { summary: "Jane Doe wrote a message", occurredAt: at(0, 23) }), FIRST[0]] });
     page();
     await screen.findByText(/applied for a Kayak rack permit/);
 
@@ -214,41 +231,156 @@ describe("Logbook", () => {
     expect(status).toHaveTextContent("Live");
   });
 
-  it("sends the category, Hide minor and person filters, and keeps them in the URL", async () => {
+  it("shows a person their own new entry at once, also when they scrolled down to log it", async () => {
+    mockFeed({ live: () => [row(9, { summary: "The new entry", occurredAt: new Date().toISOString() })] });
+    server.use(http.post("*/api/v1/admin/log-entries", () => HttpResponse.json(staffEntry(), { status: 201 })));
+    const { user } = page();
+    await screen.findByText(/applied for a Kayak rack permit/);
+    await user.type(screen.getByLabelText("Note"), "Checked the float.");
+    Object.defineProperty(window, "scrollY", { value: 400, configurable: true, writable: true });
+    fireEvent.scroll(window);
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    expect(await screen.findByTestId("activity-9")).toBeInTheDocument();
+  });
+
+  it("shows a name in the note as a link, and corrects it with its link", async () => {
+    let body: { note?: string; subjects?: unknown[] } = {};
+    const entry = staffEntry({
+      note: "Towed @Sea Breeze in.",
+      subjects: [{ kind: "vessel", id: BOAT, name: "Sea Breeze", label: "Sea Breeze MS1234", roleLabel: "" }, { kind: "person", id: PAT, name: "Pat Lee", label: "Pat Lee", roleLabel: "" }],
+    });
+    mockFeed({ first: [row(4, { kind: "log_entry.created", category: "harbor", entry })] });
+    server.use(http.post("*/api/v1/admin/log-entries/:id/correct", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(entry, { status: 201 });
+    }));
+    const { user } = page();
+    const link = await screen.findByRole("link", { name: "@Sea Breeze" });
+    expect(link).toHaveAttribute("href", expect.stringContaining(`/console/vessels/${BOAT}`));
+    // The name in the note does not repeat below it. The other link does show there.
+    expect(screen.getAllByRole("link", { name: /Sea Breeze/ })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Pat Lee/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: /entry by/ }));
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    await user.clear(screen.getByLabelText("Corrected note"));
+    await user.type(screen.getByLabelText("Corrected note"), "Towed nobody.");
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+    await waitFor(() => expect(body.note).toBe("Towed nobody."));
+    expect(body.subjects).toEqual([{ kind: "person", id: PAT }]);
+  });
+
+  it("sends the filters, keeps the text of a search and clears a vessel", async () => {
     const { pages, counts } = mockFeed();
     const { user } = page();
     await screen.findByText(/applied for a Kayak rack permit/);
 
-    await user.click(screen.getByRole("button", { name: /^Payments/ }));
-    await waitFor(() => expect(pages.at(-1)!.get("categories")).toBe("payments"));
-    expect(screen.getByRole("button", { name: /^Payments/ })).toHaveAttribute("aria-pressed", "true");
-    // The counts are for every category, so the chips keep their numbers.
+    await user.click(screen.getByRole("button", { name: /^Money/ }));
+    await waitFor(() => expect(pages.at(-1)!.get("categories")).toBe("payments,sales"));
+    expect(screen.getByRole("button", { name: /^Money/ })).toHaveAttribute("aria-pressed", "true");
+    // The counts are for every category, so the choices keep their numbers.
     expect(counts.at(-1)!.has("categories")).toBe(false);
 
-    await user.click(screen.getByRole("checkbox", { name: "Hide minor" }));
-    await waitFor(() => expect(pages.at(-1)!.get("minor")).toBe("false"));
-    expect(pages.at(-1)!.get("categories")).toBe("payments");
+    await user.type(screen.getByRole("searchbox", { name: "Search the Logbook" }), "breeze");
+    await waitFor(() => expect(pages.at(-1)!.get("q")).toBe("breeze"));
+    expect(pages.at(-1)!.get("categories")).toBe("payments,sales");
 
-    await user.type(screen.getByRole("textbox", { name: "Search customers" }), "jane");
-    await user.click(within(await screen.findByRole("listbox", { name: "Customers" })).getByRole("option", { name: /Jane Doe/ }));
-    await waitFor(() => expect(pages.at(-1)!.get("person")).toBe(JANE));
-    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
+    await user.click(within(await screen.findByTestId("activity-1")).getByRole("button", { name: "Sea Breeze" }));
+    await waitFor(() => expect(pages.at(-1)!.get("vessel")).toBe(BOAT));
+    await user.click(screen.getByRole("button", { name: "Remove the filter: Sea Breeze" }));
+    await waitFor(() => expect(pages.at(-1)!.has("vessel")).toBe(false));
   });
 
-  it("filters by a vessel when its name is clicked in a row", async () => {
+  it("exports the rows that the filters match", async () => {
+    mockFeed();
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post("*/api/v1/admin/activity/export", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.text("When\r\n");
+      }),
+    );
+    const { user } = renderWithProviders(<LogbookPage />, {
+      route: `/console/activity?q=float&cat=harbor&person=${JANE}&minor=0&order=oldest`,
+      path: "/console/activity",
+    });
+    await user.click(await screen.findByRole("button", { name: "Export" }));
+    const dialog = screen.getByRole("dialog", { name: "Export the Logbook" });
+    await user.click(within(dialog).getByRole("checkbox", { name: "Customer" }));
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      columns: ["when", "category", "by", "activity", "note", "place", "vessel"],
+      filters: { q: "float", sortDir: "asc", criteria: { categories: "harbor", person: JANE, minor: "false" } },
+    });
+  });
+
+  it("reads the filters of an old address and names each one", async () => {
     const { pages } = mockFeed();
-    const { user } = page();
+    renderWithProviders(<LogbookPage />, { route: `/console/activity?cat=payments&person=${JANE}&minor=0&order=oldest`, path: "/console/activity" });
     await screen.findByText(/applied for a Kayak rack permit/);
-    await user.click(within(screen.getByTestId("activity-1")).getByRole("button", { name: "Sea Breeze" }));
-    await waitFor(() => expect(pages.at(-1)!.get("vessel")).toBe(BOAT));
-    expect(screen.getByRole("combobox", { name: "Vessel" })).toHaveValue(BOAT);
+    expect(pages[0].get("categories")).toBe("payments");
+    expect(pages[0].get("minor")).toBe("false");
+    const other = within(screen.getByRole("list", { name: "Other filters" }));
+    expect(other.getAllByRole("button").map((b) => b.textContent)).toEqual(["Payments ×", "Jane Doe ×", "Routine events hidden ×", "Oldest first ×"]);
+    expect(screen.getByRole("status", { name: "Feed status" })).toHaveTextContent("Paused — showing the oldest first");
+  });
+
+  it("shows a staff entry in full and replaces it in place when it changes", async () => {
+    const long = `Checked the lines on the visitor float after the wind moved to the northeast. ${"All held. ".repeat(6)}Lastword.`;
+    const entry = staffEntry({ note: long });
+    let live: ActivityItem[] = [];
+    mockFeed({ first: [entryRow(5, entry), ...FIRST], live: () => live });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    page();
+    expect(await screen.findByText(long)).toBeInTheDocument();
+
+    live = [entryRow(5, { ...entry, id: "00000000-0000-0000-0000-0000000000e2", note: "One line had chafe.", correctsEntryId: entry.id }, { recordedAt: at(0, 3) })];
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS + 10); });
+    expect(await screen.findByText("One line had chafe.")).toBeInTheDocument();
+    expect(screen.queryByText(long)).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("activity-5")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Corrected" })).toBeInTheDocument();
+  });
+
+  it("keeps ticks through a filter and offers the actions that fit their number", async () => {
+    const rows = [entryRow(6, staffEntry({ note: "First." })), entryRow(5, staffEntry({ id: "00000000-0000-0000-0000-0000000000e5", note: "Second." }))];
+    mockFeed({ first: rows });
+    server.use(http.get("http://localhost/provincetown/api/v1/admin/activity", ({ request }) =>
+      HttpResponse.json({ items: new URL(request.url).searchParams.has("categories") ? [] : rows, latestRecordedAt: new Date().toISOString() })));
+    const { user } = page();
+    await user.click(within(await screen.findByTestId("activity-6")).getByRole("checkbox"));
+    const bar = () => within(screen.getByRole("toolbar", { name: "Actions for the ticked entries" }));
+    expect(bar().getByRole("button", { name: "Correct" })).toBeInTheDocument();
+    await user.click(within(screen.getByTestId("activity-5")).getByRole("checkbox"));
+    expect(bar().queryByRole("button", { name: "Correct" })).not.toBeInTheDocument();
+    expect(bar().getByRole("button", { name: "Share" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Money/ }));
+    await waitFor(() => expect(bar().getByRole("status")).toHaveTextContent("2 selected, 2 not in view"));
+    await user.click(bar().getByRole("button", { name: "Share" }));
+    expect((screen.getByLabelText("Text to share") as HTMLTextAreaElement).value).toMatch(/Second\.[\s\S]*First\./);
+  });
+
+  it("folds routine rows on the open page and shows them in a search", async () => {
+    const minor = (id: number, summary: string) => row(id, { occurredAt: at(0, 3), prominence: "minor", category: "email", kind: "email.sent", summary, subjectName: "", actorName: "" });
+    mockFeed({ first: [minor(9, "Sent the first email"), minor(8, "Sent the second email"), ...FIRST] });
+    const { user } = page();
+    const fold = await screen.findByRole("button", { name: /2 routine events/ });
+    expect(screen.queryByText("Sent the first email")).not.toBeInTheDocument();
+    await user.click(fold);
+    expect(screen.getByText("Sent the first email")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /2 routine events/ }));
+    expect(screen.queryByText("Sent the first email")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox", { name: "Search the Logbook" }), "email");
+    await waitFor(() => expect(screen.getByText("Sent the first email")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /routine events/ })).not.toBeInTheDocument();
   });
 
   it("is paused on a past range and sends its bounds", async () => {
     const { pages } = mockFeed();
     const { user } = page();
     await screen.findByText(/applied for a Kayak rack permit/);
-    await user.click(screen.getByRole("button", { name: "Yesterday" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Dates" }), "yesterday");
     await waitFor(() => expect(pages.at(-1)!.get("to")).toBeTruthy());
     expect(new Date(pages.at(-1)!.get("from")!).getTime()).toBeLessThan(new Date(pages.at(-1)!.get("to")!).getTime());
     expect(await screen.findByRole("status", { name: "Feed status" })).toHaveTextContent("Paused — viewing a past range");
@@ -342,7 +474,7 @@ describe("Logbook", () => {
         }),
       ],
     });
-    page();
+    renderWithProviders(<Logbook scope={{ kind: "person", id: PAT }} />);
     const row20 = await screen.findByTestId("activity-20");
 
     // Timestamp uses tabular numerals; category badge pairs shape + word.

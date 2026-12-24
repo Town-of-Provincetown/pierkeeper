@@ -279,6 +279,9 @@ importers:
       '@turf/circle':
         specifier: ^7.5.1
         version: 7.5.1
+      html2canvas-pro:
+        specifier: ^2.6.9
+        version: 2.6.9
       maplibre-gl:
         specifier: ^6.23.0
         version: 6.23.0(@types/react@19.3.4)(react@19.3.1)
@@ -337,6 +340,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
+      elkjs:
+        specifier: 0.12.2
+        version: 0.12.2
       jsdom:
         specifier: 31.0.1
         version: 31.0.1
@@ -1304,6 +1310,9 @@ packages:
   earcut@3.2.4:
     resolution: {integrity: sha512-FHc6yNpnTORB0tM5kmZ03iD2mDuNakDE2lvf4Hw1XkfxtEHIGVi01B/GqUSwx+NcC1WGjidAfpTXzeALtPtfpg==}
 
+  elkjs@0.12.2:
+    resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
+
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
 
@@ -1386,6 +1395,9 @@ packages:
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
+
+  html2canvas-pro@2.6.9:
+    resolution: {integrity: sha512-LL84pNW3YN/NMN4v/4i8T7oqXDPLog1Iq+syRWDV4LDNsSRbJR2APe9TQWPj6wbDGlkDFl1OPvyPziNRHK86WQ==}
 
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
@@ -2771,6 +2783,8 @@ snapshots:
 
   earcut@3.2.4: {}
 
+  elkjs@0.12.2: {}
+
   emoji-regex@10.6.0: {}
 
   enhanced-resolve@5.27.0:
@@ -2837,6 +2851,8 @@ snapshots:
       '@exodus/bytes': 1.16.0
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  html2canvas-pro@2.6.9: {}
 
   https-proxy-agent@7.0.6(supports-color@10.2.2):
     dependencies:

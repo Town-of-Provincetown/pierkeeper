@@ -1,20 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
-import type { components } from "@harbor/core";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { postForm } from "../lib/postForm";
-import { personLabel } from "../people/display";
-import { Button } from "../ui/Button";
+import { useChartPick } from "../nav/chartPick";
 import { FormShell } from "../ui/FormShell";
+import { MentionTextarea } from "../ui/MentionTextarea";
+import { useFileDrop } from "../ui/useFileDrop";
+import { ENTRY_UPLOAD } from "./entryFiles";
+import { ChosenFileList, EntryDropZone, useEntryFiles } from "./ChosenFiles";
 import { ENTRY_TYPES, fromDatetimeLocal } from "./labels";
-import type { LogEntry, LogEntrySubjectInput, LogEntrySubjectKind, LogEntryType } from "./types";
-
-type AdminUser = components["schemas"]["AdminUser"];
-type AdminVessel = components["schemas"]["AdminVessel"];
-type Mooring = components["schemas"]["Mooring"];
+import { LinkedRecordList, linkFromNote, linksInNote, RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
+import { PlaceInput, type Point } from "./PlaceInput";
+import type { LogEntry, LogEntrySubjectInput, LogEntryType } from "./types";
 
 export type FixedLogSubject = {
   kind: "person" | "vessel" | "mooring" | "permit";
@@ -22,8 +22,14 @@ export type FixedLogSubject = {
   label?: string;
 };
 
-type SelectedSubject = LogEntrySubjectInput & { displayLabel: string; locked?: boolean };
+const LOG_BUTTON =
+  "rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
 
+/**
+ * The entry box of the Logbook and of the record pages. The note comes first. The other
+ * choices open when the person starts to write or adds a file, so that the empty box stays small.
+ * A person can drop files of any type on the box, and draw on a photo before it uploads.
+ */
 export function LogEntryComposer({
   fixedSubject,
   embedded = false,
@@ -36,88 +42,41 @@ export function LogEntryComposer({
   onCancel?: () => void;
 }) {
   const flash = useFlash();
+  const fixedLinks: LinkedRecord[] = fixedSubject
+    ? [{ kind: fixedSubject.kind, id: fixedSubject.id, displayLabel: fixedSubject.label || "This record", locked: true }]
+    : [];
   const { errors, setErrors, clearField, clearAll } = useFormErrors();
+
+  const ids = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
 
   const [entryType, setEntryType] = useState<LogEntryType>("observation");
   const [note, setNote] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const entryFiles = useEntryFiles({
+    onProblem: (message) => (message ? setErrors({ ...errors, file: message }) : clearField("file")),
+  });
+  const files = entryFiles.toSend;
   const [showDetails, setShowDetails] = useState(false);
   const [occurredAtLocal, setOccurredAtLocal] = useState("");
   const [locationText, setLocationText] = useState("");
-  const [caption, setCaption] = useState("");
-  const [collectedLocation, setCollectedLocation] = useState("");
-  const [evidenceTag, setEvidenceTag] = useState("");
-  const [subjects, setSubjects] = useState<SelectedSubject[]>(() =>
-    fixedSubject
-      ? [
-          {
-            kind: fixedSubject.kind,
-            id: fixedSubject.id,
-            displayLabel: fixedSubject.label || `${fixedSubject.kind} record`,
-            locked: true,
-          },
-        ]
-      : [],
-  );
+  const [point, setPoint] = useState<Point | null>(null);
+  const chart = useChartPick();
+  const choosing = !!chart?.task;
+  const [subjects, setSubjects] = useState<LinkedRecord[]>(fixedLinks);
 
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [vessels, setVessels] = useState<AdminVessel[]>([]);
-  const [moorings, setMoorings] = useState<Mooring[]>([]);
-  const [loadedPickers, setLoadedPickers] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!showDetails || loadedPickers) return;
-    setLoadedPickers(true);
-    if (fixedSubject?.kind !== "person") {
-      void api.GET("/admin/users", { params: { query: { role: "all" } } }).then(({ data }) => {
-        if (data) setUsers(data);
-      });
-    }
-    if (fixedSubject?.kind !== "vessel") {
-      void api.GET("/admin/vessels").then(({ data }) => {
-        if (data) setVessels(data);
-      });
-    }
-    if (fixedSubject?.kind !== "mooring") {
-      void api.GET("/admin/moorings").then(({ data }) => {
-        if (data) setMoorings(data);
-      });
-    }
-  }, [showDetails, loadedPickers, fixedSubject?.kind]);
-
-  function addSubject(kind: LogEntrySubjectKind, id: string, displayLabel: string) {
-    if (!id) return;
-    setSubjects((prev) => {
-      if (prev.some((s) => s.kind === kind && s.id === id)) return prev;
-      return [...prev, { kind, id, displayLabel }];
-    });
-  }
-
-  function removeSubject(kind: LogEntrySubjectKind, id: string) {
-    setSubjects((prev) => prev.filter((s) => !(s.kind === kind && s.id === id && !s.locked)));
-  }
+  const [percent, setPercent] = useState<number | null>(null);
 
   function resetForm() {
     setNote("");
-    setFiles([]);
+    entryFiles.clear();
     setOccurredAtLocal("");
     setLocationText("");
-    setCaption("");
-    setCollectedLocation("");
-    setEvidenceTag("");
-    setSubjects(
-      fixedSubject
-        ? [
-            {
-              kind: fixedSubject.kind,
-              id: fixedSubject.id,
-              displayLabel: fixedSubject.label || `${fixedSubject.kind} record`,
-              locked: true,
-            },
-          ]
-        : [],
-    );
+    setPoint(null);
+    setSubjects(fixedLinks);
+    setEntryType("observation");
+    setShowDetails(false);
     clearAll();
   }
 
@@ -126,6 +85,7 @@ export function LogEntryComposer({
     const trimmedNote = note.trim();
     if (!trimmedNote && files.length === 0) {
       setErrors({ note: "Write a short note or attach at least one photo or file." });
+      noteRef.current?.focus();
       return;
     }
     let occurredAtIso: string | undefined;
@@ -144,6 +104,12 @@ export function LogEntryComposer({
       ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}),
     }));
 
+    // "Log it" with the pin on Chart takes the place of the pin.
+    const pinned = chart?.task?.id === `${ids}-place` ? chart.task.place : null;
+    const at = pinned ?? point;
+    const place = locationText.trim() || pinned?.name || "";
+    if (chart?.task?.id === `${ids}-place`) chart.finish(pinned);
+
     setSaving(true);
     try {
       if (files.length > 0) {
@@ -151,17 +117,22 @@ export function LogEntryComposer({
         fd.append("entryType", entryType);
         if (trimmedNote) fd.append("note", trimmedNote);
         if (occurredAtIso) fd.append("occurredAt", occurredAtIso);
-        if (locationText.trim()) fd.append("locationText", locationText.trim());
-        if (caption.trim()) fd.append("caption", caption.trim());
-        if (collectedLocation.trim()) fd.append("collectedLocation", collectedLocation.trim());
-        if (evidenceTag.trim()) fd.append("evidenceTag", evidenceTag.trim());
+        if (place) fd.append("locationText", place);
+        if (at) {
+          fd.append("locationLat", String(at.lat));
+          fd.append("locationLng", String(at.lng));
+        }
         if (subjectPayload.length > 0) {
           fd.append("subjectsJson", JSON.stringify(subjectPayload));
         }
         for (const f of files) {
           fd.append("files", f);
         }
-        const res = await postForm(apiPath("/admin/log-entries/with-evidence"), fd);
+        const res = await postForm(apiPath("/admin/log-entries/with-evidence"), fd, {
+          ...ENTRY_UPLOAD,
+          onProgress: (bytes) => setPercent(bytes ? Math.floor((bytes.loaded / bytes.total) * 100) : null),
+          onProcessing: () => setPercent(null),
+        });
         if (!res.ok) {
           const field = res.field || "file";
           setErrors({ [field]: res.message });
@@ -180,7 +151,8 @@ export function LogEntryComposer({
           entryType,
           note: trimmedNote,
           ...(occurredAtIso ? { occurredAt: occurredAtIso } : {}),
-          ...(locationText.trim() ? { locationText: locationText.trim() } : {}),
+          ...(place ? { locationText: place } : {}),
+          ...(at ? { locationLat: at.lat, locationLng: at.lng } : {}),
           ...(subjectPayload.length > 0 ? { subjects: subjectPayload } : {}),
         },
       });
@@ -197,314 +169,198 @@ export function LogEntryComposer({
       onCreated(res.data);
     } finally {
       setSaving(false);
+      setPercent(null);
     }
   }
+
+  const empty = !note.trim() && files.length === 0 && !occurredAtLocal && !locationText.trim() && !point
+    && entryType === "observation" && subjects.every((s) => s.locked);
+
+  // A click outside an empty box makes it small again.
+  useEffect(() => {
+    if (!showDetails || !empty || choosing) return;
+    const onClick = (e: MouseEvent) => {
+      const path = e.composedPath();
+      // The buttons of the bar on Chart answer this form.
+      if (path.some((n) => n instanceof HTMLElement && n.dataset.chartPickBar)) return;
+      if (rootRef.current && !path.includes(rootRef.current)) setShowDetails(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [showDetails, empty, choosing]);
+
+  function addFiles(list: File[], folder = false) {
+    if (!entryFiles.add(list, folder)) return;
+    setShowDetails(true);
+    clearField("note");
+  }
+
+  const { dragging, nearby, dropProps } = useFileDrop({ disabled: saving, onDrop: addFiles });
 
   function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
     void submit();
   }
 
-  const hasCustomerSubject = subjects.some((s) => s.kind === "person");
+  const logButton = (
+    <button type={embedded ? "button" : "submit"} className={`${LOG_BUTTON} min-h-11 ${showDetails ? "sm:min-h-9" : ""}`} disabled={saving} onClick={embedded ? () => void submit() : undefined}>
+      {percent !== null ? `Uploading ${percent}%` : saving ? "Saving…" : "Log it"}
+    </button>
+  );
 
   return (
-    <FormShell
-      embedded={embedded}
-      onSubmit={handleSubmit}
-      aria-label="New harbor log entry"
-      className="space-y-3 rounded-xl border border-tideline-line bg-tideline-deep p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-tideline-abyss">New harbor log entry</h3>
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="text-xs font-medium text-tideline-slate hover:text-tideline-abyss hover:underline"
-          >
-            Cancel
-          </button>
-        )}
-      </div>
-
-      {fixedSubject && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-tideline-slate">
-          <span>Linked record:</span>
-          <span className="inline-flex items-center rounded-full border border-tideline-line bg-tideline-paper px-2.5 py-0.5 font-medium text-tideline-abyss">
-            {fixedSubject.label || fixedSubject.kind}
-          </span>
+    <div ref={rootRef} {...dropProps} className="@container relative">
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-tideline-magenta bg-tideline-paper/95 text-base font-semibold text-tideline-abyss">
+          Drop files to add them to the entry
         </div>
       )}
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div>
-          <label htmlFor="log-entry-type" className="block text-xs font-medium text-tideline-slate">
-            Activity type
-          </label>
-          <select
-            id="log-entry-type"
-            value={entryType}
-            onChange={(e) => setEntryType(e.target.value as LogEntryType)}
-            className={`mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-sm text-tideline-abyss ${fieldBorder(errors.entryType)}`}
-          >
-            {ENTRY_TYPES.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <FieldError msg={errors.entryType} />
-        </div>
-
-        <div className="sm:col-span-2">
-          <label htmlFor="log-entry-files" className="block text-xs font-medium text-tideline-slate">
-            Photos or documents (optional — photo-only entries need no note)
-          </label>
-          <input
-            id="log-entry-files"
-            type="file"
-            multiple
-            accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv"
-            onChange={(e) => {
-              const list = Array.from(e.target.files ?? []);
-              setFiles(list);
-              clearField("file");
-              clearField("note");
-            }}
-            className="mt-1 block w-full text-xs text-tideline-slate file:mr-3 file:rounded-lg file:border file:border-tideline-line file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-tideline-abyss hover:file:bg-tideline-fog"
-          />
-          {files.length > 0 && (
-            <p className="mt-1 text-xs text-tideline-muted">
-              Selected: {files.map((f) => f.name).join(", ")}
-            </p>
+      <FormShell
+        embedded={embedded}
+        onSubmit={handleSubmit}
+        aria-label="New log entry"
+        className="space-y-2.5 rounded-xl border border-tideline-line bg-tideline-paper p-3"
+      >
+        {/* The width of the box decides the layout, because the Console can be narrow on a wide screen. */}
+        <div className="flex flex-wrap items-stretch gap-2 @md:flex-nowrap">
+          <div className="min-w-0 flex-[1_0_100%] @md:flex-1">
+            <label htmlFor={`${ids}-note`} className="sr-only">
+              Note
+            </label>
+            <MentionTextarea
+              id={`${ids}-note`}
+              ref={noteRef}
+              rows={showDetails ? 3 : 1}
+              value={note}
+              onFocus={() => setShowDetails(true)}
+              onValue={(text) => {
+                setNote(text);
+                setSubjects((cur) => linksInNote(cur, text));
+                clearField("note");
+              }}
+              onMention={(hit, text) => {
+                setNote(text);
+                setSubjects((cur) => linksInNote(linkFromNote(cur, hit), text));
+              }}
+              linked={subjects.map((s) => s.displayLabel)}
+              placeholder={showDetails ? "What happened? Type @ to link a person or a vessel." : "What happened?"}
+              className={`block w-full rounded-lg border bg-white px-3 py-2.5 text-base text-tideline-abyss ${showDetails ? "min-h-24" : "min-h-11"} ${fieldBorder(errors.note)}`}
+            />
+            <FieldError msg={errors.note} />
+          </div>
+          {showDetails && (
+            <div className="flex min-w-0 flex-1 @md:w-28 @md:flex-none @2xl:w-32">
+              <PlaceInput
+                tile
+                id={`${ids}-place`}
+                text={locationText}
+                point={point}
+                onText={(text) => {
+                  setLocationText(text);
+                  clearField("locationText");
+                }}
+                onPoint={(next, name) => {
+                  setPoint(next);
+                  if (name) setLocationText(name);
+                  clearField("locationLat");
+                }}
+                placeholder="Place name"
+                error={errors.locationText ?? errors.locationLat ?? errors.locationLng}
+              />
+            </div>
           )}
-          <FieldError msg={errors.file} />
+          <div className={showDetails ? "min-w-0 flex-[1.7] @md:w-28 @md:flex-none @2xl:w-32" : "min-w-0 flex-1 @md:flex-none"}>
+            <EntryDropZone shape={showDetails ? "tile" : "slim"} active={nearby} disabled={saving} onFiles={addFiles} />
+          </div>
+          {!showDetails && logButton}
         </div>
-      </div>
+        <FieldError msg={errors.locationText ?? errors.locationLat ?? errors.locationLng} />
+        <FieldError msg={errors.file} />
+        <ChosenFileList files={entryFiles} disabled={saving} />
 
-      <div>
-        <label htmlFor="log-entry-note" className="block text-xs font-medium text-tideline-slate">
-          Note
-        </label>
-        <textarea
-          id="log-entry-note"
-          rows={3}
-          value={note}
-          onChange={(e) => {
-            setNote(e.target.value);
-            clearField("note");
-          }}
-          placeholder="Describe what staff observed, inspected, or assisted..."
-          className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-tideline-abyss ${fieldBorder(errors.note)}`}
-        />
-        <FieldError msg={errors.note} />
-      </div>
-
-      <div>
-        <button
-          type="button"
-          onClick={() => setShowDetails((v) => !v)}
-          className="text-xs font-medium text-tideline-abyss underline hover:text-tideline-magenta-hover"
-        >
-          {showDetails ? "Hide details & links" : "Details & links (time, location, people, vessels)"}
-        </button>
-      </div>
-
-      {showDetails && (
-        <div className="space-y-3 rounded-lg border border-tideline-line bg-white p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="log-entry-occurred" className="block text-xs font-medium text-tideline-slate">
-                Event date and time (defaults to now)
-              </label>
-              <input
-                id="log-entry-occurred"
-                type="datetime-local"
+        {showDetails && (
+          <>
+            <div className="flex flex-wrap items-start gap-1.5">
+              <div role="group" aria-label="Type (optional)" className="flex flex-wrap gap-1.5">
+                {ENTRY_TYPES.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    aria-pressed={entryType === t.value}
+                    onClick={() => setEntryType(entryType === t.value ? "observation" : t.value)}
+                    className={`min-h-11 rounded-full border px-3 text-sm sm:min-h-9 ${
+                      entryType === t.value
+                        ? "border-tideline-abyss bg-tideline-abyss text-white"
+                        : "border-tideline-line bg-white text-tideline-slate hover:text-tideline-abyss"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <EntryTime
                 value={occurredAtLocal}
-                onChange={(e) => {
-                  setOccurredAtLocal(e.target.value);
+                error={errors.occurredAt}
+                onChange={(next) => {
+                  setOccurredAtLocal(next);
                   clearField("occurredAt");
                 }}
-                className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 text-sm ${fieldBorder(errors.occurredAt)}`}
               />
-              <FieldError msg={errors.occurredAt} />
-            </div>
-
-            <div>
-              <label htmlFor="log-entry-location" className="block text-xs font-medium text-tideline-slate">
-                Location
-              </label>
-              <input
-                id="log-entry-location"
-                type="text"
-                value={locationText}
-                onChange={(e) => setLocationText(e.target.value)}
-                placeholder="Pier, float, slip, channel marker, or mooring"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-              />
-            </div>
-          </div>
-
-          {files.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="log-entry-caption" className="block text-xs font-medium text-tideline-slate">
-                  Evidence caption
-                </label>
-                <input
-                  id="log-entry-caption"
-                  type="text"
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                />
+              <div className="min-w-44 flex-1">
+                <RecordLinkPicker compact value={subjects} onChange={setSubjects} />
               </div>
-              <div>
-                <label htmlFor="log-entry-tag" className="block text-xs font-medium text-tideline-slate">
-                  Evidence tag
-                </label>
-                <input
-                  id="log-entry-tag"
-                  type="text"
-                  value={evidenceTag}
-                  onChange={(e) => setEvidenceTag(e.target.value)}
-                  placeholder="EV-101"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="log-entry-collected-loc" className="block text-xs font-medium text-tideline-slate">
-                  Collection location
-                </label>
-                <input
-                  id="log-entry-collected-loc"
-                  type="text"
-                  value={collectedLocation}
-                  onChange={(e) => setCollectedLocation(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                />
+              <div className="ml-auto flex items-center gap-1.5">
+                {onCancel && (
+                  <button type="button" onClick={onCancel} className="min-h-11 px-3 text-sm font-medium text-tideline-slate hover:text-tideline-abyss hover:underline sm:min-h-9">
+                    Cancel
+                  </button>
+                )}
+                {logButton}
               </div>
             </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            {fixedSubject?.kind !== "person" && (
-              <div>
-                <label htmlFor="log-entry-add-person" className="block text-xs font-medium text-tideline-slate">
-                  Link customer
-                </label>
-                <select
-                  id="log-entry-add-person"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const u = users.find((x) => x.id === e.target.value);
-                    if (u) addSubject("person", u.id, personLabel(u));
-                    e.target.value = "";
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                >
-                  <option value="">Choose a person…</option>
-                  {users.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {personLabel(u)}
-                    </option>
-                  ))}
-                </select>
+            <FieldError msg={errors.entryType} />
+            <FieldError msg={errors.occurredAt} />
+            <FieldError msg={errors.subjects} />
+            {subjects.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <LinkedRecordList value={subjects} onChange={setSubjects} />
+                {subjects.some((s) => s.kind === "person") && (
+                  <p className="text-xs text-tideline-slate">A link to a person sends no email. The person does not see this entry.</p>
+                )}
               </div>
             )}
+          </>
+        )}
+      </FormShell>
+    </div>
+  );
+}
 
-            {fixedSubject?.kind !== "vessel" && (
-              <div>
-                <label htmlFor="log-entry-add-vessel" className="block text-xs font-medium text-tideline-slate">
-                  Link vessel
-                </label>
-                <select
-                  id="log-entry-add-vessel"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const v = vessels.find((x) => x.id === e.target.value);
-                    if (v) addSubject("vessel", v.id, v.name);
-                    e.target.value = "";
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                >
-                  <option value="">Choose a vessel…</option>
-                  {vessels.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {fixedSubject?.kind !== "mooring" && (
-              <div>
-                <label htmlFor="log-entry-add-mooring" className="block text-xs font-medium text-tideline-slate">
-                  Link mooring
-                </label>
-                <select
-                  id="log-entry-add-mooring"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const m = moorings.find((x) => x.id === e.target.value);
-                    if (m) addSubject("mooring", m.id, m.label || "Mooring");
-                    e.target.value = "";
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
-                >
-                  <option value="">Choose a mooring…</option>
-                  {moorings.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label || m.id}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          {subjects.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {subjects.map((sub) => (
-                <span
-                  key={`${sub.kind}-${sub.id}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-tideline-line bg-tideline-paper px-2.5 py-0.5 text-xs text-tideline-abyss"
-                >
-                  <span className="capitalize text-tideline-muted">{sub.kind}:</span>
-                  <span>{sub.displayLabel}</span>
-                  {!sub.locked && (
-                    <button
-                      type="button"
-                      onClick={() => removeSubject(sub.kind, sub.id)}
-                      aria-label={`Remove ${sub.displayLabel}`}
-                      className="ml-1 text-tideline-muted hover:text-tideline-abyss"
-                    >
-                      ×
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {hasCustomerSubject && (
-            <p className="text-xs text-tideline-muted">
-              Linking a customer never sends an email or shows this entry in their account.
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center justify-end gap-2">
-        <Button
-          type={embedded ? "button" : "submit"}
-          onClick={embedded ? () => void submit() : undefined}
-          disabled={saving}
-        >
-          {saving ? "Adding…" : "Add to log"}
-        </Button>
-      </div>
-    </FormShell>
+/** The time of the entry. It is "Now" until the person opens it and chooses another time. */
+function EntryTime({ value, error, onChange }: { value: string; error?: string; onChange: (next: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open && !value) {
+    return (
+      <button type="button" aria-label="Time: now. Change it" title="Change the time" onClick={() => setOpen(true)}
+        className="flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm text-tideline-slate hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-tideline-magenta sm:min-h-9">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+        Now
+      </button>
+    );
+  }
+  return (
+    <input
+      type="datetime-local"
+      aria-label="Time (empty means now)"
+      autoFocus={open}
+      value={value}
+      onChange={(e) => { setOpen(true); onChange(e.target.value); }}
+      // Safari and Chrome report badInput for a time that is only partly typed. It stays open.
+      onBlur={(e) => { if (!e.target.value && !e.target.validity.badInput) setOpen(false); }}
+      className={`min-h-11 rounded-lg border bg-white px-2 text-base text-tideline-abyss sm:min-h-9 sm:text-sm ${fieldBorder(error)}`}
+    />
   );
 }

@@ -66,6 +66,9 @@ func (s *Server) GetMap(ctx context.Context, _ GetMapRequestObject) (GetMapRespo
 	if err := json.Unmarshal(raw, &md); err != nil {
 		return nil, err
 	}
+	if md.CatalogLayers, err = s.mapCatalogLayers(ctx, t.ID); err != nil {
+		return nil, err
+	}
 	return GetMap200JSONResponse(md), nil
 }
 

@@ -154,10 +154,6 @@ type testIncidentDetail struct {
 	InvolvedPeople        []map[string]any         `json:"involvedPeople"`
 	SelectedAttachmentIDs []string                 `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []testLogEntry           `json:"entries"`
 	Attachments           []testEvidenceAttachment `json:"attachments"`
 	CustodyTransfers      []struct {
@@ -173,7 +169,6 @@ type testIncidentDetail struct {
 		ReportKind    string                   `json:"reportKind"`
 		Title         string                   `json:"title"`
 		Narrative     string                   `json:"narrative"`
-		Findings      string                   `json:"findings"`
 		Timeline      []map[string]any         `json:"timeline"`
 		Evidence      []testEvidenceAttachment `json:"evidence"`
 		Custody       []map[string]any         `json:"custody"`
@@ -294,19 +289,54 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	dlThumb.Body.Close()
 
-	// Spoofed HTML upload rejected 400.
+	// A file of any type is accepted, also one over the old limit of 25 MB. A page never opens in
+	// the browser: it downloads as plain bytes.
+	page := []byte("<html><script>alert(1)</script></html>")
+	video := append([]byte("\x00\x00\x00\x18ftypmp42"), make([]byte, 30<<20)...)
 	r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", map[string]string{
 		"entryType": "observation",
-	}, []uploadSpec{{
-		FieldName:   "files",
-		Filename:    "evil.html",
-		ContentType: "text/html",
-		Data:        []byte("<html><script>alert(1)</script></html>"),
-	}})
-	if r.StatusCode != 400 {
-		t.Fatalf("spoofed html upload: want 400, got %d", r.StatusCode)
+	}, []uploadSpec{
+		{FieldName: "files", Filename: "evil.html", ContentType: "text/html", Data: page},
+		{FieldName: "files", Filename: "dock.mp4", ContentType: "video/mp4", Data: video},
+	})
+	if r.StatusCode != 201 {
+		b, _ := io.ReadAll(r.Body)
+		t.Fatalf("upload any type: %d body=%s", r.StatusCode, b)
 	}
-	r.Body.Close()
+	var anyEntry testLogEntry
+	decode(t, r, &anyEntry)
+	if len(anyEntry.Attachments) != 2 {
+		t.Fatalf("want 2 files, got %+v", anyEntry.Attachments)
+	}
+	for _, a := range anyEntry.Attachments {
+		dl := getRootPath(adminA, *a.DownloadUrl)
+		body, err := io.ReadAll(dl.Body)
+		dl.Body.Close()
+		if err != nil || dl.StatusCode != 200 || (!bytes.Equal(body, page) && !bytes.Equal(body, video)) {
+			t.Fatalf("download: %d, %d bytes, %v", dl.StatusCode, len(body), err)
+		}
+		if ct, disp := dl.Header.Get("Content-Type"), dl.Header.Get("Content-Disposition"); ct != "application/octet-stream" || !strings.HasPrefix(disp, "attachment;") || dl.ContentLength != int64(len(body)) {
+			t.Fatalf("download headers: %q, %q, length %d", ct, disp, dl.ContentLength)
+		}
+	}
+
+	// An empty file and a file over 100 MB are refused, with the name of the file.
+	for _, bad := range []struct {
+		size, status int
+		message      string
+	}{{0, 400, "big.bin is empty."}, {100<<20 + 1, 413, "big.bin is larger than 100 MB."}} {
+		r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", nil, []uploadSpec{{
+			FieldName: "files", Filename: "big.bin", ContentType: "application/octet-stream", Data: make([]byte, bad.size),
+		}})
+		var refusal struct{ Message, Field string }
+		if err := json.NewDecoder(r.Body).Decode(&refusal); err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != bad.status || refusal.Message != bad.message || refusal.Field != "file" {
+			t.Fatalf("%d bytes: %d %+v", bad.size, r.StatusCode, refusal)
+		}
+	}
 
 	// 3. Second staff member logs an entry at an EARLIER occurredAt time and attaches Customer quietly.
 	earlier := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
@@ -373,10 +403,6 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 		"locationText", "MacMillan Pier & West Breakwater",
 		"weatherText", "NW 15 kt, light chop",
 		"narrative", "Removed drifting piling and assisted disabled skiff back to Slip 4.",
-		"findings", "Old mooring chain parted in ebb current.",
-		"actionsTaken", "Secured piling alongside patrol boat; towed skiff.",
-		"outcome", "Vessel secured safely with no injuries.",
-		"followUp", "Notify DPW for piling disposal.",
 		"involvedPeople", []any{obj("userId", custUserID, "name", "Casey Boater", "role", "Operator")},
 		"logEntryIds", []string{correctedEntry.ID, officerEntry.ID, photoEntry.ID},
 	))
@@ -492,7 +518,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	v1Narrative := inc.Reports[0].Narrative
 	v1TimelineLen := len(inc.Reports[0].Timeline)
 
-	// Re-link correctedEntry + edit narrative and status after v1 filing.
+	// Re-link correctedEntry + edit narrative after v1 filing.
 	if r := adminA.post("/api/v1/admin/incidents/"+inc.ID+"/entries", obj("logEntryIds", []string{correctedEntry.ID})); r.StatusCode != 200 {
 		t.Fatalf("link entry after v1: %d", r.StatusCode)
 	} else {
@@ -500,7 +526,6 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	if r := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"narrative", "Updated narrative for supplemental filing.",
-		"status", "open",
 	)); r.StatusCode != 200 {
 		t.Fatalf("patch incident after v1: %d", r.StatusCode)
 	} else {
@@ -963,8 +988,8 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	for _, badBody := range []map[string]any{
 		obj("title", ""),
 		obj("incidentType", "bad_type"),
-		obj("status", "bad_status"),
 		obj("responsibleUserId", uuid.NewString()),
+		obj("responsibleUserId", custUserID), // a customer is not staff
 		obj("selectedAttachmentIds", []string{uuid.NewString()}),
 	} {
 		resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, badBody)
@@ -1026,17 +1051,12 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	if resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"title", "Float damage inspection updated",
 		"incidentType", "mooring",
-		"status", "open",
 		"occurredAt", nowStr,
 		"locationText", "South Pier Slip 1",
 		"weatherText", "SW 8 kt",
 		"responsibleUserId", adminAUserID,
 		"involvedPeople", []any{obj("name", "Sam Skipper", "role", "Owner")},
 		"narrative", "Inspected bent cleat and photographed damage.",
-		"findings", "Bracket bolt sheared.",
-		"actionsTaken", "Locked slip pending repair.",
-		"outcome", "Temporary fender installed.",
-		"followUp", "Schedule maintenance crew.",
 		"selectedAttachmentIds", []string{incPhoto.ID},
 	)); resp.StatusCode != 200 {
 		b, _ := io.ReadAll(resp.Body)

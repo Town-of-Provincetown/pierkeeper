@@ -504,6 +504,9 @@ func TestPeopleDirectoryE2E(t *testing.T) {
 	if len(maria.Holds) != 1 || maria.Holds[0].Kind != PeopleDirectoryHoldKindPermit || maria.Holds[0].Label != "P-114" || maria.Holds[0].Href != "/console/permits/P-114" {
 		t.Fatalf("Maria holds = %+v", maria.Holds)
 	}
+	if maria.Holds[0].MooringId == nil || *maria.Holds[0].MooringId != mooringPtownID {
+		t.Fatalf("Maria hold mooringId = %v, want %v", maria.Holds[0].MooringId, mooringPtownID)
+	}
 	if !slices.Contains(maria.TwoFactorKinds, FactorKind("passkey")) {
 		t.Fatalf("Maria twoFactorKinds = %+v", maria.TwoFactorKinds)
 	}

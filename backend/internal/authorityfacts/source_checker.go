@@ -382,16 +382,42 @@ func (f *SourceFetcher) dialContext(ctx context.Context, network, addr string) (
 // blocking non-http(s) schemes and non-public IPs on connect and across redirects (max 5 hops),
 // and rejecting responses larger than 10 MB.
 func (f *SourceFetcher) Fetch(ctx context.Context, rawURL, etag, lastModified string) FetchResult {
+	res, body := f.get(ctx, rawURL, etag, lastModified)
+	if res.Err != nil || res.NotModified {
+		return res
+	}
+	finalURL, err := url.Parse(res.FinalURL)
+	if err != nil {
+		res.Err = err
+		return res
+	}
+	res.Hash, res.Format, res.ContentType, res.Err = HashSourceContent(res.ContentType, finalURL, body)
+	return res
+}
+
+// Get reads a public https file with the same protection as Fetch and returns its content.
+func (f *SourceFetcher) Get(ctx context.Context, rawURL string) ([]byte, error) {
+	res, body := f.get(ctx, rawURL, "", "")
+	if res.Err != nil {
+		return nil, res.Err
+	}
+	if !strings.HasPrefix(res.FinalURL, "https://") {
+		return nil, errors.New("the address must use https")
+	}
+	return body, nil
+}
+
+func (f *SourceFetcher) get(ctx context.Context, rawURL, etag, lastModified string) (FetchResult, []byte) {
 	initialURL, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
-		return FetchResult{Err: err}
+		return FetchResult{Err: err}, nil
 	}
 	scheme := strings.ToLower(initialURL.Scheme)
 	if (scheme != "http" && scheme != "https") || initialURL.User != nil || initialURL.Hostname() == "" {
-		return FetchResult{Err: fmt.Errorf("%w: invalid source URL", errSSRFBlocked)}
+		return FetchResult{Err: fmt.Errorf("%w: invalid source URL", errSSRFBlocked)}, nil
 	}
 	if _, err := f.lookupPublicIPs(ctx, initialURL.Hostname()); err != nil {
-		return FetchResult{Err: err}
+		return FetchResult{Err: err}, nil
 	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, f.timeout)
@@ -399,7 +425,7 @@ func (f *SourceFetcher) Fetch(ctx context.Context, rawURL, etag, lastModified st
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, initialURL.String(), nil)
 	if err != nil {
-		return FetchResult{Err: err}
+		return FetchResult{Err: err}, nil
 	}
 	req.Header.Set("User-Agent", SourceCheckUserAgent)
 	if strings.TrimSpace(etag) != "" {
@@ -441,7 +467,7 @@ func (f *SourceFetcher) Fetch(ctx context.Context, rawURL, etag, lastModified st
 	// #nosec G704 -- SSRF-hardened DialContext, Control, and CheckRedirect verify public IPs and http/https schemes.
 	resp, err := client.Do(req)
 	if err != nil {
-		return FetchResult{Err: err}
+		return FetchResult{Err: err}, nil
 	}
 	defer resp.Body.Close()
 
@@ -457,32 +483,25 @@ func (f *SourceFetcher) Fetch(ctx context.Context, rawURL, etag, lastModified st
 
 	if resp.StatusCode == http.StatusNotModified {
 		res.NotModified = true
-		return res
+		return res, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		res.Err = fmt.Errorf("HTTP %d", resp.StatusCode)
-		return res
+		return res, nil
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSourceBodyBytes+1))
 	if err != nil {
 		res.Err = err
-		return res
+		return res, nil
 	}
 	if len(body) > maxSourceBodyBytes {
 		res.Err = errBodyTooLarge
-		return res
+		return res, nil
 	}
 
-	hashHex, format, cleanCT, err := HashSourceContent(resp.Header.Get("Content-Type"), finalURL, body)
-	if err != nil {
-		res.Err = err
-		return res
-	}
-	res.Hash = hashHex
-	res.Format = format
-	res.ContentType = cleanCT
-	return res
+	res.ContentType = resp.Header.Get("Content-Type")
+	return res, body
 }
 
 type domainLimiter struct {

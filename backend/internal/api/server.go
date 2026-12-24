@@ -29,6 +29,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/ingest"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/insurance"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/inventory"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/mapcatalogs"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/messaging"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/people"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/permits"
@@ -51,38 +52,40 @@ type Server struct {
 	// testSignInStrength is set only by export_test.go, so it is nil in every real build. The
 	// API tests use it to give the seeded super user a strong password sign-in, so that tests
 	// about other features do not each pass a second factor.
-	testSignInStrength     func(context.Context, uuid.UUID) auth.Strength
-	testLogin              config.TestLogin
+	testSignInStrength func(context.Context, uuid.UUID) auth.Strength
+	testLogin          config.TestLogin
+	// PreviewSignInEnabled serves POST /auth/preview-sign-in. Only a pull request preview sets it.
+	PreviewSignInEnabled   bool
 	testLoginLimit         *ratelimit.Limiter
 	publicWaitlistsEnabled bool
 	// issuer is the server's own OIDC issuer for Claude workload identity federation
 	// (nil = no federation: /oidc answers 404).
-	issuer     *workloadid.Issuer
-	store      *db.Store
-	auth       *auth.Service
-	sessions   *scs.SessionManager
-	spatial    *spatial.Service
-	apps       *applications.Service
-	platform   *platform.Service
+	issuer            *workloadid.Issuer
+	store             *db.Store
+	auth              *auth.Service
+	sessions          *scs.SessionManager
+	spatial           *spatial.Service
+	apps              *applications.Service
+	platform          *platform.Service
 	permits           *permits.Service
 	feeSheetExtractor permits.FeeSheetExtractor // set by SetFeeSheetExtractor; nil = PDF/photo fee-sheet extraction is off
 	billing           *billing.Service
-	vessels    *vessels.Service
-	profile    *profile.Service
-	ingest     *ingest.Service
-	documents   *documents.Service
-	evidence    *documents.EvidenceService
-	attachments *attachments.Service
-	incidents   *incidents.Service
-	docChecker documents.Checker // set by SetDocumentChecker; nil = document content check is skipped
-	people     *people.PhotoService // the person's profile photo (SetPeoplePhotos)
-	extraction *insurance.Service   // set by SetInsuranceExtraction; nil = certificate reading is off
-	finance    *finance.Service
-	inventory  *inventory.Service
-	sales      *sales.Service
-	feed       *feed.Service      // the live activity feed (reads; writes go through feed.Record)
-	inbox      *inbox.Service     // every conversation (application + vessel threads, announcements)
-	messaging  *messaging.Service // set by SetMessaging; nil = messages to customers are off
+	vessels           *vessels.Service
+	profile           *profile.Service
+	ingest            *ingest.Service
+	documents         *documents.Service
+	evidence          *documents.EvidenceService
+	attachments       *attachments.Service
+	incidents         *incidents.Service
+	docChecker        documents.Checker    // set by SetDocumentChecker; nil = document content check is skipped
+	people            *people.PhotoService // the person's profile photo (SetPeoplePhotos)
+	extraction        *insurance.Service   // set by SetInsuranceExtraction; nil = certificate reading is off
+	finance           *finance.Service
+	inventory         *inventory.Service
+	sales             *sales.Service
+	feed              *feed.Service      // the live activity feed (reads; writes go through feed.Record)
+	inbox             *inbox.Service     // every conversation (application + vessel threads, announcements)
+	messaging         *messaging.Service // set by SetMessaging; nil = messages to customers are off
 	// tileCache memoizes rendered depth-tile PNGs (per tenant|z|x|y), cleared on survey
 	// ingest/delete. See depth_tiles_handler.go.
 	tileCache *tileCache
@@ -105,12 +108,13 @@ type Server struct {
 	serverErrors *alerts.Spike
 	clientErrors *alerts.Spike
 	// clientErrLimit allows 30 browser error reports per minute for each client address.
-	clientErrLimit *ratelimit.Limiter
+	clientErrLimit      *ratelimit.Limiter
 	compliance          *compliance.Service     // the platform console's compliance section (#266)
 	tracker             *tracker.Service        // the platform console's tracker (#301)
 	authorityFacts      *authorityfacts.Service // open municipal harbor facts and research (#424, #425)
 	search              *search.Service         // universal role-scoped search (#69)
 	githubWebhookSecret string                  // verifies POST /api/v1/webhooks/github (#353)
+	mapCatalogs         *mapcatalogs.Service    // layers of public data catalogs on the map (0185)
 	storage             storage.Store
 	chartTilesBaseURL   string
 }
@@ -123,7 +127,7 @@ func NewServer(store *db.Store, authsvc *auth.Service, sessions *scs.SessionMana
 		stripeV2WebhookSecret = stripeV2WebhookSecrets[0]
 	}
 	attSvc := attachments.NewService(store, nil)
-	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, evidence: documents.NewEvidenceService(store), attachments: attSvc, incidents: incidents.NewService(store, attSvc), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
+	return &Server{publicWaitlistsEnabled: true, store: store, auth: authsvc, sessions: sessions, spatial: spatialsvc, apps: appsvc, platform: platformsvc, permits: permitsvc, billing: billingsvc, vessels: vesselsvc, profile: profilesvc, ingest: ingestsvc, documents: documentsvc, evidence: documents.NewEvidenceService(store), attachments: attSvc, incidents: incidents.NewService(store, attSvc), finance: financesvc, inventory: inventory.NewService(store), sales: sales.NewService(store), feed: feed.NewService(store), inbox: inbox.NewService(store), authorityFacts: authorityfacts.NewService(store), search: search.NewService(store), mapCatalogs: mapcatalogs.NewService(store), tileCache: newTileCache(128 << 20), townsCache: newTownsCache(time.Minute), adminTownsCache: newTownsCache(time.Minute), postmarkWebhookSecret: postmarkWebhookSecret, stripeWebhookSecret: stripeWebhookSecret, stripeV2WebhookSecret: stripeV2WebhookSecret, clientErrLimit: ratelimit.New(30, time.Minute)}
 }
 
 func (s *Server) now() time.Time {

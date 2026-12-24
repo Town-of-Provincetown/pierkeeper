@@ -64,6 +64,7 @@ export function buildMooringFields(
       options: kind === "select" ? def.options : undefined,
       tabular: kind === "number" || kind === "date",
       fullWidth: kind === "textarea",
+      staffText: kind === "textarea",
     };
   });
 

@@ -24,6 +24,8 @@ export interface DetailsLayoutProps {
   left?: ReactNode;
   /** Right column (two-thirds width at 1440 px, stacked second at 390 px). */
   right?: ReactNode;
+  /** The column that gets two thirds of the width at 1440 px. Use "left" when the main text comes first. */
+  wide?: "left" | "right";
   /** Optional extra content below the two-column layout. */
   children?: ReactNode;
   /** Tailwind max-width utility (default max-w-7xl). */
@@ -44,6 +46,7 @@ export function DetailsLayout({
   factsBox,
   left,
   right,
+  wide = "right",
   children,
   maxWidth = "max-w-7xl",
   className,
@@ -117,7 +120,11 @@ export function DetailsLayout({
             className={
               isLeft
                 ? "grid min-w-0 grid-cols-1 items-start gap-4"
-                : "grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                : `grid min-w-0 grid-cols-1 items-start gap-6 ${
+                    wide === "left"
+                      ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+                      : "lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                  }`
             }
           >
             <div data-details-column="left" className={isLeft ? "min-w-0 space-y-4" : "min-w-0 space-y-6"}>

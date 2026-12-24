@@ -369,6 +369,63 @@ describe("Test-user picker and the town in next", () => {
   });
 });
 
+describe("Preview sign-in", () => {
+  function mountPreview(next: string) {
+    server.use(http.get(`${API}/auth/test-login`, () => HttpResponse.json({ enabled: false, unlocked: false, preview: true })));
+    return renderWithProviders(<></>, {
+      route: next ? `/login?next=${encodeURIComponent(next)}` : "/login",
+      routes: [
+        { path: "/login", element: <Login /> },
+        { path: "/permits/:key", element: <IdentityPage /> },
+        { path: "/", element: <div>HOME PAGE</div> },
+      ],
+    });
+  }
+
+  it.each([["Customer", "customer"], ["Admin", "admin"], ["Superuser", "superuser"]])("signs in as %s with one click and goes to next", async (label, role) => {
+    server.use(http.post(`${API}/auth/preview-sign-in`, async ({ request }) => {
+      expect(await request.json()).toEqual({ role });
+      expect(request.headers.get("X-CSRF-Token")).toBe("test-csrf");
+      server.use(http.get(`${API}/auth/me`, () => HttpResponse.json({ ...defaultMe, email: `${role}@example.test` })));
+      return HttpResponse.json(defaultMe);
+    }));
+    mountPreview("/permits/PV-1");
+    expect(await screen.findByRole("button", { name: /^Visitor/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+    expect(await screen.findByText(`Signed in: ${role}@example.test`)).toBeInTheDocument();
+  });
+
+  it("signs a Visitor out and opens the town's front page, not the staff page", async () => {
+    const assign = stubAssign();
+    let signedOut = false;
+    server.use(http.post(`${API}/auth/logout`, () => { signedOut = true; return new HttpResponse(null, { status: 204 }); }));
+    mountPreview("/provincetown-ma/console/activity");
+    await userEvent.click(await screen.findByRole("button", { name: /^Visitor/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/provincetown-ma"));
+    expect(signedOut).toBe(true);
+  });
+
+  it("sends a Customer from a staff page to the town's front page", async () => {
+    const assign = stubAssign();
+    server.use(http.post(`${API}/auth/preview-sign-in`, () => HttpResponse.json(defaultMe)));
+    mountPreview("/provincetown-ma/console/activity");
+    await userEvent.click(await screen.findByRole("button", { name: /^Customer/ }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/provincetown-ma"));
+  });
+
+  it("shows a refusal and keeps the password form available", async () => {
+    server.use(http.post(`${API}/auth/preview-sign-in`, () => new HttpResponse(null, { status: 404 })));
+    mountPreview("");
+    await userEvent.click(await screen.findByRole("button", { name: /^Admin/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not sign you in");
+    await userEvent.click(screen.getByRole("button", { name: "Use email and password" }));
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use preview sign-in" }));
+    expect(screen.getByRole("button", { name: /^Superuser/ })).toBeInTheDocument();
+  });
+});
+
 describe("Login Tideline styling", () => {
   it("uses Chart magenta on the submit button and Tideline muted contrast on help text", async () => {
     mountLogin("/login");

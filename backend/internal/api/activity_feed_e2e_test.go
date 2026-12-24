@@ -62,6 +62,8 @@ var notCovered = map[string]string{
 	"person.two_factor_removed":        "TestTwoFactorVisibilityAndRemoval (two_factor_visibility_e2e_test.go) writes it and checks the row has no reason",
 	"person.table_preferences_updated": "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
 	"person.table_preferences_reset":   "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
+	"records.exported":                 "TestServeAuthValidationAndErrorLoggingWithRealPostGIS (internal/csv/export_test.go) and TestExportFinanceAndLogbookCSVE2E write it and check the row",
+	"setup.map_layer":                  "TestMapCatalogsE2E (map_catalogs_e2e_test.go) writes it from a catalog server and checks the row",
 	"system.survey_ingest":             "needs the GDAL command-line tools and a GeoTIFF; the ingest worker tests cover the job, not the feed row",
 }
 
@@ -1328,17 +1330,10 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("upload log entry evidence: %d", upEv.StatusCode)
 	}
 	upEv.Body.Close()
-	if it := newest("log_entry.evidence_added"); it.Category != "harbor" || it.ActorUserID == nil {
-		t.Fatalf("log_entry.evidence_added: %+v", it)
-	}
-
 	if r := admin.patch("/api/v1/admin/log-entries/"+logEntryA.ID, obj("locationText", "Channel Marker 4")); r.StatusCode != 200 {
 		t.Fatalf("update log entry: %d", r.StatusCode)
 	} else {
 		r.Body.Close()
-	}
-	if it := newest("log_entry.updated"); it.Category != "harbor" {
-		t.Fatalf("log_entry.updated: %+v", it)
 	}
 
 	if r := admin.post("/api/v1/admin/log-entries/"+logEntryA.ID+"/correct", obj("entryType", "patrol", "note", "Correction: Channel Marker 6.")); r.StatusCode != 201 {
@@ -1346,8 +1341,10 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		decode(t, r, &logEntryB)
 	}
-	if it := newest("log_entry.corrected"); it.Category != "harbor" {
-		t.Fatalf("log_entry.corrected: %+v", it)
+	check("log entry corrected", newest("log_entry.created"), "major", "staff", "Boss Admin", boss, "", "/console/activity",
+		"Boss Admin logged a harbor patrol: Correction: Channel Marker 6.")
+	if n := count("log_entry.created"); n != 1 {
+		t.Fatalf("a file, an edit and a correction must keep one row: %d", n)
 	}
 
 	var incWalk struct {
@@ -1362,7 +1359,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		"incidentType", "navigation",
 		"narrative", "Secured marker buoy.",
 	)), &incWalk)
-	if it := newest("incident.created"); it.Category != "harbor" {
+	if it := newest("incident.created"); it.Category != "incidents" {
 		t.Fatalf("incident.created: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/entries", obj("logEntryIds", []string{logEntryB.ID})); r.StatusCode != 200 {
@@ -1370,7 +1367,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.entry_linked"); it.Category != "harbor" {
+	if it := newest("incident.entry_linked"); it.Category != "incidents" {
 		t.Fatalf("incident.entry_linked: %+v", it)
 	}
 	if r := admin.del("/api/v1/admin/incidents/" + incWalk.ID + "/entries/" + logEntryB.ID); r.StatusCode != 200 {
@@ -1378,7 +1375,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.entry_unlinked"); it.Category != "harbor" {
+	if it := newest("incident.entry_unlinked"); it.Category != "incidents" {
 		t.Fatalf("incident.entry_unlinked: %+v", it)
 	}
 
@@ -1390,7 +1387,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		t.Fatalf("upload incident evidence: %d", upIncEv.StatusCode)
 	}
 	decode(t, upIncEv, &incAtt)
-	if it := newest("incident.evidence_added"); it.Category != "harbor" {
+	if it := newest("incident.evidence_added"); it.Category != "incidents" {
 		t.Fatalf("incident.evidence_added: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/custody", obj(
@@ -1403,7 +1400,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.custody_recorded"); it.Category != "harbor" {
+	if it := newest("incident.custody_recorded"); it.Category != "incidents" {
 		t.Fatalf("incident.custody_recorded: %+v", it)
 	}
 	if r := admin.patch("/api/v1/admin/incidents/"+incWalk.ID, obj("selectedAttachmentIds", []string{incAtt.ID}, "weatherText", "Clear 10 kt")); r.StatusCode != 200 {
@@ -1411,7 +1408,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.updated"); it.Category != "harbor" {
+	if it := newest("incident.updated"); it.Category != "incidents" {
 		t.Fatalf("incident.updated: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/reports", obj()); r.StatusCode != 201 {
@@ -1419,7 +1416,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		decode(t, r, &incWalk)
 	}
-	if it := newest("incident.report_filed"); it.Category != "harbor" {
+	if it := newest("incident.report_filed"); it.Category != "incidents" {
 		t.Fatalf("incident.report_filed: %+v", it)
 	}
 
@@ -1431,7 +1428,7 @@ func TestActivityFeedE2E(t *testing.T) {
 		"recipientTenantId", wfID.String(),
 		"selectedAttachmentIds", []string{incAtt.ID},
 	)), &walkShare)
-	if it := newest("incident.share_approved"); it.Category != "harbor" {
+	if it := newest("incident.share_approved"); it.Category != "incidents" {
 		t.Fatalf("incident.share_approved: %+v", it)
 	}
 	if r := admin.post("/api/v1/admin/incidents/"+incWalk.ID+"/shares/"+walkShare.ID+"/revoke", obj("reason", "Complete")); r.StatusCode != 200 {
@@ -1439,7 +1436,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.share_revoked"); it.Category != "harbor" {
+	if it := newest("incident.share_revoked"); it.Category != "incidents" {
 		t.Fatalf("incident.share_revoked: %+v", it)
 	}
 
@@ -1485,7 +1482,7 @@ func TestActivityFeedE2E(t *testing.T) {
 	} else {
 		r.Body.Close()
 	}
-	if it := newest("incident.shared_evidence_downloaded"); it.Category != "harbor" {
+	if it := newest("incident.shared_evidence_downloaded"); it.Category != "incidents" {
 		t.Fatalf("incident.shared_evidence_downloaded: %+v", it)
 	}
 

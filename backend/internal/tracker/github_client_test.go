@@ -467,6 +467,10 @@ func TestFormatGitHubIssueBodyAndLabels(t *testing.T) {
 			t.Fatalf("feature body missing %q:\n%s", want, featBody)
 		}
 	}
+	// The repository is public: the body never names the sender.
+	if strings.Contains(featBody, feat.ReporterName) {
+		t.Fatalf("feature body names the sender:\n%s", featBody)
+	}
 	if got := FormatGitHubIssueLabels(feat); !slices.Equal(got, []string{"enhancement", "P1", "permits", "platform"}) {
 		t.Fatalf("feature labels = %v", got)
 	}
@@ -488,6 +492,9 @@ func TestFormatGitHubIssueBodyAndLabels(t *testing.T) {
 		if !strings.Contains(bugBody, want) {
 			t.Fatalf("bug body missing %q:\n%s", want, bugBody)
 		}
+	}
+	if strings.Contains(bugBody, bug.ReporterName) {
+		t.Fatalf("bug body names the sender:\n%s", bugBody)
 	}
 	if got := FormatGitHubIssueLabels(bug); !slices.Equal(got, []string{"bug", "maps"}) {
 		t.Fatalf("bug labels = %v", got)

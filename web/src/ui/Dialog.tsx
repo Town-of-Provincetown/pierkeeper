@@ -3,12 +3,14 @@ import { createPortal } from "react-dom";
 import { Button } from "./Button";
 
 /** Shared photo-dialog pattern: portal, contained focus, inert background and focus return. */
-export function Dialog({ name, title, description, busy = false, wide = false, onClose, onKeyDown, children }: {
+export function Dialog({ name, title, description, busy = false, wide = false, away = false, onClose, onKeyDown, children }: {
   name: string;
   title?: string;
   description?: string;
   busy?: boolean;
   wide?: boolean;
+  /** Hides the dialog and gives the page back, while a person does a step on it. The dialog keeps its state. */
+  away?: boolean;
   onClose: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -17,6 +19,7 @@ export function Dialog({ name, title, description, busy = false, wide = false, o
   const dialog = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
   useEffect(() => {
+    if (away) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const siblings = Array.from(document.body.children).filter((node) => node !== root.current);
     const previous = siblings.map((node) => ({ node, inert: node.hasAttribute("inert"), hidden: node.getAttribute("aria-hidden") }));
@@ -36,9 +39,9 @@ export function Dialog({ name, title, description, busy = false, wide = false, o
       document.body.style.paddingRight = paddingRight;
       if (origin?.isConnected) origin.focus();
     };
-  }, []);
+  }, [away]);
   return createPortal(
-    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-6">
+    <div ref={root} data-dialog-root="true" hidden={away || undefined} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-6">
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={name} aria-describedby={description ? descriptionId : undefined} aria-busy={busy || undefined} tabIndex={-1}
         className={`max-h-[calc(100dvh-2rem)] w-full ${wide ? "max-w-4xl" : "max-w-lg"} space-y-4 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6`}
         onKeyDown={(event) => {

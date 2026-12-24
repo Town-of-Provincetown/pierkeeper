@@ -47,6 +47,8 @@ export const handlers = [
   http.get("*/api/v1/search", () =>
     HttpResponse.json({ people: [], vessels: [], moorings: [], slips: [], permits: [] }),
   ),
+  // A text box with "@" names reads them at its first focus.
+  http.get("*/api/v1/admin/record-mentions", () => HttpResponse.json([])),
   http.get("*/api/v1/towns/:geoid/facts", () =>
     HttpResponse.json({
       isCustomer: false,
@@ -112,6 +114,7 @@ export const handlers = [
   http.get(`${API}/admin/depth-survey/archived`, () => HttpResponse.json([])),
   http.get(`${API}/admin/sonar-survey/archived`, () => HttpResponse.json([])),
   http.get(`${API}/admin/survey-layers/archived`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/catalog-layers`, () => HttpResponse.json([])),
   // PermitRecord loads the correspondence thread whenever a record has a linked application.
   // Several tests assert on something else and finish while that fetch is still in flight,
   // so it lands after afterEach has reset the handlers and the "error" strategy turns it

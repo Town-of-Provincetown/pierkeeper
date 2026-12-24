@@ -1,17 +1,11 @@
+@import "./town.css";
+
 /*
   Tideline visual tokens and glass materials (docs/design-system/brief.md, section 4).
   Keep these styles scoped to .tideline-* classes so legacy pages do not change.
 */
 
 @theme {
-  --color-tideline-abyss: #0D1B1E;
-  --color-tideline-magenta: #C8197C;
-  --color-tideline-magenta-hover: #A8146A;
-  --color-tideline-slate: #3F5157;
-  --color-tideline-muted: #5F7075;
-  --color-tideline-paper: #FBFCFB;
-  --color-tideline-fog: #EDF0EF;
-  --color-tideline-line: #D9E0E0;
   --color-tideline-shoal: #D2E4EB;
   --color-tideline-deep: #F6F9F9;
   --color-tideline-land: #E8EAE4;

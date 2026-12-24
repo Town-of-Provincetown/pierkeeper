@@ -185,7 +185,7 @@ export interface SortableTableProps<T, V extends string = string> {
 const INTERACTIVE_TARGET_SELECTOR =
   'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [data-row-ignore-click="true"]';
 
-function comparePrimitiveValues(a: SortablePrimitive, b: SortablePrimitive): number {
+export function comparePrimitiveValues(a: SortablePrimitive, b: SortablePrimitive): number {
   const aMissing = a == null || a === "";
   const bMissing = b == null || b === "";
   if (aMissing && bMissing) return 0;

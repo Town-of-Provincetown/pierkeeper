@@ -11,6 +11,7 @@ const CALLBACKS = [
   "onInventoryGroupClick",
   "onInventoryUnitClick",
   "onSelectMooring",
+  "onSelectRecord",
   "onEmptyWaterClick",
 ] as const;
 type AnyFn = (...args: never[]) => void;

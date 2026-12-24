@@ -11,6 +11,7 @@ import (
 
 type trackerItemJSON struct {
 	Id, Kind, Title, Status, ReporterName, Source, PageUrl string
+	Sender                                                 *struct{ Name, Email, Role string }
 	WhatItDoes, WhatHappened                               string
 	Number                                                 int
 	Priority                                               *string

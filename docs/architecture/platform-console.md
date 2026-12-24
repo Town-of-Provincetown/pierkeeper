@@ -108,7 +108,7 @@ creation (`internal/platform`).
   three-column Town-Sheet-centered research review workspace (left `Moorings, slips & transient` rail with `Proposed new fields`, center live Town Sheet preview with `Desktop` / `390 px` toggle, `+ Add fact`, inline `FormShell` row editor, drag-to-approve/reorder/remove, and right `Office, ramp & links` rail with `Changed only` toggle), plus a 4-panel collapsible bottom drawer (**Authority details** with tier, per-transaction fee, and feature controls, **Tracked sources**, **Auto-approve settings**, and **Audit log**). Legacy `/console/municipalities*` routes redirect to `/console/authorities*`, and
   saved navigation entries normalize `/console/municipalities` to `/console/authorities`. Both
   routes work at the apex and inside `/<slug>/console/*`, and the sidebar shows `Platform`
-  (with `Authority`, `User Accounts` and `Two-factor sign-in`), `Compliance`, and `Tracker` for Superusers everywhere. The
+  (with `Authority`, `User Accounts`, `Two-factor sign-in` and `Map catalogs`), `Compliance`, and `Tracker` for Superusers everywhere. The
   list and the detail page show each town's address, `<platform host>/<slug>`, as a link to
   `/<slug>` (the **Address** line). The detail screen uses the reusable
   `map/LocationPicker.tsx` (a `HarborMap` with `layers="none"` + a fixed center pin →
@@ -132,10 +132,18 @@ creation (`internal/platform`).
   sends `replacementId`, and `replaceInProgram` names the new person and makes the change in
   the same transaction (audit `compliance.program.replace`). Without `replacementId`, the
   server answers 409 with the field `replacementId`. You never have to go to the Program page first.
+- **Schema (`/console/platform/schema`).** The Schema page of the Engine Room for the whole platform.
+  `GET /admin/platform/schema/counts` counts each town in its own `WithTenantTx` and adds the numbers.
+  People, organizations and vessels come from their platform tables, so a person whom two towns know
+  counts one time. A box without a page at the root says that each Authority has the records in its own Console.
 - **Two-factor sign-in (`/console/platform/two-factor`, #635).** One row for each town with the
   switches "Staff" and "Customers" and a `SaveStatus` for each row. The rules are in
   `docs/architecture/auth.md` ("Two-factor visibility and recovery by a super user").
   User Accounts shows each person's kinds of factor and the action "Remove two-factor".
+- **Map catalogs (`/console/platform/map-catalogs`).** A Superuser approves a data catalog with the
+  address of its layer list, or removes it. Each row shows the layers, the last read and the reason
+  when the last read failed. Each change writes `platform_audit_log`. The rules are in
+  `docs/architecture/maps.md` ("Catalog layers").
 - **User Accounts (`/console/platform/people`, #315, #418).** The page "Accounts" became "User Accounts" (the
   menu link, document title, and page heading). It renders inside a full-width Tideline `.tideline-surface`
   `SortableTable` with saved views (`All`, `Superusers`, `Blocked`, `Locked`, `No password`, and
@@ -244,7 +252,9 @@ creation (`internal/platform`).
     field with `from` and `to`; a save that changes nothing writes nothing),
     `tracker.item.link.add`, `tracker.item.link.remove`. The tracker writes no Logbook row: the
     Logbook belongs to a municipality, and the tracker belongs to none.
-  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default),
+  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default.
+    The browser remembers the last filters and the List or Board view in `localStorage`, but not the search text.
+    An address with no parameters opens them. An address with parameters always wins),
     `tracker/TrackerNew.tsx` (opens the new item after the save), `tracker/TrackerItemPage.tsx`
     (the item fields and GitHub board column autosave with `SaveStatus`, then separate forms for GitHub issues, files, and links),
     and `tracker/TrackerApiKeys.tsx` all use full-width responsive layouts (`max-w-none`).
@@ -318,7 +328,16 @@ creation (`internal/platform`).
   - **Feedback button (#25, #434).** `feedback/FeedbackButton.tsx`, in `nav/AppLayout.tsx`: a small
     "Feedback" button in the lower right corner of every page, for a signed-in person only (a
     resident, a town admin or a super user). It opens a `Dialog` with "A problem" or "An idea",
-    one message box (at most 5000 characters), clipboard paste, and an "Add image" button. A
+    one message box (at most 5000 characters), clipboard paste, and an "Add image" button.
+    The click also takes a picture of the visible part of the page (`feedback/capturePage.ts`) and
+    attaches it as the first image. "Draw on it" opens the drawing tool, and "Remove" leaves the
+    picture out. `html2canvas-pro`, loaded on the first use, draws the page again from its
+    elements, so the browser asks for no permission. Small details can differ from the screen,
+    such as the arrow of a select. Each map registers in `map/mapSnapshots.ts`, because a
+    WebGL canvas is empty when another script reads it. The picture never holds the dialog, a
+    password, a one-time code or a frame from another site. Put `data-screenshot-hide` on any
+    other element that shows a secret (an API key, a recovery code). When the capture fails or
+    takes more than 10 seconds, the form says so and still sends. A
     person can attach up to 5 PNG or JPEG images, each at most 10 MB. Pasting or adding one image
     opens `feedback/ImageAnnotator.tsx`, which lets the person draw with a pen, arrow, or
     rectangle, choose a color and thickness, undo, clear, and save a flattened PNG.
@@ -336,7 +355,11 @@ creation (`internal/platform`).
     server checks the real PNG or JPEG bytes and the hourly limit before uploading blobs under
     `tracker/`, writes `tracker_attachments` rows in the item transaction, and deletes uploaded
     blobs if the transaction fails. Audit: `tracker.item.create` with `source` `feedback` and the
-    sender as the actor. The person sees the flash "Thank you. We got your message." and never sees
+    sender as the actor. The item page shows a super user the card "Sent by" (`TrackerItem.sender`):
+    the name, the email and the role of the account as it is now, and the municipality. The agent
+    API leaves the card out. The sender never saw the optional parts of the template (`whatShouldHaveHappened`,
+    `stepsToRecreate`, `howItDoesIt`), so the item page keeps the empty ones behind "Add details"
+    (`ItemFields` `tuckEmpty`). The person sees the flash "Thank you. We got your message." and never sees
     the tracker.
   - **API keys for agents (#305, #423, migrations 0121 and 0139).** A super user creates a key on
     `/console/tracker/api-keys` (the "API keys" button on the tracker list,
@@ -461,7 +484,8 @@ creation (`internal/platform`).
 - **Create and link GitHub issues from an idea (#354, migration 0124):** `tracker_item_github_issues`
   links a tracker idea or feedback item to one or more GitHub issues (`github_issue_number`).
   - `POST /admin/tracker/items/{number}/github-issues/create` creates the issue on GitHub in short
-    form. It sets the project status from the local item, with Backlog as the default for local resolutions.
+    form. The repository is public, so the issue holds the title, the text, the municipality, the page and the
+    tracker number, and never the sender or the files. It sets the project status from the local item, with Backlog as the default for local resolutions.
     It keeps kind, priority, and area labels. If the project write fails, the tracker keeps the link and reports the issue number.
     Set the status in GitHub and sync to recover. Do not create the issue again. It mirrors the issue into `tracker_items`, links it, and records
     `github_issue_created` (`tracker.item.github_issue.create`). After a successful project write it closes an open local item as

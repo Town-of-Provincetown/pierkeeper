@@ -4,7 +4,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { act, fireEvent } from "@testing-library/react";
 import { Link } from "react-router";
-import { POLL_MS } from "../activity/Logbook";
+import { POLL_MS } from "../activity/useActivityFeed";
 import { logbookItem } from "../test/logbook";
 import VesselPage from "./VesselPage";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
@@ -124,7 +124,7 @@ describe("VesselPage — admin", () => {
   });
 
   it("uses configured labels and keeps header identifiers and Add photos connected", async () => {
-    mountHandlers({ ...adminVessel, fieldValues: { make: "Acme", model: "Pilot", year: 1998, registration_number: "MA123", hull_id: "HIN123", beam_ft: 8, custom_field: "Saved fact" } }, [
+    mountHandlers({ ...adminVessel, fieldValues: { make: "Acme", model: "Pilot", year: 1998, registration_number: "MA123", documentation_number: "1234567", hull_id: "HIN123", serial_number: "SN-9", beam_ft: 8, custom_field: "Saved fact" } }, [
       http.get("*/api/v1/vessel-types", () => HttpResponse.json([{
         id: "vt-power", fields: [
           { key: "registration_number", label: "Registration #" },
@@ -138,7 +138,7 @@ describe("VesselPage — admin", () => {
     const header = await screen.findByRole("banner", { name: "Vessel overview" });
     expect(within(header).getByText("Acme · Pilot · 1998")).toBeInTheDocument();
     expect(within(header).getByText("Registration #:")).toBeInTheDocument();
-    expect(within(header).getByText("HIN123")).toBeInTheDocument();
+    for (const number of ["1234567", "MA123", "HIN123", "SN-9"]) expect(within(header).getByText(number)).toBeInTheDocument();
     const facts = screen.getByRole("region", { name: "Vessel details" });
     expect(within(facts).getByText("Beam (ft)")).toBeInTheDocument();
     expect(within(facts).getByText("Municipal description")).toBeInTheDocument();

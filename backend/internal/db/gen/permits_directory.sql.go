@@ -309,6 +309,10 @@ app_records AS (
     pm.period_start,
     pm.period_end,
     COALESCE(ul.label, NULLIF(BTRIM(m.label), ''), NULLIF(BTRIM(mf.name), ''), '')::text AS spot_label,
+    (m.id IS NOT NULL)::boolean AS has_mooring_id,
+    COALESCE(m.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS mooring_id,
+    (mf.id IS NOT NULL)::boolean AS has_mooring_field_id,
+    COALESCE(mf.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS mooring_field_id,
     (COALESCE(pv_vessel.id, v.id) IS NOT NULL)::boolean AS has_vessel_id,
     COALESCE(pv_vessel.id, v.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS vessel_id,
     COALESCE(NULLIF(BTRIM(pv_vessel.name), ''), NULLIF(BTRIM(v.name), ''), NULLIF(BTRIM(a.vessel_name), ''), '')::text AS vessel_name,
@@ -408,6 +412,10 @@ backfilled_records AS (
     pm.period_start,
     pm.period_end,
     COALESCE(ul.label, NULLIF(BTRIM(m.label), ''), '')::text AS spot_label,
+    (m.id IS NOT NULL)::boolean AS has_mooring_id,
+    COALESCE(m.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS mooring_id,
+    false::boolean AS has_mooring_field_id,
+    '00000000-0000-0000-0000-000000000000'::uuid AS mooring_field_id,
     (pv_vessel.id IS NOT NULL)::boolean AS has_vessel_id,
     COALESCE(pv_vessel.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS vessel_id,
     COALESCE(NULLIF(BTRIM(pv_vessel.name), ''), '')::text AS vessel_name,
@@ -454,12 +462,12 @@ backfilled_records AS (
   WHERE pm.application_id IS NULL
 ),
 unified AS (
-  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at FROM app_records
+  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_mooring_id, mooring_id, has_mooring_field_id, mooring_field_id, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at FROM app_records
   UNION ALL
-  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at FROM backfilled_records
+  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_mooring_id, mooring_id, has_mooring_field_id, mooring_field_id, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at FROM backfilled_records
 ),
 filtered AS (
-  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at
+  SELECT sort_id, has_application_id, application_id, has_permit_id, permit_id, reference_str, permit_number, has_holder_user_id, holder_user_id, holder_name, holder_email, permit_type_id, permit_type_name, type_price_cents, pricing_mode, type_minimum_charge_cents, is_mooring, status_kind, status, has_application_status, application_status, conditional, has_payment_state, payment_state, charge_count, balance_cents, paid_cents, billed_cents, payment_failed, has_record_year, record_year, period_start, period_end, spot_label, has_mooring_id, mooring_id, has_mooring_field_id, mooring_field_id, has_vessel_id, vessel_id, vessel_name, has_vessel_length_ft, vessel_length_ft, has_waitlist_pos, waitlist_pos, waitlist_sz, sort_created_at
   FROM unified r
   WHERE (
     $5::text = ''
@@ -533,6 +541,10 @@ SELECT
   period_start,
   period_end,
   spot_label,
+  has_mooring_id,
+  mooring_id,
+  has_mooring_field_id,
+  mooring_field_id,
   has_vessel_id,
   vessel_id,
   vessel_name,
@@ -610,6 +622,10 @@ type ListPermitsDirectoryPageRow struct {
 	PeriodStart            pgtype.Date        `json:"period_start"`
 	PeriodEnd              pgtype.Date        `json:"period_end"`
 	SpotLabel              string             `json:"spot_label"`
+	HasMooringID           bool               `json:"has_mooring_id"`
+	MooringID              uuid.UUID          `json:"mooring_id"`
+	HasMooringFieldID      bool               `json:"has_mooring_field_id"`
+	MooringFieldID         uuid.UUID          `json:"mooring_field_id"`
 	HasVesselID            bool               `json:"has_vessel_id"`
 	VesselID               uuid.UUID          `json:"vessel_id"`
 	VesselName             string             `json:"vessel_name"`
@@ -675,6 +691,10 @@ func (q *Queries) ListPermitsDirectoryPage(ctx context.Context, arg ListPermitsD
 			&i.PeriodStart,
 			&i.PeriodEnd,
 			&i.SpotLabel,
+			&i.HasMooringID,
+			&i.MooringID,
+			&i.HasMooringFieldID,
+			&i.MooringFieldID,
 			&i.HasVesselID,
 			&i.VesselID,
 			&i.VesselName,
