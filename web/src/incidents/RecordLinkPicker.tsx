@@ -33,10 +33,14 @@ const KIND_LABEL: Record<LogEntrySubjectKind, string> = {
 
 const MAX_HITS = 8;
 
-/** Finds people, vessels and moorings of this town by typing, and lists the chosen ones. */
-export function RecordLinkPicker({ value, onChange }: {
+/**
+ * Finds people, vessels and moorings of this town by typing, and lists the chosen ones.
+ * `compact` is one line with no label in view. The page then shows LinkedRecordList itself.
+ */
+export function RecordLinkPicker({ value, onChange, compact = false }: {
   value: LinkedRecord[];
   onChange: (next: LinkedRecord[]) => void;
+  compact?: boolean;
 }) {
   const inputId = useId();
   const [q, setQ] = useState("");
@@ -51,10 +55,10 @@ export function RecordLinkPicker({ value, onChange }: {
 
   return (
     <div>
-      <label htmlFor={inputId} className="block text-xs font-medium text-tideline-slate">
+      <label htmlFor={inputId} className={compact ? "sr-only" : "block text-xs font-medium text-tideline-slate"}>
         Link a person, vessel or mooring
       </label>
-      <div className="relative mt-1">
+      <div className={compact ? "relative" : "relative mt-1"}>
         <input
           id={inputId}
           type="search"
@@ -68,11 +72,11 @@ export function RecordLinkPicker({ value, onChange }: {
             e.preventDefault();
             if (open.length === 1) add(open[0]);
           }}
-          placeholder="Type a name or number"
-          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+          placeholder={compact ? "Link a person, vessel or mooring" : "Type a name or number"}
+          className={`${compact ? "min-h-11 sm:min-h-9 sm:py-1" : "min-h-11"} w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm`}
         />
         {open.length > 0 && (
-          <ul aria-label="Matching records" className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-tideline-line bg-white shadow-lg">
+          <ul aria-label="Matching records" className="absolute z-30 mt-1 max-h-72 w-full min-w-64 overflow-y-auto rounded-lg border border-tideline-line bg-white shadow-lg">
             {open.map((h) => (
               <li key={`${h.kind}-${h.id}`}>
                 <button
@@ -91,25 +95,31 @@ export function RecordLinkPicker({ value, onChange }: {
       <p role="status" className="text-xs text-tideline-slate">
         {problem || (hits && open.length === 0 ? "No other record matches." : "")}
       </p>
-      {value.length > 0 && (
-        <ul aria-label="Linked records" className="mt-2 flex flex-wrap gap-1.5">
-          {value.map((r) => (
-            <li key={`${r.kind}-${r.id}`} className="inline-flex max-w-full items-center rounded-full border border-tideline-line bg-tideline-fog pl-3 text-sm text-tideline-abyss">
-              <span className="truncate py-1"><span className="text-tideline-slate">{KIND_LABEL[r.kind]}</span> {r.displayLabel}</span>
-              {r.locked ? <span className="w-3" /> : (
-                <button
-                  type="button"
-                  aria-label={`Remove ${r.displayLabel}`}
-                  onClick={() => onChange(value.filter((v) => v !== r))}
-                  className="flex min-h-9 min-w-9 items-center justify-center rounded-full text-tideline-slate hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-tideline-magenta"
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {!compact && value.length > 0 && <div className="mt-2"><LinkedRecordList value={value} onChange={onChange} /></div>}
     </div>
+  );
+}
+
+/** The chosen records. A person can remove each one that the page did not set. */
+export function LinkedRecordList({ value, onChange }: { value: LinkedRecord[]; onChange: (next: LinkedRecord[]) => void }) {
+  if (value.length === 0) return null;
+  return (
+    <ul aria-label="Linked records" className="flex flex-wrap gap-1.5">
+      {value.map((r) => (
+        <li key={`${r.kind}-${r.id}`} className="inline-flex max-w-full items-center rounded-full border border-tideline-line bg-tideline-fog pl-3 text-sm text-tideline-abyss">
+          <span className="truncate py-1"><span className="text-tideline-slate">{KIND_LABEL[r.kind]}</span> {r.displayLabel}</span>
+          {r.locked ? <span className="w-3" /> : (
+            <button
+              type="button"
+              aria-label={`Remove ${r.displayLabel}`}
+              onClick={() => onChange(value.filter((v) => v !== r))}
+              className="flex min-h-9 min-w-9 items-center justify-center rounded-full text-tideline-slate hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-tideline-magenta"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

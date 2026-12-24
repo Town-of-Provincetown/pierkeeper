@@ -841,6 +841,7 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.type(screen.getByLabelText("Note"), "Routine south wharf patrol.");
     await user.click(screen.getByRole("button", { name: "Patrol" }));
     await user.upload(screen.getByLabelText("Photos or documents"), new File([new Uint8Array([0x89])], "patrol.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: "Time: now. Change it" }));
     await user.type(screen.getByLabelText("Time (empty means now)"), "2026-12-15T09:00");
     await user.type(screen.getByLabelText("Place"), "South Wharf");
     const finder = () => screen.getByLabelText("Link a person, vessel or mooring");

@@ -7,6 +7,12 @@ import { canDrawOn, checkEntryFiles, ENTRY_MAX_FILES, filesToSend, markedName, t
 
 const PREVIEW_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
+const SHAPE = {
+  wide: "min-h-14 gap-3 px-3 py-2 text-left",
+  tile: "min-h-24 flex-col gap-1 px-1.5 py-2 text-center",
+  slim: "min-h-11 gap-2 px-3 text-left",
+};
+
 /** The files that a person chose for one entry, before they upload. */
 export function useEntryFiles({ onProblem }: { onProblem: (message: string) => void }) {
   const [chosen, setChosen] = useState<ChosenFile[]>([]);
@@ -48,14 +54,17 @@ export function useEntryFiles({ onProblem }: { onProblem: (message: string) => v
 
 export type EntryFiles = ReturnType<typeof useEntryFiles>;
 
-/** The place to drop or choose files. It stays in view, so a person sees that files can go here. */
-export function EntryDropZone({ active, disabled = false, onFiles }: { active: boolean; disabled?: boolean; onFiles: (files: File[]) => void }) {
+/**
+ * The place to drop or choose files. It stays in view, so a person sees that files can go here.
+ * `shape` is a wide area, a square "tile" beside the note, or a one-line "slim" area beside an empty note.
+ */
+export function EntryDropZone({ active, disabled = false, shape = "wide", onFiles }: { active: boolean; disabled?: boolean; shape?: "wide" | "tile" | "slim"; onFiles: (files: File[]) => void }) {
   const filesRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
 
   return (
-    <div className="flex gap-2">
+    <div className={shape === "wide" ? "flex gap-2" : "flex h-full w-full gap-2"}>
       <input
         ref={filesRef}
         type="file"
@@ -85,14 +94,20 @@ export function EntryDropZone({ active, disabled = false, onFiles }: { active: b
         type="button"
         disabled={disabled}
         onClick={() => filesRef.current?.click()}
-        className={`flex min-h-14 min-w-0 flex-1 items-center justify-center gap-3 rounded-lg border-2 border-dashed px-3 py-2 text-left transition-colors ${focus} ${
+        title={shape === "wide" ? undefined : "Drop or choose files. Any type, up to 100 MB each."}
+        className={`flex min-w-0 flex-1 items-center justify-center rounded-lg border-2 border-dashed transition-colors ${SHAPE[shape]} ${focus} ${
           active ? "border-tideline-magenta bg-tideline-fog" : "border-tideline-slate/50 bg-white hover:border-tideline-slate hover:bg-tideline-fog"
         }`}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-tideline-slate" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
         </svg>
-        <span className="min-w-0">
+        {shape !== "wide" ? (
+          <span className="min-w-0 text-xs font-medium text-tideline-abyss">
+            {active ? "Drop files here" : "Drop or choose files"}
+            <span className={shape === "tile" ? "block font-normal text-tideline-slate" : "sr-only"}> Up to 100 MB</span>
+          </span>
+        ) : <span className="min-w-0">
           <span className="block text-sm font-medium text-tideline-abyss">
             {active ? "Drop files here" : (
               <>
@@ -102,13 +117,13 @@ export function EntryDropZone({ active, disabled = false, onFiles }: { active: b
             )}
           </span>
           <span className="block text-xs text-tideline-slate">Any type, up to 100 MB each</span>
-        </span>
+        </span>}
       </button>
       <button
         type="button"
         disabled={disabled}
         onClick={() => cameraRef.current?.click()}
-        className={`min-h-14 rounded-lg border border-tideline-line bg-white px-3 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog sm:hidden ${focus}`}
+        className={`${shape === "slim" ? "min-h-11" : "min-h-14"} rounded-lg border border-tideline-line bg-white px-3 text-sm font-medium text-tideline-abyss hover:bg-tideline-fog sm:hidden ${focus}`}
       >
         Camera
       </button>

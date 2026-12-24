@@ -81,11 +81,32 @@ describe("Drop files on the entry box", () => {
 describe("Show where files can go", () => {
   it("offers the drop area before a person writes, and lights it while files are over the page", async () => {
     await mount();
-    expect(screen.getByRole("button", { name: /Drag photos or files here, or choose files/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Drop or choose files/ })).toBeInTheDocument();
     fireEvent.dragOver(document.body, { dataTransfer: transfer([fileOf("a.jpg", "image/jpeg")]) });
     expect(screen.getByRole("button", { name: /^Drop files here/ })).toBeInTheDocument();
     fireEvent.dragLeave(document.body, { dataTransfer: transfer([]) });
     expect(screen.queryByRole("button", { name: /^Drop files here/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("The compact entry box", () => {
+  it("keeps the choices out of the empty box, and shows Now until a person chooses a time", async () => {
+    const { note } = await mount();
+    expect(screen.queryByRole("textbox", { name: "Place" })).not.toBeInTheDocument();
+    await userEvent.type(note, "Towed a skiff");
+    expect(screen.getByRole("textbox", { name: "Place" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Link a person, vessel or mooring" })).toBeInTheDocument();
+    const now = () => screen.queryByRole("button", { name: "Time: now. Change it" });
+    await userEvent.click(now()!);
+    const time = screen.getByLabelText("Time (empty means now)");
+    expect(time).toHaveFocus();
+    await userEvent.click(note); // no time chosen
+    expect(now()).toBeInTheDocument();
+    await userEvent.click(now()!);
+    fireEvent.change(screen.getByLabelText("Time (empty means now)"), { target: { value: "2026-12-15T09:00" } });
+    await userEvent.click(note);
+    expect(screen.getByLabelText("Time (empty means now)")).toHaveValue("2026-12-15T09:00");
+    expect(now()).not.toBeInTheDocument();
   });
 });
 

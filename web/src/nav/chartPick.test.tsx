@@ -129,7 +129,7 @@ describe("The place of a log entry on Chart", () => {
     expect(created[0]).toMatchObject({ locationLat: 42.045, locationLng: -70.185 });
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue(""));
     expect(screen.queryByRole("region", { name: "Place of the log entry" })).not.toBeInTheDocument();
-    expect(screen.queryByText("On Chart:", { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a pin on Chart" })).toBeInTheDocument();
   });
 
   it("takes the point and the name of a mooring, and Escape cancels only the choice", async () => {
@@ -147,9 +147,9 @@ describe("The place of a log entry on Chart", () => {
     click(-70.1901, 42.0401, [{ layer: { id: layer }, properties: { id: "m-114", status: "available" }, geometry: { type: "Point", coordinates: [-70.19, 42.04] } }]);
     await user.click(screen.getByRole("button", { name: "Use this place" }));
     expect(screen.getByRole("textbox", { name: "Place" })).toHaveValue("Mooring M-114");
-    expect(screen.getByText("On Chart:", { exact: false })).toHaveTextContent("42.04000");
+    expect(screen.getByRole("button", { name: "Move the pin on Chart" })).toHaveAttribute("title", expect.stringContaining("42.04000"));
     await user.click(screen.getByRole("button", { name: "Remove the pin on Chart" }));
-    expect(screen.queryByText("On Chart:", { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a pin on Chart" })).toBeInTheDocument();
   });
 
   it("shows a saved place on Chart, and changes it from the dialog", async () => {

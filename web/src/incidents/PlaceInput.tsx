@@ -20,28 +20,56 @@ export function MapPinIcon({ add = false, className }: { add?: boolean; classNam
 
 /**
  * The place of a log entry: a text, and a pin icon that lets a person choose the point on Chart.
- * A page with no Chart behind it has no icon.
+ * A page with no Chart behind it has no icon. `tile` is the small form beside the note of the entry box.
  */
-export function PlaceInput({ id, text, point, onText, onPoint, className, error, placeholder }: {
+export function PlaceInput({ id, text, point, onText, onPoint, className = "", error, placeholder, tile = false }: {
   id: string;
   text: string;
   point: Point | null;
   onText: (text: string) => void;
   /** `name` is the name of the mooring that the person clicked, when the text is empty. */
   onPoint: (point: Point | null, name?: string) => void;
-  className: string;
+  className?: string;
   error?: string;
   placeholder?: string;
+  tile?: boolean;
 }) {
   const chart = useChartPick();
   const button = useRef<HTMLButtonElement>(null);
 
+  const choosing = chart?.task?.id === id;
+
   async function choose() {
-    if (chart?.task?.id === id) return chart.finish(null); // the icon again: stop
+    if (chart && choosing) return chart.finish(null); // the icon again: stop
     const place = await chart?.pick(id, "Place of the log entry", point);
     if (place) onPoint({ lng: place.lng, lat: place.lat }, text.trim() ? undefined : place.name);
     // After the click on the bar, which goes away.
     setTimeout(() => button.current?.focus({ preventScroll: true }));
+  }
+
+  const action = point ? "Move the pin on Chart" : "Add a pin on Chart";
+
+  if (tile) {
+    return (
+      <div className={`relative flex min-h-24 w-full flex-col overflow-hidden rounded-lg border bg-white ${fieldBorder(error)}`}>
+        {chart && (
+          <button ref={button} type="button" aria-pressed={choosing} onClick={() => void choose()} aria-label={action}
+            title={point ? `${action}: ${formatDecimalDegrees(point.lat, point.lng)}` : action}
+            className={`flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-t-lg text-xs font-medium hover:bg-tideline-fog focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tideline-magenta ${choosing ? "bg-tideline-fog" : ""} ${point ? "text-tideline-magenta" : "text-tideline-slate"}`}>
+            <MapPinIcon add={!point} className="h-6 w-6" />
+            {choosing ? "Click Chart" : point ? "Pin placed" : "Add a pin"}
+          </button>
+        )}
+        {point && (
+          <button type="button" aria-label="Remove the pin on Chart" title="Remove the pin" onClick={() => onPoint(null)}
+            className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-md text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tideline-magenta">
+            <span aria-hidden="true">×</span>
+          </button>
+        )}
+        <input id={id} type="text" aria-label="Place" maxLength={200} value={text} placeholder={placeholder} title={text || undefined} onChange={(e) => onText(e.target.value)}
+          className={`h-11 w-full min-w-0 rounded-b-lg px-2 text-base text-tideline-abyss focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tideline-magenta sm:h-9 sm:text-sm ${chart ? "border-t border-tideline-line" : "flex-1"}`} />
+      </div>
+    );
   }
 
   return (
@@ -50,7 +78,7 @@ export function PlaceInput({ id, text, point, onText, onPoint, className, error,
         <input id={id} type="text" maxLength={200} value={text} placeholder={placeholder} onChange={(e) => onText(e.target.value)}
           className={`${className} ${chart ? "pr-11" : ""} ${fieldBorder(error)}`} />
         {chart && (
-          <button ref={button} type="button" aria-pressed={chart.task?.id === id} onClick={() => void choose()} aria-label={point ? "Move the pin on Chart" : "Add a pin on Chart"} title={point ? "Move the pin on Chart" : "Add a pin on Chart"}
+          <button ref={button} type="button" aria-pressed={choosing} onClick={() => void choose()} aria-label={action} title={action}
             className={`${PIN_BUTTON} absolute bottom-0 right-0 h-11 w-11 ${point ? "text-tideline-magenta" : "text-tideline-slate hover:text-tideline-abyss"}`}>
             <MapPinIcon add={!point} className="h-6 w-6" />
           </button>
