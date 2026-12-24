@@ -55,7 +55,7 @@ function wrap(parts: string[]): string[] {
   const rows: string[] = [];
   for (const part of parts) {
     const last = rows.at(-1);
-    if (last && `${last} ${part}`.length <= 19) rows[rows.length - 1] = `${last} ${part}`;
+    if (last && `${last} ${part}`.length <= 18) rows[rows.length - 1] = `${last} ${part}`;
     else rows.push(part);
   }
   return rows;
