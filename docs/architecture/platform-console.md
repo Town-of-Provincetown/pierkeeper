@@ -248,7 +248,9 @@ creation (`internal/platform`).
     field with `from` and `to`; a save that changes nothing writes nothing),
     `tracker.item.link.add`, `tracker.item.link.remove`. The tracker writes no Logbook row: the
     Logbook belongs to a municipality, and the tracker belongs to none.
-  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default),
+  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default.
+    The browser remembers the last filters and the List or Board view in `localStorage`, but not the search text.
+    An address with no parameters opens them. An address with parameters always wins),
     `tracker/TrackerNew.tsx` (opens the new item after the save), `tracker/TrackerItemPage.tsx`
     (the item fields and GitHub board column autosave with `SaveStatus`, then separate forms for GitHub issues, files, and links),
     and `tracker/TrackerApiKeys.tsx` all use full-width responsive layouts (`max-w-none`).
