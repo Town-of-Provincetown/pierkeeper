@@ -90,6 +90,12 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   ignored). Refusals are `ErrorResponse` with `field`.
   `GET /admin/activity/vessels?person=` → the vessel choices for one person's Logbook (#826):
   the person's own vessels used at this municipality, and each vessel in the person's stories.
+- **CSV export (#26).** `POST /admin/activity/export`
+  ([`export_logbook.go`](../../backend/internal/api/export_logbook.go)) takes the same filters in
+  `filters.criteria` and gives every row that matches. `feed.Export` reads 500 rows at a time. The
+  columns hold the note and the place of a staff entry. The Export button is in the title row of the
+  Logbook page (`ExportLogbook.tsx`), not on a phone. Every CSV export writes a minor
+  `records.exported` row.
 - **Live polling.** Rows commit out of id order, so the page polls every 5 s with
   `since = latestRecordedAt − 5 minutes`, pages through `nextSinceKey`, and drops ids it has.
   A transaction longer than 5 minutes can be missed live and shows on reload.

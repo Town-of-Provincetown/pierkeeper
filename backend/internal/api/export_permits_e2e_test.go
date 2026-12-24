@@ -937,7 +937,7 @@ func TestExportPermitsDirectoryE2E(t *testing.T) {
 		t.Fatalf("glou cross-tenant selectedIds leaked rows: %#v", glouCrossRows)
 	}
 
-	// 8. Verify read-only export wrote ZERO audit log or activity feed entries.
+	// 8. Verify each export wrote one audit row and one Logbook row.
 	var auditAfter, feedAfter int
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditAfter); err != nil {
 		t.Fatal(err)
@@ -945,7 +945,5 @@ func TestExportPermitsDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM activity_feed`).Scan(&feedAfter); err != nil {
 		t.Fatal(err)
 	}
-	if auditAfter != auditBefore || feedAfter != feedBefore {
-		t.Fatalf("export mutated audit/feed: audit %d->%d, feed %d->%d", auditBefore, auditAfter, feedBefore, feedAfter)
-	}
+	checkExportsRecorded(t, int64(auditAfter-auditBefore), int64(feedAfter-feedBefore))
 }

@@ -107,6 +107,7 @@ func (s *Server) handleExportPeopleDirectoryCSV(w http.ResponseWriter, r *http.R
 
 	csv.Serve(w, r, csv.Config[peopleExportRow]{
 		Name:     "people",
+		Records:  "people",
 		Filename: filename,
 		Store:    s.store,
 		Columns:  peopleExportColumns,

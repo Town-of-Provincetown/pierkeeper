@@ -386,4 +386,21 @@
     Unknown columns return `400` `ErrorResponse { message, field }`. The writer streams rows
     without a hard row cap. It writes a UTF-8 BOM, applies RFC 4180 quoting, and prefixes
     leading `=`, `+`, `-`, `@`, `\t`, and `\r` cells. Error logs and Sentry events never include
-    customer records.
+    customer records. An error after the first row breaks the connection, so the browser never
+    saves a short file.
+    - **Record.** Before the first row, `csv.Serve` writes one `admin_audit_log` row
+      (`records.exported`: the export, the columns, the view, the filter names and the number of
+      requested rows) and one minor Logbook row. It never stores the search text. When the
+      record fails, the server exports nothing. Set `Records` in `csv.Config` to name the
+      records in the Logbook sentence.
+    - **Time zone.** The request can hold `timeZone` (an IANA name). A new export formats its
+      dates with `Request.Location()`. The web always sends it.
+    - **Web.** Give `IndexPage` the `exportCsv` prop. It shows the Export button, **Export
+      selected** and the column chooser (`web/src/export/ExportDialog.tsx`). The column keys of the
+      list are the keys of the server. Give `filters` (`directoryExportFilters`) when the server
+      filters the list, or `matchingIds` when `localDirectory` does.
+    - **Background.** `ExportProvider` is above the router (`tenant/ContextShell.tsx`), so an
+      export goes on when the person opens another page or town. Closing the tab stops it, so
+      the browser asks first. There is no queue on the server.
+    - **Full archive.** Harbor settings has a "Full data archive" section. Its button has no
+      action yet: a person asks PierKeeper administration (#26).
