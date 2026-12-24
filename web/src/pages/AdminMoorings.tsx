@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mooringMark, useChartRecords, useHasChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { mooringsFromMapData } from "../nav/ConsoleInView";
 import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import type { InspectionMeta } from "../moorings/BulkInspectionsPage";
@@ -16,17 +17,14 @@ import {
   useIndexUrlState,
   type IndexUrlConfig,
 } from "../lib/indexUrlState";
-import { HarborMap } from "../map/HarborMap";
 import {
   MOORING_PHYSICAL_STATE_LABELS,
   MOORING_STATUS_LABELS,
   mooringPhysicalStateLabel,
 } from "../map/featureStyles";
-import { useMapData, type MapData } from "../map/useMapData";
-import { useTenant } from "../tenant/TenantThemeProvider";
+import { useMapData } from "../map/useMapData";
 import { StateGlyph, stateForDomainStatus, type TidelineState } from "../tideline/StateGlyph";
 import { IndexPage, type IndexPageView } from "../ui/IndexPage";
-import { DisplayModeSwitch } from "../ui/DisplayModeSwitch";
 import type { SortableTableColumn } from "../ui/SortableTable";
 import {
   buildDefaultColumnPreferences,
@@ -113,9 +111,6 @@ const MOORINGS_URL_CONFIG: IndexUrlConfig<ViewKey, SortKey, FilterKey> = {
   },
   defaultSort: "mooring",
   defaultDir: "asc",
-  scopeParam: "mode",
-  scopes: ["list", "map"],
-  defaultScope: "list",
   filters: {
     field: {
       normalize: (raw) => {
@@ -170,30 +165,14 @@ function tenureLabel(status: MooringTenureState): string {
   return MOORING_STATUS_LABELS[status] ?? status;
 }
 
-const DEFAULT_MAP_SETTINGS: MapData["settings"] = {
-  defaultZoom: 14,
-  defaultReservedRadiusM: 15,
-  ownershipVisibility: "occupancy_only",
-  mooringSwingAllowanceM: 5,
-  depthSafetyMarginM: 1,
-  depthUnit: "ft",
-  hasDepthSurvey: false,
-  hasSonarSurvey: false,
-};
-
-const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
-
 export default function AdminMoorings() {
   usePageTitle("Moorings");
 
-  const tenant = useTenant();
   const slug = useContextSlug();
   const inConsole = useHasChartRecords();
   const navigate = useNavigate();
   const selection = useBulkDirectorySelection<InspectionMeta>("moorings");
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(MOORINGS_URL_CONFIG);
-  const mode = urlState.state.scope === "map" ? "map" : "list";
-  const isMapMode = mode === "map";
 
   const { data: mapData } = useMapData();
   const depthUnit = depthUnitOf(mapData?.settings.depthUnit);
@@ -447,22 +426,24 @@ export default function AdminMoorings() {
 
   const {
     data: mapDirectoryData,
-    loading: mapLoading,
     error: mapError,
     forbidden: mapForbidden,
     retry: retryMap,
   } = useAbortableDirectoryFetch(fetchMapDirectory, mapQueryParams, {
-    enabled: isMapMode || inConsole,
+    enabled: inConsole,
   });
 
   // The chart shows every mooring that matches, on all pages of the list.
   useChartRecords(
-    mapDirectoryData
+    mapDirectoryData || mapError
       ? {
           kind: "mooring",
           noun: { one: "mooring", many: "moorings" },
           indexRoute: "/console/moorings",
-          records: mooringsFromMapData(mapDirectoryData).map((m) => ({ ...m, mark: mooringMark(m.status?.key) })),
+          records: mapError ? [] : mooringsFromMapData(mapDirectoryData).map((m) => ({ ...m, mark: mooringMark(m.status?.key) })),
+          listMapSwitch: true,
+          total: mapDirectoryData?.truncated ? mapDirectoryData.total : undefined,
+          problem: mapError ? { message: mapError, retry: retryMap } : undefined,
         }
       : null,
   );
@@ -756,97 +737,6 @@ export default function AdminMoorings() {
     </div>
   );
 
-  const filteredMapData: MapData | null = useMemo(() => {
-    if (!isMapMode || !mapDirectoryData) return null;
-    const base: MapData = mapData ?? {
-      settings: DEFAULT_MAP_SETTINGS,
-      harbors: EMPTY_FC,
-      approvedWaters: null,
-      restrictedAreas: EMPTY_FC,
-      moorings: EMPTY_FC,
-      mooringFields: EMPTY_FC,
-      eelgrass: EMPTY_FC,
-      mooringBlocks: EMPTY_FC,
-      structures: EMPTY_FC,
-      patons: EMPTY_FC,
-      permitAreas: [],
-      waitlistCount: 0,
-    };
-    return {
-      ...base,
-      moorings: {
-        type: "FeatureCollection",
-        features: mapDirectoryData.features,
-      },
-    };
-  }, [isMapMode, mapDirectoryData, mapData]);
-
-  const modeToggle = (
-    <DisplayModeSwitch
-      mode={mode}
-      onChange={(next) => urlState.setScope(next)}
-      options={[
-        { value: "list", label: "List" },
-        { value: "map", label: "Map" },
-      ]}
-    />
-  );
-
-  const mapSection = isMapMode ? (
-    <section aria-label="Filtered moorings map panel" className="space-y-3">
-      {mapLoading && !mapDirectoryData && (
-        <div className="rounded-xl border border-tideline-line bg-tideline-paper p-6 text-sm text-tideline-slate">
-          Loading moorings on map…
-        </div>
-      )}
-      {mapError && !mapLoading && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
-        >
-          <span>{mapError}</span>
-          <button
-            type="button"
-            onClick={retryMap}
-            className="min-h-10 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-900 hover:bg-rose-100"
-          >
-            Retry map
-          </button>
-        </div>
-      )}
-      {mapDirectoryData?.truncated && (
-        <div
-          role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          Showing {mapDirectoryData.features.length} of {mapDirectoryData.total} matching moorings
-          (cap {mapDirectoryData.cap}). Narrow your filters to show every mooring on the map.
-        </div>
-      )}
-      {mapDirectoryData && mapDirectoryData.features.length === 0 && !mapLoading && !mapError && (
-        <div
-          role="status"
-          className="rounded-xl border border-tideline-line bg-tideline-paper px-4 py-3 text-sm text-tideline-slate"
-        >
-          No moorings match the active filters on the map.
-        </div>
-      )}
-      {filteredMapData && (
-        <div className="overflow-hidden rounded-xl border border-tideline-line bg-tideline-paper">
-          <HarborMap
-            size="panel"
-            height={560}
-            admin
-            brand={tenant?.theme?.primaryColor ?? "#0f766e"}
-            data={filteredMapData}
-            mooringReturnTo={urlState.returnTo}
-            label="Filtered moorings map"
-          />
-        </div>
-      )}
-    </section>
-  ) : undefined;
-
   return (
     <IndexPage<MooringsDirectoryItem, ViewKey>
       title="Moorings"
@@ -854,10 +744,8 @@ export default function AdminMoorings() {
       subtitle="Moorings, permit tenure, physical gear states, and inspection status."
       storageKey={MOORINGS_LIST_KEY}
       primaryAction={{ label: "Add a mooring", to: "/console/harbor" }}
-      headerActions={modeToggle}
-      aboveTable={mapSection}
-      hideTable={isMapMode}
-      selectable={!isMapMode}
+      headerActions={<ListMapSwitch />}
+      selectable
       selectedIds={selection.selectedIds}
       onSelectionChange={selection.setSelectedIds}
       bulkActions={(ids) => (

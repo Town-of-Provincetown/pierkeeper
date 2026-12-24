@@ -12,6 +12,7 @@ import {
   type ChartRecordStatus,
   type LocatedRecord,
 } from "./chartRecords";
+import { ListMapSwitch } from "./ListMapSwitch";
 import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 
 /** Reads the moorings of the town from the chart data (GET /map). Features without a point are skipped. */
@@ -98,7 +99,7 @@ export function ConsoleInView() {
     [page, tenant, data],
   );
   const located = useMemo(() => all.filter((r) => r.geometries.length > 0), [all]);
-  const withoutPlace = all.length - located.length;
+  const withoutPlace = all.length - located.length + (set?.withoutLocation ?? 0);
   const viewportW = typeof window === "undefined" ? 1440 : window.innerWidth;
   const inView = useMemo(() => {
     if (!view) return located;
@@ -177,7 +178,14 @@ export function ConsoleInView() {
   );
 
   const list =
-    loading && !data ? (
+    set?.problem ? (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">
+        <span>{set.problem.message}</span>
+        <button type="button" onClick={set.problem.retry} className="min-h-9 rounded-lg border border-rose-300 bg-tideline-paper px-3 py-1 font-medium hover:bg-rose-100">
+          Try again
+        </button>
+      </div>
+    ) : loading && !data ? (
       <p className="px-1 py-2 text-sm text-tideline-slate">Loading the chart…</p>
     ) : inView.length === 0 ? (
       <p className="px-1 py-2 text-sm text-tideline-slate">
@@ -243,15 +251,24 @@ export function ConsoleInView() {
           placeholder={kind === "mooring" ? "Filter by mooring, holder, vessel or permit" : `Filter ${noun.many}`}
           className="min-h-9 min-w-0 flex-1 rounded-full border border-tideline-line bg-tideline-paper px-3 text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
         />
-        <Link
-          to={indexRoute}
-          onClick={() => requestPosition("half")}
-          className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss"
-        >
-          All {noun.many}
-        </Link>
+        {set?.listMapSwitch && !onRecordPage ? (
+          <ListMapSwitch />
+        ) : (
+          <Link
+            to={indexRoute}
+            onClick={() => requestPosition("half")}
+            className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss"
+          >
+            All {noun.many}
+          </Link>
+        )}
       </div>
       {list}
+      {set?.total !== undefined && (
+        <p className="px-1 text-xs text-tideline-slate">
+          The chart shows {all.length} of {set.total} {noun.many}. Use the filters of the list to show fewer.
+        </p>
+      )}
       {withoutPlace > 0 && (
         <p className="px-1 text-xs text-tideline-slate">
           {withoutPlace} {withoutPlace === 1 ? `${noun.one} in the list has` : `${noun.many} in the list have`} no location on the chart.

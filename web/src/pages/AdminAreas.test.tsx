@@ -1,9 +1,10 @@
 import { act, fireEvent } from "@testing-library/react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { useLocation } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import type { components } from "@harbor/core";
 import AdminAreas from "./AdminAreas";
+import { AppLayout } from "../nav/AppLayout";
 import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
@@ -28,6 +29,20 @@ function setViewportWidth(width: number) {
 function LocationProbe() {
   const loc = useLocation();
   return <output data-testid="loc-probe">{`${loc.pathname}${loc.search}`}</output>;
+}
+
+// The page inside the Console, over the chart.
+function InConsole() {
+  return (
+    <>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/console/areas" element={<AdminAreas />} />
+        </Route>
+      </Routes>
+      <LocationProbe />
+    </>
+  );
 }
 
 const SAMPLE_POLYGON: GeoJSON.Polygon = {
@@ -393,16 +408,13 @@ describe("AdminAreas page (#185, #204)", () => {
     expect(screen.getByTestId("loc-probe").textContent).toContain("page=2");
   });
 
-  it("keeps identical filter queries across List | Map toggle and supports direct filtered map URLs", async () => {
+  it("keeps identical filter queries across List | Map toggle and counts the areas with no location", async () => {
     const fixtures = makeFixtureAreas();
     const spy = { listRequests: [] as URL[], mapRequests: [] as URL[] };
     installDefaultAreasHandlers(fixtures, spy);
 
     const { user, unmount } = renderWithProviders(
-      <>
-        <AdminAreas />
-        <LocationProbe />
-      </>,
+      <InConsole />,
       { route: "/console/areas?view=mooring_fields&kind=mooring_field&waitlist=open&q=Alpha" },
     );
 
@@ -412,35 +424,29 @@ describe("AdminAreas page (#185, #204)", () => {
     expect(spy.listRequests[0].searchParams.get("waitlist")).toBe("open");
     expect(spy.listRequests[0].searchParams.get("q")).toBe("Alpha");
 
-    const modeGroup = screen.getByRole("group", { name: "Display mode" });
-    await user.click(within(modeGroup).getByRole("button", { name: "Map" }));
-
+    // The chart asks for the same areas as the list.
     await waitFor(() => expect(spy.mapRequests.length).toBeGreaterThan(0));
     expect(spy.mapRequests[0].searchParams.get("view")).toBe("mooring_fields");
     expect(spy.mapRequests[0].searchParams.get("kind")).toBe("mooring_field");
     expect(spy.mapRequests[0].searchParams.get("waitlist")).toBe("open");
     expect(spy.mapRequests[0].searchParams.get("q")).toBe("Alpha");
 
-    const locText = screen.getByTestId("loc-probe").textContent ?? "";
-    expect(locText).toContain("mode=map");
-    expect(locText).toContain("waitlist=open");
-
+    // Map moves the Console to Left side. The chart highlights the areas of the list.
+    await user.click(within(screen.getByRole("group", { name: "Display mode" })).getByRole("button", { name: "Map" }));
+    expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "left");
+    expect(await screen.findByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
     await waitFor(() => {
-      const lastMap = mapMock.maps[mapMock.maps.length - 1];
-      const fieldSrc = lastMap?.sources.get("mooring-field")?.data as GeoJSON.FeatureCollection | undefined;
-      expect(fieldSrc?.features.map((f) => f.properties?.id)).toEqual(["mf-alpha"]);
+      const marks = mapMock.last().sources.get("console-records")?.data as GeoJSON.FeatureCollection | undefined;
+      expect(marks?.features.map((f) => f.properties?.id)).toEqual(["mf-alpha"]);
     });
+    expect(screen.getByTestId("loc-probe").textContent).toContain("waitlist=open");
 
     unmount();
 
-    // Direct link with ?mode=map&view=mooring_fields&geometry=missing hydrates and displays missing geometry banner.
-    renderWithProviders(<AdminAreas />, {
-      route: "/console/areas?mode=map&view=mooring_fields&geometry=missing",
-    });
-
-    expect(
-      await screen.findByText(/1 matching area has no map geometry\. Draw boundaries in Harbor settings\./i),
-    ).toBeInTheDocument();
+    // An area with no shape is not on the chart. The compact list counts it.
+    const second = renderWithProviders(<InConsole />, { route: "/console/areas?view=mooring_fields&geometry=missing" });
+    await second.user.click(await screen.findByRole("button", { name: "Map" }));
+    expect(await screen.findByText("1 area in the list has no location on the chart.")).toBeInTheDocument();
   });
 
   it("renders stacked 390px phone cards and shared top List | Map bar", async () => {
@@ -450,10 +456,7 @@ describe("AdminAreas page (#185, #204)", () => {
     setViewportWidth(390);
 
     const { user } = renderWithProviders(
-      <>
-        <AdminAreas />
-        <LocationProbe />
-      </>,
+      <InConsole />,
       { route: "/console/areas" },
     );
 
@@ -470,8 +473,7 @@ describe("AdminAreas page (#185, #204)", () => {
     expect(mapButtons).toHaveLength(1);
     await user.click(mapButtons[0]);
 
-    expect(await screen.findByLabelText("Filtered areas map panel")).toBeInTheDocument();
-    expect(screen.getByTestId("loc-probe").textContent).toContain("mode=map");
+    expect(await screen.findByRole("region", { name: "In view on the chart" })).toBeInTheDocument();
   });
 
   it("handles 403 access denial and 500 error recovery via Retry", async () => {

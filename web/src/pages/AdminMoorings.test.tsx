@@ -1,10 +1,11 @@
 import { act, fireEvent } from "@testing-library/react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { useLocation } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import type { components } from "@harbor/core";
 import BulkInspectionsPage from "../moorings/BulkInspectionsPage";
 import AdminMoorings from "./AdminMoorings";
+import { AppLayout } from "../nav/AppLayout";
 import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
@@ -31,6 +32,20 @@ function setViewportWidth(width: number) {
 function LocationProbe() {
   const loc = useLocation();
   return <output data-testid="loc-probe">{`${loc.pathname}${loc.search}`}</output>;
+}
+
+// The page inside the Console, over the chart.
+function InConsole() {
+  return (
+    <>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/console/moorings" element={<AdminMoorings />} />
+        </Route>
+      </Routes>
+      <LocationProbe />
+    </>
+  );
 }
 
 function makeMooring(
@@ -384,9 +399,6 @@ describe("AdminMoorings page (#253)", () => {
     expect(screen.queryByLabelText("Select M-128")).toBeNull();
     expect(screen.queryByText("Log inspections")).toBeNull();
     setViewportWidth(1440);
-    await user.click(screen.getByRole("button", { name: "Map" }));
-    expect(screen.queryByText("Log inspections")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "List" }));
     await user.click(await screen.findByText("Log inspections"));
     await user.type(screen.getAllByLabelText("Inspector name")[0], "Dana");
     await user.click(screen.getByText("Log 2 inspections"));
@@ -487,10 +499,7 @@ describe("AdminMoorings page (#253)", () => {
     installDefaultMooringsHandlers(fixtures, spy);
 
     const { user } = renderWithProviders(
-      <>
-        <AdminMoorings />
-        <LocationProbe />
-      </>,
+      <InConsole />,
       {
         route: `/console/moorings?view=off_position&field=${WEST_FIELD_ID}&useClass=commercial`,
       },
@@ -506,31 +515,60 @@ describe("AdminMoorings page (#253)", () => {
     expect(within(table).getByRole("row", { name: /M-102/ })).toBeInTheDocument();
     expect(within(table).queryByRole("row", { name: /M-101/ })).toBeNull();
 
-    // Toggle to Map mode via header segmented bar -> URL keeps view/field/useClass and calls /directory/map.
-    const modeGroup = screen.getByRole("group", { name: "Display mode" });
-    await user.click(within(modeGroup).getByRole("button", { name: "Map" }));
-
+    // The chart asks for the same moorings as the list.
     await waitFor(() => expect(spy.mapRequests.length).toBeGreaterThan(0));
     expect(spy.mapRequests[0].searchParams.get("field")).toBe(WEST_FIELD_ID);
     expect(spy.mapRequests[0].searchParams.get("view")).toBe("off_position");
     expect(spy.mapRequests[0].searchParams.get("useClass")).toBe("commercial");
 
+    // Map moves the Console to Left side. The panel lists the moorings and the chart highlights them.
+    await user.click(within(screen.getByRole("group", { name: "Display mode" })).getByRole("button", { name: "Map" }));
+    const list = await screen.findByRole("list", { name: "Moorings in view" });
+    expect(within(list).getAllByRole("button").map((b) => b.dataset.inViewRecord)).toEqual(["m-102"]);
+    expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "left");
+    await waitFor(() => {
+      const marks = mapMock.last().sources.get("console-records")?.data as GeoJSON.FeatureCollection | undefined;
+      expect(marks?.features.map((f) => f.properties?.id)).toEqual(["m-102"]);
+    });
+
+    // List brings the table back with the same filters.
+    const compact = screen.getByRole("group", { name: "Display mode" });
+    expect(within(compact).getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(compact).getByRole("button", { name: "List" }));
+    expect(document.querySelector("[data-console-position]")).toHaveAttribute("data-console-position", "half");
+    expect(await screen.findByRole("table")).toBeInTheDocument();
     const locText = screen.getByTestId("loc-probe").textContent ?? "";
-    expect(locText).toContain("mode=map");
     expect(locText).toContain(`field=${WEST_FIELD_ID}`);
     expect(locText).toContain("view=off_position");
     expect(locText).toContain("useClass=commercial");
-
-    // HarborMap received the filtered feature M-102 and mounts cleanly.
-    await waitFor(() => {
-      const mapSrc = mapMock.maps[mapMock.maps.length - 1]?.sources.get("moorings")?.data as
-        | GeoJSON.FeatureCollection
-        | undefined;
-      expect(mapSrc?.features.map((f) => f.properties?.id)).toEqual(["m-102"]);
-    });
   });
 
-  it("shows explicit map truncation banner and supports 390px phone cards and segmented List | Map bar", async () => {
+  it("tells why the chart shows no moorings, and tries again", async () => {
+    const fixtures = makeFixtureMoorings();
+    installDefaultMooringsHandlers(fixtures);
+    let fail = true;
+    server.use(
+      http.get("*/api/v1/admin/moorings/directory/map", () =>
+        fail
+          ? HttpResponse.json({ message: "Map read failed." }, { status: 500 })
+          : HttpResponse.json({
+              type: "FeatureCollection",
+              cap: 1000,
+              total: 1,
+              truncated: false,
+              features: [{ type: "Feature", geometry: fixtures[0].geom, properties: { id: "m-101", label: "M-101", status: "assigned" } }],
+            }),
+      ),
+    );
+    const { user } = renderWithProviders(<InConsole />, { route: "/console/moorings" });
+    await user.click(await screen.findByRole("button", { name: "Map" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Map read failed.");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("list", { name: "Moorings in view" })).toBeInTheDocument();
+  });
+
+  it("tells how many moorings the chart leaves out, and supports 390px phone cards and segmented List | Map bar", async () => {
     const fixtures = makeFixtureMoorings();
     installDefaultMooringsHandlers(fixtures);
     server.use(
@@ -554,10 +592,7 @@ describe("AdminMoorings page (#253)", () => {
     setViewportWidth(390);
 
     const { user } = renderWithProviders(
-      <>
-        <AdminMoorings />
-        <LocationProbe />
-      </>,
+      <InConsole />,
       { route: "/console/moorings?status=assigned" },
     );
 
@@ -574,7 +609,7 @@ describe("AdminMoorings page (#253)", () => {
     await user.click(mapButtons[0]);
 
     expect(
-      await screen.findByText(/Showing 1 of 1240 matching moorings \(cap 1000\)/i),
+      await screen.findByText(/The chart shows 1 of 1240 moorings\./),
     ).toBeInTheDocument();
   });
 

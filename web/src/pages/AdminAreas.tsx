@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords, useHasChartRecords, type ChartRecordSet } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -11,11 +12,8 @@ import {
   useIndexUrlState,
   type IndexUrlConfig,
 } from "../lib/indexUrlState";
-import { HarborMap } from "../map/HarborMap";
-import { useMapData, type MapData } from "../map/useMapData";
-import { useTenant } from "../tenant/TenantThemeProvider";
+import { useMapData } from "../map/useMapData";
 import { IndexPage, type IndexPageView } from "../ui/IndexPage";
-import { DisplayModeSwitch } from "../ui/DisplayModeSwitch";
 import type { SortableTableColumn } from "../ui/SortableTable";
 import {
   buildDefaultColumnPreferences,
@@ -84,9 +82,6 @@ const AREAS_URL_CONFIG: IndexUrlConfig<ViewKey, SortKey, FilterKey> = {
   },
   defaultSort: "area",
   defaultDir: "asc",
-  scopeParam: "mode",
-  scopes: ["list", "map"],
-  defaultScope: "list",
   filters: {
     kind: { values: KIND_VALUES },
     waitlist: { values: WAITLIST_VALUES },
@@ -123,19 +118,6 @@ function formatDepthRange(
   return minText === maxText ? minText : `${minText} – ${maxText}`;
 }
 
-const DEFAULT_MAP_SETTINGS: MapData["settings"] = {
-  defaultZoom: 14,
-  defaultReservedRadiusM: 15,
-  ownershipVisibility: "occupancy_only",
-  mooringSwingAllowanceM: 5,
-  depthSafetyMarginM: 1,
-  depthUnit: "ft",
-  hasDepthSurvey: false,
-  hasSonarSurvey: false,
-};
-
-const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
-
 function areaChartRecords(features: readonly GeoJSON.Feature[]): ChartRecordSet {
   return {
     kind: "area",
@@ -160,11 +142,8 @@ function areaChartRecords(features: readonly GeoJSON.Feature[]): ChartRecordSet 
 export default function AdminAreas() {
   usePageTitle("Fields & areas");
 
-  const tenant = useTenant();
   const inConsole = useHasChartRecords();
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(AREAS_URL_CONFIG);
-  const mode = urlState.state.scope === "map" ? "map" : "list";
-  const isMapMode = mode === "map";
 
   const { data: mapData } = useMapData();
   const depthUnit = depthUnitOf(mapData?.settings.depthUnit);
@@ -402,16 +381,25 @@ export default function AdminAreas() {
 
   const {
     data: mapDirectoryData,
-    loading: mapLoading,
     error: mapError,
     forbidden: mapForbidden,
     retry: retryMap,
   } = useAbortableDirectoryFetch(fetchMapDirectory, mapQueryParams, {
-    enabled: isMapMode || inConsole,
+    enabled: inConsole,
   });
 
   // The chart shows every area that matches, on all pages of the list.
-  useChartRecords(mapDirectoryData ? areaChartRecords(mapDirectoryData.features as unknown as GeoJSON.Feature[]) : null);
+  useChartRecords(
+    mapDirectoryData || mapError
+      ? {
+          ...areaChartRecords(mapError ? [] : (mapDirectoryData?.features as unknown as GeoJSON.Feature[])),
+          listMapSwitch: true,
+          withoutLocation: mapDirectoryData?.missingGeometryCount,
+          total: mapDirectoryData?.truncated ? mapDirectoryData.mappedTotal : undefined,
+          problem: mapError ? { message: mapError, retry: retryMap } : undefined,
+        }
+      : null,
+  );
 
   const views: readonly IndexPageView<ViewKey>[] = useMemo(() => {
     const counts = data?.meta?.viewCounts;
@@ -617,131 +605,6 @@ export default function AdminAreas() {
     </div>
   );
 
-  const filteredMapData: MapData | null = useMemo(() => {
-    if (!isMapMode || !mapDirectoryData) return null;
-    const base: MapData = mapData ?? {
-      settings: DEFAULT_MAP_SETTINGS,
-      harbors: EMPTY_FC,
-      approvedWaters: null,
-      restrictedAreas: EMPTY_FC,
-      moorings: EMPTY_FC,
-      mooringFields: EMPTY_FC,
-      eelgrass: EMPTY_FC,
-      mooringBlocks: EMPTY_FC,
-      structures: EMPTY_FC,
-      patons: EMPTY_FC,
-      permitAreas: [],
-      waitlistCount: 0,
-    };
-    const mooringFieldFeatures: GeoJSON.Feature[] = [];
-    const restrictedFeatures: GeoJSON.Feature[] = [];
-    for (const rawFeature of mapDirectoryData.features) {
-      const feature = rawFeature as unknown as GeoJSON.Feature;
-      const featureKind = (feature.properties as Record<string, unknown> | null)?.kind;
-      if (featureKind === "mooring_field") {
-        mooringFieldFeatures.push(feature);
-      } else if (featureKind === "restricted_area") {
-        restrictedFeatures.push(feature);
-      }
-    }
-    return {
-      ...base,
-      mooringFields: {
-        type: "FeatureCollection",
-        features: mooringFieldFeatures,
-      },
-      restrictedAreas: {
-        type: "FeatureCollection",
-        features: restrictedFeatures,
-      },
-    };
-  }, [isMapMode, mapDirectoryData, mapData]);
-
-  const modeToggle = (
-    <DisplayModeSwitch
-      mode={mode}
-      onChange={(next) => urlState.setScope(next)}
-      options={[
-        { value: "list", label: "List" },
-        { value: "map", label: "Map" },
-      ]}
-    />
-  );
-
-  const mapSection = isMapMode ? (
-    <section aria-label="Filtered areas map panel" className="space-y-3">
-      {mapLoading && !mapDirectoryData && (
-        <div className="rounded-xl border border-tideline-line bg-tideline-paper p-6 text-sm text-tideline-slate">
-          Loading areas on map…
-        </div>
-      )}
-      {mapError && !mapLoading && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
-        >
-          <span>{mapError}</span>
-          <button
-            type="button"
-            onClick={retryMap}
-            className="min-h-10 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-900 hover:bg-rose-100"
-          >
-            Retry map
-          </button>
-        </div>
-      )}
-      {mapDirectoryData?.truncated && (
-        <div
-          role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          Showing {mapDirectoryData.features.length} of {mapDirectoryData.mappedTotal} mapped areas
-          (cap {mapDirectoryData.cap}). Narrow your filters to show every area on the map.
-        </div>
-      )}
-      {mapDirectoryData && mapDirectoryData.missingGeometryCount > 0 && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          <span>
-            {mapDirectoryData.missingGeometryCount}{" "}
-            {mapDirectoryData.missingGeometryCount === 1
-              ? "matching area has no map geometry."
-              : "matching areas have no map geometry."}{" "}
-            Draw boundaries in Harbor settings.
-          </span>
-          <Link
-            to="/console/harbor"
-            className="font-medium underline hover:text-tideline-magenta"
-          >
-            Edit in Harbor settings
-          </Link>
-        </div>
-      )}
-      {mapDirectoryData && mapDirectoryData.features.length === 0 && !mapLoading && !mapError && (
-        <div
-          role="status"
-          className="rounded-xl border border-tideline-line bg-tideline-paper px-4 py-3 text-sm text-tideline-slate"
-        >
-          No mapped areas match the active filters.
-        </div>
-      )}
-      {filteredMapData && (
-        <div className="overflow-hidden rounded-xl border border-tideline-line bg-tideline-paper">
-          <HarborMap
-            size="panel"
-            height={560}
-            admin
-            brand={tenant?.theme?.primaryColor ?? "#0f766e"}
-            data={filteredMapData}
-            label="Filtered areas map"
-          />
-        </div>
-      )}
-    </section>
-  ) : undefined;
-
   return (
     <IndexPage<AreasDirectoryItem, ViewKey>
       title="Fields & areas"
@@ -749,9 +612,7 @@ export default function AdminAreas() {
       subtitle="Mooring fields, restricted areas, mooring counts, and field waitlists."
       storageKey={AREAS_LIST_KEY}
       primaryAction={{ label: "Edit in Harbor settings", to: "/console/harbor" }}
-      headerActions={modeToggle}
-      aboveTable={mapSection}
-      hideTable={isMapMode}
+      headerActions={<ListMapSwitch />}
       items={data?.items ?? []}
       meta={data?.meta ?? null}
       columns={columns}

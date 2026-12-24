@@ -48,6 +48,14 @@ export type ChartRecordSet = {
   noun: { one: string; many: string };
   indexRoute: string;
   records: readonly ChartRecord[];
+  /** The page has the List and Map switch, so the compact list has it too. */
+  listMapSwitch?: boolean;
+  /** The records that match but have no location, when `records` leaves them out. */
+  withoutLocation?: number;
+  /** The records that match and have a location, when the chart shows only the first of them. */
+  total?: number;
+  /** The records did not load. The compact list says why and tries again. */
+  problem?: { message: string; retry: () => void };
 };
 
 /** A record with the shapes that the chart draws. The list is empty when the record has no location. */
@@ -246,7 +254,7 @@ function sameSet(a: ChartRecordSet, b: ChartRecordSet): boolean {
     a.indexRoute === b.indexRoute &&
     a.noun.one === b.noun.one &&
     a.noun.many === b.noun.many &&
-    (a.records === b.records || same(a.records, b.records))
+    same(a, b)
   );
 }
 
