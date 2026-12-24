@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "../test/server";
 import { renderWithProviders, screen, within } from "../test/renderWithProviders";
-import { diagram, type SchemaCounts } from "./diagram";
+import { diagram, platformDiagram, type PlatformSchemaCounts, type SchemaCounts } from "./diagram";
 import SchemaPage from "./SchemaPage";
 
 const COUNTS: SchemaCounts = {
@@ -18,6 +18,28 @@ const mount = async (route = "/console/schema") => {
   await screen.findByRole("heading", { name: "Schema" });
   return view;
 };
+
+describe("Schema page of the platform", () => {
+  it("shows the records of all authorities and the parts that only Superusers have", async () => {
+    const all: PlatformSchemaCounts = {
+      ...COUNTS, people: 5000, authorities: 3, superusers: 2, trackerItems: 860, complianceProviders: 9, complianceDevices: 4, researchSources: 120, researchLogos: 1,
+    };
+    server.use(http.get("*/api/v1/admin/platform/schema/counts", () => HttpResponse.json(all)));
+    const { user } = renderWithProviders(<SchemaPage platform />, { route: "/console/platform/schema", path: "/console/platform/schema", apex: true });
+    await screen.findByRole("heading", { name: "Platform schema" });
+    expect(screen.getByText(/with the records of all Authorities/)).toBeInTheDocument();
+    const drawing = screen.getByRole("group", { name: /Diagram/ });
+    expect(await within(drawing).findByRole("button", { name: "Authority: 3 Authorities" })).toBeInTheDocument();
+    for (const name of ["Person: 5,000 people, 2 Superusers", "Tracker item: 860 items", "Compliance: 9 providers, 4 devices", "Research: 120 sources, 1 logo"])
+      expect(within(drawing).getByRole("button", { name })).toBeInTheDocument();
+    // Vessels have no list for the whole platform.
+    await user.click(within(drawing).getByRole("button", { name: /^Thing:/ }));
+    const thing = screen.getByRole("region", { name: "Thing" });
+    expect(within(thing).getByText("Each Authority has these records in its own Console.")).toBeInTheDocument();
+    expect(within(thing).queryByRole("link")).not.toBeInTheDocument();
+    expect(platformDiagram.boxes.flatMap((box) => box.counts?.map((count) => count.of) ?? []).sort()).toEqual(Object.keys(all).sort());
+  });
+});
 
 describe("Schema page", () => {
   it("shows what this authority has, in the diagram and in the list for a phone", async () => {

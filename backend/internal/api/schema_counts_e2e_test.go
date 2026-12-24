@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 )
 
 // seedSchemaCounts adds, in one town, `copies` records of each kind that the Schema page counts,
@@ -95,7 +96,13 @@ func TestSchemaCounts(t *testing.T) {
 		decodeStatus(t, c.get("/api/v1/admin/schema/counts"), http.StatusOK, &out)
 		return out
 	}
-	ptownBefore, glouBefore := read(admin), read(glou.adminClient)
+	root := gh151Login(t, e, "", schemaRootEmail(t, e), "testpassword12")
+	readPlatform := func() (out api.PlatformSchemaCounts) {
+		t.Helper()
+		decodeStatus(t, root.get("/api/v1/admin/platform/schema/counts"), http.StatusOK, &out)
+		return out
+	}
+	ptownBefore, glouBefore, platformBefore := read(admin), read(glou.adminClient), readPlatform()
 	seedSchemaCounts(t, e, e.tenantID, holder, permitType, 2)
 	seedSchemaCounts(t, e, glou.tenantID, glouHolder, glou.permitTypeID, 3)
 
@@ -118,6 +125,28 @@ func TestSchemaCounts(t *testing.T) {
 	if got, want := read(glou.adminClient), grown(glouBefore, 3); got != want {
 		t.Errorf("glou counts\n got %+v\nwant %+v", got, want)
 	}
+	// The platform has the records of both towns. seedSchemaCounts also adds one vessel to each town
+	// that no town uses: the platform counts it. The organization that one town turned off stays.
+	platform := readPlatform()
+	want := platformBefore
+	for _, count := range []*int{
+		&want.Moorings, &want.Patons, &want.VesselTypes, &want.Products, &want.ApplicationsInReview, &want.WaitlistPlaces,
+		&want.ActivePermits, &want.Sales, &want.ChargesOwed, &want.OpenInvoices, &want.Payments, &want.Inspections,
+		&want.LogEntries, &want.Messages, &want.Notices,
+	} {
+		*count += 5
+	}
+	want.Areas += 10
+	want.Vessels += 7
+	want.Organizations += 7
+	if platform != want {
+		t.Errorf("platform counts\n got %+v\nwant %+v", platform, want)
+	}
+	if platform.Authorities != 2 || platform.Superusers == 0 || platform.Admins != ptown.Admins+glouBefore.Admins ||
+		platform.Customers != ptown.Customers+glouBefore.Customers || platform.PermitTypes != ptown.PermitTypes+glouBefore.PermitTypes {
+		t.Errorf("platform %+v, ptown %+v, glou %+v", platform, ptown, glouBefore)
+	}
+
 	if ptown.People != ptown.Admins+ptown.Customers || ptown.Admins == 0 || ptown.Customers == 0 {
 		t.Errorf("people %d, admins %d, customers %d", ptown.People, ptown.Admins, ptown.Customers)
 	}
@@ -159,10 +188,29 @@ func TestSchemaCounts(t *testing.T) {
 	}
 }
 
+// schemaRootEmail adds a Superuser and returns the address.
+func schemaRootEmail(t *testing.T, e *mapEnv) string {
+	t.Helper()
+	const email = "root-counts@harbor.test"
+	hash, err := auth.Hash("testpassword12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.superPool.Exec(context.Background(), `
+		WITH i AS (INSERT INTO identities (password_hash, display_name, is_platform_admin, status) VALUES ($1, 'Root', true, 'active') RETURNING id)
+		INSERT INTO identity_emails (identity_id, email, is_primary, verified_at) SELECT id, $2, true, now() FROM i`, hash, email); err != nil {
+		t.Fatal(err)
+	}
+	return email
+}
+
 func TestSchemaCountsNeedsAdmin(t *testing.T) {
 	e := setupMapAPI(t)
 	expectStatus(t, e.anon(t, "ptown").get("/api/v1/admin/schema/counts"), http.StatusUnauthorized, "a visitor")
 	seedApiMember(t, e, e.tenantID, "plain-counts@ptown.test", "Plain Customer", "user")
 	customer := gh151Login(t, e, "ptown", "plain-counts@ptown.test", "testpassword12")
 	expectStatus(t, customer.get("/api/v1/admin/schema/counts"), http.StatusForbidden, "a customer")
+	admin := gh151Login(t, e, "ptown", e.adminEmail, e.adminPass)
+	expectStatus(t, admin.get("/api/v1/admin/platform/schema/counts"), http.StatusForbidden, "a town admin, for the platform")
+	expectStatus(t, e.anon(t, "").get("/api/v1/admin/platform/schema/counts"), http.StatusUnauthorized, "a visitor, for the platform")
 }

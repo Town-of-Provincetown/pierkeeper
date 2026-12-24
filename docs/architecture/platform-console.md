@@ -132,6 +132,10 @@ creation (`internal/platform`).
   sends `replacementId`, and `replaceInProgram` names the new person and makes the change in
   the same transaction (audit `compliance.program.replace`). Without `replacementId`, the
   server answers 409 with the field `replacementId`. You never have to go to the Program page first.
+- **Schema (`/console/platform/schema`).** The Schema page of the Engine Room for the whole platform.
+  `GET /admin/platform/schema/counts` counts each town in its own `WithTenantTx` and adds the numbers.
+  People, organizations and vessels come from their platform tables, so a person whom two towns know
+  counts one time. A box without a page at the root says that each Authority has the records in its own Console.
 - **Two-factor sign-in (`/console/platform/two-factor`, #635).** One row for each town with the
   switches "Staff" and "Customers" and a `SaveStatus` for each row. The rules are in
   `docs/architecture/auth.md` ("Two-factor visibility and recovery by a super user").

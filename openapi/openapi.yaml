@@ -1551,6 +1551,14 @@ paths:
         "403": { description: forbidden (not a super user, or the own account), content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "404": { description: no such account }
         "409": { description: the person has no second factor, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/platform/schema/counts:
+    get:
+      operationId: getPlatformSchemaCounts
+      summary: How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+      responses:
+        "200": { description: the counts, content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSchemaCounts" } } } }
+        "401": { description: not authenticated }
+        "403": { description: forbidden }
   /admin/platform/two-factor:
     get:
       operationId: listTownTwoFactorPolicies
@@ -11875,6 +11883,20 @@ components:
         logEntries: { type: integer }
         messages: { type: integer, description: "questions and replies" }
         notices: { type: integer, description: "messages that staff sent to a group" }
+    PlatformSchemaCounts:
+      description: Records of all authorities together, and of the parts that only Superusers have.
+      allOf:
+        - $ref: "#/components/schemas/SchemaCounts"
+        - type: object
+          required: [authorities, superusers, trackerItems, complianceProviders, complianceDevices, researchSources, researchLogos]
+          properties:
+            authorities: { type: integer }
+            superusers: { type: integer }
+            trackerItems: { type: integer, description: "bugs and feature requests about PierKeeper" }
+            complianceProviders: { type: integer }
+            complianceDevices: { type: integer }
+            researchSources: { type: integer, description: "web pages that the research about Authorities reads" }
+            researchLogos: { type: integer }
     TownTwoFactorPolicy:
       type: object
       required: [tenantId, slug, name, employees, customers]

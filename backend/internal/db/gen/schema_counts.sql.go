@@ -9,6 +9,53 @@ import (
 	"context"
 )
 
+const getPlatformSchemaCounts = `-- name: GetPlatformSchemaCounts :one
+SELECT
+  (SELECT count(*) FROM tenants)::int AS authorities,
+  (SELECT count(*) FROM identities)::int AS people,
+  (SELECT count(*) FROM identities WHERE is_platform_admin)::int AS superusers,
+  (SELECT count(*) FROM organizations WHERE status = 'active')::int AS organizations,
+  (SELECT count(*) FROM vessels)::int AS vessels,
+  (SELECT count(*) FROM tracker_items)::int AS tracker_items,
+  (SELECT count(*) FROM compliance_providers)::int AS compliance_providers,
+  (SELECT count(*) FROM compliance_devices)::int AS compliance_devices,
+  (SELECT count(*) FROM authority_sources)::int AS research_sources,
+  (SELECT count(*) FROM authority_logos)::int AS research_logos
+`
+
+type GetPlatformSchemaCountsRow struct {
+	Authorities         int32 `json:"authorities"`
+	People              int32 `json:"people"`
+	Superusers          int32 `json:"superusers"`
+	Organizations       int32 `json:"organizations"`
+	Vessels             int32 `json:"vessels"`
+	TrackerItems        int32 `json:"tracker_items"`
+	ComplianceProviders int32 `json:"compliance_providers"`
+	ComplianceDevices   int32 `json:"compliance_devices"`
+	ResearchSources     int32 `json:"research_sources"`
+	ResearchLogos       int32 `json:"research_logos"`
+}
+
+// The part of GET /admin/platform/schema/counts that no town scope limits: only tables without RLS.
+// A person, an organization or a vessel that two authorities use counts one time.
+func (q *Queries) GetPlatformSchemaCounts(ctx context.Context) (GetPlatformSchemaCountsRow, error) {
+	row := q.db.QueryRow(ctx, getPlatformSchemaCounts)
+	var i GetPlatformSchemaCountsRow
+	err := row.Scan(
+		&i.Authorities,
+		&i.People,
+		&i.Superusers,
+		&i.Organizations,
+		&i.Vessels,
+		&i.TrackerItems,
+		&i.ComplianceProviders,
+		&i.ComplianceDevices,
+		&i.ResearchSources,
+		&i.ResearchLogos,
+	)
+	return i, err
+}
+
 const getSchemaCounts = `-- name: GetSchemaCounts :one
 SELECT
   (SELECT count(*) FROM users)::int AS people,

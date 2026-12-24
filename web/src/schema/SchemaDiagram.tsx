@@ -1,9 +1,13 @@
-import { boxRows, diagram, type SchemaBox, type Scope } from "./diagram";
-
-const { layout, lines, boxes } = diagram;
+import { boxRows, type Diagram, type SchemaBox, type Scope } from "./diagram";
 
 /** The diagram of the Schema page. A selected box keeps its lines and its neighbors strong. */
-export function SchemaDiagram({ selected, onSelect, scope }: { selected?: string; onSelect: (id: string) => void; scope: Scope }) {
+export function SchemaDiagram({ diagram, selected, onSelect, scope }: {
+  diagram: Diagram;
+  selected?: string;
+  onSelect: (id: string) => void;
+  scope: Scope;
+}) {
+  const { layout, lines, boxes } = diagram;
   const near = new Set(
     lines.flatMap((line) => (line.from === selected || line.to === selected ? [line.from, line.to] : [])),
   );

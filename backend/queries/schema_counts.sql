@@ -36,3 +36,18 @@ SELECT
     + (SELECT count(*) FROM vessel_messages WHERE author_role <> 'system')
     + (SELECT count(*) FROM person_messages WHERE author_role <> 'system'))::int AS messages,
   (SELECT count(*) FROM broadcasts)::int AS notices;
+
+-- name: GetPlatformSchemaCounts :one
+-- The part of GET /admin/platform/schema/counts that no town scope limits: only tables without RLS.
+-- A person, an organization or a vessel that two authorities use counts one time.
+SELECT
+  (SELECT count(*) FROM tenants)::int AS authorities,
+  (SELECT count(*) FROM identities)::int AS people,
+  (SELECT count(*) FROM identities WHERE is_platform_admin)::int AS superusers,
+  (SELECT count(*) FROM organizations WHERE status = 'active')::int AS organizations,
+  (SELECT count(*) FROM vessels)::int AS vessels,
+  (SELECT count(*) FROM tracker_items)::int AS tracker_items,
+  (SELECT count(*) FROM compliance_providers)::int AS compliance_providers,
+  (SELECT count(*) FROM compliance_devices)::int AS compliance_devices,
+  (SELECT count(*) FROM authority_sources)::int AS research_sources,
+  (SELECT count(*) FROM authority_logos)::int AS research_logos;

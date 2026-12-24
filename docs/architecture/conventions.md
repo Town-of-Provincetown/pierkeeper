@@ -23,6 +23,8 @@
    The `counts` of a box name the numbers from `GET /admin/schema/counts`
    (`backend/queries/schema_counts.sql`). Each number follows the rule of its list page, for the
    authority in the address only. When a list page changes what it counts, change that query too.
+   The script also writes `platformDiagram.json` for Superusers (`/console/platform/schema`). In
+   `words.json`, `platform`, `platformBoxes` and `platformLines` hold what is different there.
 3. **Every tenant-scoped table carries `tenant_id`** and has RLS enabled + forced.
    Treat any unscoped tenant access as a defect.
 4. **The tenant comes from the resolved URL path only.** Never from a client-supplied id,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_GROUPS } from "../nav/navLinks";
-import { buildModel, layOut, parseSchema, readSchema, readWords, type Words } from "../../schema-map/schemaMap";
-import { diagram } from "./diagram";
+import { ADMIN_GROUPS, COMPLIANCE_GROUP, PLATFORM_GROUP, TRACKER_GROUP } from "../nav/navLinks";
+import { buildModel, layOut, parseSchema, platformWords, readSchema, readWords, type Words } from "../../schema-map/schemaMap";
+import { diagram, platformDiagram } from "./diagram";
 
 // A small database: a boat has an owner and a berth, and a clerk recorded it.
 const SQL = [
@@ -19,6 +19,8 @@ const SQL = [
 const box = (name: string, column: number, row: number, tables: string[]) => ({ name, column, row, tables, kind: "what" as const, examples: "", says: "", links: [] });
 const words = (): Words => ({
   boxes: { person: box("Person", 0, 0, ["people"]), thing: box("Thing", 0, 1, ["boats"]), place: box("Place", 1, 0, ["berths"]) },
+  platformBoxes: {},
+  platformLines: {},
   notShown: {},
   whoDidIt: ["_by_user_id$"],
   meansPerson: [],
@@ -31,17 +33,43 @@ const words = (): Words => ({
 });
 
 describe("the script that draws the Schema page", () => {
-  it("covers every table and every line of the database, and diagram.json is current", async () => {
+  it("covers every table and every line of the database, and the two diagrams are current", async () => {
     // A failure here names what to add to web/schema-map/words.json. Then run
-    // `pnpm --filter web schema-map` and commit web/src/schema/diagram.json.
-    const model = buildModel(readSchema(), readWords());
-    expect(diagram, "Run `pnpm --filter web schema-map` and commit the file.").toEqual({ ...model, layout: await layOut(model) });
+    // `pnpm --filter web schema-map` and commit web/src/schema/*.json.
+    for (const [drawn, from] of [[diagram, readWords()], [platformDiagram, platformWords(readWords())]] as const) {
+      const model = buildModel(readSchema(), from);
+      expect(drawn, "Run `pnpm --filter web schema-map` and commit the files.").toEqual({ ...model, layout: await layOut(model) });
+    }
   });
 
   it("links only to pages that are in the Admin menu", () => {
     const menu = ADMIN_GROUPS.flatMap((group) => group.links);
     for (const link of diagram.boxes.flatMap((part) => part.links))
       expect(menu).toContainEqual(expect.objectContaining({ to: link.to, label: link.label }));
+    const platformMenu = [PLATFORM_GROUP, COMPLIANCE_GROUP, TRACKER_GROUP].flatMap((group) => group.links);
+    for (const link of platformDiagram.boxes.flatMap((part) => part.links))
+      expect(platformMenu).toContainEqual(expect.objectContaining({ to: link.to, label: link.label }));
+  });
+
+  it("adds the parts of the platform to the page of the platform only", () => {
+    const own = words();
+    const { place, ...boxes } = own.boxes;
+    const split: Words = {
+      ...own,
+      boxes: { ...boxes, person: { ...own.boxes.person, links: [{ to: "/a", label: "A" }], platform: { links: [{ to: "/b", label: "B" }] } } },
+      platformBoxes: { place: { ...place, notShownAs: "Berths" } },
+      lines: { "thing>person": own.lines["thing>person"] },
+      platformLines: { "thing>place": own.lines["thing>place"], "place>place": own.lines["place>place"] },
+    };
+    const town = buildModel(parseSchema(SQL), split);
+    expect(town.boxes.map((part) => part.id)).toEqual(["person", "thing"]);
+    expect(town.notShown).toEqual([{ reason: "Berths", tables: ["berths"] }]);
+    expect(town.boxes[0].links).toEqual([{ to: "/a", label: "A" }]);
+    const whole = buildModel(parseSchema(SQL), platformWords(split));
+    expect(whole.boxes.map((part) => part.id)).toEqual(["person", "thing", "place"]);
+    expect(whole.lines).toHaveLength(3);
+    expect(whole.notShown).toEqual([]);
+    expect(whole.boxes[0].links).toEqual([{ to: "/b", label: "B" }]);
   });
 
   it("turns foreign keys into lines and leaves out who recorded a row", () => {

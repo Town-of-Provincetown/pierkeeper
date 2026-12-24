@@ -184,6 +184,7 @@ var routeTable = []route{
 	{[]string{"console", "municipalities"}, "Authority", "PierKeeper platform administration."},
 	{[]string{"console", "municipalities", ":slug"}, "Authority", "PierKeeper platform administration."},
 	{[]string{"console", "platform", "people"}, "Accounts", "PierKeeper platform administration."},
+	{[]string{"console", "platform", "schema"}, "Platform schema", "PierKeeper platform administration."},
 	{[]string{"console", "platform", "two-factor"}, "Two-factor sign-in", "PierKeeper platform administration."},
 	{[]string{"console", "compliance"}, "Compliance", "PierKeeper platform administration."},
 	{[]string{"console", "compliance", "program"}, "Security program", "PierKeeper platform administration."},

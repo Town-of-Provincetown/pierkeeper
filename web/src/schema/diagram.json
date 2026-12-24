@@ -752,28 +752,6 @@
  ],
  "notShown": [
   {
-   "reason": "Sign-in and security",
-   "tables": [
-    "identity_auth_tokens",
-    "identity_email_codes",
-    "identity_factor_attempts",
-    "identity_factors",
-    "identity_merge_challenges",
-    "identity_recovery_codes",
-    "email_change_tokens",
-    "sessions",
-    "oidc_signing_keys",
-    "purchase_tokens"
-   ]
-  },
-  {
-   "reason": "Audit history",
-   "tables": [
-    "admin_audit_log",
-    "platform_audit_log"
-   ]
-  },
-  {
    "reason": "Compliance program",
    "tables": [
     "compliance_devices",
@@ -786,6 +764,17 @@
     "compliance_reminders_sent",
     "compliance_reviews",
     "compliance_training"
+   ]
+  },
+  {
+   "reason": "Research about Authorities",
+   "tables": [
+    "authority_logos",
+    "authority_research_state",
+    "authority_research_submissions",
+    "authority_sources",
+    "research_settings",
+    "towns_import"
    ]
   },
   {
@@ -807,14 +796,25 @@
    ]
   },
   {
-   "reason": "Research about Authorities",
+   "reason": "Sign-in and security",
    "tables": [
-    "authority_logos",
-    "authority_research_state",
-    "authority_research_submissions",
-    "authority_sources",
-    "research_settings",
-    "towns_import"
+    "identity_auth_tokens",
+    "identity_email_codes",
+    "identity_factor_attempts",
+    "identity_factors",
+    "identity_merge_challenges",
+    "identity_recovery_codes",
+    "email_change_tokens",
+    "sessions",
+    "oidc_signing_keys",
+    "purchase_tokens"
+   ]
+  },
+  {
+   "reason": "Audit history",
+   "tables": [
+    "admin_audit_log",
+    "platform_audit_log"
    ]
   },
   {

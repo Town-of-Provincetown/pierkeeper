@@ -4,7 +4,8 @@
 //
 // It reads backend/internal/db/schema.sql, which `make schema` writes from the migrations, and
 // words.json, which says what each table is and what each line says. It writes
-// web/src/schema/diagram.json. It stops, and names the table or the line, when the words do not
+// web/src/schema/diagram.json (the page of one Authority) and platformDiagram.json (the page of the
+// whole platform, for Superusers). It stops, and names the table or the line, when the words do not
 // cover the schema. So the page cannot fall behind the database without a failed check.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,16 +18,21 @@ type BoxWords = {
   column: number;
   row: number;
   examples: string;
-  /** The numbers of the box, from GET /admin/schema/counts. The page shows them in place of the examples. */
+  /** The numbers of the box, from the server (SchemaCounts and PlatformSchemaCounts). The page shows them in place of the examples. */
   counts?: { of: string; one: string; many: string }[];
   says: string;
   links: { to: string; label: string }[];
+  /** What is different on the page of the platform. */
+  platform?: { counts?: BoxWords["counts"]; links?: BoxWords["links"] };
   tables: string[];
 };
 type LineWords = { verb?: string; inverse?: string; main?: boolean; hide?: string; sameAs?: string };
 type ExtraLine = { columns: string[]; verb: string; inverse: string; main?: boolean };
 export type Words = {
   boxes: Record<string, BoxWords>;
+  /** Boxes that only the page of the platform has. The other page lists the tables under notShownAs. */
+  platformBoxes: Record<string, BoxWords & { notShownAs: string }>;
+  platformLines: Record<string, LineWords>;
   notShown: Record<string, string[]>;
   whoDidIt: string[];
   meansPerson: string[];
@@ -38,7 +44,7 @@ type ForeignKey = { table: string; columns: string[]; target: string };
 export type Schema = { tables: Map<string, Set<string>>; foreignKeys: ForeignKey[] };
 
 export type Line = { from: string; to: string; verb: string; inverse: string; main: boolean };
-type Box = BoxWords & { id: string };
+type Box = Omit<BoxWords, "platform"> & { id: string };
 type Model = { boxes: Box[]; lines: Line[]; notShown: { reason: string; tables: string[] }[] };
 
 type Point = { x: number; y: number };
@@ -55,6 +61,22 @@ const here = import.meta.dirname;
 export const SCHEMA_FILE = resolve(here, "../../backend/internal/db/schema.sql");
 export const WORDS_FILE = resolve(here, "words.json");
 export const DIAGRAM_FILE = resolve(here, "../src/schema/diagram.json");
+export const PLATFORM_DIAGRAM_FILE = resolve(here, "../src/schema/platformDiagram.json");
+
+/** The words of the page of the platform. */
+export function platformWords(words: Words): Words {
+  const boxes = Object.entries(words.boxes).map(([id, box]) => {
+    // The lists of an Authority are in its own Console, so a box with no page of the platform has no link.
+    return [id, { ...box, counts: box.platform?.counts ?? box.counts, links: box.platform?.links ?? [] }];
+  });
+  return {
+    ...words,
+    boxes: { ...Object.fromEntries(boxes), ...Object.fromEntries(Object.entries(words.platformBoxes).map(([id, { notShownAs: _, ...box }]) => [id, box])) },
+    lines: { ...words.lines, ...words.platformLines },
+    platformBoxes: {},
+    platformLines: {},
+  };
+}
 
 export function parseSchema(sql: string): Schema {
   const tables = new Map<string, Set<string>>();
@@ -88,7 +110,11 @@ export function buildModel(schema: Schema, words: Words): Model {
       place(table);
       boxOf.set(table, id);
     }
-  for (const tables of Object.values(words.notShown)) tables.forEach(place);
+  const notShown = [
+    ...Object.values(words.platformBoxes).map(({ notShownAs, tables }) => ({ reason: notShownAs, tables })),
+    ...Object.entries(words.notShown).map(([reason, tables]) => ({ reason, tables })),
+  ];
+  for (const { tables } of notShown) tables.forEach(place);
   for (const table of schema.tables.keys())
     if (!seen.has(table))
       problems.push(`Table "${table}" has no words. Add it to a box, or to "notShown", in web/schema-map/words.json.`);
@@ -135,9 +161,9 @@ export function buildModel(schema: Schema, words: Words): Model {
   }
   if (problems.length > 0) throw new Error(`The Schema page does not match the database:\n- ${problems.join("\n- ")}`);
   return {
-    boxes: Object.entries(words.boxes).map(([id, box]) => ({ id, ...box })),
+    boxes: Object.entries(words.boxes).map(([id, { platform: _, ...box }]) => ({ id, ...box })),
     lines,
-    notShown: Object.entries(words.notShown).map(([reason, tables]) => ({ reason, tables })),
+    notShown,
   };
 }
 
@@ -271,9 +297,12 @@ export const readWords = () => JSON.parse(readFileSync(WORDS_FILE, "utf8")) as W
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   try {
-    const model = buildModel(readSchema(), readWords());
-    writeFileSync(DIAGRAM_FILE, `${JSON.stringify({ ...model, layout: await layOut(model) }, null, 1)}\n`);
-    console.log(`wrote ${DIAGRAM_FILE}: ${model.boxes.length} boxes, ${model.lines.length} lines`);
+    const words = readWords();
+    for (const [file, from] of [[DIAGRAM_FILE, words], [PLATFORM_DIAGRAM_FILE, platformWords(words)]] as const) {
+      const model = buildModel(readSchema(), from);
+      writeFileSync(file, `${JSON.stringify({ ...model, layout: await layOut(model) }, null, 1)}\n`);
+      console.log(`wrote ${file}: ${model.boxes.length} boxes, ${model.lines.length} lines`);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

@@ -689,6 +689,7 @@ export default function App() {
           <Route path="/console/municipalities" element={<Navigate to="/console/authorities" replace />} />
           <Route path="/console/municipalities/:slug" element={<RedirectLegacyAuthority />} />
           <Route path="/console/platform/people" element={<RequireSuperAdmin><PlatformPeople /></RequireSuperAdmin>} />
+          <Route path="/console/platform/schema" element={<RequireSuperAdmin><SchemaPage key="platform" platform /></RequireSuperAdmin>} />
           <Route path="/console/platform/two-factor" element={<RequireSuperAdmin><PlatformTwoFactor /></RequireSuperAdmin>} />
           <Route path="/console/compliance" element={<RequireSuperAdmin><ComplianceOverview /></RequireSuperAdmin>} />
           <Route path="/console/compliance/program" element={<RequireSuperAdmin><ProgramPage /></RequireSuperAdmin>} />

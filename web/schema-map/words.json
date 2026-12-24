@@ -1,5 +1,5 @@
 {
-  "about": "The words of the Schema page. The script reads the tables and their links from backend/internal/db/schema.sql. This file says what each table is, and what each line says. The column and the row place a box from left to right and from top to bottom. The diagram draws only the lines with main: true; the page names the others when you select a box. Run `pnpm --filter web schema-map` after you change this file.",
+  "about": "The words of the Schema page. The script reads the tables and their links from backend/internal/db/schema.sql. This file says what each table is, and what each line says. The column and the row place a box from left to right and from top to bottom. The diagram draws only the lines with main: true; the page names the others when you select a box. The page of the platform has the same boxes, with the changes in `platform`, and also `platformBoxes` and `platformLines`. In the page of one Authority, the tables of `platformBoxes` are listed as not shown. Run `pnpm --filter web schema-map` after you change this file.",
   "boxes": {
     "person": {
       "name": "Person",
@@ -14,6 +14,13 @@
       "links": [
         { "to": "/console/users", "label": "People" }
       ],
+      "platform": {
+        "counts": [
+          { "of": "people", "one": "person", "many": "people" },
+          { "of": "superusers", "one": "Superuser", "many": "Superusers" }
+        ],
+        "links": [{ "to": "/console/platform/people", "label": "User Accounts" }]
+      },
       "tables": ["identities", "identity_emails", "profile_fields"]
     },
     "organization": {
@@ -75,6 +82,10 @@
       "links": [
         { "to": "/console/harbor", "label": "Harbor settings" }
       ],
+      "platform": {
+        "counts": [{ "of": "authorities", "one": "Authority", "many": "Authorities" }],
+        "links": [{ "to": "/console/authorities", "label": "Authority" }]
+      },
       "tables": ["tenants", "harbor_settings", "finance_settings", "public_waitlist_settings"]
     },
     "privilege": {
@@ -223,12 +234,70 @@
       "tables": ["application_messages", "vessel_threads", "vessel_messages", "vessel_message_photos", "person_threads", "person_messages", "broadcasts", "broadcast_recipients", "email_messages"]
     }
   },
+  "platformBoxes": {
+    "compliance": {
+      "name": "Compliance",
+      "column": 1,
+      "row": -1,
+      "kind": "info",
+      "notShownAs": "Compliance program",
+      "examples": "providers, devices",
+      "counts": [
+        { "of": "complianceProviders", "one": "provider", "many": "providers" },
+        { "of": "complianceDevices", "one": "device", "many": "devices" }
+      ],
+      "says": "The security program of PierKeeper: its evidence, its service providers, the devices of Superusers, training and drills.",
+      "links": [
+        { "to": "/console/compliance", "label": "Overview" }
+      ],
+      "tables": ["compliance_devices", "compliance_evidence", "compliance_incidents", "compliance_monitoring_findings", "compliance_offboarding", "compliance_program", "compliance_providers", "compliance_reminders_sent", "compliance_reviews", "compliance_training"]
+    },
+    "research": {
+      "name": "Research",
+      "column": 1,
+      "row": 0.5,
+      "kind": "info",
+      "notShownAs": "Research about Authorities",
+      "examples": "sources, logos",
+      "counts": [
+        { "of": "researchSources", "one": "source", "many": "sources" },
+        { "of": "researchLogos", "one": "logo", "many": "logos" }
+      ],
+      "says": "What PierKeeper collects about the towns of New England: the web pages it reads and the logos it finds. A Superuser approves each fact and each logo.",
+      "links": [
+        { "to": "/console/authorities", "label": "Authority" }
+      ],
+      "tables": ["authority_logos", "authority_research_state", "authority_research_submissions", "authority_sources", "research_settings", "towns_import"]
+    },
+    "tracker": {
+      "name": "Tracker item",
+      "column": 2,
+      "row": -1,
+      "kind": "info",
+      "notShownAs": "Tracker of bugs and feature requests",
+      "examples": "bugs, requests",
+      "counts": [
+        { "of": "trackerItems", "one": "item", "many": "items" }
+      ],
+      "says": "A bug or a feature request about PierKeeper itself. Feedback from the Feedback button arrives here.",
+      "links": [
+        { "to": "/console/tracker", "label": "Items" },
+        { "to": "/console/tracker/progress", "label": "Progress" }
+      ],
+      "tables": ["tracker_api_keys", "tracker_attachments", "tracker_comments", "tracker_email_opt_outs", "tracker_email_unsubscribe_tokens", "tracker_github_pull_requests", "tracker_github_sync_state", "tracker_instance", "tracker_item_events", "tracker_item_github_issues", "tracker_item_links", "tracker_item_transitions", "tracker_items"]
+    }
+  },
+  "platformLines": {
+    "compliance>person": { "verb": "covers", "inverse": "is covered by", "main": true },
+    "research>tracker": { "hide": "The key of the agent that sent the research." },
+    "research>place": { "verb": "is about", "inverse": "is studied in", "main": true },
+    "tracker>person": { "verb": "is reported by", "inverse": "reports", "main": true },
+    "tracker>authority": { "verb": "can be about", "inverse": "is named in", "main": true },
+    "tracker>tracker": { "verb": "can be the same as", "inverse": "can be the same as" }
+  },
   "notShown": {
     "Sign-in and security": ["identity_auth_tokens", "identity_email_codes", "identity_factor_attempts", "identity_factors", "identity_merge_challenges", "identity_recovery_codes", "email_change_tokens", "sessions", "oidc_signing_keys", "purchase_tokens"],
     "Audit history": ["admin_audit_log", "platform_audit_log"],
-    "Compliance program": ["compliance_devices", "compliance_evidence", "compliance_incidents", "compliance_monitoring_findings", "compliance_offboarding", "compliance_program", "compliance_providers", "compliance_reminders_sent", "compliance_reviews", "compliance_training"],
-    "Tracker of bugs and feature requests": ["tracker_api_keys", "tracker_attachments", "tracker_comments", "tracker_email_opt_outs", "tracker_email_unsubscribe_tokens", "tracker_github_pull_requests", "tracker_github_sync_state", "tracker_instance", "tracker_item_events", "tracker_item_github_issues", "tracker_item_links", "tracker_item_transitions", "tracker_items"],
-    "Research about Authorities": ["authority_logos", "authority_research_state", "authority_research_submissions", "authority_sources", "research_settings", "towns_import"],
     "Read marks and delivery of messages": ["application_message_reads", "mooring_message_reads", "person_message_reads", "vessel_message_reads", "broadcast_deliveries", "email_events"],
     "Work in progress and internal counters": ["incident_counters", "ingest_jobs", "insurance_extractions", "depth_raster_tiles", "sonar_raster_tiles", "mooring_photo_drafts", "vessel_photo_drafts", "mooring_tackle_idempotency_keys", "identity_table_preferences", "tenant_slug_aliases", "tenant_stripe_account_creation_intents", "tenant_stripe_accounts"],
     "In the database, but not on a screen yet": ["relationships", "mooring_tackle_items", "mooring_tackle_ownerships", "mooring_tackle_placements", "mooring_tackle_revisions", "mooring_threads", "mooring_messages", "mooring_message_photos", "evidence_records"]

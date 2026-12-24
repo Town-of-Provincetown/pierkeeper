@@ -103,6 +103,7 @@ export const PLATFORM_GROUP: AdminNavGroup = {
   heading: "Platform",
   links: [
     { to: "/console/authorities", label: "Authority" },
+    { to: "/console/platform/schema", label: "Schema" },
     { to: "/console/platform/people", label: "User Accounts" },
     { to: "/console/platform/two-factor", label: "Two-factor sign-in" },
   ],

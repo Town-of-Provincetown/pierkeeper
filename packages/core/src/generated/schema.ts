@@ -1616,6 +1616,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/schema/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only) */
+        get: operations["getPlatformSchemaCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/two-factor": {
         parameters: {
             query?: never;
@@ -13010,6 +13027,18 @@ export interface components {
             /** @description messages that staff sent to a group */
             notices: number;
         };
+        /** @description Records of all authorities together, and of the parts that only Superusers have. */
+        PlatformSchemaCounts: components["schemas"]["SchemaCounts"] & {
+            authorities: number;
+            superusers: number;
+            /** @description bugs and feature requests about PierKeeper */
+            trackerItems: number;
+            complianceProviders: number;
+            complianceDevices: number;
+            /** @description web pages that the research about Authorities reads */
+            researchSources: number;
+            researchLogos: number;
+        };
         TownTwoFactorPolicy: {
             /** Format: uuid */
             tenantId: string;
@@ -19701,6 +19730,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    getPlatformSchemaCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSchemaCounts"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

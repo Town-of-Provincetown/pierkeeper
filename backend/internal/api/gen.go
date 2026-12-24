@@ -11805,6 +11805,61 @@ type PlatformPersonMunicipality struct {
 	Slug string `json:"slug"`
 }
 
+// PlatformSchemaCounts Records of all authorities together, and of the parts that only Superusers have.
+type PlatformSchemaCounts struct {
+	ActivePermits int `json:"activePermits"`
+	Admins        int `json:"admins"`
+
+	// ApplicationsInReview applications that wait for a decision
+	ApplicationsInReview int `json:"applicationsInReview"`
+
+	// Areas mooring fields and restricted areas
+	Areas               int `json:"areas"`
+	Authorities         int `json:"authorities"`
+	ChargesOwed         int `json:"chargesOwed"`
+	ComplianceDevices   int `json:"complianceDevices"`
+	ComplianceProviders int `json:"complianceProviders"`
+	Customers           int `json:"customers"`
+
+	// Inspections mooring inspections
+	Inspections int `json:"inspections"`
+	LogEntries  int `json:"logEntries"`
+
+	// Messages questions and replies
+	Messages int `json:"messages"`
+	Moorings int `json:"moorings"`
+
+	// Notices messages that staff sent to a group
+	Notices      int `json:"notices"`
+	OpenInvoices int `json:"openInvoices"`
+
+	// Organizations active organizations
+	Organizations int `json:"organizations"`
+
+	// Patons private aids to navigation
+	Patons int `json:"patons"`
+
+	// Payments payments that succeeded
+	Payments int `json:"payments"`
+
+	// People people with a record here, also those with no account
+	People        int `json:"people"`
+	PermitTypes   int `json:"permitTypes"`
+	Products      int `json:"products"`
+	ResearchLogos int `json:"researchLogos"`
+
+	// ResearchSources web pages that the research about Authorities reads
+	ResearchSources int `json:"researchSources"`
+	Sales           int `json:"sales"`
+	Superusers      int `json:"superusers"`
+
+	// TrackerItems bugs and feature requests about PierKeeper
+	TrackerItems   int `json:"trackerItems"`
+	VesselTypes    int `json:"vesselTypes"`
+	Vessels        int `json:"vessels"`
+	WaitlistPlaces int `json:"waitlistPlaces"`
+}
+
 // PositionCheck defines model for PositionCheck.
 type PositionCheck struct {
 	AccuracyM           *float64            `json:"accuracyM"`
@@ -17136,6 +17191,9 @@ type ServerInterface interface {
 	// UnlockPlatformAccount Clear the lock after five failed sign-ins (super-admin only,
 	// (POST /admin/platform/people/{id}/unlock)
 	UnlockPlatformAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+	// (GET /admin/platform/schema/counts)
+	GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request)
 	// ListTownTwoFactorPolicies The two-factor policy of every town (super-admin only,
 	// (GET /admin/platform/two-factor)
 	ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request)
@@ -19321,6 +19379,12 @@ func (_ Unimplemented) RemovePlatformPersonTwoFactor(w http.ResponseWriter, r *h
 // UnlockPlatformAccount Clear the lock after five failed sign-ins (super-admin only,
 // (POST /admin/platform/people/{id}/unlock)
 func (_ Unimplemented) UnlockPlatformAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+// (GET /admin/platform/schema/counts)
+func (_ Unimplemented) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28037,6 +28101,20 @@ func (siw *ServerInterfaceWrapper) UnlockPlatformAccount(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlatformSchemaCounts operation middleware
+func (siw *ServerInterfaceWrapper) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlatformSchemaCounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTownTwoFactorPolicies operation middleware
 func (siw *ServerInterfaceWrapper) ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request) {
 
@@ -35711,6 +35789,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/admin/platform/people/{id}/two-factor/remove", wrapper.RemovePlatformPersonTwoFactor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/platform/schema/counts", wrapper.GetPlatformSchemaCounts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/platform/two-factor", wrapper.ListTownTwoFactorPolicies)
@@ -49887,6 +49968,43 @@ func (response UnlockPlatformAccount409JSONResponse) VisitUnlockPlatformAccountR
 	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetPlatformSchemaCountsRequestObject struct {
+}
+
+type GetPlatformSchemaCountsResponseObject interface {
+	VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error
+}
+
+type GetPlatformSchemaCounts200JSONResponse PlatformSchemaCounts
+
+func (response GetPlatformSchemaCounts200JSONResponse) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformSchemaCounts401Response struct {
+}
+
+func (response GetPlatformSchemaCounts401Response) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetPlatformSchemaCounts403Response struct {
+}
+
+func (response GetPlatformSchemaCounts403Response) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
 }
 
 type ListTownTwoFactorPoliciesRequestObject struct {
@@ -65076,6 +65194,9 @@ type StrictServerInterface interface {
 	// UnlockPlatformAccount Clear the lock after five failed sign-ins (super-admin only,
 	// (POST /admin/platform/people/{id}/unlock)
 	UnlockPlatformAccount(ctx context.Context, request UnlockPlatformAccountRequestObject) (UnlockPlatformAccountResponseObject, error)
+	// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+	// (GET /admin/platform/schema/counts)
+	GetPlatformSchemaCounts(ctx context.Context, request GetPlatformSchemaCountsRequestObject) (GetPlatformSchemaCountsResponseObject, error)
 	// ListTownTwoFactorPolicies The two-factor policy of every town (super-admin only,
 	// (GET /admin/platform/two-factor)
 	ListTownTwoFactorPolicies(ctx context.Context, request ListTownTwoFactorPoliciesRequestObject) (ListTownTwoFactorPoliciesResponseObject, error)
@@ -72549,6 +72670,30 @@ func (sh *strictHandler) UnlockPlatformAccount(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UnlockPlatformAccountResponseObject); ok {
 		if err := validResponse.VisitUnlockPlatformAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlatformSchemaCounts operation middleware
+func (sh *strictHandler) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
+	var request GetPlatformSchemaCountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPlatformSchemaCounts(ctx, request.(GetPlatformSchemaCountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlatformSchemaCounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlatformSchemaCountsResponseObject); ok {
+		if err := validResponse.VisitGetPlatformSchemaCountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
