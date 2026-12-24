@@ -116,6 +116,7 @@ grant harbor_app products DELETE,INSERT,SELECT,UPDATE
 grant harbor_app profile_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app public_waitlist_settings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app purchase_tokens DELETE,INSERT,SELECT,UPDATE
+grant harbor_app record_mentions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app relationships DELETE,INSERT,SELECT,UPDATE
 grant harbor_app research_settings DELETE,INSERT,SELECT,UPDATE
 grant harbor_app restricted_areas DELETE,INSERT,SELECT,UPDATE
@@ -2614,6 +2615,17 @@ table purchase_tokens constraint purchase_tokens_token_hash_key UNIQUE (token_ha
 table purchase_tokens index idx_purchase_tokens_invoice CREATE INDEX idx_purchase_tokens_invoice ON public.purchase_tokens USING btree (invoice_id)
 table purchase_tokens policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table purchase_tokens rls=true forced=true
+table record_mentions column created_at timestamp with time zone not null default now()
+table record_mentions column name text not null
+table record_mentions column subject_id uuid not null
+table record_mentions column subject_kind text not null
+table record_mentions column tenant_id uuid not null
+table record_mentions constraint record_mentions_name_check CHECK (name = btrim(name) AND char_length(name) >= 1 AND char_length(name) <= 300)
+table record_mentions constraint record_mentions_pkey PRIMARY KEY (tenant_id, name, subject_kind, subject_id)
+table record_mentions constraint record_mentions_subject_kind_check CHECK (subject_kind = ANY (ARRAY['person'::text, 'vessel'::text]))
+table record_mentions constraint record_mentions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table record_mentions policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table record_mentions rls=true forced=true
 table relationships column context_kind text not null default ''::text
 table relationships column end_at timestamp with time zone
 table relationships column ended_by_identity_id uuid

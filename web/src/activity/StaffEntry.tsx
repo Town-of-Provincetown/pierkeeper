@@ -4,9 +4,10 @@ import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { entryTypeLabel, formatDateTime } from "../incidents/labels";
 import { splitMentions } from "../lib/mentions";
+import { MentionParts } from "../ui/MentionText";
 import type { LogEntry } from "../incidents/types";
 import { timeOfDay } from "./feedState";
-import { subjectRoute, SubjectPills, type SubjectPill, type SubjectScope } from "./SubjectPills";
+import { SubjectPills, type SubjectPill, type SubjectScope } from "./SubjectPills";
 
 /** More versions than this in one chain are not read. */
 const MAX_VERSIONS = 20;
@@ -19,20 +20,22 @@ export function entrySubjects(entry: LogEntry): (SubjectPill & { name: string })
   return entry.subjects.map((s) => ({ kind: s.kind, id: s.id, name: s.name, label: s.label, link: s.link ?? undefined }));
 }
 
+/** The note, split at the names that it links with "@". */
+function noteParts(entry: LogEntry) {
+  return splitMentions(entry.note, entrySubjects(entry).filter((s) => s.kind === "person" || s.kind === "vessel"));
+}
+
 /** The note, the earlier versions, the files and the links of one entry. */
 export function EntryContent({ entry, scope }: { entry: LogEntry; scope?: SubjectScope }) {
   const photos = entry.attachments.filter((a) => a.kind === "photo" && (a.thumbUrl || a.downloadUrl));
   const files = entry.attachments.filter((a) => !photos.includes(a));
   const subjects = entrySubjects(entry);
-  const parts = splitMentions(entry.note, subjects.filter((s) => s.kind === "person" || s.kind === "vessel"));
+  const parts = noteParts(entry);
   // A name that is a link in the note does not show again below it.
   const below = subjects.filter((s) => !parts.some((p) => p.record?.kind === s.kind && p.record.id === s.id));
   return (
     <>
-      {entry.note && <p className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed text-tideline-abyss">{parts.map((p, i) => {
-        const to = p.record ? subjectRoute(p.record, "admin") : null;
-        return to ? <Link key={i} to={to} className="font-medium underline underline-offset-2 hover:text-tideline-magenta-hover">{p.text}</Link> : p.text;
-      })}</p>}
+      {entry.note && <p className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed text-tideline-abyss"><MentionParts parts={parts} /></p>}
       {photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {photos.map((a) => (
@@ -106,7 +109,7 @@ export function EarlierVersions({ entry }: { entry: LogEntry }) {
           {versions?.map((v) => (
             <p key={v.id} className="whitespace-pre-wrap wrap-break-word">
               <span className="text-xs">Before, by {v.authorName}, {formatDateTime(v.occurredAt)}: </span>
-              <del>{v.note || "No note"}</del>
+              <del>{v.note ? <MentionParts parts={noteParts(v)} /> : "No note"}</del>
             </p>
           ))}
         </div>

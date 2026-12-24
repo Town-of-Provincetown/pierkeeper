@@ -11,7 +11,9 @@ import { useAutosave } from "../lib/useAutosave";
 import { DetailsCard, DetailsLayout } from "../tideline/DetailsLayout";
 import { FactsBox } from "../tideline/FactsBox";
 import { Button } from "../ui/Button";
+import { MentionText } from "../ui/MentionText";
 import { SaveStatus } from "../ui/SaveStatus";
+import { StaffTextarea } from "../ui/StaffTextarea";
 import { usePageTitle } from "../usePageTitle";
 import { EntryContent } from "../activity/StaffEntry";
 import { EvidenceGallery } from "./EvidenceGallery";
@@ -481,15 +483,15 @@ export default function IncidentDetailPage() {
       left={
         <>
           <DetailsCard title="Narrative" headingId="incident-narrative-heading">
-            <textarea
+            <StaffTextarea
               ref={narrativeRef}
               aria-label="Incident narrative"
               rows={8}
               maxLength={20000}
               value={draft.narrative}
-              onChange={(e) => {
+              onValue={(narrative) => {
                 setNarrativeError("");
-                patchDraft({ narrative: e.target.value });
+                patchDraft({ narrative });
               }}
               placeholder="What happened, in order. Include what staff did and how it ended."
               className={`w-full rounded-lg border bg-white px-3 py-2.5 text-base leading-relaxed text-tideline-abyss ${fieldBorder(narrativeError)}`}
@@ -767,7 +769,7 @@ export default function IncidentDetailPage() {
                     {ct.fromCustodian} → {ct.toCustodian} · {formatDateTime(ct.transferredAt)}
                     {ct.locationText ? ` · ${ct.locationText}` : ""}
                   </div>
-                  {ct.notes && <div className="text-tideline-muted">{ct.notes}</div>}
+                  {ct.notes && <div className="text-tideline-muted"><MentionText text={ct.notes} /></div>}
                 </li>
               ))}
             </ul>
@@ -829,11 +831,12 @@ export default function IncidentDetailPage() {
                 className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
               />
             </div>
-            <input
-              type="text"
+            <StaffTextarea
+              rows={2}
+              aria-label="Custody notes"
               placeholder="Custody notes"
               value={custodyNotes}
-              onChange={(e) => setCustodyNotes(e.target.value)}
+              onValue={setCustodyNotes}
               className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
             />
             <div className="flex justify-end">
@@ -882,7 +885,7 @@ export default function IncidentDetailPage() {
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-tideline-muted">Frozen narrative</div>
-                  <p className="mt-1 whitespace-pre-wrap text-tideline-abyss">{activeReport.narrative}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-tideline-abyss"><MentionText text={activeReport.narrative} /></p>
                 </div>
                 <div className="text-xs text-tideline-muted">
                   Frozen snapshot: {activeReport.timeline.length} timeline entries ·{" "}

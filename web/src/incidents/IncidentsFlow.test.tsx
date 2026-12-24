@@ -1029,9 +1029,33 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.type(screen.getByPlaceholderText("To custodian"), "Records Desk");
     await user.type(screen.getByPlaceholderText("Evidence tag"), "EV-201");
     await user.type(screen.getByPlaceholderText("Transfer location"), "Office Vault");
-    await user.type(screen.getByPlaceholderText("Custody notes"), "Sealed envelope");
+    // An "@" name links a person in the notes. The server keeps which record the name means.
+    const mentions: { name: string; kind: string; id: string }[] = [];
+    let refuse = true;
+    server.use(
+      http.post("*/api/v1/admin/record-mentions", async ({ request }) => {
+        if (refuse) return HttpResponse.json({ message: "The record has another name now.", field: "name" }, { status: 400 });
+        mentions.push((await request.json()) as (typeof mentions)[number]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/v1/admin/record-mentions/find", async ({ request }) => {
+        const { texts } = (await request.json()) as { texts: string[] };
+        return HttpResponse.json(mentions.filter((m) => texts.some((t) => t.startsWith(m.name))));
+      }),
+    );
+    const custodyNotes = screen.getByRole("textbox", { name: "Custody notes" });
+    await user.type(custodyNotes, "Sealed by @cas");
+    await user.click(await screen.findByRole("option", { name: /Casey Boater/ }));
+    expect(await screen.findByText(/Casey Boater is not linked. The record has another name now./)).toHaveAttribute("role", "alert");
+    refuse = false;
+    await user.clear(custodyNotes);
+    await user.type(custodyNotes, "Sealed by @cas");
+    await user.click(await screen.findByRole("option", { name: /Casey Boater/ }));
+    expect(custodyNotes).toHaveValue("Sealed by @Casey Boater ");
+    expect(await screen.findByTitle("Person: Casey Boater")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Record custody transfer" }));
     expect(await screen.findByText(/Signed statement/i)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "@Casey Boater" })).toHaveAttribute("href", expect.stringContaining(`/console/users/${mentions[0].id}`));
 
     await waitFor(() => expect(screen.getAllByText("Saved ✓").length).toBeGreaterThan(0), { timeout: 3000 });
     await user.click(screen.getByRole("button", { name: "File report" }));

@@ -3962,6 +3962,24 @@ func (e RecordKind) Valid() bool {
 	}
 }
 
+// Defines values for RecordMentionKind.
+const (
+	RecordMentionKindPerson RecordMentionKind = "person"
+	RecordMentionKindVessel RecordMentionKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the RecordMentionKind enum.
+func (e RecordMentionKind) Valid() bool {
+	switch e {
+	case RecordMentionKindPerson:
+		return true
+	case RecordMentionKindVessel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResearchCreatedFactState.
 const (
 	ResearchCreatedFactStateApproved   ResearchCreatedFactState = "approved"
@@ -8892,6 +8910,12 @@ type FinanceStatusPayoutsStatus string
 // FinanceStatusReadiness the administrator-facing Accounts v2 onboarding/readiness state
 type FinanceStatusReadiness string
 
+// FindRecordMentionsRequest defines model for FindRecordMentionsRequest.
+type FindRecordMentionsRequest struct {
+	// Texts the text after each "@"
+	Texts []string `json:"texts"`
+}
+
 // GLCode defines model for GLCode.
 type GLCode struct {
 	Active bool `json:"active"`
@@ -12078,6 +12102,16 @@ type RecordComplianceReviewRequest struct {
 
 // RecordKind The directory that selectedIds come from.
 type RecordKind string
+
+// RecordMention The name after "@" in a staff text, and the record that it means. Two records can have one name; then the page shows no link.
+type RecordMention struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind RecordMentionKind  `json:"kind"`
+	Name string             `json:"name"`
+}
+
+// RecordMentionKind defines model for RecordMention.Kind.
+type RecordMentionKind string
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -15934,6 +15968,12 @@ type RestoreProductJSONRequestBody = RestoreProductRequest
 // SaveProfileSchemaJSONRequestBody defines body for SaveProfileSchema for application/json ContentType.
 type SaveProfileSchemaJSONRequestBody SaveProfileSchemaJSONBody
 
+// SaveRecordMentionJSONRequestBody defines body for SaveRecordMention for application/json ContentType.
+type SaveRecordMentionJSONRequestBody = RecordMention
+
+// FindRecordMentionsJSONRequestBody defines body for FindRecordMentions for application/json ContentType.
+type FindRecordMentionsJSONRequestBody = FindRecordMentionsRequest
+
 // UpdateResearchSettingsJSONRequestBody defines body for UpdateResearchSettings for application/json ContentType.
 type UpdateResearchSettingsJSONRequestBody = UpdateResearchSettingsRequest
 
@@ -17035,6 +17075,12 @@ type ServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(w http.ResponseWriter, r *http.Request)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(w http.ResponseWriter, r *http.Request)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(w http.ResponseWriter, r *http.Request)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(w http.ResponseWriter, r *http.Request)
@@ -19235,6 +19281,18 @@ func (_ Unimplemented) GetProfileSchema(w http.ResponseWriter, r *http.Request) 
 // SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 // (PUT /admin/profile-fields)
 func (_ Unimplemented) SaveProfileSchema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+// (POST /admin/record-mentions)
+func (_ Unimplemented) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+// (POST /admin/record-mentions/find)
+func (_ Unimplemented) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28066,6 +28124,34 @@ func (siw *ServerInterfaceWrapper) SaveProfileSchema(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// SaveRecordMention operation middleware
+func (siw *ServerInterfaceWrapper) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveRecordMention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRecordMentions operation middleware
+func (siw *ServerInterfaceWrapper) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRecordMentions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetResearchSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetResearchSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -36652,6 +36738,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/account", wrapper.GetMyAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions", wrapper.SaveRecordMention)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions/find", wrapper.FindRecordMentions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/log-entries", wrapper.ListLogEntries)
@@ -50154,6 +50246,132 @@ type SaveProfileSchema403Response struct {
 func (response SaveProfileSchema403Response) VisitSaveProfileSchemaResponse(w http.ResponseWriter) error {
 	w.WriteHeader(403)
 	return nil
+}
+
+type SaveRecordMentionRequestObject struct {
+	Body *SaveRecordMentionJSONRequestBody
+}
+
+type SaveRecordMentionResponseObject interface {
+	VisitSaveRecordMentionResponse(w http.ResponseWriter) error
+}
+
+type SaveRecordMention204Response struct {
+}
+
+func (response SaveRecordMention204Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveRecordMention400JSONResponse ErrorResponse
+
+func (response SaveRecordMention400JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecordMention401Response struct {
+}
+
+func (response SaveRecordMention401Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type SaveRecordMention403Response struct {
+}
+
+func (response SaveRecordMention403Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SaveRecordMention404JSONResponse ErrorResponse
+
+func (response SaveRecordMention404JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentionsRequestObject struct {
+	Body *FindRecordMentionsJSONRequestBody
+}
+
+type FindRecordMentionsResponseObject interface {
+	VisitFindRecordMentionsResponse(w http.ResponseWriter) error
+}
+
+type FindRecordMentions200JSONResponse []RecordMention
+
+func (response FindRecordMentions200JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions400JSONResponse ErrorResponse
+
+func (response FindRecordMentions400JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions401Response struct {
+}
+
+func (response FindRecordMentions401Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type FindRecordMentions403Response struct {
+}
+
+func (response FindRecordMentions403Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type FindRecordMentions404JSONResponse ErrorResponse
+
+func (response FindRecordMentions404JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetResearchSettingsRequestObject struct {
@@ -64657,6 +64875,12 @@ type StrictServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(ctx context.Context, request SaveProfileSchemaRequestObject) (SaveProfileSchemaResponseObject, error)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(ctx context.Context, request SaveRecordMentionRequestObject) (SaveRecordMentionResponseObject, error)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(ctx context.Context, request FindRecordMentionsRequestObject) (FindRecordMentionsResponseObject, error)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(ctx context.Context, request GetResearchSettingsRequestObject) (GetResearchSettingsResponseObject, error)
@@ -72355,6 +72579,68 @@ func (sh *strictHandler) SaveProfileSchema(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveProfileSchemaResponseObject); ok {
 		if err := validResponse.VisitSaveProfileSchemaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveRecordMention operation middleware
+func (sh *strictHandler) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	var request SaveRecordMentionRequestObject
+
+	var body SaveRecordMentionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveRecordMention(ctx, request.(SaveRecordMentionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveRecordMention")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveRecordMentionResponseObject); ok {
+		if err := validResponse.VisitSaveRecordMentionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRecordMentions operation middleware
+func (sh *strictHandler) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+	var request FindRecordMentionsRequestObject
+
+	var body FindRecordMentionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRecordMentions(ctx, request.(FindRecordMentionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRecordMentions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRecordMentionsResponseObject); ok {
+		if err := validResponse.VisitFindRecordMentionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

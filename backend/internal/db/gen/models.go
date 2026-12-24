@@ -1577,6 +1577,14 @@ type PurchaseToken struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
+type RecordMention struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	Name        string             `json:"name"`
+	SubjectKind string             `json:"subject_kind"`
+	SubjectID   uuid.UUID          `json:"subject_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type Relationship struct {
 	ID                   uuid.UUID          `json:"id"`
 	TenantID             uuid.UUID          `json:"tenant_id"`

@@ -60,7 +60,7 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 	serial := vessel(jo, "Sea Breeze", `{"serial_number": "SN-88"}`, true)
 	noNumber := vessel(dana, "Sea Breeze", `{}`, true)
 	alone := vessel(dana, "Kestrel", `{"registration_number": "MS777"}`, true)
-	vessel(jo, "Kestrel", `{"registration_number": "MS888"}`, false) // not known here
+	notHere := vessel(jo, "Kestrel", `{"registration_number": "MS888"}`, false) // not known here
 	unnamed := vessel(dana, "", `{"registration_number": "MS999"}`, true)
 
 	want := map[string]string{
@@ -116,5 +116,54 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 		if got[id] != w {
 			t.Errorf("entry subject = %v, want %v", got[id], w)
 		}
+	}
+
+	// An "@" name in any other staff text: the server keeps the record that the name means.
+	save := func(status int, name, kind, id string) {
+		t.Helper()
+		r := admin.post("/api/v1/admin/record-mentions", obj("name", name, "kind", kind, "id", id))
+		_ = r.Body.Close()
+		if r.StatusCode != status {
+			t.Errorf("save %q %s = %d, want %d", name, kind, r.StatusCode, status)
+		}
+	}
+	find := func(texts ...string) map[string]string {
+		t.Helper()
+		var found []api.RecordMention
+		decodeStatus(t, admin.post("/api/v1/admin/record-mentions/find", obj("texts", texts)), http.StatusOK, &found)
+		out := map[string]string{}
+		for _, m := range found {
+			out[m.Name+"/"+string(m.Kind)] = m.Id.String()
+		}
+		return out
+	}
+	save(http.StatusNoContent, "Sea Breeze MS1234", "vessel", registered)
+	save(http.StatusNoContent, "Sea Breeze MS1234", "vessel", registered) // again
+	save(http.StatusNoContent, "Jo Shore jo1@ptown.test", "person", joUser)
+	save(http.StatusBadRequest, "Kestrel", "vessel", registered)
+	save(http.StatusBadRequest, "Kestrel", "mooring", alone)
+	save(http.StatusNotFound, "Kestrel", "vessel", notHere)
+	save(http.StatusNotFound, "Kestrel", "person", alone)
+	if _, err := e.superPool.Exec(ctx, `UPDATE vessels SET name = 'Dawn' WHERE id = $1`, registered); err != nil {
+		t.Fatal(err)
+	}
+	mentioned := find("Sea Breeze MS1234 hit the pier.", "Jo Shore jo1@ptown.test", "Kestrel")
+	if len(mentioned) != 2 || mentioned["Sea Breeze MS1234/vessel"] != registered || mentioned["Jo Shore jo1@ptown.test/person"] != joUser {
+		t.Errorf("found %v", mentioned)
+	}
+	if none := find("Sea Breeze", "breeze MS1234"); len(none) != 0 {
+		t.Errorf("found %v, want nothing", none)
+	}
+	r := admin.post("/api/v1/admin/record-mentions/find", obj("texts", make([]string, 201)))
+	_ = r.Body.Close()
+	if r.StatusCode != http.StatusBadRequest {
+		t.Errorf("201 texts = %d, want 400", r.StatusCode)
+	}
+	visitor := e.client(t, "ptown")
+	visitor.ensureCSRF()
+	r = visitor.post("/api/v1/admin/record-mentions/find", obj("texts", []string{"Sea Breeze MS1234"}))
+	_ = r.Body.Close()
+	if r.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a visitor got %d, want 401", r.StatusCode)
 	}
 }

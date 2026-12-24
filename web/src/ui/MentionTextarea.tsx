@@ -106,9 +106,11 @@ export function MentionTextarea({ value, onValue, onMention, linked, ref, ...res
           ))}
         </ul>
       )}
-      <p role="status" className="sr-only">
-        {typed && (problem || (open ? `${options.length} matches. Use the arrow keys and Enter.` : ""))}
-      </p>
+      {typed && (
+        <p role="status" className="sr-only">
+          {problem || (open ? `${options.length} matches. Use the arrow keys and Enter.` : "")}
+        </p>
+      )}
     </div>
   );
 }

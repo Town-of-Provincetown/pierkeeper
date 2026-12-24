@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mentionAt, mentions, splitMentions } from "./mentions";
+import { mentionAt, mentions, splitMentions, mentionTexts } from "./mentions";
 
 const at = (text: string, linked?: string[]) => mentionAt(text, text.length, linked);
 
@@ -42,5 +42,15 @@ describe("splitMentions", () => {
   it("tells if the text still names a record", () => {
     expect(mentions("Saw @Sea Breeze.", "Sea Breeze")).toBe(true);
     expect(mentions("Saw @Sea Breez", "Sea Breeze")).toBe(false);
+  });
+});
+
+describe("mentionTexts", () => {
+  it("gives the text after each @ that starts a word, once, up to the end of the line", () => {
+    expect(mentionTexts("Towed @Sea Breeze for @Dana Lee.\nMail a@b.com, @ and @Dana Lee.")).toEqual([
+      "Sea Breeze for @Dana Lee.", "Dana Lee.", " and @Dana Lee.",
+    ]);
+    expect(mentionTexts("No names")).toEqual([]);
+    expect(Array.from(mentionTexts(`@${"⛵".repeat(400)}`)[0]).length).toBeLessThanOrEqual(300);
   });
 });

@@ -1,5 +1,6 @@
 import { fieldBorder, FieldError } from "../lib/formErrors";
 import { DocumentField, type DocumentConfig } from "./DocumentField";
+import { StaffTextarea } from "./StaffTextarea";
 
 export type FieldKind =
   | "text"
@@ -27,6 +28,7 @@ export type DynField = {
   required?: boolean;
   options?: string[];
   config?: DocumentConfig; // for type=document
+  staffText?: boolean; // for type=textarea: only staff read it, so "@" links a record
 };
 
 /**
@@ -78,6 +80,26 @@ export function DynamicField({
           instructions={field.config?.instructions}
           error={error}
         />
+      </div>
+    );
+  }
+  if (field.type === "textarea" && field.staffText) {
+    return (
+      <div className="block">
+        <label htmlFor={id} className="block text-slate-600 mb-1">
+          {field.label}
+          {field.required && <span className="text-red-500"> *</span>}
+        </label>
+        <StaffTextarea
+          id={id}
+          rows={3}
+          aria-invalid={error ? true : undefined}
+          className={`w-full rounded-lg border px-3 py-2 ${fieldBorder(error)}`}
+          value={(value as string) ?? ""}
+          onValue={onChange}
+          onBlur={onBlur}
+        />
+        <FieldError msg={error} />
       </div>
     );
   }

@@ -7065,6 +7065,32 @@ paths:
       responses:
         "200": { description: "the account (the zero account when the person has nothing in this town)", content: { application/json: { schema: { $ref: "#/components/schemas/MyAccount" } } } }
         "401": { description: "no session. A signed-in person with no record in this town is never refused with 401" }
+  /admin/record-mentions:
+    post:
+      operationId: saveRecordMention
+      summary: Keep which person or vessel an "@" name in a staff text means (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RecordMention" } } }
+      responses:
+        "204": { description: saved }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no such record in this municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/record-mentions/find:
+    post:
+      operationId: findRecordMentions
+      summary: Find the people and vessels that "@" names in a staff text mean (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FindRecordMentionsRequest" } } }
+      responses:
+        "200": { description: the linked names, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RecordMention" } } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/log-entries:
     get:
       operationId: listLogEntries
@@ -13935,6 +13961,19 @@ components:
           items: { $ref: "#/components/schemas/LinkedIncidentSummary" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    RecordMention:
+      type: object
+      required: [name, kind, id]
+      description: "The name after \"@\" in a staff text, and the record that it means. Two records can have one name; then the page shows no link."
+      properties:
+        name: { type: string, maxLength: 300 }
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+    FindRecordMentionsRequest:
+      type: object
+      required: [texts]
+      properties:
+        texts: { type: array, maxItems: 200, items: { type: string, maxLength: 300 }, description: "the text after each \"@\"" }
     CreateLogEntryRequest:
       type: object
       properties:

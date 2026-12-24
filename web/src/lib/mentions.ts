@@ -43,6 +43,18 @@ export function mentions(text: string, label: string): boolean {
   return false;
 }
 
+/** The text after each "@" that can start a name, up to the end of its line. */
+export function mentionTexts(text: string): string[] {
+  const texts = new Set<string>();
+  for (let at = text.indexOf("@"); at >= 0 && texts.size < 200; at = text.indexOf("@", at + 1)) {
+    if (!startsName(text, at)) continue;
+    // Array.from keeps a character that has two code units in one piece.
+    const after = Array.from(text.slice(at + 1, at + 601).split("\n", 1)[0]).slice(0, 300).join("");
+    if (after.trim()) texts.add(after);
+  }
+  return [...texts];
+}
+
 export type MentionPart<T> = { text: string; record?: T };
 
 /**

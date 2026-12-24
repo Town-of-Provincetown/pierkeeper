@@ -15,6 +15,7 @@ import { StateGlyph } from "../tideline/StateGlyph";
 import { DocumentField } from "../ui/DocumentField";
 import { FormShell } from "../ui/FormShell";
 import { usePageTitle } from "../usePageTitle";
+import { StaffTextarea } from "../ui/StaffTextarea";
 
 export type InspectionMeta = Pick<components["schemas"]["MooringsDirectoryItem"],
   "id" | "label" | "fieldName" | "holderName" | "tenure" | "physicalState" | "inspectionState" | "nextInspectionDueAt">;
@@ -65,9 +66,10 @@ function InspectionFields({ prefix, value, change, onBusyChange, validate }: {
         <input aria-required="true" className={input} value={value.inspectorName} onChange={(e) => change({ inspectorName: e.target.value })} />
         {validate && !value.inspectorName.trim() && <span role="alert">Enter the inspector name.</span>}
       </label>
-      <label className="min-w-0">Notes
-        <textarea rows={2} className={input} value={value.notes} onChange={(e) => change({ notes: e.target.value })} />
-      </label>
+      <div className="min-w-0">
+        <label htmlFor={`${prefix}-notes`}>Notes</label>
+        <StaffTextarea id={`${prefix}-notes`} rows={2} className={input} value={value.notes} onValue={(notes) => change({ notes })} />
+      </div>
       <div className="min-w-0 [&_input]:min-h-11">
         {/* A shared report can belong to saved rows. Only remove the reference. */}
         {value.reportDocumentId ? (
