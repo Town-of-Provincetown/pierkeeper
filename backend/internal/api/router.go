@@ -565,6 +565,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			// Waitlist offer cycle (HM): move onto the list, offer a spot, advance the next.
 			r.Get("/admin/two-factor/policy", si.GetTwoFactorPolicy)
 			r.Put("/admin/two-factor/policy", si.UpdateTwoFactorPolicy)
+			r.Get("/admin/schema/counts", si.GetSchemaCounts)
 			r.Get("/admin/waitlist/settings", si.GetPublicWaitlistSettings)
 			r.Put("/admin/waitlist/settings", si.UpdatePublicWaitlistSettings)
 			r.Get("/admin/waitlist", si.GetWaitlist)

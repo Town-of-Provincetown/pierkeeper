@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { api } from "../auth/csrf";
+import { useTenant } from "../tenant/TenantThemeProvider";
+import { Button } from "../ui/Button";
 import { usePageTitle } from "../usePageTitle";
 import { Card } from "../ui/Card";
 import { PageShell } from "../ui/PageShell";
-import { boxById, connectionsOf, diagram, withArticle, type SchemaBox } from "./diagram";
+import { boxById, boxRows, connectionsOf, diagram, withArticle, type SchemaBox, type SchemaCounts, type Scope } from "./diagram";
 import { SchemaDiagram } from "./SchemaDiagram";
 
 /** What one part is, how it connects, where to open it, and the tables that hold it. */
@@ -53,12 +56,31 @@ function PartDetails({ box, onSelect }: { box: SchemaBox; onSelect: (id: string)
 
 // SchemaPage is the "Schema" page of the Engine Room. It shows how the parts of PierKeeper work
 // together. A script builds the diagram from the database schema (web/schema-map/schemaMap.ts).
+// The numbers are the records of the authority in the address. Without them the page still works.
 export default function SchemaPage() {
   usePageTitle("Schema");
   const [params, setParams] = useSearchParams();
   const selected = boxById.get(params.get("part") ?? "");
   const select = (id: string) =>
     setParams(id === selected?.id ? {} : { part: id }, { replace: true, preventScrollReset: true });
+
+  const authority = useTenant()?.name;
+  const [counts, setCounts] = useState<SchemaCounts>();
+  const [countsFailed, setCountsFailed] = useState(false);
+  const loadCounts = useCallback(async () => {
+    setCountsFailed(false);
+    try {
+      const { data } = await api.GET("/admin/schema/counts");
+      if (data) setCounts(data);
+      else setCountsFailed(true);
+    } catch {
+      setCountsFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void loadCounts();
+  }, [loadCounts]);
+  const scope: Scope = { counts, authority };
 
   // On a phone, a connection can open a part that is off the screen.
   const selectedId = selected?.id;
@@ -69,14 +91,22 @@ export default function SchemaPage() {
   return (
     <PageShell
       title="Schema"
-      subtitle="How the parts of PierKeeper work together. Select a part to see what it is and where to find it."
+      subtitle={`How the parts of PierKeeper work together${authority ? `, with what ${authority} has now` : ""}. Select a part to see what it is and where to find it.`}
       maxWidth="max-w-[1720px]"
     >
       <div className="@container space-y-4">
+        {countsFailed && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <span>We could not count the records. The parts show examples.</span>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void loadCounts()}>
+              Retry
+            </Button>
+          </div>
+        )}
         {/* Wide: the diagram, with the selected part below it. */}
         <div className="hidden space-y-4 @4xl:block">
           <Card className="overflow-x-auto p-4">
-            <SchemaDiagram selected={selected?.id} onSelect={select} />
+            <SchemaDiagram selected={selected?.id} onSelect={select} scope={scope} />
           </Card>
           {selected && (
             <Card className="p-5">
@@ -101,7 +131,7 @@ export default function SchemaPage() {
                 >
                   <span>
                     <span className="block text-base font-semibold text-tideline-abyss">{box.name}</span>{" "}
-                    <span className="block text-sm text-tideline-slate">{box.examples}</span>
+                    <span className="block text-sm text-tideline-slate">{boxRows(box, scope).join(counts && box.counts ? ", " : " ")}</span>
                   </span>
                   <span aria-hidden="true" className="text-lg text-tideline-slate">{box.id === selected?.id ? "−" : "+"}</span>
                 </button>

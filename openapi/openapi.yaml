@@ -6240,6 +6240,14 @@ paths:
         "400": { description: invalid policy, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/schema/counts:
+    get:
+      operationId: getSchemaCounts
+      summary: How many records of each kind this authority has, for the Schema page (admin)
+      responses:
+        "200": { description: the counts, content: { application/json: { schema: { $ref: "#/components/schemas/SchemaCounts" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
   /admin/waitlist/settings:
     get:
       operationId: getPublicWaitlistSettings
@@ -11840,6 +11848,33 @@ components:
       properties:
         employees: { type: boolean, description: "people with an admin grant in this town need a strong factor" }
         customers: { type: boolean, description: "every other signed-in person in this town needs a factor; an email code is enough" }
+    SchemaCounts:
+      type: object
+      description: Records of one authority. Each number follows the rule of its list page.
+      required: [people, admins, customers, organizations, moorings, areas, vessels, patons, vesselTypes, permitTypes, products, applicationsInReview, waitlistPlaces, activePermits, sales, chargesOwed, openInvoices, payments, inspections, logEntries, messages, notices]
+      properties:
+        people: { type: integer, description: "people with a record here, also those with no account" }
+        admins: { type: integer }
+        customers: { type: integer }
+        organizations: { type: integer, description: "active organizations" }
+        moorings: { type: integer }
+        areas: { type: integer, description: "mooring fields and restricted areas" }
+        vessels: { type: integer }
+        patons: { type: integer, description: "private aids to navigation" }
+        vesselTypes: { type: integer }
+        permitTypes: { type: integer }
+        products: { type: integer }
+        applicationsInReview: { type: integer, description: "applications that wait for a decision" }
+        waitlistPlaces: { type: integer }
+        activePermits: { type: integer }
+        sales: { type: integer }
+        chargesOwed: { type: integer }
+        openInvoices: { type: integer }
+        payments: { type: integer, description: "payments that succeeded" }
+        inspections: { type: integer, description: "mooring inspections" }
+        logEntries: { type: integer }
+        messages: { type: integer, description: "questions and replies" }
+        notices: { type: integer, description: "messages that staff sent to a group" }
     TownTwoFactorPolicy:
       type: object
       required: [tenantId, slug, name, employees, customers]

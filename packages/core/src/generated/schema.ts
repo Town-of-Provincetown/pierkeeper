@@ -6416,6 +6416,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/schema/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many records of each kind this authority has, for the Schema page (admin) */
+        get: operations["getSchemaCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/waitlist/settings": {
         parameters: {
             query?: never;
@@ -12958,6 +12975,40 @@ export interface components {
             employees: boolean;
             /** @description every other signed-in person in this town needs a factor; an email code is enough */
             customers: boolean;
+        };
+        /** @description Records of one authority. Each number follows the rule of its list page. */
+        SchemaCounts: {
+            /** @description people with a record here, also those with no account */
+            people: number;
+            admins: number;
+            customers: number;
+            /** @description active organizations */
+            organizations: number;
+            moorings: number;
+            /** @description mooring fields and restricted areas */
+            areas: number;
+            vessels: number;
+            /** @description private aids to navigation */
+            patons: number;
+            vesselTypes: number;
+            permitTypes: number;
+            products: number;
+            /** @description applications that wait for a decision */
+            applicationsInReview: number;
+            waitlistPlaces: number;
+            activePermits: number;
+            sales: number;
+            chargesOwed: number;
+            openInvoices: number;
+            /** @description payments that succeeded */
+            payments: number;
+            /** @description mooring inspections */
+            inspections: number;
+            logEntries: number;
+            /** @description questions and replies */
+            messages: number;
+            /** @description messages that staff sent to a group */
+            notices: number;
         };
         TownTwoFactorPolicy: {
             /** Format: uuid */
@@ -36423,6 +36474,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSchemaCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaCounts"];
                 };
             };
             /** @description unauth */

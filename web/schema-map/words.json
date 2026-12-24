@@ -7,6 +7,9 @@
       "row": 0,
       "kind": "who",
       "examples": "customers, admins",
+      "counts": [
+        { "of": "people", "one": "person", "many": "people" }
+      ],
       "says": "One human being, with one sign-in for all of PierKeeper. A Visitor can browse without one.",
       "links": [
         { "to": "/console/users", "label": "People" }
@@ -19,6 +22,9 @@
       "row": 1,
       "kind": "who",
       "examples": "companies, clubs, agencies",
+      "counts": [
+        { "of": "organizations", "one": "organization", "many": "organizations" }
+      ],
       "says": "A company, club or agency that an Authority deals with. Only a person can hold a permit or get an invoice now.",
       "links": [
         { "to": "/console/users", "label": "People" }
@@ -31,6 +37,10 @@
       "row": 2,
       "kind": "where",
       "examples": "harbors, moorings, slips",
+      "counts": [
+        { "of": "moorings", "one": "mooring", "many": "moorings" },
+        { "of": "areas", "one": "field or area", "many": "fields and areas" }
+      ],
       "says": "Somewhere on the chart: a harbor, a mooring field, a mooring, a slip or a restricted area. A place can be part of a larger place.",
       "links": [
         { "to": "/console/moorings", "label": "Moorings" },
@@ -44,6 +54,10 @@
       "row": 3,
       "kind": "what",
       "examples": "vessels, PATONs",
+      "counts": [
+        { "of": "vessels", "one": "vessel", "many": "vessels" },
+        { "of": "patons", "one": "PATON", "many": "PATONs" }
+      ],
       "says": "A physical object that you can recognize over time: a vessel, or a private aid to navigation (PATON).",
       "links": [
         { "to": "/console/vessels", "label": "Vessels" },
@@ -69,6 +83,10 @@
       "row": 0,
       "kind": "right",
       "examples": "Admin, Customer",
+      "counts": [
+        { "of": "admins", "one": "Admin", "many": "Admins" },
+        { "of": "customers", "one": "Customer", "many": "Customers" }
+      ],
       "says": "What a person can do in one Authority, as an Admin or as a Customer. One person can be an Admin in one Authority and a Customer in another. Visitors need no privilege. A Superuser works in all Authorities.",
       "links": [
         { "to": "/console/users", "label": "People" }
@@ -81,6 +99,9 @@
       "row": 2,
       "kind": "type",
       "examples": "powerboat, sailboat",
+      "counts": [
+        { "of": "vesselTypes", "one": "vessel type", "many": "vessel types" }
+      ],
       "says": "The kind of a thing, and the questions PierKeeper asks about that kind. Only vessels have types now.",
       "links": [
         { "to": "/console/vessel-types", "label": "Set up Vessels" }
@@ -93,6 +114,10 @@
       "row": 1,
       "kind": "type",
       "examples": "permit types, products",
+      "counts": [
+        { "of": "permitTypes", "one": "permit type", "many": "permit types" },
+        { "of": "products", "one": "product", "many": "products" }
+      ],
       "says": "What an Authority offers, with its price and rules. You set up an offering once, and many customers can take it.",
       "links": [
         { "to": "/console/permit-types", "label": "Permits" },
@@ -106,6 +131,10 @@
       "row": 0,
       "kind": "right",
       "examples": "applications, waitlist places",
+      "counts": [
+        { "of": "applicationsInReview", "one": "in review", "many": "in review" },
+        { "of": "waitlistPlaces", "one": "on a waitlist", "many": "on waitlists" }
+      ],
       "says": "Someone asks for something and waits for a decision. An approved request leads to an agreement. A denied request does not.",
       "links": [
         { "to": "/console/permits?tab=queue", "label": "Review Applications" },
@@ -119,6 +148,10 @@
       "row": 1,
       "kind": "right",
       "examples": "permits, sales",
+      "counts": [
+        { "of": "activePermits", "one": "active permit", "many": "active permits" },
+        { "of": "sales", "one": "sale", "many": "sales" }
+      ],
       "says": "What a customer and an Authority agreed: a permit that someone holds, or a sale.",
       "links": [
         { "to": "/console/permits?tab=permits", "label": "Permits & applications" }
@@ -131,6 +164,10 @@
       "row": 2,
       "kind": "right",
       "examples": "charges, invoices",
+      "counts": [
+        { "of": "chargesOwed", "one": "charge owed", "many": "charges owed" },
+        { "of": "openInvoices", "one": "open invoice", "many": "open invoices" }
+      ],
       "says": "One thing that a person owes to the Authority. Today every obligation is money.",
       "links": [
         { "to": "/console/accounting", "label": "Accounting" }
@@ -143,6 +180,10 @@
       "row": 1,
       "kind": "event",
       "examples": "payments, inspections",
+      "counts": [
+        { "of": "payments", "one": "payment", "many": "payments" },
+        { "of": "inspections", "one": "inspection", "many": "inspections" }
+      ],
       "says": "Something that happened at a time: a payment, an inspection, a decision or an incident.",
       "links": [
         { "to": "/console/activity", "label": "Logbook" },
@@ -156,6 +197,9 @@
       "row": 3,
       "kind": "info",
       "examples": "log entries, photos, papers",
+      "counts": [
+        { "of": "logEntries", "one": "log entry", "many": "log entries" }
+      ],
       "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it.",
       "links": [
         { "to": "/console/activity", "label": "Logbook" }
@@ -168,6 +212,10 @@
       "row": 0,
       "kind": "info",
       "examples": "questions, replies, notices",
+      "counts": [
+        { "of": "messages", "one": "message", "many": "messages" },
+        { "of": "notices", "one": "notice", "many": "notices" }
+      ],
       "says": "What one person tells or asks another, usually about a request or a vessel. A conversation is a chain of messages.",
       "links": [
         { "to": "/console/messages", "label": "Send Messages" }

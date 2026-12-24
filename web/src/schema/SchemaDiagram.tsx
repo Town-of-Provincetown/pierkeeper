@@ -1,22 +1,9 @@
-import { diagram, type SchemaBox } from "./diagram";
+import { boxRows, diagram, type SchemaBox, type Scope } from "./diagram";
 
 const { layout, lines, boxes } = diagram;
 
-/** Splits the examples of a box into two lines at a comma, so that they fit the box. */
-function exampleLines(examples: string): string[] {
-  const parts = examples.split(", ");
-  const rows = [""];
-  for (const [i, part] of parts.entries()) {
-    const text = i < parts.length - 1 ? `${part},` : part;
-    const last = rows[rows.length - 1];
-    if (last && `${last} ${text}`.length > 19) rows.push(text);
-    else rows[rows.length - 1] = last ? `${last} ${text}` : text;
-  }
-  return rows;
-}
-
 /** The diagram of the Schema page. A selected box keeps its lines and its neighbors strong. */
-export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSelect: (id: string) => void }) {
+export function SchemaDiagram({ selected, onSelect, scope }: { selected?: string; onSelect: (id: string) => void; scope: Scope }) {
   const near = new Set(
     lines.flatMap((line) => (line.from === selected || line.to === selected ? [line.from, line.to] : [])),
   );
@@ -61,13 +48,14 @@ export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSel
       {boxes.map((box) => {
         const at = layout.boxes[box.id];
         const isSelected = box.id === selected;
+        const rows = boxRows(box, scope);
         return (
           <g
             key={box.id}
             role="button"
             tabIndex={0}
             aria-pressed={isSelected}
-            aria-label={`${box.name}: ${box.examples}`}
+            aria-label={`${box.name}: ${rows.join(box.counts && scope.counts ? ", " : " ")}`}
             opacity={strong(box) ? 1 : 0.4}
             className="group cursor-pointer outline-none"
             onClick={() => onSelect(box.id)}
@@ -89,7 +77,7 @@ export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSel
             <text x={at.x + 14} y={at.y + 28} fontSize={20} fontWeight={600} className="fill-tideline-abyss">
               {box.name}
             </text>
-            {exampleLines(box.examples).map((row, i) => (
+            {rows.map((row, i) => (
               <text key={row} x={at.x + 13} y={at.y + 51 + i * 19} fontSize={16} className="fill-tideline-slate">
                 {row}
               </text>

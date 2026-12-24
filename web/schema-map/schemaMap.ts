@@ -17,6 +17,8 @@ type BoxWords = {
   column: number;
   row: number;
   examples: string;
+  /** The numbers of the box, from GET /admin/schema/counts. The page shows them in place of the examples. */
+  counts?: { of: string; one: string; many: string }[];
   says: string;
   links: { to: string; label: string }[];
   tables: string[];

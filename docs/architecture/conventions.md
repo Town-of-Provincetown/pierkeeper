@@ -20,6 +20,9 @@
    stops the script until it has words: give it a box, or put it in `notShown` with a reason.
    Put a table in a box only when people can use it on a screen. A line without `main` shows in
    the words of a box and not in the diagram. `web/src/schema/schemaMap.test.ts` checks this.
+   The `counts` of a box name the numbers from `GET /admin/schema/counts`
+   (`backend/queries/schema_counts.sql`). Each number follows the rule of its list page, for the
+   authority in the address only. When a list page changes what it counts, change that query too.
 3. **Every tenant-scoped table carries `tenant_id`** and has RLS enabled + forced.
    Treat any unscoped tenant access as a defect.
 4. **The tenant comes from the resolved URL path only.** Never from a client-supplied id,

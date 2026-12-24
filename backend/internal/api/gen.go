@@ -12505,6 +12505,50 @@ type SaleResultPayment string
 // SaleResultSettlement defines model for SaleResult.Settlement.
 type SaleResultSettlement string
 
+// SchemaCounts Records of one authority. Each number follows the rule of its list page.
+type SchemaCounts struct {
+	ActivePermits int `json:"activePermits"`
+	Admins        int `json:"admins"`
+
+	// ApplicationsInReview applications that wait for a decision
+	ApplicationsInReview int `json:"applicationsInReview"`
+
+	// Areas mooring fields and restricted areas
+	Areas       int `json:"areas"`
+	ChargesOwed int `json:"chargesOwed"`
+	Customers   int `json:"customers"`
+
+	// Inspections mooring inspections
+	Inspections int `json:"inspections"`
+	LogEntries  int `json:"logEntries"`
+
+	// Messages questions and replies
+	Messages int `json:"messages"`
+	Moorings int `json:"moorings"`
+
+	// Notices messages that staff sent to a group
+	Notices      int `json:"notices"`
+	OpenInvoices int `json:"openInvoices"`
+
+	// Organizations active organizations
+	Organizations int `json:"organizations"`
+
+	// Patons private aids to navigation
+	Patons int `json:"patons"`
+
+	// Payments payments that succeeded
+	Payments int `json:"payments"`
+
+	// People people with a record here, also those with no account
+	People         int `json:"people"`
+	PermitTypes    int `json:"permitTypes"`
+	Products       int `json:"products"`
+	Sales          int `json:"sales"`
+	VesselTypes    int `json:"vesselTypes"`
+	Vessels        int `json:"vessels"`
+	WaitlistPlaces int `json:"waitlistPlaces"`
+}
+
 // SearchAuthorizedContact defines model for SearchAuthorizedContact.
 type SearchAuthorizedContact struct {
 	Email *string `json:"email,omitempty"`
@@ -17158,6 +17202,9 @@ type ServerInterface interface {
 	// BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 	// (POST /admin/sales/bill-accounts)
 	BillAccounts(w http.ResponseWriter, r *http.Request, params BillAccountsParams)
+	// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+	// (GET /admin/schema/counts)
+	GetSchemaCounts(w http.ResponseWriter, r *http.Request)
 	// DeleteSonarSurvey Remove the tenant's sonar survey (admin)
 	// (DELETE /admin/sonar-survey)
 	DeleteSonarSurvey(w http.ResponseWriter, r *http.Request)
@@ -19402,6 +19449,12 @@ func (_ Unimplemented) RecordSale(w http.ResponseWriter, r *http.Request) {
 // BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 // (POST /admin/sales/bill-accounts)
 func (_ Unimplemented) BillAccounts(w http.ResponseWriter, r *http.Request, params BillAccountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+// (GET /admin/schema/counts)
+func (_ Unimplemented) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28446,6 +28499,20 @@ func (siw *ServerInterfaceWrapper) BillAccounts(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetSchemaCounts operation middleware
+func (siw *ServerInterfaceWrapper) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSchemaCounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSonarSurvey operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSonarSurvey(w http.ResponseWriter, r *http.Request) {
 
@@ -36640,6 +36707,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/admin/two-factor/policy", wrapper.UpdateTwoFactorPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/schema/counts", wrapper.GetSchemaCounts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/waitlist/settings", wrapper.GetPublicWaitlistSettings)
@@ -50972,6 +51042,43 @@ func (response BillAccounts409JSONResponse) VisitBillAccountsResponse(w http.Res
 	return err
 }
 
+type GetSchemaCountsRequestObject struct {
+}
+
+type GetSchemaCountsResponseObject interface {
+	VisitGetSchemaCountsResponse(w http.ResponseWriter) error
+}
+
+type GetSchemaCounts200JSONResponse SchemaCounts
+
+func (response GetSchemaCounts200JSONResponse) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSchemaCounts401Response struct {
+}
+
+func (response GetSchemaCounts401Response) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetSchemaCounts403Response struct {
+}
+
+func (response GetSchemaCounts403Response) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
 type DeleteSonarSurveyRequestObject struct {
 }
 
@@ -65035,6 +65142,9 @@ type StrictServerInterface interface {
 	// BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 	// (POST /admin/sales/bill-accounts)
 	BillAccounts(ctx context.Context, request BillAccountsRequestObject) (BillAccountsResponseObject, error)
+	// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+	// (GET /admin/schema/counts)
+	GetSchemaCounts(ctx context.Context, request GetSchemaCountsRequestObject) (GetSchemaCountsResponseObject, error)
 	// DeleteSonarSurvey Remove the tenant's sonar survey (admin)
 	// (DELETE /admin/sonar-survey)
 	DeleteSonarSurvey(ctx context.Context, request DeleteSonarSurveyRequestObject) (DeleteSonarSurveyResponseObject, error)
@@ -73087,6 +73197,30 @@ func (sh *strictHandler) BillAccounts(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BillAccountsResponseObject); ok {
 		if err := validResponse.VisitBillAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSchemaCounts operation middleware
+func (sh *strictHandler) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
+	var request GetSchemaCountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSchemaCounts(ctx, request.(GetSchemaCountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSchemaCounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSchemaCountsResponseObject); ok {
+		if err := validResponse.VisitGetSchemaCountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
