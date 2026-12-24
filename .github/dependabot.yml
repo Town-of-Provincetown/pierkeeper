@@ -13,7 +13,7 @@ updates:
     ignore:
       - dependency-name: github.com/alexedwards/scs/postgresstore
       # A stripe-go major is a Stripe API version move (a new module path): done by hand,
-      # with the changelog read first (AGENTS.md, Toolchain versions).
+      # with the changelog read first (docs/architecture/development.md, Toolchain versions).
       - dependency-name: github.com/stripe/stripe-go/*
         update-types: ["version-update:semver-major"]
     groups:
@@ -27,7 +27,7 @@ updates:
     labels: [dependencies]
     ignore:
       # A Stripe.js / react-stripe-js major is a Stripe API version move. It moves together
-      # with the stripe-go major, by hand (AGENTS.md, Toolchain versions).
+      # with the stripe-go major, by hand (docs/architecture/development.md, Toolchain versions).
       - dependency-name: "@stripe/stripe-js"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@stripe/react-stripe-js"
