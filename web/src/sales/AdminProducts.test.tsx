@@ -14,7 +14,9 @@ const bait = { id: "p-bait", name: "Bait", unit: "each", priceCents: 300, glCode
 function mount(products: object[], extra: Parameters<typeof server.use> = []) {
   let list = products;
   server.use(
-    http.get("*/api/v1/admin/products", () => HttpResponse.json(list)),
+    http.get("*/api/v1/admin/products", ({ request }) =>
+      HttpResponse.json(new URL(request.url).searchParams.get("archived") === "true" ? [] : list),
+    ),
     http.get("*/api/v1/admin/gl-codes", () => HttpResponse.json(codes)),
     ...extra,
   );
@@ -25,11 +27,56 @@ function mount(products: object[], extra: Parameters<typeof server.use> = []) {
 describe("Products", () => {
   it("lists products; a sold one has no Delete; an online product says so", async () => {
     mount([{ ...ice, onlineSale: "anyone" }, bait]);
-    const list = await screen.findByRole("list", { name: "Products" });
-    expect(within(list).getByText("Ice")).toBeInTheDocument();
-    expect(within(list).getAllByText("Online")).toHaveLength(1);
-    expect(within(list).getByText(/\$5\.00 \/ bag · GL 4100-ICE · sold 3 times/)).toBeInTheDocument();
-    expect(within(list).getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+    const table = await screen.findByRole("table", { name: "Products" });
+    const row = within(table).getByRole("button", { name: "Edit Ice" }).closest("tr")!;
+    expect(row).toHaveTextContent("$5.00 / bag");
+    expect(row).toHaveTextContent("4100-ICE");
+    expect(within(row).getByRole("cell", { name: "3" })).toBeInTheDocument();
+    expect(within(table).getAllByText("Anyone with an email")).toHaveLength(1);
+    expect(within(table).getAllByRole("button", { name: /^Delete/ })).toHaveLength(1);
+  });
+
+  it("finds products with the View Tabs, the search and the online filter, and opens a row to edit", async () => {
+    const rope = { ...bait, id: "p-rope", name: "Rope", active: false, position: 2 };
+    const fuel = { ...bait, id: "p-fuel", name: "Fuel", glCodeUsable: false, onlineSale: "members", position: 3 };
+    const { user } = mount([ice, bait, rope, fuel]);
+    const names = () =>
+      within(screen.getByRole("table", { name: "Products" }))
+        .getAllByRole("button", { name: /^Edit / })
+        .map((b) => b.getAttribute("aria-label")!.slice(5));
+    await screen.findByRole("table", { name: "Products" });
+    expect(names()).toEqual(["Ice", "Bait", "Rope", "Fuel"]);
+    expect(screen.getByRole("tab", { name: /^All\s*4$/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Needs a GL code")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Inactive\s*1$/ }));
+    expect(names()).toEqual(["Rope"]);
+    await user.click(screen.getByRole("tab", { name: /^All\s*4$/ }));
+    await user.selectOptions(screen.getByLabelText("Filter by online sale"), "members");
+    expect(names()).toEqual(["Fuel"]);
+    await user.selectOptions(screen.getByLabelText("Filter by online sale"), "");
+    await user.type(screen.getByLabelText("Search products"), "nothing");
+    expect(screen.getByText("No products match these filters.")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Search products"));
+
+    await user.click(screen.getByRole("button", { name: "Price" }));
+    expect(names()[3]).toBe("Ice");
+    await user.click(screen.getByRole("button", { name: "Rope" }));
+    expect(screen.getByRole("form", { name: "Edit Rope" })).toBeInTheDocument();
+  });
+
+  it("shows a load error with Retry", async () => {
+    let fail = true;
+    const { user } = mount([]);
+    server.use(
+      http.get("*/api/v1/admin/products", () =>
+        fail ? HttpResponse.json({ message: "Products are not available." }, { status: 500 }) : HttpResponse.json([]),
+      ),
+    );
+    expect(await screen.findByText("Products are not available.")).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No products yet. Add the first one.")).toBeInTheDocument();
   });
 
   it("creates a product: Active waits for a usable GL code, then the form collapses", async () => {
@@ -62,7 +109,7 @@ describe("Products", () => {
     await user.click(within(form).getByRole("button", { name: "Add product" }));
     await waitFor(() => expect(body).toEqual({ name: "Ice", unit: "bag", priceCents: 500, glCodeId: "gl-ice", active: true, onlineSale: "anyone" }));
     await waitFor(() => expect(screen.queryByRole("form", { name: "New product" })).toBeNull());
-    expect(await within(await screen.findByRole("list", { name: "Products" })).findByText("Ice")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("table", { name: "Products" })).findByText("Ice")).toBeInTheDocument();
   });
 
   it("shows a 409 on the name under the name input", async () => {
@@ -179,7 +226,7 @@ describe("Products", () => {
         HttpResponse.json({ message: "Bait has been sold, so it cannot be deleted. Make it inactive instead." }, { status: 409 }),
       ),
     ]);
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete Bait" }));
     expect(await screen.findByText("Bait has been sold, so it cannot be deleted. Make it inactive instead.")).toBeInTheDocument();
   });
 
@@ -211,16 +258,15 @@ describe("Products", () => {
       }),
     );
 
-    await screen.findByRole("list", { name: "Products" });
-    await user.click(screen.getByRole("tab", { name: "Archived" }));
-    const archList = await screen.findByRole("list", { name: "Archived products" });
+    await user.click(await screen.findByRole("tab", { name: /^Archived\s*2$/ }));
+    const archList = screen.getByRole("table", { name: "Products" });
     expect(within(archList).getByText("Ice")).toBeInTheDocument();
 
-    const cleanRow = within(archList).getByText("Rope").closest("li")!;
+    const cleanRow = within(archList).getByText("Rope").closest("tr")!;
     await user.click(within(cleanRow).getByRole("button", { name: "Restore" }));
     expect(await screen.findByText("Rope restored.")).toBeInTheDocument();
 
-    const conflictRow = within(await screen.findByRole("list", { name: "Archived products" })).getByText("Ice").closest("li")!;
+    const conflictRow = within(await screen.findByRole("table", { name: "Products" })).getByText("Ice").closest("tr")!;
     await user.click(within(conflictRow).getByRole("button", { name: "Restore" }));
     const dialog = await screen.findByRole("dialog", { name: "Restore product" });
     expect(document.querySelectorAll("form form")).toHaveLength(0);

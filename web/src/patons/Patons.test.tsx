@@ -76,7 +76,9 @@ describe("PATON list, mobile field check, and printable CG-2554 report", () => {
   it("lists, filters, searches, validates, and creates PATONs on /console/patons", async () => {
     let items: Paton[] = [paton1, paton2];
     server.use(
-      http.get("*/api/v1/admin/patons", () => HttpResponse.json(items)),
+      http.get("*/api/v1/admin/patons", ({ request }) =>
+        HttpResponse.json(new URL(request.url).searchParams.get("archived") === "true" ? [] : items),
+      ),
       http.post("*/api/v1/admin/patons", async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>;
         if (!String(body.aidName ?? "").trim()) {
@@ -110,15 +112,23 @@ describe("PATON list, mobile field check, and printable CG-2554 report", () => {
     expect(document.querySelectorAll("form form")).toHaveLength(0);
 
     // Filter by Needs attention.
-    await user.click(screen.getByRole("button", { name: "Needs attention" }));
+    await user.click(screen.getByRole("tab", { name: /Needs attention/ }));
     expect(screen.queryByText("West End Channel Buoy 1")).toBeNull();
     expect(screen.getByText("Breakwater Light 2")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("tab", { name: /^All/ }));
     await user.type(screen.getByLabelText("Search PATONs"), "LLNR-13245");
     expect(screen.getByText("West End Channel Buoy 1")).toBeInTheDocument();
     expect(screen.queryByText("Breakwater Light 2")).toBeNull();
     await user.clear(screen.getByLabelText("Search PATONs"));
+
+    // The structure filter works with the tabs, and each row links to its report.
+    await user.selectOptions(screen.getByLabelText("Filter by structure"), "Nun");
+    expect(screen.getByText("No PATONs match these filters.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Filter by structure"), "Can");
+    expect(screen.getAllByRole("link", { name: "CG-2554" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Breakwater Light 2" })).toHaveAttribute("href", expect.stringContaining("/console/patons/paton-2"));
+    await user.selectOptions(screen.getByLabelText("Filter by structure"), "");
 
     // Open Add PATON form, verify inline 400 error, then create.
     await user.click(screen.getByRole("button", { name: "Add PATON" }));
@@ -532,7 +542,7 @@ describe("PATON list, mobile field check, and printable CG-2554 report", () => {
     expect(await screen.findByText("Restored PATON Breakwater Light 2.")).toBeInTheDocument();
     expect(await screen.findByText("No archived PATONs.")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /Active/i }));
+    await user.click(screen.getByRole("tab", { name: /^All/ }));
     expect(await screen.findByText("Breakwater Light 2")).toBeInTheDocument();
   });
 

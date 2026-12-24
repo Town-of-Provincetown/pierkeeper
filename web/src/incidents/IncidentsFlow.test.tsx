@@ -788,13 +788,13 @@ describe("Harbor logbook and incidents workflow", () => {
     expect(await screen.findByText("No harbor incidents match these filters.")).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText("Search incidents"));
-    await user.selectOptions(screen.getByLabelText("Filter incident status"), "draft");
+    await user.click(screen.getByRole("tab", { name: /Draft/ }));
     await user.selectOptions(screen.getByLabelText("Filter incident type"), "property_damage");
     expect(await screen.findAllByText("Broken cleat at Float A")).not.toHaveLength(0);
 
     await user.click(screen.getByRole("link", { name: "Shared with us" }));
     expect(await screen.findByText("No active incident report shares from other municipalities.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "View our incidents" }));
+    await user.click(screen.getByRole("link", { name: "Incidents" }));
     expect(await screen.findByLabelText("Search incidents")).toBeInTheDocument();
 
     // Server refusal on create surfaces inline field error

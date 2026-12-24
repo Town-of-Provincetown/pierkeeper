@@ -24,6 +24,7 @@ import { useMapData, type MapData } from "../map/useMapData";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { StateGlyph, stateForDomainStatus, type TidelineState } from "../tideline/StateGlyph";
 import { IndexPage, type IndexPageView } from "../ui/IndexPage";
+import { DisplayModeSwitch } from "../ui/DisplayModeSwitch";
 import type { SortableTableColumn } from "../ui/SortableTable";
 import {
   buildDefaultColumnPreferences,
@@ -766,38 +767,14 @@ export default function AdminMoorings() {
   }, [isMapMode, mapDirectoryData, mapData]);
 
   const modeToggle = (
-    <div
-      role="group"
-      aria-label="Display mode"
-      className="inline-flex rounded-lg border border-tideline-line bg-tideline-paper p-0.5"
-    >
-      <button
-        type="button"
-        aria-pressed={mode === "list"}
-        onClick={() => urlState.setScope("list")}
-        className={[
-          "min-h-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-          mode === "list"
-            ? "bg-tideline-navy text-white"
-            : "text-tideline-slate hover:text-tideline-abyss",
-        ].join(" ")}
-      >
-        List
-      </button>
-      <button
-        type="button"
-        aria-pressed={mode === "map"}
-        onClick={() => urlState.setScope("map")}
-        className={[
-          "min-h-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-          mode === "map"
-            ? "bg-tideline-navy text-white"
-            : "text-tideline-slate hover:text-tideline-abyss",
-        ].join(" ")}
-      >
-        Map
-      </button>
-    </div>
+    <DisplayModeSwitch
+      mode={mode}
+      onChange={(next) => urlState.setScope(next)}
+      options={[
+        { value: "list", label: "List" },
+        { value: "map", label: "Map" },
+      ]}
+    />
   );
 
   const mapSection = isMapMode ? (
