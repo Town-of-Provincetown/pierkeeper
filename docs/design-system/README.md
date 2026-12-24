@@ -393,3 +393,6 @@ button instead of the `Code` field, and a browser error shows as an alert line. 
 has an optional `Name` field and `Create the passkey`. After a recent check, the form shows again
 with the name, because the browser needs a new click. Every passkey control is hidden when the
 browser has no `window.PublicKeyCredential`.
+
+## Town palette
+The eight common Tideline colors in `web/src/tideline/town.ts` and `town.css` are generated together from the Town Design System's published tokens. From a reviewed Design System checkout run `python3 scripts/consumer_assets.py pierkeeper ../pierkeeper --check`. Omit `--check` to refresh and review both files. Shoal, deep, land, tenant identity and chart materials remain specific to PierKeeper. The app needs no runtime call to a different origin.
