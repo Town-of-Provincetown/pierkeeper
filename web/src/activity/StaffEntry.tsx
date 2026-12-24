@@ -3,9 +3,10 @@ import { Link } from "react-router";
 import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { entryTypeLabel, formatDateTime } from "../incidents/labels";
+import { splitMentions } from "../lib/mentions";
 import type { LogEntry } from "../incidents/types";
 import { timeOfDay } from "./feedState";
-import { SubjectPills, type SubjectPill, type SubjectScope } from "./SubjectPills";
+import { subjectRoute, SubjectPills, type SubjectPill, type SubjectScope } from "./SubjectPills";
 
 /** More versions than this in one chain are not read. */
 const MAX_VERSIONS = 20;
@@ -22,9 +23,16 @@ export function entrySubjects(entry: LogEntry): SubjectPill[] {
 export function EntryContent({ entry, scope }: { entry: LogEntry; scope?: SubjectScope }) {
   const photos = entry.attachments.filter((a) => a.kind === "photo" && (a.thumbUrl || a.downloadUrl));
   const files = entry.attachments.filter((a) => !photos.includes(a));
+  const subjects = entrySubjects(entry);
+  const parts = splitMentions(entry.note, subjects.filter((s) => s.kind === "person" || s.kind === "vessel"));
+  // A name that is a link in the note does not show again below it.
+  const below = subjects.filter((s) => !parts.some((p) => p.record?.kind === s.kind && p.record.id === s.id));
   return (
     <>
-      {entry.note && <p className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed text-tideline-abyss">{entry.note}</p>}
+      {entry.note && <p className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed text-tideline-abyss">{parts.map((p, i) => {
+        const to = p.record ? subjectRoute(p.record, "admin") : null;
+        return to ? <Link key={i} to={to} className="font-medium underline underline-offset-2 hover:text-tideline-magenta-hover">{p.text}</Link> : p.text;
+      })}</p>}
       {photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {photos.map((a) => (
@@ -46,7 +54,7 @@ export function EntryContent({ entry, scope }: { entry: LogEntry; scope?: Subjec
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-1.5 empty:hidden [&:not(:empty)]:mt-2">
-        <SubjectPills subjects={entrySubjects(entry)} scope={scope} />
+        <SubjectPills subjects={below} scope={scope} />
         {entry.incidents.map((inc) => (
           <Link
             key={inc.id}

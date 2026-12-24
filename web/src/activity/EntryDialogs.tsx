@@ -8,12 +8,14 @@ import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { ENTRY_UPLOAD } from "../incidents/entryFiles";
 import { ChosenFileList, EntryDropZone, useEntryFiles } from "../incidents/ChosenFiles";
 import { useFileDrop } from "../ui/useFileDrop";
+import { mentions } from "../lib/mentions";
 import { postForm } from "../lib/postForm";
 import { useAutosave } from "../lib/useAutosave";
 import { ENTRY_TYPES, INCIDENT_TYPES, fromDatetimeLocal, toDatetimeLocal } from "../incidents/labels";
-import { RecordLinkPicker, type LinkedRecord } from "../incidents/RecordLinkPicker";
+import { linkFromNote, linksInNote, RecordLinkPicker, type LinkedRecord } from "../incidents/RecordLinkPicker";
 import type { IncidentSummary, IncidentType, LogEntry, LogEntryType } from "../incidents/types";
 import { Dialog } from "../ui/Dialog";
+import { MentionTextarea } from "../ui/MentionTextarea";
 import { SaveStatus } from "../ui/SaveStatus";
 import { shareText, type PickedEntry } from "./entryActions";
 
@@ -28,6 +30,12 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
   const id = useId();
   const [note, setNote] = useState(entry.note);
   const [type, setType] = useState<LogEntryType>(entry.entryType);
+  const [before] = useState<LinkedRecord[]>(() => entry.subjects.map((s) => ({
+    kind: s.kind, id: s.id, roleLabel: s.roleLabel, displayLabel: s.label,
+    // A name that the correction takes out of the note takes its link out too.
+    fromNote: mentions(entry.note, s.label),
+  })));
+  const [links, setLinks] = useState(before);
   const [busy, setBusy] = useState(false);
   const { errors, setErrors, clearAll } = useFormErrors();
 
@@ -41,7 +49,12 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
     setBusy(true);
     const { data, error } = await api.POST("/admin/log-entries/{id}/correct", {
       params: { path: { id: entry.id } },
-      body: { entryType: type, note: note.trim() },
+      body: {
+        entryType: type,
+        note: note.trim(),
+        // Without subjects, the server keeps the links of the original.
+        ...(links === before ? {} : { subjects: links.map((s) => ({ kind: s.kind, id: s.id, ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}) })) }),
+      },
     });
     setBusy(false);
     if (!data) {
@@ -57,7 +70,17 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <div>
           <label htmlFor={`${id}-note`} className={LABEL}>Corrected note</label>
-          <textarea id={`${id}-note`} rows={5} value={note} onChange={(e) => setNote(e.target.value)} className={`${FIELD} ${fieldBorder(errors.note)}`} />
+          <MentionTextarea id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
+            linked={links.map((l) => l.displayLabel)}
+            onValue={(text) => {
+              setNote(text);
+              setLinks((cur) => linksInNote(cur, text));
+            }}
+            onMention={(hit, text) => {
+              setNote(text);
+              setLinks((cur) => linksInNote(linkFromNote(cur, hit), text));
+            }} />
+          <p className="mt-1 text-xs text-tideline-slate">Type @ and a name to link a person or a vessel.</p>
           <FieldError msg={errors.note} />
         </div>
         <div>

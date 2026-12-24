@@ -1,9 +1,24 @@
 import { useId, useState } from "react";
+import { mentions } from "../lib/mentions";
 import type { LogEntrySubjectInput, LogEntrySubjectKind } from "./types";
 import { useRecordSearch, type RecordHit } from "./useRecordSearch";
 
-/** One record that an entry names. A locked record comes from the page and stays. */
-export type LinkedRecord = LogEntrySubjectInput & { displayLabel: string; locked?: boolean };
+/**
+ * One record that an entry names. A locked record comes from the page and stays. A record
+ * `fromNote` came from an "@" in the note, and it goes when the note no longer names it.
+ */
+export type LinkedRecord = LogEntrySubjectInput & { displayLabel: string; locked?: boolean; fromNote?: boolean };
+
+/** Adds the record that a person chose with "@". A record that is linked already stays as it is. */
+export function linkFromNote(links: LinkedRecord[], hit: RecordHit): LinkedRecord[] {
+  if (links.some((l) => l.kind === hit.kind && l.id === hit.id)) return links;
+  return [...links, { kind: hit.kind, id: hit.id, displayLabel: hit.label, fromNote: true }];
+}
+
+/** The links that still hold after the note changes. */
+export function linksInNote(links: LinkedRecord[], note: string): LinkedRecord[] {
+  return links.every((l) => !l.fromNote || mentions(note, l.displayLabel)) ? links : links.filter((l) => !l.fromNote || mentions(note, l.displayLabel));
+}
 
 const KIND_LABEL: Record<LogEntrySubjectKind, string> = {
   person: "Person",

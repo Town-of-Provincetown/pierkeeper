@@ -145,3 +145,52 @@ describe("Draw on a photo", () => {
     expect(screen.getByText("One entry can hold 10 files, and a drawing adds one. Remove a file first.")).toBeInTheDocument();
   });
 });
+
+describe("Name a person or a vessel with @", () => {
+  const PERSON = "00000000-0000-0000-0000-000000000051";
+  const VESSEL = "00000000-0000-0000-0000-000000000061";
+  let sent: { note?: string; subjects?: { kind: string; id: string }[] } | null = null;
+  beforeEach(() => {
+    sent = null;
+    server.use(
+      http.get(`${API}/search`, () => HttpResponse.json({
+        people: [{ id: "p", userId: PERSON, name: "Casey Boater" }],
+        vessels: [{ id: VESSEL, name: "Sea Breeze" }],
+        moorings: [{ id: "00000000-0000-0000-0000-000000000071", label: "M-114" }], slips: [], permits: [],
+      })),
+      http.post(`${API}/admin/log-entries`, async ({ request }) => {
+        sent = (await request.json()) as typeof sent;
+        return HttpResponse.json({ id: "e1" }, { status: 201 });
+      }),
+    );
+  });
+
+  it("links the chosen names with the keyboard and the mouse", async () => {
+    const { note, onCreated } = await mount();
+    await userEvent.type(note, "Towed @sea");
+    const list = await screen.findByRole("listbox", { name: "People and vessels" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sea BreezeVessel", "Casey BoaterPerson"]);
+    await userEvent.keyboard("{Enter}");
+    expect(note).toHaveValue("Towed @Sea Breeze ");
+    await userEvent.type(note, "for @cas");
+    await userEvent.click(await screen.findByRole("option", { name: /Casey Boater/ }));
+    expect(note).toHaveValue("Towed @Sea Breeze for @Casey Boater ");
+    await userEvent.click(screen.getByRole("button", { name: "Log it" }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(sent!.note).toBe("Towed @Sea Breeze for @Casey Boater");
+    expect(sent!.subjects).toEqual([{ kind: "vessel", id: VESSEL }, { kind: "person", id: PERSON }]);
+  });
+
+  it("drops the link when the name leaves the note, and Escape closes the list", async () => {
+    const { note } = await mount();
+    await userEvent.type(note, "@sea");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("list", { name: "Linked records" })).toHaveTextContent("Sea Breeze");
+    await userEvent.type(note, "{Backspace}{Backspace}");
+    expect(screen.queryByRole("list", { name: "Linked records" })).not.toBeInTheDocument();
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+});

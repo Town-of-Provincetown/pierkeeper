@@ -6,11 +6,12 @@ import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { postForm } from "../lib/postForm";
 import { FormShell } from "../ui/FormShell";
+import { MentionTextarea } from "../ui/MentionTextarea";
 import { useFileDrop } from "../ui/useFileDrop";
 import { ENTRY_UPLOAD } from "./entryFiles";
 import { ChosenFileList, EntryDropZone, useEntryFiles } from "./ChosenFiles";
 import { ENTRY_TYPES, fromDatetimeLocal } from "./labels";
-import { RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
+import { linkFromNote, linksInNote, RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
 import type { LogEntry, LogEntrySubjectInput, LogEntryType } from "./types";
 
 export type FixedLogSubject = {
@@ -202,19 +203,26 @@ export function LogEntryComposer({
             <label htmlFor={`${ids}-note`} className="sr-only">
               Note
             </label>
-            <textarea
+            <MentionTextarea
               id={`${ids}-note`}
               ref={noteRef}
               rows={showDetails ? 3 : 1}
               value={note}
               onFocus={() => setShowDetails(true)}
-              onChange={(e) => {
-                setNote(e.target.value);
+              onValue={(text) => {
+                setNote(text);
+                setSubjects((cur) => linksInNote(cur, text));
                 clearField("note");
               }}
+              onMention={(hit, text) => {
+                setNote(text);
+                setSubjects((cur) => linksInNote(linkFromNote(cur, hit), text));
+              }}
+              linked={subjects.map((s) => s.displayLabel)}
               placeholder="What happened?"
               className={`block min-h-11 w-full rounded-lg border bg-white px-3 py-2.5 text-base text-tideline-abyss ${fieldBorder(errors.note)}`}
             />
+            {showDetails && <p className="mt-1 text-xs text-tideline-slate">Type @ and a name to link a person or a vessel.</p>}
             <FieldError msg={errors.note} />
           </div>
           {!showDetails && (
