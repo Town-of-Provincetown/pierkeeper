@@ -2,7 +2,7 @@ package webui
 
 import (
 	"bytes"
-	"image/color"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,32 +53,20 @@ func renderOGCard(name, brandHex string) (_ []byte, err error) {
 	br, bg, bb := parseHexRGB(brandHex, 0x0e, 0xa5, 0xe9) // brand accent (default sky-500)
 	dc := gg.NewContext(ogW, ogH)
 
-	// soft sky gradient background (the original look)
-	bgGrad := gg.NewLinearGradient(0, 0, 0, ogH)
-	bgGrad.AddColorStop(0, rgb(0xe0, 0xf2, 0xfe))
-	bgGrad.AddColorStop(1, rgb(0xba, 0xe6, 0xfd))
-	dc.SetFillStyle(bgGrad)
-	dc.DrawRectangle(0, 0, ogW, ogH)
-	dc.Fill()
+	// Tideline fog ground
+	dc.SetRGB255(0xed, 0xf0, 0xef)
+	dc.Clear()
 
-	// decorative light-sky water along the bottom
-	drawWave(dc, ogH-82, 0x7d, 0xd3, 0xfc, 0.70)
-	drawWave(dc, ogH-42, 0x7d, 0xd3, 0xfc, 0.45)
+	// decorative shoal water along the bottom
+	drawWave(dc, ogH-82, 0xb5, 0xd3, 0xde, 1)
+	drawWave(dc, ogH-42, 0xb5, 0xd3, 0xde, 0.6)
 
-	// harbor mark: sky-gradient rounded tile + white pin + wave (the original icon)
-	const tx, ty, ts = 110.0, 175.0, 220.0
-	tileGrad := gg.NewLinearGradient(tx, ty, tx, ty+ts)
-	tileGrad.AddColorStop(0, rgb(0x38, 0xbd, 0xf8))
-	tileGrad.AddColorStop(1, rgb(0x02, 0x84, 0xc7))
-	dc.SetFillStyle(tileGrad)
-	dc.DrawRoundedRectangle(tx, ty, ts, ts, 48)
-	dc.Fill()
-	drawMark(dc, tx, ty)
+	drawMark(dc, 100, 170, 240)
 
-	// municipality name (navy for contrast; shrink to fit the right column)
+	// municipality name (Tideline abyss; shrink to fit the right column)
 	const textX = 400.0
 	maxW := float64(ogW) - textX - 70
-	dc.SetRGB255(0x0c, 0x4a, 0x6e)
+	dc.SetRGB255(0x0d, 0x1b, 0x1e)
 	size := fitFontSize(dc, gobold.TTF, name, 96, 52, maxW)
 	dc.SetFontFace(face(gobold.TTF, size))
 	dc.DrawString(name, textX, 268)
@@ -88,7 +76,7 @@ func renderOGCard(name, brandHex string) (_ []byte, err error) {
 	dc.SetFontFace(face(goregular.TTF, 42))
 	dc.DrawString("Moorings & permits", textX+3, 332)
 
-	dc.SetRGB255(0x64, 0x74, 0x8b)
+	dc.SetRGB255(0x3f, 0x51, 0x57)
 	dc.SetFontFace(face(goregular.TTF, 28))
 	dc.DrawString("powered by PierKeeper", textX+3, 388)
 
@@ -99,38 +87,46 @@ func renderOGCard(name, brandHex string) (_ []byte, err error) {
 	return buf.Bytes(), nil
 }
 
-// drawMark renders the harbor mark — a white smooth-teardrop map-pin (with a sky hole) +
-// a white wave — onto the tile whose top-left is (ox, oy). Coordinates are ported verbatim
-// from the original favicon/og-image SVG (220px tile), so it matches the icon exactly.
-func drawMark(dc *gg.Context, ox, oy float64) {
-	// teardrop pin
-	dc.SetRGB255(255, 255, 255)
-	dc.MoveTo(ox+110, oy+40)
-	dc.CubicTo(ox+88, oy+40, ox+70.5, oy+57.5, ox+70.5, oy+79.5)
-	dc.CubicTo(ox+70.5, oy+107, ox+104.2, oy+137.3, ox+108, oy+140.7)
-	dc.QuadraticTo(ox+110, oy+144.7, ox+112, oy+140.7)
-	dc.CubicTo(ox+115.8, oy+137.3, ox+149.5, oy+107, ox+149.5, oy+79.5)
-	dc.CubicTo(ox+149.5, oy+57.5, ox+132, oy+40, ox+110, oy+40)
+// drawMark renders the keeper, the PierKeeper mark, in a square of the given size whose
+// top-left is (ox, oy). A dock cleat is the body. A striped mooring ball is the head. The
+// shapes come from web/src/tideline/PierKeeperMark.tsx, on its 64-unit grid.
+func drawMark(dc *gg.Context, ox, oy, size float64) {
+	dc.Push()
+	defer dc.Pop()
+	dc.Translate(ox, oy)
+	dc.Scale(size/64, size/64)
+
+	// cleat
+	dc.SetRGB255(0x0d, 0x1b, 0x1e)
+	dc.MoveTo(5, 31.5)
+	dc.CubicTo(17, 33.2, 47, 33.2, 59, 31.5)
+	dc.CubicTo(63.5, 31, 65, 36, 61, 37.7)
+	dc.CubicTo(55, 40.1, 49, 40.3, 46.5, 44)
+	dc.CubicTo(44.2, 47.4, 47, 54.5, 53, 59.5)
+	dc.LineTo(39.5, 59.5)
+	dc.CubicTo(39, 51.5, 36.5, 48.5, 32, 48.5)
+	dc.CubicTo(27.5, 48.5, 25, 51.5, 24.5, 59.5)
+	dc.LineTo(11, 59.5)
+	dc.CubicTo(17, 54.5, 19.8, 47.4, 17.5, 44)
+	dc.CubicTo(15, 40.3, 9, 40.1, 3, 37.7)
+	dc.CubicTo(-1, 36, 0.5, 31, 5, 31.5)
 	dc.ClosePath()
 	dc.Fill()
-	// hole = sky (the tile gradient's lower tone)
-	dc.SetRGB255(0x02, 0x84, 0xc7)
-	dc.DrawCircle(ox+110, oy+79.5, 15)
-	dc.Fill()
-	// white wave below the pin
-	dc.SetRGBA255(255, 255, 255, 245)
-	dc.SetLineWidth(9.5)
-	dc.SetLineCap(gg.LineCapRound)
-	dc.MoveTo(ox+44, oy+168)
-	dc.CubicTo(ox+55, oy+159.4, ox+66, oy+159.4, ox+77, oy+168)
-	dc.CubicTo(ox+88, oy+176.6, ox+99, oy+176.6, ox+110, oy+168)
-	dc.CubicTo(ox+121, oy+159.4, ox+132, oy+159.4, ox+143, oy+168)
-	dc.CubicTo(ox+154, oy+176.6, ox+165, oy+176.6, ox+176, oy+168)
-	dc.Stroke()
-}
 
-// rgb is a small helper for opaque gradient color stops.
-func rgb(r, g, b int) color.RGBA { return color.RGBA{uint8(r), uint8(g), uint8(b), 255} }
+	// mooring ball: two caps with a gap for the stripe
+	const cx, cy, r = 32.0, 16.0, 13.0
+	dc.SetRGB255(0xc8, 0x19, 0x7c)
+	top := math.Asin(-3.4 / r)
+	dc.DrawArc(cx, cy, r, math.Pi-top, 2*math.Pi+top)
+	dc.QuadraticTo(cx, 15.6, 19.45, 12.6)
+	dc.ClosePath()
+	dc.Fill()
+	bottom := math.Asin(0.9 / r)
+	dc.DrawArc(cx, cy, r, bottom, math.Pi-bottom)
+	dc.QuadraticTo(cx, 19.9, 44.97, 16.9)
+	dc.ClosePath()
+	dc.Fill()
+}
 
 // wavePath appends a sine-like stroke (alternating quadratic humps) to the current path.
 func wavePath(dc *gg.Context, x0, x1, y, amp, step float64) {
