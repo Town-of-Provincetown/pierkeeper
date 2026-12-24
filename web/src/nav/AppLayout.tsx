@@ -20,6 +20,7 @@ import type { FrameMapOptions } from "../map/frameStore";
 import type { SelectedMooringInfo } from "../map/HarborMap";
 import type { MapPin } from "../map/HarborMap";
 import { findOverlappingMooringIds, validatePlacementPoint } from "../map/placementValidation";
+import { ChartPickBar, ChartPickProvider, useChartPick, useChartPickOptions } from "./chartPick";
 import { ChartPlacementBar, draftKeyForSelectedRecord } from "./ChartPlacementBar";
 import { useOptionalRecordDraftStore, useRecordDraft } from "./recordDraftStore";
 import { useFrameTowns, useViewerMemberships } from "../map/MapFrame";
@@ -311,7 +312,7 @@ function TownConsoleChartHost({
       overlapMooringIds,
     ],
   );
-  const hostSlot = useFrameHost(options);
+  const hostSlot = useFrameHost(useChartPickOptions(options, data));
   return <div ref={hostSlot} className="absolute inset-0" />;
 }
 
@@ -354,7 +355,8 @@ function ConsoleChartLayer({
   identity?: string;
 }) {
   const { position } = useConsole();
-  const isFull = position === "full";
+  const choosing = !!useChartPick()?.task;
+  const isFull = position === "full" && !choosing;
   return (
     <div
       data-console-chart-layer="1"
@@ -405,6 +407,8 @@ function AppLayoutShell({
   identity?: string;
 }) {
   const { position, previewPosition, requestPosition, selectedRecord, showInView: showInViewList } = useConsole();
+  // The Console hides while a person chooses a place on Chart (chartPick.tsx, index.css). It stays mounted.
+  const choosing = !!useChartPick()?.task;
   // Visor, Left side and Right side without a record list the records in view on the chart (#843).
   const showInView = isDetailOnlyPosition(position) && selectedRecord === null;
   const compactRecord = isDetailOnlyPosition(position) && selectedRecord !== null;
@@ -543,9 +547,10 @@ function AppLayoutShell({
       ref={shellRef}
       style={layoutStyle}
       data-console-shell={showConsoleShell ? "true" : undefined}
-      data-console-position={showConsoleShell ? position : undefined}
+      data-chart-picking={choosing ? "true" : undefined}
+      data-console-position={showConsoleShell ? (choosing ? "retracted" : position) : undefined}
       data-console-preview={showConsoleShell && previewPosition ? previewPosition : undefined}
-      data-console-full={showConsoleShell && position === "full" ? "true" : undefined}
+      data-console-full={showConsoleShell && position === "full" && !choosing ? "true" : undefined}
       data-floating-bar={showFloatingBarAttr ? "true" : undefined}
       className={`${
         showConsoleShell ? "tideline-surface tideline-type " : ""
@@ -589,6 +594,7 @@ function AppLayoutShell({
         </div>
       )}
       {consoleChartActive && <ChartPlacementBar key="chart-placement-bar" />}
+      <ChartPickBar key="chart-pick-bar" />
 
       {area === "admin" ? (
         position !== "retracted" && (
@@ -596,6 +602,7 @@ function AppLayoutShell({
             {position === "full" && (
               <div
                 aria-hidden="true"
+                data-console-veil="true"
                 className="fixed inset-x-0 bottom-0 top-[calc(var(--env-banner-h,0px)+var(--impersonation-bar-h,0px))] z-15 bg-tideline-fog/35 print:hidden"
               />
             )}
@@ -604,6 +611,7 @@ function AppLayoutShell({
               ref={panelRef}
               data-sheet-card="1"
               data-console-panel="true"
+              inert={choosing || undefined}
               data-console-panel-position={position}
               className="tideline-surface tideline-type tideline-glass-desk tideline-console-sheet fixed z-20 flex flex-col overflow-hidden border border-tideline-line border-t-[3px] border-t-tideline-abyss transition-[top,height,width,left,right,border-radius] duration-200 ease-out motion-reduce:transition-none print:static print:block print:h-auto print:min-h-0 print:w-full print:overflow-visible print:rounded-none print:border-0 print:bg-transparent print:shadow-none"
             >
@@ -728,20 +736,22 @@ export function AppLayout() {
         area={area}
         defaultIndexPath={defaultIndexPath}
       >
-        <AppLayoutShell
-          area={area}
-          floatingBar={floatingBar}
-          customerSheet={customerSheet}
-          consoleEnabled={consoleEnabled}
-          consoleChartActive={consoleChartActive}
-          drawerOpen={drawerOpen}
-          setDrawerOpen={setDrawerOpen}
-          barRef={barRef}
-          layoutStyle={layoutStyle}
-          closeToChart={closeToChart}
-          tenant={tenant}
-          identity={authLoading ? undefined : me?.id}
-        />
+        <ChartPickProvider enabled={consoleChartActive && !!tenant}>
+          <AppLayoutShell
+            area={area}
+            floatingBar={floatingBar}
+            customerSheet={customerSheet}
+            consoleEnabled={consoleEnabled}
+            consoleChartActive={consoleChartActive}
+            drawerOpen={drawerOpen}
+            setDrawerOpen={setDrawerOpen}
+            barRef={barRef}
+            layoutStyle={layoutStyle}
+            closeToChart={closeToChart}
+            tenant={tenant}
+            identity={authLoading ? undefined : me?.id}
+          />
+        </ChartPickProvider>
       </ConsoleProvider>
     </AreaOverride>
   );

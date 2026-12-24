@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { EntryPlace } from "../incidents/PlaceInput";
 import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { entryTypeLabel, formatDateTime } from "../incidents/labels";
@@ -161,7 +162,7 @@ export function StaffEntry({ rowId, entry, author, highlight = false, scope, pic
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
           <span className="font-semibold text-tideline-abyss">{author}</span>
           {type && <span className="text-tideline-slate">{type}</span>}
-          {entry.locationText && <span className="min-w-0 wrap-break-word text-tideline-slate">{entry.locationText}</span>}
+          <EntryPlace text={entry.locationText} lat={entry.locationLat} lng={entry.locationLng} />
           <EarlierVersions key={entry.id} entry={entry} />
         </div>
         <EntryContent entry={entry} scope={scope} />

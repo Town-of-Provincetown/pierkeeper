@@ -1,3 +1,4 @@
+import { EntryPlace } from "./PlaceInput";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import type { components } from "@harbor/core";
@@ -561,7 +562,7 @@ export default function IncidentDetailPage() {
                       <span className="font-semibold text-tideline-abyss">{entry.authorName}</span>
                       {entryTypeLabel(entry.entryType) && <span className="text-tideline-slate">{entryTypeLabel(entry.entryType)}</span>}
                       <span className="tideline-tabular text-tideline-slate">{formatDateTime(entry.occurredAt)}</span>
-                      {entry.locationText && <span className="text-tideline-slate">{entry.locationText}</span>}
+                      <EntryPlace text={entry.locationText} lat={entry.locationLat} lng={entry.locationLng} />
                       <button
                         type="button"
                         onClick={() => void unlinkEntry(entry.id)}

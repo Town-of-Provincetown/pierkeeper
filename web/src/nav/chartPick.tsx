@@ -1,0 +1,157 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
+import { formatDecimalDegrees } from "../map/coordsFormat";
+import type { FrameMapOptions } from "../map/frameStore";
+import type { MapPick } from "../map/HarborMap";
+import type { MapData } from "../map/useMapData";
+
+/** A place that a person chose on Chart. `name` is the mooring that they clicked, if any. */
+export type ChartPlace = { lng: number; lat: number; name?: string };
+
+type Task = { mode: "pick" | "show"; title: string; place: ChartPlace | null; flyTo: FrameMapOptions["flyTo"] };
+
+type ChartPick = {
+  task: Task | null;
+  /** Shows Chart and waits for a place. Null: the person canceled. */
+  pick: (title: string, start: ChartPlace | null) => Promise<ChartPlace | null>;
+  /** Shows a saved place on Chart. */
+  show: (title: string, place: ChartPlace) => Promise<ChartPlace | null>;
+  move: (place: ChartPlace) => void;
+  finish: (place: ChartPlace | null) => void;
+};
+
+const PLACE_ZOOM = 15;
+const Ctx = createContext<ChartPick | null>(null);
+
+/**
+ * Lets a form in the Console ask for a place on Chart. The Console hides and stays mounted while
+ * the person chooses, so the form keeps its text and files. The position of the Console does not change.
+ */
+export function ChartPickProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  const [task, setTask] = useState<Task | null>(null);
+  const answer = useRef<((place: ChartPlace | null) => void) | null>(null);
+  const seq = useRef(0);
+  const { pathname, search } = useLocation();
+
+  const finish = useCallback((place: ChartPlace | null) => {
+    setTask(null);
+    answer.current?.(place);
+    answer.current = null;
+  }, []);
+  const start = useCallback((mode: Task["mode"], title: string, place: ChartPlace | null) => {
+    answer.current?.(null);
+    // The negative number is never the number of another camera move of the layout.
+    seq.current -= 1;
+    setTask({ mode, title, place, flyTo: place && { center: [place.lng, place.lat], zoom: PLACE_ZOOM, seq: seq.current } });
+    return new Promise<ChartPlace | null>((resolve) => { answer.current = resolve; });
+  }, []);
+  const move = useCallback((place: ChartPlace) => setTask((cur) => (cur?.mode === "pick" ? { ...cur, place } : cur)), []);
+
+  // Another page, or a layout without Chart, ends the choice.
+  useEffect(() => () => finish(null), [pathname, search, enabled, finish]);
+
+  const value = useMemo<ChartPick | null>(() => enabled ? {
+    task, move, finish,
+    pick: (title, place) => start("pick", title, place),
+    show: (title, place) => start("show", title, place),
+  } : null, [enabled, task, move, finish, start]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Null when the page has no Chart behind it. */
+export function useChartPick(): ChartPick | null {
+  return useContext(Ctx);
+}
+
+/** Adds the pin and the clicks of the choice to the options of Chart. */
+export function useChartPickOptions(options: FrameMapOptions, data: MapData | null | undefined): FrameMapOptions {
+  const chart = useChartPick();
+  const task = chart?.task;
+  if (!chart || !task) return options;
+  const picking = task.mode === "pick";
+  return {
+    ...options,
+    controlsHidden: false,
+    overlapMooringIds: undefined,
+    ...(task.flyTo ? { flyTo: task.flyTo } : {}),
+    pin: task.place && { lng: task.place.lng, lat: task.place.lat, draggable: picking },
+    onPinMove: (lng, lat) => chart.move({ lng, lat }),
+    onPick: (p) => {
+      const place = placeOf(p, data);
+      if (place) chart.move(place);
+    },
+  };
+}
+
+/** A click on a mooring gives the point of the mooring and its name. */
+function placeOf(p: MapPick, data: MapData | null | undefined): ChartPlace | null {
+  if (p.kind === "point") return { lng: p.lng, lat: p.lat };
+  const moorings = (data?.moorings as GeoJSON.FeatureCollection | undefined)?.features ?? [];
+  const found = moorings.find((f) => String(f.properties?.id) === p.mooringId);
+  if (found?.geometry.type !== "Point") return null;
+  const [lng, lat] = found.geometry.coordinates;
+  const label = found.properties?.label;
+  return { lng, lat, name: label ? `Mooring ${String(label)}` : undefined };
+}
+
+/** The bar on Chart while a person chooses a place, or looks at one. */
+export function ChartPickBar() {
+  const chart = useChartPick();
+  const task = chart?.task ?? null;
+  const first = useRef<HTMLButtonElement>(null);
+  const active = task !== null;
+
+  useEffect(() => {
+    if (!active) return;
+    first.current?.focus({ preventScroll: true });
+    // This Escape ends the choice only. The Console listens to Escape too.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      chart?.finish(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [active, chart]);
+
+  if (!chart || !task) return null;
+  const { place } = task;
+  const picking = task.mode === "pick";
+  return (
+    <section
+      aria-label={task.title}
+      data-chart-pick-bar="true"
+      className="tideline-glass-place tideline-type fixed bottom-4 left-1/2 z-[26] flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border border-tideline-line px-3.5 py-2.5 shadow-lg print:hidden"
+    >
+      <div className="min-w-0 space-y-0.5 text-xs">
+        <p className="font-semibold text-tideline-abyss">{task.title}</p>
+        <p role="status" className="text-tideline-slate">
+          {place ? (
+            <>{place.name && `${place.name} · `}<span className="tideline-mono">{formatDecimalDegrees(place.lat, place.lng)}</span></>
+          ) : "Click the place on Chart."}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        {picking && (
+          <button
+            type="button"
+            disabled={!place}
+            onClick={() => chart.finish(place)}
+            className="min-h-11 rounded-lg bg-tideline-magenta px-3.5 text-xs font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Use this place
+          </button>
+        )}
+        <button
+          ref={first}
+          type="button"
+          onClick={() => chart.finish(null)}
+          className="min-h-11 rounded-lg border border-tideline-line bg-tideline-paper px-3 text-xs font-medium text-tideline-abyss hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
+        >
+          {picking ? "Cancel" : "Back"}
+        </button>
+      </div>
+    </section>
+  );
+}

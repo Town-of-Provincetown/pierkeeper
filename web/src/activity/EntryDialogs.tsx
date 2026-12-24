@@ -14,6 +14,8 @@ import { useAutosave } from "../lib/useAutosave";
 import { ENTRY_TYPES, INCIDENT_TYPES, fromDatetimeLocal, toDatetimeLocal } from "../incidents/labels";
 import { linkFromNote, linksInNote, RecordLinkPicker, type LinkedRecord } from "../incidents/RecordLinkPicker";
 import type { IncidentSummary, IncidentType, LogEntry, LogEntryType } from "../incidents/types";
+import { useChartPick } from "../nav/chartPick";
+import { PlaceInput, type Point } from "../incidents/PlaceInput";
 import { Dialog } from "../ui/Dialog";
 import { MentionTextarea } from "../ui/MentionTextarea";
 import { SaveStatus } from "../ui/SaveStatus";
@@ -105,13 +107,16 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
   const id = useId();
   const [time, setTime] = useState(toDatetimeLocal(entry.occurredAt));
   const [place, setPlace] = useState(entry.locationText);
+  const [point, setPoint] = useState<Point | null>(
+    entry.locationLat != null && entry.locationLng != null ? { lat: entry.locationLat, lng: entry.locationLng } : null);
+  const choosing = !!useChartPick()?.task;
   const [links, setLinks] = useState<LinkedRecord[]>(() =>
     entry.subjects.map((s) => ({ kind: s.kind, id: s.id, roleLabel: s.roleLabel, displayLabel: s.label })));
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
   const [tag, setTag] = useState("");
   const { errors, setErrors, setFieldError, clearField } = useFormErrors();
-  const draft = useRef({ time, place, links });
+  const draft = useRef({ time, place, point, links });
   // The server copy keeps seconds. Send the time only after a person changes it.
   const timeChanged = useRef(false);
 
@@ -128,6 +133,7 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
         body: {
           ...(timeChanged.current ? { occurredAt } : {}),
           locationText: d.place.trim(),
+          ...(d.point ? { locationLat: d.point.lat, locationLng: d.point.lng } : { clearLocationCoords: true }),
           subjects: d.links.map((s) => ({ kind: s.kind, id: s.id, ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}) })),
         },
       });
@@ -211,7 +217,7 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
   }
 
   return (
-    <Dialog name="Edit details and links" title="Edit details and links" busy={uploading} onClose={() => void close()}>
+    <Dialog name="Edit details and links" title="Edit details and links" busy={uploading} away={choosing} onClose={() => void close()}>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -228,14 +234,21 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
           </div>
           <div>
             <label htmlFor={`${id}-place`} className={LABEL}>Place</label>
-            <input id={`${id}-place`} type="text" maxLength={200} value={place} className={`${FIELD} ${fieldBorder(errors.locationText)}`}
-              onChange={(e) => {
-                setPlace(e.target.value);
-                draft.current = { ...draft.current, place: e.target.value };
+            <PlaceInput id={`${id}-place`} text={place} point={point} className={FIELD} error={errors.locationText}
+              onText={(text) => {
+                setPlace(text);
+                draft.current = { ...draft.current, place: text };
                 clearField("locationText");
                 autosave.schedule();
+              }}
+              onPoint={(next, name) => {
+                setPoint(next);
+                if (name) setPlace(name);
+                draft.current = { ...draft.current, point: next, ...(name ? { place: name } : {}) };
+                clearField("locationLat");
+                void autosave.saveNow();
               }} />
-            <FieldError msg={errors.locationText} />
+            <FieldError msg={errors.locationText ?? errors.locationLat ?? errors.locationLng} />
           </div>
         </div>
         <RecordLinkPicker value={links} onChange={(next) => {

@@ -5,6 +5,7 @@ import { serverField, serverMessage } from "../lib/apiCall";
 import { apiPath } from "../lib/appBase";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
 import { postForm } from "../lib/postForm";
+import { useChartPick } from "../nav/chartPick";
 import { FormShell } from "../ui/FormShell";
 import { MentionTextarea } from "../ui/MentionTextarea";
 import { useFileDrop } from "../ui/useFileDrop";
@@ -12,6 +13,7 @@ import { ENTRY_UPLOAD } from "./entryFiles";
 import { ChosenFileList, EntryDropZone, useEntryFiles } from "./ChosenFiles";
 import { ENTRY_TYPES, fromDatetimeLocal } from "./labels";
 import { linkFromNote, linksInNote, RecordLinkPicker, type LinkedRecord } from "./RecordLinkPicker";
+import { PlaceInput, type Point } from "./PlaceInput";
 import type { LogEntry, LogEntrySubjectInput, LogEntryType } from "./types";
 
 export type FixedLogSubject = {
@@ -58,6 +60,8 @@ export function LogEntryComposer({
   const [showDetails, setShowDetails] = useState(false);
   const [occurredAtLocal, setOccurredAtLocal] = useState("");
   const [locationText, setLocationText] = useState("");
+  const [point, setPoint] = useState<Point | null>(null);
+  const choosing = !!useChartPick()?.task;
   const [subjects, setSubjects] = useState<LinkedRecord[]>(fixedLinks);
 
   const [saving, setSaving] = useState(false);
@@ -68,6 +72,7 @@ export function LogEntryComposer({
     entryFiles.clear();
     setOccurredAtLocal("");
     setLocationText("");
+    setPoint(null);
     setSubjects(fixedLinks);
     setEntryType("observation");
     setShowDetails(false);
@@ -106,6 +111,10 @@ export function LogEntryComposer({
         if (trimmedNote) fd.append("note", trimmedNote);
         if (occurredAtIso) fd.append("occurredAt", occurredAtIso);
         if (locationText.trim()) fd.append("locationText", locationText.trim());
+        if (point) {
+          fd.append("locationLat", String(point.lat));
+          fd.append("locationLng", String(point.lng));
+        }
         if (subjectPayload.length > 0) {
           fd.append("subjectsJson", JSON.stringify(subjectPayload));
         }
@@ -136,6 +145,7 @@ export function LogEntryComposer({
           note: trimmedNote,
           ...(occurredAtIso ? { occurredAt: occurredAtIso } : {}),
           ...(locationText.trim() ? { locationText: locationText.trim() } : {}),
+          ...(point ? { locationLat: point.lat, locationLng: point.lng } : {}),
           ...(subjectPayload.length > 0 ? { subjects: subjectPayload } : {}),
         },
       });
@@ -156,19 +166,21 @@ export function LogEntryComposer({
     }
   }
 
-  const empty = !note.trim() && files.length === 0 && !occurredAtLocal && !locationText.trim()
+  const empty = !note.trim() && files.length === 0 && !occurredAtLocal && !locationText.trim() && !point
     && entryType === "observation" && subjects.every((s) => s.locked);
 
   // A click outside an empty box makes it small again.
   useEffect(() => {
-    if (!showDetails || !empty) return;
+    if (!showDetails || !empty || choosing) return;
     const onClick = (e: MouseEvent) => {
       const path = e.composedPath();
+      // The buttons of the bar on Chart answer this form.
+      if (path.some((n) => n instanceof HTMLElement && n.dataset.chartPickBar)) return;
       if (rootRef.current && !path.includes(rootRef.current)) setShowDetails(false);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [showDetails, empty]);
+  }, [showDetails, empty, choosing]);
 
   function addFiles(list: File[], folder = false) {
     if (!entryFiles.add(list, folder)) return;
@@ -278,19 +290,24 @@ export function LogEntryComposer({
                 <label htmlFor={`${ids}-place`} className="block text-xs font-medium text-tideline-slate">
                   Place
                 </label>
-                <input
+                <PlaceInput
                   id={`${ids}-place`}
-                  type="text"
-                  maxLength={200}
-                  value={locationText}
-                  onChange={(e) => {
-                    setLocationText(e.target.value);
+                  text={locationText}
+                  point={point}
+                  onText={(text) => {
+                    setLocationText(text);
                     clearField("locationText");
                   }}
+                  onPoint={(next, name) => {
+                    setPoint(next);
+                    if (name) setLocationText(name);
+                    clearField("locationLat");
+                  }}
                   placeholder="Pier, float or channel marker"
-                  className={`${fieldClass} ${fieldBorder(errors.locationText)}`}
+                  className={fieldClass}
+                  error={errors.locationText}
                 />
-                <FieldError msg={errors.locationText} />
+                <FieldError msg={errors.locationText ?? errors.locationLat ?? errors.locationLng} />
               </div>
               <div>
                 <RecordLinkPicker value={subjects} onChange={setSubjects} />
