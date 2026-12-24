@@ -139,6 +139,7 @@ func recordAuditAndFeed(
 	summary string,
 	link string,
 	feedDetail map[string]any,
+	texts ...string, // staff texts whose "@" names put the row in the Logbook of that record
 ) error {
 	if err := recordAudit(ctx, q, tid, act, auditAction, targetUserID, auditDetail); err != nil {
 		return err
@@ -153,6 +154,7 @@ func recordAuditAndFeed(
 		ActorIdentityID: pgUUIDToPtr(act.identityID),
 		ActorName:       act.name,
 		Subjects:        subjects,
+		Texts:           texts,
 		Summary:         summary,
 		Link:            link,
 		Detail:          feedDetail,

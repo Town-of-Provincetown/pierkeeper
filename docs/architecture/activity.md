@@ -177,7 +177,16 @@ Staff record daily harbor patrols, assists, enforcement actions, and photo-only 
     When one name means two records, the page shows no link.
   - Do not use them where a customer, another municipality or the public reads the text: messages, broadcasts, invoice and
     sale notes, special conditions, photo captions, share notes, public descriptions and the tracker. A name there can give away who is a customer.
-  - Only a Logbook entry adds the link to the Logbook of the person or the vessel. A filed report shows the links on the page, but a shared report shows plain names.
+  - The action also shows in the Logbook of each person and vessel that its text names, and its sentence ends with
+    "(mentions Sea Breeze MS1234)". A write site gives the text in `feed.Event.Texts`, and `feed.Record` finds the names
+    with `recordname.InTexts` and adds the subjects. An edit of an incident adds only the names that the narrative did not
+    have before. It writes a row for them also inside a run of edits. The long fields of a mooring do not do this.
+  - A filed report shows the links on the page, but a shared report shows plain names.
+- **The `@` list:** The first focus of a text box reads every person and vessel of the municipality one time
+  (`GET /admin/record-mentions`, `web/src/ui/useLinkableRecords.ts`), so a key sends no request. A new focus or a new `@` reads
+  the list again after 5 seconds, and the old list stays until then. `web/src/lib/bestMatch.ts` ranks the names in the browser: people and vessels
+  together, best match first. It looks at the name, the numbers, the owner, the email and the phone. It accepts words in any
+  order, missing spaces and accents, and one or two typing errors in a word of the name with four letters or more. A number must be correct.
 - **Evidence files (`attachments`):** Photo uploads (`image/jpeg`, `image/png`, `image/webp`) generate thumbnails. Document uploads allow `application/pdf`, `text/plain`, and `text/csv`. Server byte inspection rejects HTML, SVG, and spoofed headers. Each file stores collector identity, collection time, location, and optional tag metadata.
 - **Incidents (`incidents`, `incident_entries`):** Admins combine one or more log entries from multiple staff members into an incident numbered `INC-YYYY-NNN` using per-year `incident_counters`. An incident is `draft` until a report is filed, then `filed` (migration `0180`). No request can set the status. Incident timelines sort linked observations chronologically by event time (`occurred_at ASC`). Unlinking an entry from an incident keeps the original observation in the Logbook. The narrative holds the full account. Migration `0182` removed the findings, actions taken, outcome and follow-up fields from incidents and filed reports. The incident page shows the narrative first, then the associated entries. People come from a PierKeeper record (`userId`) or from a typed name. The responsible person must be an admin of the town. The vessels on the page come from the links of the entries.
 - **Chain of custody (`evidence_custody_transfers`):** Admins log custodian handoffs for physical items or attached files, recording source custodian, receiving custodian, transfer time, location, and notes.

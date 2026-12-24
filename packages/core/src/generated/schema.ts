@@ -7300,7 +7300,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List every person and vessel that a staff text can name with "@" (admin) */
+        get: operations["listLinkableRecords"];
         put?: never;
         /** Keep which person or vessel an "@" name in a staff text means (admin) */
         post: operations["saveRecordMention"];
@@ -14755,6 +14756,18 @@ export interface components {
             kind: "person" | "vessel";
             /** Format: uuid */
             id: string;
+        };
+        LinkableRecord: {
+            /** @enum {string} */
+            kind: "person" | "vessel";
+            /** Format: uuid */
+            id: string;
+            /** @description a name that no other record of the kind has in this municipality */
+            label: string;
+            /** @description what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person */
+            details: string[];
+            /** @description true for a vessel that its owner removed */
+            removed: boolean;
         };
         FindRecordMentionsRequest: {
             /** @description the text after each "@" */
@@ -39211,6 +39224,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listLinkableRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the people and vessels of this municipality */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkableRecord"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

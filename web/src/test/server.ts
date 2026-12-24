@@ -47,6 +47,8 @@ export const handlers = [
   http.get("*/api/v1/search", () =>
     HttpResponse.json({ people: [], vessels: [], moorings: [], slips: [], permits: [] }),
   ),
+  // A text box with "@" names reads them at its first focus.
+  http.get("*/api/v1/admin/record-mentions", () => HttpResponse.json([])),
   http.get("*/api/v1/towns/:geoid/facts", () =>
     HttpResponse.json({
       isCustomer: false,

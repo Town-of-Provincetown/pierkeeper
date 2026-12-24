@@ -18,6 +18,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
 func normalizeIncidentType(raw string) (string, error) {
@@ -319,6 +320,7 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 				"incidentId":     incID.String(),
 				"incidentNumber": incNumber,
 			},
+			narrative,
 		)
 	})
 	if err != nil {
@@ -768,7 +770,15 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			"incidentId":     incidentID.String(),
 			"incidentNumber": inc.IncidentNumber,
 		}
-		if sameRun {
+		// A person or a vessel that this edit names for the first time gets a line of its own.
+		var named []string
+		if err := feed.Guard(ctx, q, "incident.updated", func() (err error) {
+			named, err = newMentions(ctx, q, inc.Narrative, narrative)
+			return err
+		}); err != nil {
+			return err
+		}
+		if sameRun && len(named) == 0 {
 			return recordAudit(ctx, q, tid, act, "incident.update", pgtype.UUID{}, detail)
 		}
 		return recordAuditAndFeed(
@@ -781,6 +791,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			act.name+" updated incident "+inc.IncidentNumber,
 			"/console/incidents/"+incidentID.String(),
 			detail,
+			named...,
 		)
 	})
 	if err != nil {
@@ -1246,6 +1257,7 @@ func (s *Service) RecordCustodyTransfer(ctx context.Context, tid uuid.UUID, acto
 				"incidentNumber": inc.IncidentNumber,
 				"custodyId":      out.ID.String(),
 			},
+			notes,
 		)
 	})
 	return out, err
@@ -1268,4 +1280,27 @@ func genCustodyToModel(r gen.EvidenceCustodyTransfer) CustodyTransfer {
 		RecordedByName:       r.RecordedByName,
 		CreatedAt:            r.CreatedAt.Time.UTC(),
 	}
+}
+
+// newMentions gives, as "@" texts, the people and vessels that the text after an edit names and
+// the text before it does not.
+func newMentions(ctx context.Context, q *gen.Queries, before, after string) ([]string, error) {
+	if before == after {
+		return nil, nil
+	}
+	was, err := recordname.InTexts(ctx, q, before)
+	if err != nil {
+		return nil, err
+	}
+	is, err := recordname.InTexts(ctx, q, after)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range is {
+		if !slices.ContainsFunc(was, func(w recordname.Mention) bool { return w.ID == m.ID }) {
+			out = append(out, "@"+m.Name)
+		}
+	}
+	return out, nil
 }

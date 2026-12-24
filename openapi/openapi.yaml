@@ -7066,6 +7066,14 @@ paths:
         "200": { description: "the account (the zero account when the person has nothing in this town)", content: { application/json: { schema: { $ref: "#/components/schemas/MyAccount" } } } }
         "401": { description: "no session. A signed-in person with no record in this town is never refused with 401" }
   /admin/record-mentions:
+    get:
+      operationId: listLinkableRecords
+      summary: List every person and vessel that a staff text can name with "@" (admin)
+      responses:
+        "200": { description: the people and vessels of this municipality, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/LinkableRecord" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
     post:
       operationId: saveRecordMention
       summary: Keep which person or vessel an "@" name in a staff text means (admin)
@@ -13969,6 +13977,15 @@ components:
         name: { type: string, maxLength: 300 }
         kind: { type: string, enum: [person, vessel] }
         id: { type: string, format: uuid }
+    LinkableRecord:
+      type: object
+      required: [kind, id, label, details, removed]
+      properties:
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+        label: { type: string, description: "a name that no other record of the kind has in this municipality" }
+        details: { type: array, items: { type: string }, description: "what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person" }
+        removed: { type: boolean, description: "true for a vessel that its owner removed" }
     FindRecordMentionsRequest:
       type: object
       required: [texts]

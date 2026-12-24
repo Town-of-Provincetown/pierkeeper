@@ -217,6 +217,7 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 				"versionNumber":  nextVer,
 				"reportKind":     reportKind,
 			},
+			inc.Narrative,
 		)
 	})
 	if err != nil {

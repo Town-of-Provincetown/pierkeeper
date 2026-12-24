@@ -2,8 +2,11 @@ package api_test
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/api"
@@ -166,4 +169,150 @@ func TestRecordsWithOneNameGetUniqueLabels(t *testing.T) {
 	if r.StatusCode != http.StatusUnauthorized {
 		t.Errorf("a visitor got %d, want 401", r.StatusCode)
 	}
+}
+
+// The "@" list holds every person and vessel with a label. A staff text that names one of them
+// puts its row in the Logbook of that record.
+func TestStaffTextsShowInTheLogbookOfTheRecordsTheyName(t *testing.T) {
+	e := setupMapAPI(t)
+	ctx := context.Background()
+	admin := e.client(t, "ptown")
+	admin.ensureCSRF()
+	if r := admin.post("/api/v1/auth/login", obj("email", e.adminEmail, "password", e.adminPass)); r.StatusCode != 200 {
+		t.Fatalf("admin login: %d", r.StatusCode)
+	}
+	var owner, person string
+	if err := e.superPool.QueryRow(ctx, `INSERT INTO identities (display_name, phone, status) VALUES ('Jo Shore', '+15085550100', 'active') RETURNING id::text`).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.superPool.QueryRow(ctx, `INSERT INTO users (tenant_id, identity_id, role) VALUES ($1, $2, 'user') RETURNING id::text`, e.tenantID, owner).Scan(&person); err != nil {
+		t.Fatal(err)
+	}
+	if r := admin.get("/api/v1/vessel-types"); r.StatusCode != http.StatusOK { // seeds the types
+		t.Fatalf("vessel types: %d", r.StatusCode)
+	}
+	vessel := func(name, fields string, here bool) (id string) {
+		t.Helper()
+		if err := e.superPool.QueryRow(ctx, `
+			INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, name, length_ft, field_values)
+			SELECT $1, $2, id, name, $3, 20, $4::jsonb FROM vessel_types WHERE tenant_id = $1 AND slug = 'powerboat' RETURNING id::text`,
+			e.tenantID, owner, name, fields).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if here {
+			if _, err := e.superPool.Exec(ctx, `INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id) VALUES ($1, $2)`, e.tenantID, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return
+	}
+	breeze := vessel("Sea Breeze", `{"serial_number": "SN-1", "registration_number": " MS1234 "}`, true)
+	other := vessel("sea breeze", `{}`, true)
+	kestrel := vessel("Kestrel", `{}`, true)
+	unnamed := vessel("", `{"hull_id": "US-9"}`, true)
+	vessel("", `{}`, true)           // nothing to call it by
+	vessel("Elsewhere", `{}`, false) // not known here
+	if _, err := e.superPool.Exec(ctx, `UPDATE vessels SET removed_at = now() WHERE id = $1`, kestrel); err != nil {
+		t.Fatal(err)
+	}
+
+	var all []api.LinkableRecord
+	decodeStatus(t, admin.get("/api/v1/admin/record-mentions"), http.StatusOK, &all)
+	got := map[string]string{}
+	for _, r := range all {
+		if r.Kind == "vessel" || r.Id.String() == person {
+			got[r.Id.String()] = fmt.Sprint(r.Kind, "|", r.Label, "|", strings.Join(r.Details, ","), "|", r.Removed)
+		}
+	}
+	want := map[string]string{
+		breeze:  "vessel|Sea Breeze MS1234|MS1234,SN-1,Jo Shore|false",
+		other:   "vessel|sea breeze Jo Shore|Jo Shore|false",
+		kestrel: "vessel|Kestrel|Jo Shore|true",
+		unnamed: "vessel|US-9|Jo Shore|false",
+		person:  "person|Jo Shore|+15085550100|false",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("linkable records = %v, want %v", got, want)
+	}
+	visitor := e.client(t, "ptown")
+	if r := visitor.get("/api/v1/admin/record-mentions"); r.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a visitor got %d, want 401", r.StatusCode)
+	}
+
+	for _, m := range []map[string]any{
+		obj("name", "Sea Breeze MS1234", "kind", "vessel", "id", breeze),
+		obj("name", "Jo Shore", "kind", "person", "id", person),
+	} {
+		if r := admin.post("/api/v1/admin/record-mentions", m); r.StatusCode != http.StatusNoContent {
+			t.Fatalf("save %v: %d", m, r.StatusCode)
+		}
+	}
+	rows := func(param, id, kind string) []string {
+		t.Helper()
+		var page api.ActivityFeed
+		decodeStatus(t, admin.get("/api/v1/admin/activity?"+param+"="+id), http.StatusOK, &page)
+		var out []string
+		for _, it := range page.Items {
+			if it.Kind == kind {
+				out = append(out, it.Summary)
+			}
+		}
+		return out
+	}
+	expect := func(param, id, kind string, n int, end string) {
+		t.Helper()
+		if got := rows(param, id, kind); len(got) != n || (n > 0 && !strings.HasSuffix(got[0], end)) {
+			t.Errorf("%s rows of the %s = %q, want %d that end with %q", kind, param, got, n, end)
+		}
+	}
+	const both = " (mentions Sea Breeze MS1234, Jo Shore)"
+	const text = "Chain rubbed by @Sea Breeze MS1234. Told @Jo Shore, not a@Kestrel."
+
+	point := obj("type", "Point", "coordinates", []float64{-70.18, 42.05})
+	var mooring api.Mooring
+	decodeStatus(t, admin.post("/api/v1/admin/moorings", obj("geom", point, "status", "available", "label", "M-1")), 200, &mooring)
+	path := "/api/v1/admin/moorings/" + mooring.Id.String()
+	var inspection api.MooringInspectionRecordResponse
+	decodeStatus(t, admin.post(path+"/inspections", obj("inspectedAt", "2026-12-01T12:00:00Z", "inspectorName", "Diver Pat", "result", "pass", "notes", text)), 200, &inspection)
+	expect("vessel", breeze, "mooring.inspection_recorded", 1, both)
+	expect("person", person, "mooring.inspection_recorded", 1, both)
+	expect("vessel", other, "mooring.inspection_recorded", 0, "")
+	expect("vessel", kestrel, "mooring.inspection_recorded", 0, "")
+	expect("mooring", mooring.Id.String(), "mooring.inspection_recorded", 1, both)
+
+	if r := admin.post(path+"/inspections/"+inspection.Inspection.Id.String()+"/correct", obj("inspectedAt", "2026-12-01T12:00:00Z", "inspectorName", "Diver Pat", "result", "fail", "notes", text)); r.StatusCode != 200 {
+		t.Fatalf("correct: %d", r.StatusCode)
+	}
+	expect("vessel", breeze, "mooring.inspection_corrected", 1, both)
+	if r := admin.post(path+"/position-checks", obj("observedGeom", point, "source", "gps", "observedAt", "2026-12-01", "notes", text)); r.StatusCode != 200 {
+		t.Fatalf("position check: %d", r.StatusCode)
+	}
+	expect("vessel", breeze, "mooring.position_checked", 1, both)
+
+	var paton struct{ ID string }
+	decodeStatus(t, admin.post("/api/v1/admin/patons", obj("aidName", "Buoy 1", "waterway", "Harbor", "permittedPoint", point)), 200, &paton)
+	if r := admin.post("/api/v1/admin/patons/"+paton.ID+"/checks", obj("observedPoint", point, "status", "on_station", "notes", text)); r.StatusCode != 200 {
+		t.Fatalf("paton check: %d", r.StatusCode)
+	}
+	expect("vessel", breeze, "paton.check_recorded", 1, both)
+
+	var incident struct{ ID string }
+	decodeStatus(t, admin.post("/api/v1/admin/incidents", obj("title", "Rubbed chain", "incidentType", "other", "narrative", "Seen by @Jo Shore.")), http.StatusCreated, &incident)
+	expect("person", person, "incident.created", 1, " (mentions Jo Shore)")
+	expect("vessel", breeze, "incident.created", 0, "")
+	edit := func(narrative string) {
+		t.Helper()
+		if r := admin.patch("/api/v1/admin/incidents/"+incident.ID, obj("narrative", narrative)); r.StatusCode != 200 {
+			t.Fatalf("edit incident: %d", r.StatusCode)
+		}
+	}
+	edit("Seen by @Jo Shore. The")                              // starts the run of edits
+	edit("Seen by @Jo Shore. The @Sea Breeze MS1234")           // names a vessel in the same run
+	edit("Seen by @Jo Shore. The @Sea Breeze MS1234 rubbed it") // names nothing new
+	expect("vessel", breeze, "incident.updated", 1, " (mentions Sea Breeze MS1234)")
+	expect("person", person, "incident.updated", 0, "")
+	if r := admin.post("/api/v1/admin/incidents/"+incident.ID+"/custody", obj("itemLabel", "Chain", "fromCustodian", "Jo", "toCustodian", "Locker", "notes", text)); r.StatusCode != http.StatusCreated {
+		t.Fatalf("custody: %d", r.StatusCode)
+	}
+	expect("vessel", breeze, "incident.custody_recorded", 1, both)
 }

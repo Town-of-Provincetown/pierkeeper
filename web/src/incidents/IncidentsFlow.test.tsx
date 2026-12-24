@@ -69,6 +69,9 @@ function setupStatefulIncidentServer() {
         { id: "00000000-0000-0000-0000-000000000053", email: "dana@example.com", displayName: "Deputy Dana", role: "admin", status: "active", emailVerified: true, canInvite: false },
       ]),
     ),
+    http.get("*/api/v1/admin/record-mentions", () => HttpResponse.json([
+      { kind: "person", id: "00000000-0000-0000-0000-000000000051", label: "Casey Boater", details: [], removed: false },
+    ])),
     http.get(`${API}/search`, () =>
       HttpResponse.json({
         people: [{ id: "00000000-0000-0000-0000-000000000052", userId: "00000000-0000-0000-0000-000000000051", name: "Casey Boater", label: "Casey Boater", tenantSlug: "provincetown" }],

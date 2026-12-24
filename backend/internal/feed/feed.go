@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
 // Event is one interaction to record. Kind must be in the catalog (Kinds). A missing name is
@@ -38,6 +40,7 @@ type Event struct {
 	InvoiceID       *uuid.UUID
 	LogEntryID      *uuid.UUID   // the staff log entry this row shows
 	Subjects        []SubjectTag // explicit subject tags validated inside Guard
+	Texts           []string     // staff texts of the action: each person and vessel that they name with "@" becomes a subject
 	Summary         string       // the sentence, plain text
 	Link            string       // the ADMIN path to open
 	Detail          map[string]any
@@ -110,6 +113,20 @@ func insert(ctx context.Context, q *gen.Queries, tid uuid.UUID, e Event) error {
 			e = applyImpersonation(a, e)
 		}
 	}
+	mentions, err := recordname.InTexts(ctx, q, validTexts(e.Texts)...)
+	if err != nil {
+		return fmt.Errorf("feed: mentions of %s: %w", e.Kind, err)
+	}
+	if len(mentions) > 0 {
+		names := make([]string, 0, len(mentions))
+		e.Subjects = slices.Clone(e.Subjects)
+		for _, m := range mentions {
+			names = append(names, m.Name)
+			e.Subjects = append(e.Subjects, SubjectTag{Kind: SubjectKind(m.Kind), ID: m.ID})
+		}
+		// The sentence tells why the row is in the Logbook of that person or vessel.
+		e.Summary += " (mentions " + strings.Join(names, ", ") + ")"
+	}
 	detail := []byte("{}")
 	if len(e.Detail) > 0 {
 		if detail, err = json.Marshal(e.Detail); err != nil {
@@ -150,6 +167,14 @@ func insert(ctx context.Context, q *gen.Queries, tid uuid.UUID, e Event) error {
 // removes NUL bytes (Postgres text cannot hold them).
 func validText(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
+}
+
+func validTexts(texts []string) []string {
+	out := make([]string, len(texts))
+	for i, t := range texts {
+		out[i] = validText(t)
+	}
+	return out
 }
 
 // Guard runs fn (the reads and the insert of a feed row) inside a savepoint of the caller's

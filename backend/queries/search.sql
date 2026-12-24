@@ -493,3 +493,34 @@ FROM users u
 JOIN identities i ON i.id = u.identity_id
 LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
 WHERE u.id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: ListLinkableVessels :many
+-- Every vessel of this municipality that has a name or a number, for the "@" list. The names
+-- come out as in ListVesselNames. One pass: the window counts the vessels with the same name.
+SELECT v.id,
+       btrim(v.name)::text AS name,
+       ARRAY(
+         SELECT btrim(v.field_values->>k.key)
+         FROM unnest(ARRAY['registration_number', 'documentation_number', 'hull_id', 'serial_number']) WITH ORDINALITY AS k(key, n)
+         WHERE btrim(v.field_values->>k.key) <> '' ORDER BY k.n
+       )::text[] AS numbers,
+       COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
+       (v.removed_at IS NOT NULL)::boolean AS removed,
+       (count(*) OVER (PARTITION BY lower(btrim(v.name))) > 1)::boolean AS name_shared
+FROM vessels v
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN organizations o ON o.id = v.owner_organization_id
+WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+ORDER BY lower(btrim(v.name)), v.id;
+
+-- name: ListLinkablePeople :many
+-- Every person of this municipality, for the "@" list. The names come out as in ListPersonNames.
+SELECT u.id,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS name,
+       COALESCE(ie.email, '')::text AS email,
+       COALESCE(i.phone, '')::text AS phone,
+       (i.display_name <> '' AND count(*) OVER (PARTITION BY lower(btrim(i.display_name))) > 1)::boolean AS name_shared
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+ORDER BY lower(COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')), u.id;

@@ -240,6 +240,10 @@ The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
 - **Ticked bar:** Abyss, sticky at the top. It replaces the hint and the live status. **Add to incident** is the one Chart magenta action in it.
 - **Held entries:** a white pill, "2 new entries", floats under the bar while the page is scrolled down.
 
+The `@` list (`web/src/ui/MentionTextarea.tsx`) mixes people and vessels, best match first. `RecordTile` starts each row:
+a vessel has a boat in a `tideline-shoal` square, and a person has initials in a `tideline-slate` circle. The word **Vessel** or **Person** ends the row.
+The letters that match are bold with a magenta line. In a saved text, `MentionParts` shows the name as a link with a small boat on `tideline-shoal`
+or a small person on `tideline-fog`. Color is never the only sign.
 Record pages show the same entries in `web/src/activity/Logbook.tsx`, without checkboxes.
 The section locks reads to its record and hides that record's picker. Other filters stay inside the section.
 Person details show a **Logbook** section below their existing content. Vessel details combine these activity rows with their conversation and photos.

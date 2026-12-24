@@ -14,6 +14,27 @@ const (
 	maxMentionRunes = 300
 )
 
+// ListLinkableRecords gives the page every name that "@" can find, so that it matches a name at
+// each key without a request.
+func (s *Server) ListLinkableRecords(ctx context.Context, _ ListLinkableRecordsRequestObject) (ListLinkableRecordsResponseObject, error) {
+	t, ok := tenancy.FromContext(ctx)
+	if !ok {
+		return ListLinkableRecords404JSONResponse{Message: "Not found."}, nil
+	}
+	var all []recordname.Linkable
+	if err := s.store.WithTenantTx(ctx, t.ID, func(q *gen.Queries) (err error) {
+		all, err = recordname.AllLinkable(ctx, q)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	out := make(ListLinkableRecords200JSONResponse, 0, len(all))
+	for _, r := range all {
+		out = append(out, LinkableRecord{Kind: LinkableRecordKind(r.Kind), Id: r.ID, Label: r.Label, Details: r.Details, Removed: r.Removed})
+	}
+	return out, nil
+}
+
 // SaveRecordMention keeps which person or vessel an "@" name in a staff text means.
 func (s *Server) SaveRecordMention(ctx context.Context, req SaveRecordMentionRequestObject) (SaveRecordMentionResponseObject, error) {
 	t, ok := tenancy.FromContext(ctx)
