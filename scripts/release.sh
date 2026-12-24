@@ -80,7 +80,7 @@ check_promotion() {
     *) echo "::error::$BASE_REF does not take promotions." >&2; return 1 ;;
   esac
   if [[ $HEAD_REPO != "$GITHUB_REPOSITORY" || $HEAD_REF != "$from" ]]; then
-    echo "::error::Open the pull request into $BASE_REF from $from. Push fixes to development first." >&2
+    echo "::error::Open the pull request into $BASE_REF from $from. Merge fixes into development first." >&2
     return 1
   fi
   if [[ $AUTHOR_TYPE != User ]]; then

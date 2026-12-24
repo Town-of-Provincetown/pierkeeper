@@ -1,9 +1,11 @@
-# The full suite runs on each pull request into staging or production, and on request.
-# Development deploys without it, so that people can try ideas fast.
+# The tests for the changed parts run on each pull request into development, staging or production.
+# The merge queue of development runs all the tests again, with the latest branch.
+# GitHub refuses the merge until "Release checks" passes.
 name: CI
 on:
   pull_request:
-    branches: [staging, production]
+    branches: [development, staging, production]
+  merge_group:
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +45,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: scripts/ci-changes.sh

@@ -1,0 +1,26 @@
+# A change to these files needs approval from the other maintainer.
+# They tell agents what to do, or control what GitHub checks.
+AGENTS.md @Coniferish @petergene
+CLAUDE.md @Coniferish @petergene
+.claude/ @Coniferish @petergene
+.codex/ @Coniferish @petergene
+.agents/ @Coniferish @petergene
+.mcp.json @Coniferish @petergene
+/docs/process/ @Coniferish @petergene
+/docs/architecture/conventions.md @Coniferish @petergene
+/.githooks/ @Coniferish @petergene
+/.github/ @Coniferish @petergene
+
+# These files decide which tests run and what they accept.
+/scripts/ci-changes.sh @Coniferish @petergene
+/scripts/ci-changes_test.sh @Coniferish @petergene
+/scripts/backend-test-shard.sh @Coniferish @petergene
+/scripts/coverage-gate.sh @Coniferish @petergene
+/scripts/release.sh @Coniferish @petergene
+/scripts/release_test.sh @Coniferish @petergene
+/scripts/check_test.sh @Coniferish @petergene
+/scripts/pre-push_test.sh @Coniferish @petergene
+/scripts/railway.test.mjs @Coniferish @petergene
+/backend/cmd/diffcover/ @Coniferish @petergene
+/web/vitest.config.ts @Coniferish @petergene
+/.gitleaksignore @Coniferish @petergene

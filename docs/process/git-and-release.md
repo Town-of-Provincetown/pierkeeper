@@ -6,25 +6,55 @@ people move changes to staging and production. Only a person can approve a chang
 
 | Environment | Branch | How a change gets there | Checks |
 | --- | --- | --- | --- |
-| [Development](https://dev.pierkeeper.com) | `development` | Anyone pushes finished work. Railway deploys it at once. | Railway build, migration and health check |
+| [Development](https://dev.pierkeeper.com) | `development` | Anyone merges a pull request with finished work. Railway deploys it at once. | Full CI, then Railway build, migration and health check |
 | [Staging](https://staging.pierkeeper.com) | `staging` | A person opens and merges a pull request from `development` | Full CI, and development must serve the change |
 | [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging` | Full CI, and staging must serve the change |
+
+Full CI runs the tests for the parts that a change touches. A change to documents only skips the backend and web tests.
 
 Keep all three environments separate, including their databases, credentials and storage.
 The Railway environment for `development` is named `dev`. Only it accepts the shared demo account.
 
-## Daily work: push to development
+## Daily work: a pull request into development
 
-Development is for fast experiments. It can break. No pull request or full test run is necessary.
+Development holds finished work, so that people can check that the changes work together.
+Keep an experiment on its own pull request. Test it on the [temporary site](../architecture/deployment.md#pr-review-environments-internalpreviewdb) that Railway makes for the pull request.
+Close the pull request if nobody wants the experiment.
 
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
-3. Rebase the task branch on `origin/development`. Push the finished commit to `development`.
-4. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
-5. Record the deployment result separately from the [issue status](lifecycle.md).
+3. Rebase the task branch on `origin/development`. Push the task branch and open a pull request into `development`.
+4. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then add the pull request to the merge queue without an approval.
+   Auto-merge can do this step: `gh pr merge --auto`.
+5. The queue runs all the tests with the latest `development` and the pull requests ahead of yours. This usually takes 6 more minutes. Then it merges your pull request.
+   If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and add it again.
+6. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
+7. Record the deployment result separately from the [issue status](lifecycle.md).
 
-**Done** means the complete change merged into `development`.
+**Done** means the complete change merged into `development`. If the work has two linked pull requests, both must merge.
 After review, confirm the status and any issue closure with the user.
+
+### Rule files
+
+Rule files tell agents what to do, or control what GitHub checks. [`.github/CODEOWNERS`](../../.github/CODEOWNERS) lists them:
+`AGENTS.md`, `CLAUDE.md`, agent settings, `docs/process/`, `docs/architecture/conventions.md`, `.githooks/`, `.github/`,
+the scripts that CI runs, the coverage tool and its settings, and `.gitleaksignore`.
+
+- Put a change to a rule file in its own pull request, so that other work does not wait for the approval.
+- If a code change needs a rule file change, open both pull requests together and link them. Use one pull request only if you cannot split them.
+  For example, an upgrade of a code generator changes a CI workflow and the generated code together.
+- The other maintainer must approve the pull request before it merges. GitHub refuses the merge without this approval.
+- An agent must not approve a pull request on its own.
+
+### If a change breaks development
+
+Development is broken if the tests fail, the site does not start, or something that people rely on stops.
+Revert the change first. Then fix it in a new pull request.
+
+- An agent can revert its own change without asking, and then tells its user. For the change of another person, it asks its user first.
+- Use a normal pull request for the revert. Say what broke. Move the issue back to **In progress**.
+- Do not revert a database migration that ran on development. Fix it with a new migration.
+- A small defect, such as a typo or a layout problem, gets a normal fix.
 
 ## Promotion: people open the pull requests
 
@@ -33,14 +63,14 @@ fix problems on `development`. A person opens and merges each promotion pull req
 
 1. Agree on the release with the other maintainers. A pull request moves everything on its source branch.
 2. Open a [pull request from `development` into `staging`](https://github.com/Town-of-Provincetown/pierkeeper/compare/staging...development).
-   Tell people to hold pushes to `development`, or accept that a new push joins the pull request and starts the checks again.
+   Tell people to hold merges into `development`, or accept that a new merge joins the pull request and starts the checks again.
 3. Wait for **Release checks** and **staging promotion**. Merge with a merge commit.
 4. Wait for **Verify staging**, then review the change on staging.
 5. Open a [pull request from `staging` into `production`](https://github.com/Town-of-Provincetown/pierkeeper/compare/production...staging).
 6. Wait for **Release checks** and **production promotion**. Merge with a merge commit.
 7. Wait for **Verify production**, then check the main pages.
 
-GitHub refuses direct pushes, squash merges and rebase merges on `staging` and `production`.
+GitHub refuses direct pushes on all three branches. It also refuses squash merges and rebase merges on `staging` and `production`.
 Those merges would make the branches drift apart. Fix a problem on `development` and promote it the same way.
 GitHub cannot tell a person from an agent that uses that person's account, so agents must follow this rule.
 
@@ -48,6 +78,15 @@ GitHub cannot tell a person from an agent that uses that person's account, so ag
 If a domain is recreated, update its Railway target there and in `scripts/release_test.sh`.
 Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
 Railway skips changes confined to Markdown, `docs/` or `.github/`, so they need no deployment.
+
+## Urgent fixes to production
+
+An urgent fix uses the normal route. There is no direct route to production.
+
+1. If only the web pages broke and nothing under `backend/` changed, a person can first redeploy the previous version in Railway ([recovery](rollback.md)).
+2. Make the fix as a small pull request into `development`. The tests must pass.
+3. A person checks what else is on `development` and `staging`, because it goes live with the fix.
+4. A person opens the promotion to staging, checks the fix there, and then opens the promotion to production.
 
 ## Failed deployments
 
@@ -57,7 +96,7 @@ Nothing rolls back or moves forward by itself. A person decides. See [recovery](
 ## On-demand checks
 
 Use `scripts/check.sh --staging` for changed areas or `scripts/check.sh` for the full local suite.
-CI runs on each promotion pull request. It includes security scans and coverage checks.
+CI runs on each pull request into the three branches. It includes security scans and coverage checks.
 Run CI on `development` by hand to find failures before a promotion: `gh workflow run ci.yml --ref development`.
 Browser smoke tests and AI review are manual. Fix defects and keep the coverage floors.
 

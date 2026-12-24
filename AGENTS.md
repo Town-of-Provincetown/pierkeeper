@@ -2,7 +2,7 @@
 
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
-**Agents push to `development`, verify the result there, and stop.**
+**Agents merge finished work into `development` through a pull request, verify the result there, and stop.**
 Humans alone decide when to promote from `development` to `staging` and from `staging` to `production`.
 Agents must never push to either target, open, approve or merge promotion PRs, or trigger deployments to either environment.
 
@@ -23,20 +23,28 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
-   `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work on `production`
-   or directly on `staging`. Never touch another agent's worktree, or files you did not change.
+   `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work directly on
+   `development`, `staging` or `production`. Never touch another agent's worktree, or files you did not change.
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
-3. **Alpha.** Run focused tests for your change. Full CI is available on demand.
-4. **Push to development.** Rebase on `origin/development` and push the finished commit to `development`. Target any task PR there.
+3. **Alpha.** Run focused tests for your change. Full CI runs on each pull request. It runs the tests for the parts that the change touches.
+4. **Merge into development through a pull request.** Rebase on `origin/development`, push your task branch and open a pull request into `development`.
+   When **Release checks** passes, add it to the merge queue, or use `gh pr merge --auto`. The queue tests it with the latest `development` and merges it.
+   Do not update it by hand unless it conflicts. Keep unfinished work on its own pull request.
+   Put a change to a rule file in its own pull request. If a code change needs it, open both pull requests together and link them.
+   Use one pull request only if you cannot split them. The other maintainer must approve a change to a rule file. Do not approve it on your own
+   ([rule files](docs/process/git-and-release.md#rule-files)).
    Never force-push a shared branch. Never use `--no-verify`. Never bypass a failed check.
 5. **Verify development and stop.** Confirm the remote commit and report the applicable checks and development deployment result.
    See the [release procedure](docs/process/git-and-release.md).
 
-Test on https://dev.pierkeeper.com. It can ask for an access code; ask the user to enter it in your browser. People review releases on https://staging.pierkeeper.com, which needs an invitation. Do not start a local environment unless
-the user asks (`docs/architecture/development.md`). Check UI changes on development at 1440 px and
-390 px. When architecture, conventions, commands or behavior change, update this file or the
-area's file under `docs/` in the same change.
+Test a change before you merge it, on the temporary site of its pull request. A draft pull request also gets one.
+The sign-in page there has a button for each role. Test as each role that the change affects. Everyone with the address can sign in,
+so never put real data on a temporary site. If the site cannot show the change, ask the user before you start a local environment
+(`docs/architecture/development.md`). List in the pull request each thing that you did not test. After the merge, check the change on https://dev.pierkeeper.com.
+It can ask for an access code; ask the user to enter it in your browser. People review releases on https://staging.pierkeeper.com,
+which needs an invitation. Check UI changes at 1440 px and 390 px. When architecture, conventions, commands or behavior change, update this file or the
+area's file under `docs/` in the same change. For a [rule file](docs/process/git-and-release.md#rule-files), use a linked pull request.
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
@@ -48,7 +56,7 @@ positive goes in `.gitleaksignore` by its fingerprint. Fix a gosec finding, or a
 `// #nosec G<nnn> -- <why this is safe>`. Staging and production never share databases,
 buckets, credentials, Stripe modes or variables.
 
-Detail: `docs/process/git-and-release.md` (checks, promotion, hotfix, rollback).
+Detail: `docs/process/git-and-release.md` (checks, promotion, urgent fixes, rollback).
 
 ## Issues and the board
 
@@ -129,7 +137,8 @@ The full text of each convention, with its reasons and examples, is in
 11. **Audit admin mutations** from the start.
 12. **Keep the instructions current.** A change to architecture, conventions, commands,
     schema/migrations, the API contract, env/config, or the roadmap updates this file or the
-    matching file under `docs/` ("Where everything else is") in the *same* change. Update the README too when
+    matching file under `docs/` ("Where everything else is") in the *same* change. If the file is a
+    rule file, change it in a linked pull request. The work is not Done until both merge. Update the README too when
     user-facing setup or commands change.
 13. **Every page sets a title** with `usePageTitle("…")` as its first hook. When routes
     change, update `routeTable` in `internal/webui`.
@@ -175,7 +184,7 @@ Read the file for an area before you change that area.
 | `docs/process/lifecycle.md` | GitHub issue statuses, user confirmation, independent verification, and commands |
 | `docs/process/issues.md` | What an issue holds (feature, bug report, Plan) and how to split work |
 | `docs/process/design-handoff.md` | The design folder: `README.md`, `mockup.html`, `screens/` |
-| `docs/process/git-and-release.md` | Branches, promotion, hotfix, rollback, CI, and deployment checks |
+| `docs/process/git-and-release.md` | Branches, promotion, urgent fixes, rollback, CI, and deployment checks |
 | `docs/process/operations-runbook.md` | Recovery verification, multi-replica readiness audit, owners, and availability decisions |
 | `docs/architecture/ownership.md` | Who owns PierKeeper, who builds it, and the words to use and to avoid |
 | `docs/architecture/overview.md` | The full source tree and the tenancy mechanics |

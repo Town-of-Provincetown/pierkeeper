@@ -11,7 +11,7 @@ git config user.name Test
 git config user.email test@example.com
 git remote add -t prod origin "$tmp/origin"
 git commit -qm base --allow-empty
-git push -q origin HEAD:prod HEAD:staging
+git push -q origin HEAD:prod HEAD:staging HEAD:dev HEAD:development
 git config core.hooksPath "$root/.githooks"
 
 reject() {
@@ -30,16 +30,11 @@ for branch in prod production; do
   git checkout -q topic
 done
 git commit -qm candidate --allow-empty
-git push -q origin HEAD:topic HEAD:dev HEAD:development
-for branch in staging prod production main master; do
+git push -q origin HEAD:topic
+for branch in dev development staging prod production main master; do
   reject "$branch changes only through a pull request" git push origin HEAD:"$branch"
 done
-for branch in staging prod; do
+for branch in dev development staging prod; do
   reject "$branch changes only through a pull request" git push origin :"$branch"
-done
-git commit -qm newer --allow-empty
-git push -q origin HEAD:development
-for branch in dev development; do
-  reject "deleting $branch" git push origin :"$branch"
-  reject "$branch can only move forward" git push --force origin HEAD~2:"$branch"
+  reject "$branch changes only through a pull request" git push --force origin HEAD:"$branch"
 done

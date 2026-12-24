@@ -26,7 +26,7 @@ Additional tools for local development and codegen:
 
 ## Quick start
 
-Test on `https://dev.pierkeeper.com`. Review releases on `https://staging.pierkeeper.com`, which needs an invitation. Do not start a local environment unless asked (`docs/architecture/development.md`).
+Test a change on the temporary site of its pull request before you merge it. A draft pull request also gets one. After the merge, check it on `https://dev.pierkeeper.com`. Review releases on `https://staging.pierkeeper.com`, which needs an invitation. Agents start a local environment only when the user asks (`docs/architecture/development.md`).
 
 When local development is needed, `./harbor start` brings up PostGIS, migrations, seed data, the API (`:8080`), and the web app (`:5173`):
 
@@ -50,7 +50,7 @@ See [GitHub setup](docs/architecture/platform-console.md#github-project-access).
 
 ## Verification and architecture
 
-- **CI/CD level 1 (Alpha).** PierKeeper is in active development before release and has no customers. Push to `development` and Railway deploys it at once. People open the pull requests that move changes to staging and then to production. See [Releases](docs/process/git-and-release.md).
+- **CI/CD level 1 (Alpha).** PierKeeper is in active development before release and has no customers. Merge a pull request into `development` and Railway deploys it at once. People open the pull requests that move changes to staging and then to production. See [Releases](docs/process/git-and-release.md).
 - Area architecture, auth, billing, email, and deployment details live under `docs/architecture/` (indexed in [AGENTS.md](AGENTS.md)).
 
-Development supports rapid prototypes. Each promotion pull request needs the full CI suite and a healthy deployment of the same change on the site before it. See [recovery](docs/process/rollback.md).
+Each pull request into `development` needs the full CI suite. Each promotion pull request needs the full CI suite and a healthy deployment of the same change on the site before it. See [recovery](docs/process/rollback.md).

@@ -83,7 +83,9 @@
     are the source of truth for how we build. Any change to architecture, conventions,
     commands, schema/migrations, the API contract, env/config, or the roadmap MUST update
     AGENTS.md or the matching file under `docs/` in the *same* change — never as a
-    follow-up. If you finish a task and these files no longer match reality, the
+    follow-up. If the file is a [rule file](../process/git-and-release.md#rule-files), change it
+    in a linked pull request that you open together with the code. The work is not Done until
+    both pull requests merge. If you finish a task and these files no longer match reality, the
     task isn't done. Update the README too when user-facing setup or commands change.
 13. **Every page sets a title.** New web pages MUST call `usePageTitle("…")`
     (`web/src/usePageTitle.ts`) as their first hook — it sets `document.title`,
