@@ -74,8 +74,9 @@ in `docs/designs/<feature>/` (`docs/process/design-handoff.md`), and every relat
 
 ## How to write (Simplified Technical English)
 
-Write all chat replies, commit messages, code comments, and documentation in **Simplified
+Write documents, issues, pull requests, commit messages, code comments and the text in the app in **Simplified
 Technical English (ASD-STE100)**. The readers are municipal staff, not only engineers.
+For chat replies, follow the instructions of the person you work with. If there are none, use these rules.
 
 Rules:
 
@@ -165,6 +166,8 @@ The full text of each convention, with its reasons and examples, is in
 25. **A block offers the fix in the same place.** When the server refuses an action because of
     a state the user can change, the page lets the user change it in the same step. The refusal
     names the input in `field`. Never send the user to another page first.
+26. **CSV exports use the shared backend writer** (`internal/csv`): a `POST` with `CsvExportRequest`,
+    columns from an allowlist, and an audit row for each export.
 
 ## Where everything else is
 
