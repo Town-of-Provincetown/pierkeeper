@@ -530,7 +530,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	glouAdmin := newPrefTestClient(t, addr, "glou")
 	loginPrefClient(t, glouAdmin, "vexp-admin@glou.test")
 
-	// Count audit and feed rows after logins and before exports to prove exports are strictly read-only.
+	// Count audit and feed rows after logins and before exports to prove that every export is recorded.
 	countAuditAndFeed := func() (int64, int64) {
 		var auditCount, feedCount int64
 		if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditCount); err != nil {
@@ -953,9 +953,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		})
 	}
 
-	// 8. Verify read-only contract: ZERO audit or Logbook rows written by exports.
+	// 8. Verify each export wrote one audit row and one Logbook row.
 	auditAfter, feedAfter := countAuditAndFeed()
-	if auditAfter != auditBefore || feedAfter != feedBefore {
-		t.Fatalf("export mutated audit/feed: audit %d->%d, feed %d->%d", auditBefore, auditAfter, feedBefore, feedAfter)
-	}
+	checkExportsRecorded(t, int64(auditAfter-auditBefore), int64(feedAfter-feedBefore))
 }

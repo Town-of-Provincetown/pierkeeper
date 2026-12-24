@@ -8,6 +8,7 @@ import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverMessage } from "../lib/apiCall";
 import { formatDay } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -718,6 +719,11 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
       backLink={embedded ? undefined : { to: "/console", label: "Console" }}
       primaryAction={primaryAction}
       storageKey={WAITLISTS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/waitlist/directory/export",
+        noun: { one: "waitlist entry", many: "waitlist entries" },
+        filters: directoryExportFilters(urlState.state),
+      }}
       aboveTable={aboveTable}
       items={items}
       meta={data?.meta ?? null}

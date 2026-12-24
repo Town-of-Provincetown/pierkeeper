@@ -102,6 +102,7 @@ func (s *Server) handleExportVesselsDirectoryCSV(w http.ResponseWriter, r *http.
 	}
 	csv.Serve(w, r, csv.Config[vesselsExportRow]{
 		Name:            "vessels",
+		Records:         "vessels",
 		Filename:        vesselsExportFilename(r),
 		Store:           store,
 		Columns:         vesselsExportColumns,

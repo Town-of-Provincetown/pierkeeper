@@ -215,6 +215,7 @@ var Kinds = map[string]Kind{
 	"system.waitlist_offer": minor(CategorySystem),
 	"system.expiry_sweep":   minor(CategorySystem), // one row per sweep that changed something
 	"system.stripe_account": minor(CategorySystem), // from the v2 webhook
+	"records.exported":      minor(CategorySystem), // staff downloaded a CSV file of records (#26)
 	"system.survey_ingest":  minor(CategorySystem), // finished or failed
 }
 

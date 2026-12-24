@@ -9,6 +9,7 @@ import { apiCall, serverMessage } from "../lib/apiCall";
 import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import { formatPeriod, money } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -857,6 +858,13 @@ export function RecordsRegistry({
       pageTitle={false}
       subtitle="Applications and granted permits across every status."
       storageKey={PERMITS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/permits/directory/export",
+        noun: { one: "permit record", many: "permit records" },
+        filters: directoryExportFilters(urlState.state),
+        // A row key is an application id, or "permit-" and the id of a permit without one.
+        recordIds: (keys) => keys.map((key) => key.replace(/^permit-/, "")),
+      }}
       onChart
       className="p-0 sm:p-0 min-h-0"
       items={data?.items ?? []}

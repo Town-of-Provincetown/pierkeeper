@@ -1,4 +1,6 @@
-import { isValidElement, useEffect, useId, useMemo, type ReactNode } from "react";
+import { isValidElement, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ExportDialog } from "../export/ExportDialog";
+import { useStartExport, type ExportBody } from "../export/ExportProvider";
 import { ChartNotes, ChartProblem } from "../nav/ChartNotes";
 import { useOwnSidePanel } from "../nav/chartRecords";
 import { isSidePosition, useOptionalConsole } from "../nav/consoleState";
@@ -18,6 +20,7 @@ import {
   type TablePreferencePayload,
   type TableSort,
 } from "./SortableTable";
+import { readColumnPreferences } from "./tablePreferences";
 
 export type DirectoryPageMeta = components["schemas"]["DirectoryPageMeta"];
 
@@ -46,6 +49,20 @@ export interface IndexPageExportAction {
   ariaLabel?: string;
 }
 
+/** How a list exports its rows to a CSV file. The column keys of the list are the keys of the server. */
+export interface IndexPageExport {
+  /** The API path of the export, such as "/admin/moorings/directory/export". */
+  path: string;
+  /** The records in the singular and the plural, such as "mooring" and "moorings". */
+  noun: { one: string; many: string };
+  /** The search, view, sort and filters of the list, when the server applies them. */
+  filters?: ExportBody["filters"];
+  /** Every row that matches, in the order of the list, when the page applies its own filters. */
+  matchingIds?: readonly string[];
+  /** The record ids of the selected rows, when a row id is not a record id. */
+  recordIds?: (rowIds: readonly string[]) => string[];
+}
+
 export interface IndexPageProps<T, V extends string = string> {
   /** Page heading and default document title. */
   title: string;
@@ -63,6 +80,8 @@ export interface IndexPageProps<T, V extends string = string> {
   primaryAction?: IndexPagePrimaryAction | ReactNode;
   /** Desktop-only Export action (`hidden md:inline-flex`, omitted on 390 px phones). */
   exportAction?: IndexPageExportAction | ReactNode;
+  /** Export to CSV: the header button, the column chooser, and the selected rows (desktop only). */
+  exportCsv?: IndexPageExport;
   /** Optional extra controls rendered in the header action bar before Export / primaryAction. */
   headerActions?: ReactNode;
   /**
@@ -285,7 +304,8 @@ export function IndexPage<T, V extends string = string>({
   showTotalBadge = true,
   headerBadge,
   primaryAction,
-  exportAction,
+  exportAction: exportActionProp,
+  exportCsv,
   headerActions,
   onChart = false,
   aboveTable,
@@ -356,6 +376,9 @@ export function IndexPage<T, V extends string = string>({
   useOwnSidePanel(onChart);
   const isPhone = useIsPhone();
   const forbiddenHeadingId = useId();
+  const canExport = useStartExport() !== null && exportCsv !== undefined;
+  // The rows of the open export dialog: the matching rows of the list, or the selected rows.
+  const [exporting, setExporting] = useState<"matching" | readonly string[] | null>(null);
 
   const resolvedViews = useMemo<readonly SortableTableView<V>[] | undefined>(() => {
     if (!views) return undefined;
@@ -487,6 +510,64 @@ export function IndexPage<T, V extends string = string>({
       </div>
     </nav>
   ) : undefined;
+
+  const exportAction: IndexPageExportAction | ReactNode = canExport
+    ? { onClick: () => setExporting("matching"), disabled: loading || total === 0 }
+    : exportActionProp;
+
+  const bulkActionsWithExport: typeof bulkActions =
+    canExport && selectable
+      ? (ids, clear) => (
+          <>
+            {typeof bulkActions === "function" ? bulkActions(ids, clear) : bulkActions}
+            <button
+              type="button"
+              onClick={() => setExporting(ids)}
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-white/40 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Export selected
+            </button>
+          </>
+        )
+      : bulkActions;
+
+  function renderExportDialog() {
+    if (!exportCsv || !exporting || isPhone) return null;
+    const { path, noun, filters, matchingIds, recordIds } = exportCsv;
+    const selected = exporting !== "matching";
+    const count = selected ? exporting.length : total;
+    const name = count === 1 ? noun.one : noun.many;
+    // A column with controls (Actions) has no value for a file.
+    const fileColumns = columns.filter((c) => c.key !== "actions");
+    const shown = readColumnPreferences(
+      storageKey,
+      fileColumns.map((c) => ({ key: c.key, locked: c.locked === true, defaultVisible: c.defaultVisible !== false })),
+    );
+    const labels = new Map(fileColumns.map((c) => [c.key, c.label]));
+    return (
+      <ExportDialog
+        path={path}
+        records={noun.many}
+        scope={
+          selected
+            ? `The file holds the ${count} selected ${name}.`
+            : `The file holds the ${count} ${name} that this list shows on all its pages.`
+        }
+        columns={shown.order.map((key) => ({ key, label: labels.get(key) ?? key, shown: !shown.hidden.includes(key) }))}
+        body={
+          selected
+            ? {
+                selectedIds: recordIds ? recordIds(exporting) : [...exporting],
+                filters: filters && { sortBy: filters.sortBy, sortDir: filters.sortDir },
+              }
+            : matchingIds
+              ? { selectedIds: [...matchingIds] }
+              : { filters }
+        }
+        onClose={() => setExporting(null)}
+      />
+    );
+  }
 
   function renderExportControl() {
     if (isPhone || !exportAction) return null;
@@ -676,7 +757,7 @@ export function IndexPage<T, V extends string = string>({
           selectedIds={selectedIds}
           defaultSelectedIds={defaultSelectedIds}
           onSelectionChange={onSelectionChange}
-          bulkActions={bulkActions}
+          bulkActions={bulkActionsWithExport}
           loading={loading}
           error={error}
           onRetry={onRetry}
@@ -689,6 +770,7 @@ export function IndexPage<T, V extends string = string>({
 
         {inSidePanel && <ChartNotes />}
         {children}
+        {renderExportDialog()}
       </div>
     </main>
   );

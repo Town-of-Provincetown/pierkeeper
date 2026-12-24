@@ -281,6 +281,7 @@ func (s *Server) handleExportAreasDirectoryCSV(w http.ResponseWriter, r *http.Re
 	var parsed areasExportParams
 	csv.Serve(w, r, csv.Config[areasExportRow]{
 		Name:     "areas",
+		Records:  "fields and areas",
 		Filename: areasExportFilename(r),
 		Store:    s.store,
 		Columns:  areasExportColumns,

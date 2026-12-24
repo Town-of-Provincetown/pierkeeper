@@ -5468,6 +5468,42 @@ paths:
         "400": { description: "invalid input; a refused line names it in field, e.g. lines[1].glCodeId (an inactive GL code)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/invoices/export:
+    post:
+      operationId: exportInvoicesCsv
+      summary: Export invoices as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or an invoice status."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/invoices/{id}/resend:
     post:
       operationId: resendInvoice
@@ -5573,6 +5609,42 @@ paths:
         "200": { description: charges, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Charge" } } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/charges/export:
+    post:
+      operationId: exportChargesCsv
+      summary: Export charges as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or a charge status."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/charges/{id}/record-payment:
     post:
       operationId: recordChargePayment
@@ -5656,6 +5728,42 @@ paths:
         "401": { description: unauth }
         "403": { description: forbidden }
         "404": { description: no municipality (the root) }
+  /admin/activity/export:
+    post:
+      operationId: exportLogbookCsv
+      summary: Export the filtered Logbook as CSV (admin; hand-mounted CSV)
+      description: "Streams CSV through internal/csv.Serve and writes an audit row. filters.criteria takes from, to, person, vessel, mooring, permit, categories and minor as text, as GET /admin/activity does. sortDir asc gives the oldest row first."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CsvExportRequest" }
+      responses:
+        "200":
+          description: CSV export attachment
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: invalid export request, column key, or filter predicate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: administrator required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: municipality not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /admin/activity/counts:
     get:
       operationId: getActivityCounts
@@ -12453,6 +12561,10 @@ components:
           type: array
           items: { type: string, minLength: 1, maxLength: 100 }
           description: "Ordered column keys that match visible UI columns. Omit or pass empty to use the default column order. Unknown keys return 400 ErrorResponse."
+        timeZone:
+          type: string
+          maxLength: 100
+          description: "IANA time zone of the dates in the Invoices, Charges and Logbook files. The default is UTC. An unknown zone returns 400 ErrorResponse."
     AuthorityFieldGroup:
       type: string
       enum: [office, moorings, slips, transient, launch_ramp, links]

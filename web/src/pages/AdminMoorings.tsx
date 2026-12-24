@@ -11,6 +11,7 @@ import { serverMessage } from "../lib/apiCall";
 import { depthUnitOf, formatDepth } from "../lib/depthUnits";
 import { formatDay } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -741,6 +742,11 @@ export default function AdminMoorings() {
       pageTitle={false}
       subtitle="Moorings, permit tenure, physical gear states, and inspection status."
       storageKey={MOORINGS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/moorings/directory/export",
+        noun: { one: "mooring", many: "moorings" },
+        filters: { ...directoryExportFilters(urlState.state), sortBy: listQueryParams.sort },
+      }}
       primaryAction={{ label: "Add a mooring", to: "/console/harbor" }}
       onChart
       selectable

@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route } from "react-router";
 import { FlashProvider } from "../flash/FlashProvider";
 import { TenantThemeProvider } from "../tenant/TenantThemeProvider";
 import { AuthProvider } from "../auth/AuthProvider";
+import { ExportProvider } from "../export/ExportProvider";
 import { FrameMapProvider } from "../map/MapFrame";
 import { RecordDraftProvider } from "../nav/recordDraftStore";
 import { ContextSlugCtx } from "../tenant/context";
@@ -33,9 +34,9 @@ type Options = {
 
 /**
  * Render a UI element inside the app's real providers. Production's order is
- *   FlashProvider → FrameMapProvider (the one map) → BrowserRouter (keyed by the town) →
+ *   FlashProvider → ExportProvider → FrameMapProvider (the one map) → BrowserRouter (keyed by the town) →
  *   TenantThemeProvider → AuthProvider
- * (tenant/ContextShell.tsx, then App.tsx). Here the MemoryRouter is inside the two
+ * (tenant/ContextShell.tsx, then App.tsx). Here the MemoryRouter is inside the
  * providers. They use no router hooks, so the order is the same for these tests.
  *
  * Both TenantThemeProvider and AuthProvider fetch on mount and render nothing
@@ -69,17 +70,19 @@ export function renderWithProviders(ui: ReactElement, opts: Options = {}) {
 
   const inner = (
     <FlashProvider>
-      <FrameMapProvider>
-        <RecordDraftProvider>
-          <TenantThemeProvider slug={opts.apex ? null : undefined}>
-            <AuthProvider>
-              <MemoryRouter initialEntries={[entry]}>
-                {routed}
-              </MemoryRouter>
-            </AuthProvider>
-          </TenantThemeProvider>
-        </RecordDraftProvider>
-      </FrameMapProvider>
+      <ExportProvider>
+        <FrameMapProvider>
+          <RecordDraftProvider>
+            <TenantThemeProvider slug={opts.apex ? null : undefined}>
+              <AuthProvider>
+                <MemoryRouter initialEntries={[entry]}>
+                  {routed}
+                </MemoryRouter>
+              </AuthProvider>
+            </TenantThemeProvider>
+          </RecordDraftProvider>
+        </FrameMapProvider>
+      </ExportProvider>
     </FlashProvider>
   );
   const node = opts.town === undefined ? inner : <ContextSlugCtx value={opts.town}>{inner}</ContextSlugCtx>;
