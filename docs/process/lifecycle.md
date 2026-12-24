@@ -16,8 +16,8 @@ The user chooses the issue and the scope. The agent does not select its own next
 | **Backlog** | An idea, request, or problem needs more detail. |
 | **Ready** | The request is clear enough to start. |
 | **In progress** | Someone is working on the request. |
-| **In review** | The work is ready for review or someone is reviewing it. |
-| **Done** | The work that resolves the issue has merged into `development`. |
+| **In review** | The work is ready for review, someone is reviewing it, or it merged and nobody checked it on development yet. |
+| **Done** | The work that resolves the issue has merged into `development`, and a second session or a person checked it there. |
 
 For **Backlog**, add useful details to the issue as you work toward **Ready**.
 Include the expected result, examples, acceptance criteria, a design link, or a short [plan](issues.md#the-plan) as appropriate.
@@ -36,20 +36,39 @@ Check existing work on `development` and coordinate with other contributors to a
 
 The user can keep the status, move it back, or skip steps.
 For example, after a Backlog review, ask “Move this to Ready and keep it open?”
-If the user requested a full implementation from Backlog, propose Done once the complete change has merged into `development`.
+If the user requested a full implementation from Backlog, propose Done once the complete change has merged into `development` and passed the check there.
 A partial change, a design mockup for a feature, or an open pull request does not complete that feature.
 
-Check the merged commit on `development` before setting **Done**.
+Check the merged commit on `development` before setting **Done**. The session that built the change does not do this check.
+If the check fails, fix or revert the change in a new pull request ([release guide](git-and-release.md#if-a-change-breaks-development)). The issue stays **In review** or moves back.
 Record [deployment results](git-and-release.md) separately. Staging and production do not determine issue status.
 Use `Refs #N` in commits and pull requests to avoid closing an issue before the user decides.
 
 ## Verification
 
-A separate session or a person verifies the build against the issue. The builder still runs focused tests.
+A separate session or a person verifies the build against the issue, on development, after the merge. The builder still runs focused tests
+and tests the change before the merge.
 Review can start at any status. Report the result to the user before changing the status.
 
 - **Application, API, schema, or asset changes** — Check the temporary site of the pull request before the merge. Sign in there as each role that the change affects. Check [development](https://dev.pierkeeper.com) after the merge, when Railway deploys the change. Never sign in to production for verification.
 - **Documentation only** — Inspect the exact commit on `development`. The [Release workflow](../../.github/workflows/release.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
+
+### Agent review of risky changes
+
+Three kinds of change need an agent review before they join the merge queue:
+
+- database migrations
+- payments and finance: fees, invoices, refunds and Stripe
+- sign-in, permissions and the separation of town data
+
+1. Start a new agent session. The session that wrote the change does not review it.
+2. The new session reads the code and posts its findings on the pull request.
+3. The author fixes or answers each finding. Then the pull request can join the queue. No person has to approve it.
+
+This repository is public. Do not describe a security problem in live code on the pull request. Tell a maintainer privately.
+A plain revert does not need this review. The check on development after the merge stays.
+The review does not replace the check of the whole release by the person who approves it.
+A person still checks finance changes on staging before production ([checklist](../prod-launch-checklist.md)).
 
 ### Steps for deployed changes
 

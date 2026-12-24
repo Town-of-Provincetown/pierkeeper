@@ -46,6 +46,9 @@ It can ask for an access code; ask the user to enter it in your browser. People 
 which needs an invitation. Check UI changes at 1440 px and 390 px. When architecture, conventions, commands or behavior change, update this file or the
 area's file under `docs/` in the same change. For a [rule file](docs/process/git-and-release.md#rule-files), use a linked pull request.
 
+**Risky changes.** A new agent session reviews each change to database migrations, to payments and finance, or to sign-in, permissions
+and the separation of town data. It does this before the change joins the merge queue ([agent review](docs/process/lifecycle.md#agent-review-of-risky-changes)).
+
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
 is a defect to fix. Enable the push checks once per clone with
@@ -61,12 +64,13 @@ Detail: `docs/process/git-and-release.md` (checks, promotion, urgent fixes, roll
 ## Issues and the board
 
 Use **Status** in the [PierKeeper GitHub project](https://github.com/orgs/Town-of-Provincetown/projects/3).
-**Backlog → Ready → In progress → In review → Done**. **Done** means the work merged into `development`.
+**Backlog → Ready → In progress → In review → Done**. **Done** means the work merged into `development`,
+and a second session or a person checked it there. Until then the issue stays **In review**.
 
 - Follow the user’s direction on any issue, regardless of status, missing information, or previous review.
 - For Backlog, add useful detail toward Ready and do the work the user requested.
 - After work and review, recommend the next status, usually one step forward. Confirm the status and any closure with the user before changing either.
-- A separate session verifies the build. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
+- A separate session or a person checks the merged change on development. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
 
 ## Where the design rules are
 

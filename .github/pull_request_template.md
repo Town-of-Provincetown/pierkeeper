@@ -10,7 +10,7 @@ about ONE issue. Delete the help text in each section.
 ## Issue
 
 <!-- Link the issue with Refs. After review, confirm the project status and any closure with the user. -->
-<!-- Done means the complete change merged into development. Record deployment checks separately. -->
+<!-- Done means the complete change merged into development, and a second session or a person checked it there. Record deployment checks separately. -->
 
 Refs #
 
@@ -21,7 +21,8 @@ Refs #
 - [ ] List the checks run and results. For a promotion, list the changes that people reviewed on the source site.
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
 - [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
-- [ ] A session that did not build this verifies it against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:
+- [ ] After the merge, a session that did not build this, or a person, checks it on development against the issue (`docs/process/lifecycle.md#verification`). Link the verification comment when there is one:
+- [ ] Risky change (database migration, payments or finance, sign-in, permissions or town data)? A new agent session reviewed it before the merge. Link the findings, or write "not risky":
 - [ ] I listed each page, role or behavior that I did not test:
 
 Review environment:
