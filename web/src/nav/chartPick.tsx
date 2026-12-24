@@ -122,7 +122,7 @@ export function ChartPickBar() {
     <section
       aria-label={task.title}
       data-chart-pick-bar="true"
-      className="tideline-glass-place tideline-type fixed bottom-4 left-1/2 z-[26] flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border border-tideline-line px-3.5 py-2.5 shadow-lg print:hidden"
+      className="tideline-glass-place tideline-type fixed bottom-7 left-3 right-16 z-[26] flex sm:bottom-4 sm:left-1/2 sm:right-auto sm:w-max sm:-translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border border-tideline-line px-3.5 py-2.5 shadow-lg print:hidden"
     >
       <div className="min-w-0 space-y-0.5 text-xs">
         <p className="font-semibold text-tideline-abyss">{task.title}</p>

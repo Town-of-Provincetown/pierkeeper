@@ -70,7 +70,7 @@ export function EntryPlace({ text, lat, lng }: { text: string; lat?: number | nu
   if (!label) return null;
   if (!has || !chart) return <span className="min-w-0 wrap-break-word text-tideline-slate">{label}</span>;
   return (
-    <button type="button" onClick={() => void chart.show(label, { lat, lng })} title="Show on Chart"
+    <button type="button" onClick={() => void chart.show(text || "Place of the log entry", { lat, lng })} title="Show on Chart"
       className="inline-flex min-h-6 min-w-0 items-center gap-1 text-left text-tideline-slate underline decoration-tideline-slate/50 underline-offset-2 hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta">
       <MapIcon className="h-4 w-4 shrink-0" />
       <span className="min-w-0 wrap-break-word">{label}</span>
