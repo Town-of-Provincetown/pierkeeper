@@ -71,10 +71,10 @@ function setupStatefulIncidentServer() {
     ),
     http.get(`${API}/search`, () =>
       HttpResponse.json({
-        people: [{ id: "00000000-0000-0000-0000-000000000052", userId: "00000000-0000-0000-0000-000000000051", name: "Casey Boater", tenantSlug: "provincetown" }],
+        people: [{ id: "00000000-0000-0000-0000-000000000052", userId: "00000000-0000-0000-0000-000000000051", name: "Casey Boater", label: "Casey Boater", tenantSlug: "provincetown" }],
         vessels: [
-          { id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze", tenantSlug: "provincetown" },
-          { id: "00000000-0000-0000-0000-000000000062", name: "Other Town Vessel", tenantSlug: "gloucester" },
+          { id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze", label: "Sea Breeze", number: "", tenantSlug: "provincetown" },
+          { id: "00000000-0000-0000-0000-000000000062", name: "Other Town Vessel", label: "Other Town Vessel", number: "", tenantSlug: "gloucester" },
         ],
         moorings: [{ id: "00000000-0000-0000-0000-000000000071", label: "M-114", tenantSlug: "provincetown" }],
         permits: [], applications: [],
@@ -129,6 +129,7 @@ function setupStatefulIncidentServer() {
         subjects: (body.subjects ?? []).map((s) => ({
           kind: s.kind,
           id: s.id,
+          name: s.kind === "vessel" ? "Sea Breeze" : "Record",
           label: s.kind === "vessel" ? "Sea Breeze" : "Record",
           roleLabel: "",
         })),
@@ -184,6 +185,7 @@ function setupStatefulIncidentServer() {
         subjects: parsedSubjects.map((s) => ({
           kind: s.kind,
           id: s.id,
+          name: s.kind === "vessel" ? "Sea Breeze" : "Record",
           label: s.kind === "vessel" ? "Sea Breeze" : "Record",
           roleLabel: "",
         })),
@@ -230,7 +232,7 @@ function setupStatefulIncidentServer() {
       const body = (await request.json()) as { occurredAt?: string; locationText?: string; subjects?: { kind: LogEntry["subjects"][number]["kind"]; id: string }[] };
       if (body.occurredAt) entry.occurredAt = body.occurredAt;
       if (body.subjects) {
-        entry.subjects = body.subjects.map((x) => ({ kind: x.kind, id: x.id, label: x.kind === "mooring" ? "M-114" : "Sea Breeze", roleLabel: "" }));
+        entry.subjects = body.subjects.map((x) => ({ kind: x.kind, id: x.id, name: x.kind === "mooring" ? "M-114" : "Sea Breeze", label: x.kind === "mooring" ? "M-114" : "Sea Breeze", roleLabel: "" }));
       }
       if (body.locationText !== undefined) entry.locationText = body.locationText;
       entry.updatedAt = new Date().toISOString();
@@ -545,7 +547,7 @@ function setupStatefulIncidentServer() {
         narrative: rep.narrative,
         timeline: rep.timeline.map((row) => ({
           ...row,
-          subjects: row.subjects.map((s) => ({ kind: s.kind, id: s.id, label: s.label, roleLabel: s.roleLabel })),
+          subjects: row.subjects.map((s) => ({ kind: s.kind, id: s.id, name: s.name, label: s.label, roleLabel: s.roleLabel })),
         })),
         evidence: rep.evidence.filter((ev) => selectedIds.includes(ev.id)),
         custody: rep.custody,
@@ -903,7 +905,7 @@ describe("Harbor logbook and incidents workflow", () => {
       note: "Towed disabled skiff to slip 4.",
       locationText: "Outer channel",
       authorName: "Officer Lee",
-      subjects: [{ kind: "vessel", id: "00000000-0000-0000-0000-000000000061", label: "Sea Breeze", roleLabel: "", link: "/console/vessels/00000000-0000-0000-0000-000000000061" }],
+      subjects: [{ kind: "vessel", id: "00000000-0000-0000-0000-000000000061", name: "Sea Breeze", label: "Sea Breeze", roleLabel: "", link: "/console/vessels/00000000-0000-0000-0000-000000000061" }],
       attachments: [],
       incidents: [],
       createdAt: "2026-12-15T11:05:00Z",

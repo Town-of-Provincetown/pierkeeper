@@ -247,8 +247,8 @@ describe("Logbook", () => {
     let body: { note?: string; subjects?: unknown[] } = {};
     const entry = staffEntry({
       note: "Towed @Sea Breeze in.",
-      subjects: [{ kind: "vessel", id: BOAT, label: "Sea Breeze", roleLabel: "" }, { kind: "person", id: PAT, label: "Pat Lee", roleLabel: "" }],
-    } as Partial<LogEntry>);
+      subjects: [{ kind: "vessel", id: BOAT, name: "Sea Breeze", label: "Sea Breeze MS1234", roleLabel: "" }, { kind: "person", id: PAT, name: "Pat Lee", label: "Pat Lee", roleLabel: "" }],
+    });
     mockFeed({ first: [row(4, { kind: "log_entry.created", category: "harbor", entry })] });
     server.use(http.post("*/api/v1/admin/log-entries/:id/correct", async ({ request }) => {
       body = (await request.json()) as typeof body;

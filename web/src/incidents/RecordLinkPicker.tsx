@@ -5,19 +5,21 @@ import { useRecordSearch, type RecordHit } from "./useRecordSearch";
 
 /**
  * One record that an entry names. A locked record comes from the page and stays. A record
- * `fromNote` came from an "@" in the note, and it goes when the note no longer names it.
+ * with `fromNote` came from an "@" in the note. It holds the name as the note has it, and the
+ * record goes when the note no longer has that name.
  */
-export type LinkedRecord = LogEntrySubjectInput & { displayLabel: string; locked?: boolean; fromNote?: boolean };
+export type LinkedRecord = LogEntrySubjectInput & { displayLabel: string; locked?: boolean; fromNote?: string };
 
 /** Adds the record that a person chose with "@". A record that is linked already stays as it is. */
 export function linkFromNote(links: LinkedRecord[], hit: RecordHit): LinkedRecord[] {
   if (links.some((l) => l.kind === hit.kind && l.id === hit.id)) return links;
-  return [...links, { kind: hit.kind, id: hit.id, displayLabel: hit.label, fromNote: true }];
+  return [...links, { kind: hit.kind, id: hit.id, displayLabel: hit.label, fromNote: hit.label }];
 }
 
 /** The links that still hold after the note changes. */
 export function linksInNote(links: LinkedRecord[], note: string): LinkedRecord[] {
-  return links.every((l) => !l.fromNote || mentions(note, l.displayLabel)) ? links : links.filter((l) => !l.fromNote || mentions(note, l.displayLabel));
+  const holds = (l: LinkedRecord) => !l.fromNote || mentions(note, l.fromNote);
+  return links.every(holds) ? links : links.filter(holds);
 }
 
 const KIND_LABEL: Record<LogEntrySubjectKind, string> = {

@@ -4,8 +4,10 @@ import { serverMessage } from "../lib/apiCall";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import type { LogEntrySubjectKind } from "./types";
 
+/** `label` tells the record from others with the same name. `detail` helps a person to choose. */
 export type RecordHit = { kind: LogEntrySubjectKind; id: string; label: string; detail: string };
 
+export const UNNAMED_VESSEL = "Unnamed vessel";
 const SEARCH_DELAY_MS = 250;
 
 /** Searches the moorings, vessels and people of this town while a person types. */
@@ -31,9 +33,12 @@ export function useRecordSearch(q: string): { hits: RecordHit[] | null; problem:
       const here = (item: { tenantSlug?: string | null }) => !slug || !item.tenantSlug || item.tenantSlug === slug;
       setHits([
         ...data.moorings.filter(here).map((m) => ({ kind: "mooring" as const, id: m.id, label: m.label, detail: m.holderName ?? "" })),
-        ...data.vessels.filter(here).map((v) => ({ kind: "vessel" as const, id: v.id, label: v.name || "Unnamed vessel", detail: v.ownerName ?? "" })),
+        ...data.vessels.filter(here).map((v) => ({
+          kind: "vessel" as const, id: v.id, label: v.label || UNNAMED_VESSEL,
+          detail: [v.number, v.ownerName].filter((d) => d && !v.label.includes(d)).join(" · "),
+        })),
         ...data.people.filter(here).flatMap((p) =>
-          p.userId ? [{ kind: "person" as const, id: p.userId, label: p.name, detail: p.email ?? p.phone ?? "" }] : []),
+          p.userId ? [{ kind: "person" as const, id: p.userId, label: p.label, detail: [p.email, p.phone].filter((d) => d && !p.label.includes(d)).join(" · ") }] : []),
       ]);
     }, SEARCH_DELAY_MS);
     return () => { active = false; clearTimeout(timer); };

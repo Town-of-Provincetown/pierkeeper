@@ -19,6 +19,7 @@ const adminSearchFixture: SearchResult = {
       id: "11111111-1111-1111-1111-111111111111",
       userId: "22222222-2222-2222-2222-222222222222",
       name: "Alice Marina",
+      label: "Alice Marina",
       email: "alice@ptown.test",
       phone: "+15085550142",
       role: "user",
@@ -47,6 +48,8 @@ const adminSearchFixture: SearchResult = {
     {
       id: "33333333-3333-3333-3333-333333333333",
       name: "Kestrel",
+      label: "Kestrel",
+      number: "",
       typeName: "Sailboat",
       lengthFt: 24,
       ownerName: "Alice Marina",

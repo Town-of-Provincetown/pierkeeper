@@ -12088,11 +12088,12 @@ components:
         email: { type: string, nullable: true }
     SearchPersonItem:
       type: object
-      required: [id, name, to, authorizedContacts, quickAction]
+      required: [id, name, label, to, authorizedContacts, quickAction]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid, nullable: true }
         name: { type: string }
+        label: { type: string, description: "the name, with the email or the phone when another person here has the same name" }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         role: { type: string, nullable: true }
@@ -12108,10 +12109,12 @@ components:
         quickAction: { $ref: "#/components/schemas/SearchQuickAction" }
     SearchVesselItem:
       type: object
-      required: [id, name, typeName, lengthFt, to, quickAction]
+      required: [id, name, label, number, typeName, lengthFt, to, quickAction]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        label: { type: string, description: "the name, with the number or the owner when another vessel here has the same name" }
+        number: { type: string, description: "the registration number, or the hull ID when there is none; empty when neither is known" }
         typeName: { type: string }
         lengthFt: { type: number, format: double }
         ownerName: { type: string, nullable: true }
@@ -13813,11 +13816,12 @@ components:
         roleLabel: { type: string }
     LogEntrySubject:
       type: object
-      required: [kind, id, label, roleLabel]
+      required: [kind, id, name, label, roleLabel]
       properties:
         kind: { $ref: "#/components/schemas/LogEntrySubjectKind" }
         id: { type: string, format: uuid }
-        label: { type: string }
+        name: { type: string, description: "the plain name, which another record can have too" }
+        label: { type: string, description: "the name that tells this record from the others here, such as \"Sea Breeze MS1234\" when two vessels are named Sea Breeze" }
         roleLabel: { type: string }
         link: { type: string }
     EvidenceAttachmentKind:

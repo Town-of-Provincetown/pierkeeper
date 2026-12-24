@@ -1,12 +1,12 @@
 /**
  * Names that a person links with "@" while they type. The text keeps the plain name, such as
- * "@Sea Breeze", so that search, emails and copies need no change. The linked records are stored
+ * "@Sea Breeze" (or "@Sea Breeze MS1234" when two vessels have the name), so that search, emails and copies need no change. The linked records are stored
  * beside the text, and the page finds each name in the text again.
  */
 
 /** The longest name to look for after "@". */
-const MAX_QUERY = 40;
-const MAX_WORDS = 4;
+const MAX_QUERY = 60;
+const MAX_WORDS = 6;
 
 const isWord = (ch: string | undefined) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
 
@@ -46,21 +46,26 @@ export function mentions(text: string, label: string): boolean {
 export type MentionPart<T> = { text: string; record?: T };
 
 /**
- * Splits a text into plain parts and the names of linked records. Two records with the same
- * name stay plain, because the text cannot tell which one it means.
+ * Splits a text into plain parts and the names of linked records. It looks for the label, which
+ * is unique, and then for the plain name: a second vessel with the name can come after the text.
+ * A plain name that two linked records share stays plain, because it does not tell which one.
  */
-export function splitMentions<T extends { label?: string }>(text: string, records: readonly T[]): MentionPart<T>[] {
-  const named = records
-    .filter((r) => r.label && records.filter((o) => o.label === r.label).length === 1)
-    .sort((a, b) => b.label!.length - a.label!.length);
+export function splitMentions<T extends { label?: string; name?: string }>(text: string, records: readonly T[]): MentionPart<T>[] {
+  const names = new Map<string, T | null>();
+  for (const record of records) {
+    for (const name of new Set([record.label, record.name])) {
+      if (name) names.set(name, names.has(name) ? null : record);
+    }
+  }
+  const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
   const parts: MentionPart<T>[] = [];
   let from = 0;
   for (let at = text.indexOf("@"); at >= 0; at = text.indexOf("@", at + 1)) {
     if (at < from || !startsName(text, at)) continue;
-    const record = named.find((r) => nameAt(text, at, r.label!));
-    if (!record) continue;
+    const [name, record] = longestFirst.find(([n]) => nameAt(text, at, n)) ?? [];
+    if (!name || !record) continue;
     if (at > from) parts.push({ text: text.slice(from, at) });
-    from = at + 1 + record.label!.length;
+    from = at + 1 + name.length;
     parts.push({ text: text.slice(at, from), record });
   }
   if (from < text.length) parts.push({ text: text.slice(from) });

@@ -15,8 +15,8 @@ const TEXT_BUTTON =
   "inline-flex min-h-11 items-center rounded-xs text-xs sm:min-h-6 font-medium text-tideline-slate underline decoration-dotted hover:text-tideline-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta";
 
 /** The records an entry names, as links. */
-export function entrySubjects(entry: LogEntry): SubjectPill[] {
-  return entry.subjects.map((s) => ({ kind: s.kind, id: s.id, label: s.label, link: s.link ?? undefined }));
+export function entrySubjects(entry: LogEntry): (SubjectPill & { name: string })[] {
+  return entry.subjects.map((s) => ({ kind: s.kind, id: s.id, name: s.name, label: s.label, link: s.link ?? undefined }));
 }
 
 /** The note, the earlier versions, the files and the links of one entry. */

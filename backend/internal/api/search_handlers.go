@@ -65,6 +65,7 @@ func (s *Server) UniversalSearch(ctx context.Context, req UniversalSearchRequest
 			Id:                    openapi_types.UUID(p.ID),
 			UserId:                userID,
 			Name:                  p.Name,
+			Label:                 p.Label,
 			Email:                 p.Email,
 			Phone:                 p.Phone,
 			Role:                  p.Role,
@@ -88,6 +89,8 @@ func (s *Server) UniversalSearch(ctx context.Context, req UniversalSearchRequest
 		vessels = append(vessels, SearchVesselItem{
 			Id:         openapi_types.UUID(v.ID),
 			Name:       v.Name,
+			Label:      v.Label,
+			Number:     v.Number,
 			TypeName:   v.TypeName,
 			LengthFt:   v.LengthFt,
 			OwnerName:  v.OwnerName,

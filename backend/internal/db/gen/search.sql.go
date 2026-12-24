@@ -44,6 +44,108 @@ func (q *Queries) ListEmergencyProfileFieldKeys(ctx context.Context) ([]string, 
 	return items, nil
 }
 
+const listPersonNames = `-- name: ListPersonNames :many
+SELECT u.id,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS name,
+       COALESCE(ie.email, i.phone, '')::text AS contact,
+       EXISTS (
+         SELECT 1 FROM users ou
+         JOIN identities oi ON oi.id = ou.identity_id
+         WHERE ou.id <> u.id AND i.display_name <> '' AND lower(btrim(oi.display_name)) = lower(btrim(i.display_name))
+       )::boolean AS name_shared
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE u.id = ANY($1::uuid[])
+`
+
+type ListPersonNamesRow struct {
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Contact    string    `json:"contact"`
+	NameShared bool      `json:"name_shared"`
+}
+
+// The same for the people of this municipality. The email, or the phone, tells two people apart.
+func (q *Queries) ListPersonNames(ctx context.Context, ids []uuid.UUID) ([]ListPersonNamesRow, error) {
+	rows, err := q.db.Query(ctx, listPersonNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPersonNamesRow
+	for rows.Next() {
+		var i ListPersonNamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Contact,
+			&i.NameShared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVesselNames = `-- name: ListVesselNames :many
+SELECT v.id,
+       btrim(v.name)::text AS name,
+       COALESCE(NULLIF(btrim(v.field_values->>'registration_number'), ''),
+                NULLIF(btrim(v.field_values->>'hull_id'), ''), '')::text AS number,
+       COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
+       EXISTS (
+         SELECT 1 FROM tenant_vessel_usage tvu
+         JOIN vessels other ON other.id = tvu.vessel_id
+         WHERE other.id <> v.id AND lower(btrim(other.name)) = lower(btrim(v.name))
+       )::boolean AS name_shared
+FROM vessels v
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN organizations o ON o.id = v.owner_organization_id
+WHERE v.id = ANY($1::uuid[])
+  AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+`
+
+type ListVesselNamesRow struct {
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Number     string    `json:"number"`
+	Owner      string    `json:"owner"`
+	NameShared bool      `json:"name_shared"`
+}
+
+// What tells one vessel of this municipality from another: the name, the registration number
+// (or the hull ID), the owner, and whether another vessel here has the same name.
+func (q *Queries) ListVesselNames(ctx context.Context, ids []uuid.UUID) ([]ListVesselNamesRow, error) {
+	rows, err := q.db.Query(ctx, listVesselNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVesselNamesRow
+	for rows.Next() {
+		var i ListVesselNamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Number,
+			&i.Owner,
+			&i.NameShared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchMooringsAdmin = `-- name: SearchMooringsAdmin :many
 SELECT m.id,
        m.label,
@@ -934,6 +1036,9 @@ LEFT JOIN users u ON u.identity_id = v.identity_id
 WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
   AND (
     v.name ILIKE '%' || $1::text || '%' ESCAPE '\'
+    -- "Sea Breeze MS1234": the name and the number together, as ListVesselNames gives them.
+    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'registration_number'), '')) ILIKE '%' || $1::text || '%' ESCAPE '\'
+    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'hull_id'), '')) ILIKE '%' || $1::text || '%' ESCAPE '\'
     OR v.vessel_type_name ILIKE '%' || $1::text || '%' ESCAPE '\'
     OR v.field_values::text ILIKE '%' || $1::text || '%' ESCAPE '\'
     OR COALESCE(i.display_name, '') ILIKE '%' || $1::text || '%' ESCAPE '\'

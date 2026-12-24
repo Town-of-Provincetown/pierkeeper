@@ -33,7 +33,7 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
   const [before] = useState<LinkedRecord[]>(() => entry.subjects.map((s) => ({
     kind: s.kind, id: s.id, roleLabel: s.roleLabel, displayLabel: s.label,
     // A name that the correction takes out of the note takes its link out too.
-    fromNote: mentions(entry.note, s.label),
+    fromNote: [s.label, s.name].find((n) => mentions(entry.note, n)),
   })));
   const [links, setLinks] = useState(before);
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
         <div>
           <label htmlFor={`${id}-note`} className={LABEL}>Corrected note</label>
           <MentionTextarea id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
-            linked={links.map((l) => l.displayLabel)}
+            linked={links.map((l) => l.fromNote ?? l.displayLabel)}
             onValue={(text) => {
               setNote(text);
               setLinks((cur) => linksInNote(cur, text));

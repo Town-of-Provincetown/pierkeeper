@@ -154,8 +154,12 @@ describe("Name a person or a vessel with @", () => {
     sent = null;
     server.use(
       http.get(`${API}/search`, () => HttpResponse.json({
-        people: [{ id: "p", userId: PERSON, name: "Casey Boater" }],
-        vessels: [{ id: VESSEL, name: "Sea Breeze" }],
+        people: [{ id: "p", userId: PERSON, name: "Casey Boater", label: "Casey Boater", email: "casey@example.com", phone: "508-555-0100" }],
+        vessels: [
+          { id: VESSEL, name: "Sea Breeze", label: "Sea Breeze MS1234", number: "MS1234", ownerName: "Dana Lee" },
+          { id: "00000000-0000-0000-0000-000000000062", name: "Sea Breeze", label: "Sea Breeze 123456", number: "123456", ownerName: "Pat Lee" },
+          { id: "00000000-0000-0000-0000-000000000063", name: "Kestrel", label: "Kestrel", number: "MS9", ownerName: "Pat Lee" },
+        ],
         moorings: [{ id: "00000000-0000-0000-0000-000000000071", label: "M-114" }], slips: [], permits: [],
       })),
       http.post(`${API}/admin/log-entries`, async ({ request }) => {
@@ -169,15 +173,18 @@ describe("Name a person or a vessel with @", () => {
     const { note, onCreated } = await mount();
     await userEvent.type(note, "Towed @sea");
     const list = await screen.findByRole("listbox", { name: "People and vessels" });
-    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sea BreezeVessel", "Casey BoaterPerson"]);
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Sea Breeze MS1234Vessel · Dana Lee", "Sea Breeze 123456Vessel · Pat Lee", "KestrelVessel · MS9 · Pat Lee",
+      "Casey BoaterPerson · casey@example.com · 508-555-0100",
+    ]);
     await userEvent.keyboard("{Enter}");
-    expect(note).toHaveValue("Towed @Sea Breeze ");
+    expect(note).toHaveValue("Towed @Sea Breeze MS1234 ");
     await userEvent.type(note, "for @cas");
     await userEvent.click(await screen.findByRole("option", { name: /Casey Boater/ }));
-    expect(note).toHaveValue("Towed @Sea Breeze for @Casey Boater ");
+    expect(note).toHaveValue("Towed @Sea Breeze MS1234 for @Casey Boater ");
     await userEvent.click(screen.getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
-    expect(sent!.note).toBe("Towed @Sea Breeze for @Casey Boater");
+    expect(sent!.note).toBe("Towed @Sea Breeze MS1234 for @Casey Boater");
     expect(sent!.subjects).toEqual([{ kind: "vessel", id: VESSEL }, { kind: "person", id: PERSON }]);
   });
 

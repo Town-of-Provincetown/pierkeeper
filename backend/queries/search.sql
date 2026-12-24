@@ -204,6 +204,9 @@ LEFT JOIN users u ON u.identity_id = v.identity_id
 WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
   AND (
     v.name ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
+    -- "Sea Breeze MS1234": the name and the number together, as ListVesselNames gives them.
+    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'registration_number'), '')) ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
+    OR concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>'hull_id'), '')) ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
     OR v.vessel_type_name ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
     OR v.field_values::text ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
     OR COALESCE(i.display_name, '') ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
@@ -452,3 +455,37 @@ WHERE pm.holder_user_id = sqlc.arg(user_id)
   )
 ORDER BY (pm.status <> 'active'), lower(COALESCE(NULLIF(pm.permit_number, ''), pt.name)), pm.id
 LIMIT sqlc.arg(max_rows);
+
+-- name: ListVesselNames :many
+-- What tells one vessel of this municipality from another: the name, the registration number
+-- (or the hull ID), the owner, and whether another vessel here has the same name.
+SELECT v.id,
+       btrim(v.name)::text AS name,
+       COALESCE(NULLIF(btrim(v.field_values->>'registration_number'), ''),
+                NULLIF(btrim(v.field_values->>'hull_id'), ''), '')::text AS number,
+       COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
+       EXISTS (
+         SELECT 1 FROM tenant_vessel_usage tvu
+         JOIN vessels other ON other.id = tvu.vessel_id
+         WHERE other.id <> v.id AND lower(btrim(other.name)) = lower(btrim(v.name))
+       )::boolean AS name_shared
+FROM vessels v
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN organizations o ON o.id = v.owner_organization_id
+WHERE v.id = ANY(sqlc.arg(ids)::uuid[])
+  AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage);
+
+-- name: ListPersonNames :many
+-- The same for the people of this municipality. The email, or the phone, tells two people apart.
+SELECT u.id,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS name,
+       COALESCE(ie.email, i.phone, '')::text AS contact,
+       EXISTS (
+         SELECT 1 FROM users ou
+         JOIN identities oi ON oi.id = ou.identity_id
+         WHERE ou.id <> u.id AND i.display_name <> '' AND lower(btrim(oi.display_name)) = lower(btrim(i.display_name))
+       )::boolean AS name_shared
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE u.id = ANY(sqlc.arg(ids)::uuid[]);

@@ -12,7 +12,7 @@ describe("mentionAt", () => {
     expect(at("write to dana@example.com")).toBeNull();
     expect(at("@Sea\nnext")).toBeNull();
     expect(at("met @ the dock")).toBeNull();
-    expect(at("@one two three four five")).toBeNull();
+    expect(at("@one two three four five six seven")).toBeNull();
   });
   it("stops after a linked name", () => {
     expect(at("@Sea Breeze was", ["Sea Breeze"])).toBeNull();
@@ -30,6 +30,14 @@ describe("splitMentions", () => {
   });
   it("keeps a name plain when two linked records have it", () => {
     expect(splitMentions("@Sea", [sea, { id: "3", label: "Sea" }]).some((p) => p.record)).toBe(false);
+  });
+  it("finds a vessel by its unique label, or by the plain name from before another vessel had it", () => {
+    const a = { id: "a", name: "Sea Breeze", label: "Sea Breeze MS1234" };
+    const b = { id: "b", name: "Sea Breeze", label: "Sea Breeze 123456" };
+    const ids = (text: string, records: typeof a[]) => splitMentions(text, records).filter((p) => p.record).map((p) => p.record!.id);
+    expect(ids("@Sea Breeze MS1234 hit @Sea Breeze 123456", [a, b])).toEqual(["a", "b"]);
+    expect(ids("Towed @Sea Breeze.", [a])).toEqual(["a"]);
+    expect(ids("Towed @Sea Breeze.", [a, b])).toEqual([]);
   });
   it("tells if the text still names a record", () => {
     expect(mentions("Saw @Sea Breeze.", "Sea Breeze")).toBe(true);

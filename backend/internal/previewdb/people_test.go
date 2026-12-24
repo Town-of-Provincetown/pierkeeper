@@ -80,8 +80,8 @@ func TestSeedMakesTheDemoPeopleOfAPreview(t *testing.T) {
 		}
 		return
 	}
-	if n := registered(); n != 1 {
-		t.Fatalf("the municipality sees %d demo vessels, want 1", n)
+	if n := registered(); n != 4 {
+		t.Fatalf("the municipality sees %d demo vessels, want 4", n)
 	}
 	if _, err := conn.Exec(ctx, `DELETE FROM tenant_vessel_registrations`); err != nil {
 		t.Fatal(err)
@@ -93,10 +93,10 @@ func TestSeedMakesTheDemoPeopleOfAPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	var vessels string
-	if err := conn.QueryRow(ctx, `SELECT string_agg(v.name, ',') FROM vessels v JOIN identity_emails e ON e.identity_id = v.identity_id WHERE e.email = $1`, previewdb.CustomerEmail).Scan(&vessels); err != nil || vessels != "Renamed" {
+	if err := conn.QueryRow(ctx, `SELECT string_agg(v.name, ',' ORDER BY v.name) FROM vessels v JOIN identity_emails e ON e.identity_id = v.identity_id WHERE e.email = $1`, previewdb.CustomerEmail).Scan(&vessels); err != nil || vessels != "Renamed,Sea Breeze,Sea Breeze,Sea Breeze" {
 		t.Fatalf("the customer's vessels after the next deploy = %q, %v; want the renamed one", vessels, err)
 	}
-	if n := registered(); n != 1 {
-		t.Fatalf("after the next deploy the municipality sees %d demo vessels, want 1", n)
+	if n := registered(); n != 4 {
+		t.Fatalf("after the next deploy the municipality sees %d demo vessels, want 4", n)
 	}
 }

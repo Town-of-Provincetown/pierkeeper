@@ -79,7 +79,8 @@ type SubjectInput struct {
 type Subject struct {
 	Kind      string    `json:"kind"`
 	ID        uuid.UUID `json:"id"`
-	Label     string    `json:"label"`
+	Name      string    `json:"name"`  // the plain name, which another record can have too
+	Label     string    `json:"label"` // the name that tells this record from the others
 	RoleLabel string    `json:"roleLabel"`
 	Link      string    `json:"link,omitempty"`
 }

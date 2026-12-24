@@ -10050,11 +10050,16 @@ type LogEntry struct {
 
 // LogEntrySubject defines model for LogEntrySubject.
 type LogEntrySubject struct {
-	Id        openapi_types.UUID  `json:"id"`
-	Kind      LogEntrySubjectKind `json:"kind"`
-	Label     string              `json:"label"`
-	Link      *string             `json:"link,omitempty"`
-	RoleLabel string              `json:"roleLabel"`
+	Id   openapi_types.UUID  `json:"id"`
+	Kind LogEntrySubjectKind `json:"kind"`
+
+	// Label the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze
+	Label string  `json:"label"`
+	Link  *string `json:"link,omitempty"`
+
+	// Name the plain name, which another record can have too
+	Name      string `json:"name"`
+	RoleLabel string `json:"roleLabel"`
 }
 
 // LogEntrySubjectInput defines model for LogEntrySubjectInput.
@@ -12467,15 +12472,18 @@ type SearchPersonItem struct {
 	EmergencyContactName  *string                   `json:"emergencyContactName,omitempty"`
 	EmergencyContactPhone *string                   `json:"emergencyContactPhone,omitempty"`
 	Id                    openapi_types.UUID        `json:"id"`
-	Name                  string                    `json:"name"`
-	Phone                 *string                   `json:"phone,omitempty"`
-	QuickAction           SearchQuickAction         `json:"quickAction"`
-	Role                  *string                   `json:"role,omitempty"`
-	Status                *string                   `json:"status,omitempty"`
-	TenantName            *string                   `json:"tenantName,omitempty"`
-	TenantSlug            *string                   `json:"tenantSlug,omitempty"`
-	To                    string                    `json:"to"`
-	UserId                *openapi_types.UUID       `json:"userId,omitempty"`
+
+	// Label the name, with the email or the phone when another person here has the same name
+	Label       string              `json:"label"`
+	Name        string              `json:"name"`
+	Phone       *string             `json:"phone,omitempty"`
+	QuickAction SearchQuickAction   `json:"quickAction"`
+	Role        *string             `json:"role,omitempty"`
+	Status      *string             `json:"status,omitempty"`
+	TenantName  *string             `json:"tenantName,omitempty"`
+	TenantSlug  *string             `json:"tenantSlug,omitempty"`
+	To          string              `json:"to"`
+	UserId      *openapi_types.UUID `json:"userId,omitempty"`
 }
 
 // SearchQuickAction defines model for SearchQuickAction.
@@ -12510,16 +12518,22 @@ type SearchSlipItem struct {
 
 // SearchVesselItem defines model for SearchVesselItem.
 type SearchVesselItem struct {
-	Id          openapi_types.UUID `json:"id"`
-	LengthFt    float64            `json:"lengthFt"`
-	Name        string             `json:"name"`
-	OwnerName   *string            `json:"ownerName,omitempty"`
-	OwnerPhone  *string            `json:"ownerPhone,omitempty"`
-	QuickAction SearchQuickAction  `json:"quickAction"`
-	TenantName  *string            `json:"tenantName,omitempty"`
-	TenantSlug  *string            `json:"tenantSlug,omitempty"`
-	To          string             `json:"to"`
-	TypeName    string             `json:"typeName"`
+	Id openapi_types.UUID `json:"id"`
+
+	// Label the name, with the number or the owner when another vessel here has the same name
+	Label    string  `json:"label"`
+	LengthFt float64 `json:"lengthFt"`
+	Name     string  `json:"name"`
+
+	// Number the registration number, or the hull ID when there is none; empty when neither is known
+	Number      string            `json:"number"`
+	OwnerName   *string           `json:"ownerName,omitempty"`
+	OwnerPhone  *string           `json:"ownerPhone,omitempty"`
+	QuickAction SearchQuickAction `json:"quickAction"`
+	TenantName  *string           `json:"tenantName,omitempty"`
+	TenantSlug  *string           `json:"tenantSlug,omitempty"`
+	To          string            `json:"to"`
+	TypeName    string            `json:"typeName"`
 }
 
 // SelectedInvoicesPreview defines model for SelectedInvoicesPreview.

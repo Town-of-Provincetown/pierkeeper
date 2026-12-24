@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from "react";
-import { useRecordSearch, type RecordHit } from "../incidents/useRecordSearch";
+import { UNNAMED_VESSEL, useRecordSearch, type RecordHit } from "../incidents/useRecordSearch";
 import { mentionAt } from "../lib/mentions";
 
-const MAX_HITS = 6;
+const MAX_HITS = 8;
 
 /**
  * A text box where a person types "@" and a name to link a person or a vessel. The text gets the
@@ -27,7 +27,7 @@ export function MentionTextarea({ value, onValue, onMention, linked, ref, ...res
   const typed = found && found.start !== closedAt ? found : null;
   const { hits, problem } = useRecordSearch(typed?.query ?? "");
   const options = typed?.query.trim()
-    ? (hits ?? []).filter((h) => (h.kind === "person" || h.kind === "vessel") && h.label && h.label !== "Unnamed vessel").slice(0, MAX_HITS)
+    ? (hits ?? []).filter((h) => (h.kind === "person" || h.kind === "vessel") && h.label && h.label !== UNNAMED_VESSEL).slice(0, MAX_HITS)
     : [];
   const open = options.length > 0;
   const current = Math.min(active, options.length - 1);

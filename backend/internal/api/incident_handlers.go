@@ -140,6 +140,7 @@ func subjectToAPI(sub incidents.Subject, includeLink bool) LogEntrySubject {
 	out := LogEntrySubject{
 		Id:        sub.ID,
 		Kind:      LogEntrySubjectKind(sub.Kind),
+		Name:      sub.Name,
 		Label:     sub.Label,
 		RoleLabel: sub.RoleLabel,
 	}

@@ -13199,6 +13199,8 @@ export interface components {
             /** Format: uuid */
             userId?: string | null;
             name: string;
+            /** @description the name, with the email or the phone when another person here has the same name */
+            label: string;
             email?: string | null;
             phone?: string | null;
             role?: string | null;
@@ -13215,6 +13217,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description the name, with the number or the owner when another vessel here has the same name */
+            label: string;
+            /** @description the registration number, or the hull ID when there is none; empty when neither is known */
+            number: string;
             typeName: string;
             /** Format: double */
             lengthFt: number;
@@ -14623,6 +14629,9 @@ export interface components {
             kind: components["schemas"]["LogEntrySubjectKind"];
             /** Format: uuid */
             id: string;
+            /** @description the plain name, which another record can have too */
+            name: string;
+            /** @description the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze */
             label: string;
             roleLabel: string;
             link?: string;
