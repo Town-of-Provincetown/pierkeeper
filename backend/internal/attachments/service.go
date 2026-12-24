@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,8 +31,11 @@ const (
 )
 
 const (
-	MaxImageBytes       = 20 << 20 // 20 MiB
-	MaxFileBytes  int64 = 25 << 20 // 25 MiB
+	// MaxImageBytes limits the images that the server decodes to make a small picture. A larger
+	// image in a log entry is kept as a document.
+	MaxImageBytes = 20 << 20 // 20 MiB
+	// MaxFileBytes limits one file of a log entry or an incident.
+	MaxFileBytes int64 = 100 << 20 // 100 MiB
 )
 
 var (
@@ -41,7 +43,8 @@ var (
 	ErrNoStorage    = errors.New("attachment storage is not configured")
 	ErrInvalidScope = errors.New("scope must be group, unit, or both")
 	ErrInvalidImage = errors.New("upload a JPEG, PNG, or WebP image")
-	ErrInvalidFile  = errors.New("upload a JPEG, PNG, WebP, PDF, plain text, or CSV file")
+	ErrInvalidFile  = errors.New("the file is empty or could not be read")
+	ErrFileTooLarge = errors.New("upload files up to 100 MB each")
 )
 
 type Attachment struct {
@@ -66,12 +69,36 @@ type Attachment struct {
 	RemovedAt             *time.Time
 }
 
+// Source opens the bytes of an upload. The service reads them as a stream, because a file can
+// be 100 MB.
+type Source struct {
+	Open func() (io.ReadSeekCloser, error)
+	Size int64
+}
+
+// BytesSource is a Source for bytes in memory.
+func BytesSource(raw []byte) Source {
+	return Source{Size: int64(len(raw)), Open: func() (io.ReadSeekCloser, error) {
+		return nopSeekCloser{bytes.NewReader(raw)}, nil
+	}}
+}
+
+type nopSeekCloser struct{ io.ReadSeeker }
+
+func (nopSeekCloser) Close() error { return nil }
+
+// Content is a stored file, open for reading. The caller must Close it. Size is -1 when the
+// store does not report it.
+type Content struct {
+	io.ReadCloser
+	Size int64
+}
+
 type UploadFileInput struct {
 	EntityType            string
 	EntityID              uuid.UUID
 	Caption               string
 	OriginalFilename      string
-	DeclaredContentType   string
 	UploaderIdentityID    uuid.UUID
 	CollectedByUserID     *uuid.UUID
 	CollectedByIdentityID *uuid.UUID
@@ -79,7 +106,7 @@ type UploadFileInput struct {
 	CollectedAt           *time.Time
 	CollectedLocation     string
 	EvidenceTag           string
-	Raw                   []byte
+	Source                Source
 }
 
 type StagedFile struct {
@@ -113,47 +140,50 @@ func allowedImageType(raw []byte) (string, bool) {
 	}
 }
 
-func hasBlockedExtension(filename string) bool {
-	switch strings.ToLower(filepath.Ext(strings.TrimSpace(filename))) {
-	case ".html", ".htm", ".svg", ".xhtml", ".xml", ".js", ".mjs":
-		return true
-	default:
-		return false
-	}
-}
+const binaryType = "application/octet-stream"
 
-func detectEvidenceFile(raw []byte, filename, declaredCT string) (kind string, contentType string, thumb *images.Thumb, ok bool) {
-	if len(raw) == 0 || int64(len(raw)) > MaxFileBytes || hasBlockedExtension(filename) {
-		return "", "", nil, false
+// detectEvidenceFile finds the type of a file from its bytes. Every type is accepted. Only an
+// image that the server can decode is a photo. A type that a browser could run as a page (HTML,
+// SVG) and an unknown type become binaryType, and the download handler never shows them inline.
+func detectEvidenceFile(f io.ReadSeeker, size int64, filename string) (kind, contentType string, thumb *images.Thumb, err error) {
+	head := make([]byte, 512)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", "", nil, fmt.Errorf("%w: %w", ErrInvalidFile, err)
 	}
-	sniff := strings.ToLower(http.DetectContentType(raw))
-	if i := strings.IndexByte(sniff, ';'); i >= 0 {
-		sniff = strings.TrimSpace(sniff[:i])
+	head = head[:n]
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return "", "", nil, err
 	}
-	if ct, isImg := allowedImageType(raw); isImg {
+	if ct, isImg := allowedImageType(head); isImg {
+		if size > MaxImageBytes {
+			return KindDocument, ct, nil, nil
+		}
+		raw, err := io.ReadAll(io.LimitReader(f, MaxImageBytes))
+		if err != nil {
+			return "", "", nil, err
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return "", "", nil, err
+		}
 		t, err := images.Thumbnail(raw, ct)
 		if err != nil {
-			return "", "", nil, false
+			// The image is damaged or has too many pixels. Keep the file as it is.
+			return KindDocument, binaryType, nil, nil //nolint:nilerr // every file is accepted
 		}
-		return KindPhoto, ct, &t, true
+		return KindPhoto, ct, &t, nil
 	}
-	if bytes.HasPrefix(raw, []byte("%PDF-")) {
-		return KindDocument, "application/pdf", nil, true
+	switch sniff := http.DetectContentType(head); {
+	case bytes.HasPrefix(head, []byte("%PDF-")):
+		return KindDocument, "application/pdf", nil, nil
+	case strings.HasPrefix(sniff, "text/plain"):
+		if strings.EqualFold(filepath.Ext(strings.TrimSpace(filename)), ".csv") {
+			return KindDocument, "text/csv; charset=utf-8", nil, nil
+		}
+		return KindDocument, "text/plain; charset=utf-8", nil, nil
+	default:
+		return KindDocument, binaryType, nil, nil
 	}
-	if sniff == "text/plain" && utf8.Valid(raw) && bytes.IndexByte(raw, 0) < 0 {
-		decl := strings.ToLower(strings.TrimSpace(declaredCT))
-		if i := strings.IndexByte(decl, ';'); i >= 0 {
-			decl = strings.TrimSpace(decl[:i])
-		}
-		if decl == "text/html" || decl == "image/svg+xml" || decl == "application/xhtml+xml" {
-			return "", "", nil, false
-		}
-		if strings.EqualFold(filepath.Ext(strings.TrimSpace(filename)), ".csv") || decl == "text/csv" {
-			return KindDocument, "text/csv; charset=utf-8", nil, true
-		}
-		return KindDocument, "text/plain; charset=utf-8", nil, true
-	}
-	return "", "", nil, false
 }
 
 func cleanFilename(name, contentType string) string {
@@ -176,12 +206,20 @@ func cleanFilename(name, contentType string) string {
 			return "document.pdf"
 		case strings.HasPrefix(contentType, "text/csv"):
 			return "notes.csv"
-		default:
+		case strings.HasPrefix(contentType, "text/plain"):
 			return "attachment.txt"
+		default:
+			return "attachment.bin"
 		}
 	}
-	if len(base) > 160 {
-		base = base[:160]
+	// Keep the extension of a long name: it says which program opens the file.
+	base = strings.ToValidUTF8(base, "")
+	if name := []rune(base); len(name) > 160 {
+		ext := []rune(filepath.Ext(base))
+		if len(ext) > 16 {
+			ext = nil
+		}
+		base = string(name[:160-len(ext)]) + string(ext)
 	}
 	return base
 }
@@ -270,9 +308,20 @@ func (s *Service) StageFile(ctx context.Context, tenantID uuid.UUID, in UploadFi
 	if strings.TrimSpace(in.EntityType) == "" || in.EntityID == uuid.Nil {
 		return StagedFile{}, nil, ErrInvalidFile
 	}
-	kind, ct, thumb, ok := detectEvidenceFile(in.Raw, in.OriginalFilename, in.DeclaredContentType)
-	if !ok {
+	if in.Source.Open == nil || in.Source.Size <= 0 {
 		return StagedFile{}, nil, ErrInvalidFile
+	}
+	if in.Source.Size > MaxFileBytes {
+		return StagedFile{}, nil, ErrFileTooLarge
+	}
+	f, err := in.Source.Open()
+	if err != nil {
+		return StagedFile{}, nil, fmt.Errorf("%w: %w", ErrInvalidFile, err)
+	}
+	defer f.Close()
+	kind, ct, thumb, err := detectEvidenceFile(f, in.Source.Size, in.OriginalFilename)
+	if err != nil {
+		return StagedFile{}, nil, err
 	}
 
 	id := uuid.New()
@@ -280,7 +329,7 @@ func (s *Service) StageFile(ctx context.Context, tenantID uuid.UUID, in UploadFi
 	thumbKey := ""
 	var width, height int32
 
-	if err := s.blob.Put(ctx, fullKey, bytes.NewReader(in.Raw), int64(len(in.Raw))); err != nil {
+	if err := s.blob.Put(ctx, fullKey, f, in.Source.Size); err != nil {
 		return StagedFile{}, nil, err
 	}
 	if thumb != nil {
@@ -326,7 +375,7 @@ func (s *Service) StageFile(ctx context.Context, tenantID uuid.UUID, in UploadFi
 			StorageKey:            fullKey,
 			ThumbStorageKey:       thumbKey,
 			ContentType:           ct,
-			SizeBytes:             int64(len(in.Raw)),
+			SizeBytes:             in.Source.Size,
 			Width:                 width,
 			Height:                height,
 			UploadedByIdentityID:  upID,
@@ -473,7 +522,8 @@ func (s *Service) GetArchivedImage(ctx context.Context, tenantID, id uuid.UUID, 
 	return s.getImage(ctx, tenantID, id, thumb, true)
 }
 
-func (s *Service) GetFile(ctx context.Context, tenantID, id uuid.UUID, thumb bool) ([]byte, string, string, error) {
+// GetFile opens a stored file or its small picture. It returns the content, the type and the name.
+func (s *Service) GetFile(ctx context.Context, tenantID, id uuid.UUID, thumb bool) (*Content, string, string, error) {
 	if s.blob == nil {
 		return nil, "", "", ErrNoStorage
 	}
@@ -492,7 +542,8 @@ func (s *Service) GetFile(ctx context.Context, tenantID, id uuid.UUID, thumb boo
 	return s.ReadBlob(ctx, row.StorageKey, row.ThumbStorageKey, row.ContentType, row.OriginalFilename, thumb)
 }
 
-func (s *Service) ReadBlob(ctx context.Context, storageKey, thumbStorageKey, contentType, originalFilename string, thumb bool) ([]byte, string, string, error) {
+// ReadBlob opens a stored object by its keys.
+func (s *Service) ReadBlob(ctx context.Context, storageKey, thumbStorageKey, contentType, originalFilename string, thumb bool) (*Content, string, string, error) {
 	if s.blob == nil {
 		return nil, "", "", ErrNoStorage
 	}
@@ -502,16 +553,21 @@ func (s *Service) ReadBlob(ctx context.Context, storageKey, thumbStorageKey, con
 		key = thumbStorageKey
 		ct = "image/jpeg"
 	}
+	size := int64(-1)
+	if rs, ok := s.blob.(storage.RangeStore); ok {
+		// The S3 store reports a missing object at the first read only. Stat reports it here,
+		// before the handler sends a header.
+		info, err := rs.Stat(ctx, key)
+		if err != nil {
+			return nil, "", "", err
+		}
+		size = info.Size
+	}
 	rc, err := s.blob.Get(ctx, key)
 	if err != nil {
 		return nil, "", "", err
 	}
-	defer rc.Close()
-	b, err := io.ReadAll(rc)
-	if err != nil {
-		return nil, "", "", err
-	}
-	return b, ct, originalFilename, nil
+	return &Content{ReadCloser: rc, Size: size}, ct, originalFilename, nil
 }
 
 func (s *Service) getImage(ctx context.Context, tenantID, id uuid.UUID, thumb, archived bool) ([]byte, string, error) {

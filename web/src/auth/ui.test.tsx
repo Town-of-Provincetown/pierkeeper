@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { AuthShell, Notice, useBrand } from "./ui";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { KEEPER_CLEAT_PATH, PierKeeperMark } from "../tideline/PierKeeperMark";
 import { ChartBackdrop } from "../tideline/ChartBackdrop";
 import { TIDELINE_COLORS } from "../tideline/tokens";
 import RequestReset from "../pages/RequestReset";
@@ -15,7 +16,7 @@ function BrandProbe() {
 }
 
 describe("PierKeeperMark", () => {
-  it("renders the pin-and-waves SVG hidden from assistive technology", () => {
+  it("renders the keeper SVG hidden from assistive technology", () => {
     const { container } = renderWithProviders(
       <>
         <PierKeeperMark className="h-10 w-10" />
@@ -30,9 +31,13 @@ describe("PierKeeperMark", () => {
     expect(svgs[0]).toHaveAttribute("class", "h-10 w-10");
     expect(svgs[1]).toHaveAttribute("aria-hidden", "true");
 
-    const gradientIds = Array.from(container.querySelectorAll("linearGradient")).map((g) => g.id);
-    expect(new Set(gradientIds).size).toBe(2);
+    const fills = Array.from(svgs[0].querySelectorAll("path")).map((el) => el.getAttribute("fill"));
+    expect(fills).toEqual([TIDELINE_COLORS.abyss, TIDELINE_COLORS.magenta]);
     expect(screen.getByText("PierKeeper")).toBeInTheDocument();
+  });
+
+  it("draws the same cleat in the browser icon", () => {
+    expect(readFileSync("public/favicon.svg", "utf8")).toContain(KEEPER_CLEAT_PATH);
   });
 });
 

@@ -13,6 +13,18 @@
    Go generation pins oapi-codegen v2.8.1 (the `go:generate` line in `internal/api/doc.go` and CI) to match the runtime dependency (`github.com/oapi-codegen/runtime` v1.8.0); move them together.
 2. **sqlc is the DB boundary.** Write raw SQL in `queries/`, run `sqlc generate`. No
    ad-hoc stringly-typed SQL in handlers.
+   `make schema` also redraws the Schema page (`/console/schema`, Engine Room). The script
+   `web/schema-map/schemaMap.ts` reads `backend/internal/db/schema.sql` and
+   `web/schema-map/words.json`, and writes `web/src/schema/diagram.json`. The words say which box
+   each table is in, and the verb of each line. A new table, or a new link between two boxes,
+   stops the script until it has words: give it a box, or put it in `notShown` with a reason.
+   Put a table in a box only when people can use it on a screen. A line without `main` shows in
+   the words of a box and not in the diagram. `web/src/schema/schemaMap.test.ts` checks this.
+   The `counts` of a box name the numbers from `GET /admin/schema/counts`
+   (`backend/queries/schema_counts.sql`). Each number follows the rule of its list page, for the
+   authority in the address only. When a list page changes what it counts, change that query too.
+   The script also writes `platformDiagram.json` for Superusers (`/console/platform/schema`). In
+   `words.json`, `platform`, `platformBoxes` and `platformLines` hold what is different there.
 3. **Every tenant-scoped table carries `tenant_id`** and has RLS enabled + forced.
    Treat any unscoped tenant access as a defect.
 4. **The tenant comes from the resolved URL path only.** Never from a client-supplied id,
@@ -205,7 +217,7 @@
     Review Applications [the combined queue/waitlist/permit destination], Send Messages [every admin reads conversations;
     sending to groups requires `messages.send`]), **Manifest** (one named record index per inventory tree,
     Accounting, People, Vessels), and **Engine Room** (Harbor settings, Finances, Permits,
-    Manage Products, Set up Vessels, Edit Applications), plus **Platform**
+    Manage Products, Set up Vessels, Edit Applications, Schema), plus **Platform**
     (Municipalities) for a platform super-admin at the root. The Management Panel chip and side menu identify the admin area.
     `OceanBar` shares decorative waves between both bars, with styles in `AdminNav.css`.
     The resident bar uses a sea-green gradient. The Management Panel keeps its ocean blue gradient.
@@ -386,4 +398,21 @@
     Unknown columns return `400` `ErrorResponse { message, field }`. The writer streams rows
     without a hard row cap. It writes a UTF-8 BOM, applies RFC 4180 quoting, and prefixes
     leading `=`, `+`, `-`, `@`, `\t`, and `\r` cells. Error logs and Sentry events never include
-    customer records.
+    customer records. An error after the first row breaks the connection, so the browser never
+    saves a short file.
+    - **Record.** Before the first row, `csv.Serve` writes one `admin_audit_log` row
+      (`records.exported`: the export, the columns, the view, the filter names and the number of
+      requested rows) and one minor Logbook row. It never stores the search text. When the
+      record fails, the server exports nothing. Set `Records` in `csv.Config` to name the
+      records in the Logbook sentence.
+    - **Time zone.** The request can hold `timeZone` (an IANA name). A new export formats its
+      dates with `Request.Location()`. The web always sends it.
+    - **Web.** Give `IndexPage` the `exportCsv` prop. It shows the Export button, **Export
+      selected** and the column chooser (`web/src/export/ExportDialog.tsx`). The column keys of the
+      list are the keys of the server. Give `filters` (`directoryExportFilters`) when the server
+      filters the list, or `matchingIds` when `localDirectory` does.
+    - **Background.** `ExportProvider` is above the router (`tenant/ContextShell.tsx`), so an
+      export goes on when the person opens another page or town. Closing the tab stops it, so
+      the browser asks first. There is no queue on the server.
+    - **Full archive.** Harbor settings has a "Full data archive" section. Its button has no
+      action yet: a person asks PierKeeper administration (#26).

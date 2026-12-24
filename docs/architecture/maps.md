@@ -627,6 +627,42 @@ turns features on with props and never adds a source, a layer, a marker or a con
   All edits go through the existing partial-COALESCE PUTs (`HarborUpdate`/`AreaUpdate`/
   `MooringUpdate`) — no backend change.
 
+### Catalog layers (built)
+
+A data catalog publishes map layers, such as eelgrass beds or an aerial photo. PierKeeper shows
+them on the chart. Three rules decide how:
+
+1. **A Superuser approves a catalog** (`/console/platform/map-catalogs`) with the `https` address
+   of its layer list. The table is `map_catalogs`.
+2. **The admins of each organization choose layers** in **Harbor settings**, section
+   **Catalog layers** (`map/CatalogLayerPicker.tsx`). The table is `tenant_catalog_layers` (RLS).
+   Each change writes the audit log and the Logbook (`setup.map_layer`).
+3. **A chosen layer always shows the latest edition.** There is no review step and no pinned
+   edition. The server reads each catalog again when its copy is 10 minutes old
+   (`mapcatalogs.Service.Run`). When a read fails, the last good copy stays, and the Map catalogs
+   page shows the reason (`check_error`). A layer that the catalog removes disappears from the map.
+
+- **The layer list** is a JSON file of the catalog. It names each layer, its group, its colors, its
+  legend and the facts to show. So each tool that uses the catalog draws the same picture. The list
+  points to the live manifest, which gives the file of the latest edition. `mapcatalogs/list.go`
+  reads and checks both. Every address must be `https`, and the reader refuses private network
+  addresses (`authorityfacts.Get`).
+- **The browser reads the tiles directly from the map server of the catalog.** That server must
+  accept requests from the PierKeeper host (CORS).
+- **Drawing** (`map/catalogLayers.ts`): vector and raster PMTiles, and XYZ raster tiles. A layer
+  starts off, and the browser remembers the choice. Catalog layers draw below the harbor data.
+  A raster also draws below the depth layers and below the vector catalog layers.
+- **Placing a mooring** (`map/useCatalogSpot.tsx`): an admin sees what the catalog has under the
+  pointer before the click, and at the pin after it ("At the pointer", "At the pin"). The readout
+  uses every chosen vector layer, also the layers that are off. It reads an invisible copy
+  (`probe:catalog:…`) of each layer.
+- **Click order:** a catalog feature opens its card only when no harbor feature is there.
+- **API:** `GET/POST /admin/map-catalogs`, `DELETE /admin/map-catalogs/{id}` (Superuser),
+  `GET /admin/catalog-layers`, `PUT /admin/catalog-layers/{catalogId}/{layerId}` (admin), and
+  `catalogLayers` in the map data.
+- Tests: `mapcatalogs/list_test.go`, `api/map_catalogs_e2e_test.go`, `map/catalogLayers.test.tsx`,
+  `map/CatalogLayerPicker.test.tsx`, `pages/MapCatalogs.test.tsx`.
+
 ### Permit type map layers (issue #31)
 
 - **`GET /api/v1/map`:** Returns `permitAreas` with `id`, `name`, `slug`, and `areaGeom` for each active permit type with `spatialMode` set to `area` and a non-null geometry. `ListPermitAreasForMap` runs inside `WithTenantTx` under forced row-level security and sorts rows by `name` and `id`.
@@ -820,6 +856,43 @@ turns features on with props and never adds a source, a layer, a marker or a con
   other towns, the towns layer and the click on the town (to `/<slug>/`) work as before. The
   page shows no message. A failed inventory read gives the harbor without its inventory.
 
+### The records of the Console page
+
+The Console floats over the chart. The page in the Console decides what the chart shows.
+
+- **A List Page publishes its records** with `useChartRecords` (`web/src/nav/chartRecords.tsx`). It passes
+  the kind, the words for one record and more records, and the records. Each record names its place: a
+  point, a shape, a mooring id or an area id. The Console reads the shape of a mooring or an area from
+  `GET /map`. Outside the Console the hook does nothing.
+- **The chart draws those records** (`web/src/map/recordMarks.ts`) with their own source and layers. They show
+  when a person turned that map layer off, and when `GET /map` does not hold the record, such as an
+  archived PATON. The other records of the town fade to 30% and lose their labels (`setContextFade`).
+- **The records follow the page.** A View Tab, the search or a filter changes the chart at the same time.
+  PATONs, Moorings and Fields and areas show every record that matches (at most 1,000 moorings or areas).
+  Vessels, People, Permits, Waitlists and Places show the records on the current page of the list.
+- **The camera moves only when it must** (`web/src/nav/chartFrame.ts`). The records must be in the part of the
+  chart that the Console and **Map Layers** do not cover, and must not be too small. If they are, the
+  camera stays. It checks again when the records change or the Console moves to another position.
+- **A click on a record opens its Record Page** in the same position. The chart then shows only that
+  record, with a magenta halo, and nothing fades.
+- **Left side and Right side keep the page.** An index page with `onChart` shows the same title, buttons,
+  View Tabs, search, filters, density, columns and rows as in Half down (`useOwnSidePanel`). A change of the
+  query keeps the Console there. `ChartNotes` counts the records that have no location.
+- **Visor lists the records of the page** that are in view (`ConsoleInView`). The queue and a page with no
+  located records use this list in Left side and Right side too. A page with no located records, such as
+  the Logbook, lists the moorings, and the chart shows the whole harbor.
+- **Retracted keeps the records** of the page on the chart.
+- **List and Map** (`web/src/nav/ListMapSwitch.tsx`) is on each list that has locations: PATONs,
+  Moorings, Fields and areas, Vessels, People, Permits, the queue, Waitlists and Places. **Map** moves the
+  Console to Left side, and the chart highlights the records of the list. **List** brings the page back to
+  Half down. The page has no map of its own, and the page address does not keep the choice. The panel
+  says when the chart shows only the first records or one page of the list, and offers **Try again** when
+  the records did not load. `IndexPage` shows the switch when it has `onChart`.
+- A record that a link opened shows on the chart when it is a mooring, a PATON or an area. A person, a
+  vessel, a permit or a place shows when its list opened it.
+- `mooringId` on a People hold, and `mooringId` and `mooringFieldId` on a Permits directory item, give the place.
+  A record at an inventory unit shows only on the Places list.
+
 ### Tideline chart tiles (issues #342 and #391)
 
 - **The archives.** `scripts/chart/build.sh` builds three PMTiles files for New England:
@@ -891,14 +964,15 @@ Migration [`0147_patons.up.sql`](../../backend/migrations/0147_patons.up.sql), [
 - **Audit and live feed.** PATON create, update, delete, restore, check, and photo delete or restore actions write `admin_audit_log` rows and `paton.*` entries in `activity_feed` inside `WithTenantTx`.
 - **Soft delete and archives (issue #577, migration [`0162_soft_delete_patons_surveys.up.sql`](../../backend/migrations/0162_soft_delete_patons_surveys.up.sql)).** Deleting a waterfront structure, a PATON, a PATON verification photo, a depth survey, a sonar survey, or a survey display layer sets `removed_at = now()` instead of running a hard SQL delete or deleting stored blobs and raster tiles. Active map feeds, public read handlers, field check photo endpoints, and `GET /api/v1/admin/*` endpoints filter `removed_at IS NULL` and return 404 without mutating archived items. Historical `paton_checks` rows remain intact. Staff view removed records with `GET /admin/structures?archived=true`, `GET /admin/patons?archived=true`, `GET /admin/patons/{id}/photos?archived=true` (and `image?archived=true`), `GET /admin/depth-survey/archived`, `GET /admin/sonar-survey/archived`, and `GET /admin/survey-layers/archived`, and restore them via the matching `/restore` endpoints in the harbor editor and PATON console.
 - **Printable report and map UI.** `GET /api/v1/admin/patons/{id}/cg-2554` supplies formatted DMS coordinates and latest station verification for `/console/patons/:id/cg-2554`. `harborLayers.ts` draws `patons-pt` diamond/triangle symbols and `patons-label` with Chart magenta (`#C8197C`) for `off_station`, `missing`, and `damaged` alerts, toggled via the **PATONs** switch in `layerToggles.ts`. `/console/harbor` places and edits PATONs; `/console/patons` and `/console/patons/:id` provide the dock-readable field check workflow.
+- **PATON list (`/console/patons`, `AdminPatons.tsx`):** A List Page (`IndexPage` with `localDirectory`). The tabs are All, Needs attention, On station, Unchecked and Archived. The Filter Bar searches the name, the LLNR or local ID and the waterway, and filters by structure. The page address keeps the tab, the search, the filter and the sort.
 
-### Moorings directory and list or map views (issues #247, #253, #254)
+### Moorings directory and the chart (issues #247, #253, #254)
 
 - **Route (`/console/moorings`):** [AdminMoorings.tsx](../../web/src/pages/AdminMoorings.tsx) mounts inside `RequireAdmin` in [App.tsx](../../web/src/App.tsx), matches `routeTable` in [embed.go](../../backend/internal/webui/embed.go), and registers `/console/moorings` in `adminNavigationLinks` ([admin_navigation.go](../../backend/internal/api/admin_navigation.go)). The **Moorings** link sits in `Manifest` inside [navLinks.ts](../../web/src/nav/navLinks.ts) and highlights for `/console/moorings` and `/console/moorings/:id`.
 - **Directory API (`GET /api/v1/admin/moorings/directory`):** Implemented by `ListMooringsDirectory` ([directory_moorings.go](../../backend/internal/api/directory_moorings.go)) and [moorings_directory.sql](../../backend/queries/moorings_directory.sql) inside `WithTenantTx` with forced RLS. It returns paged rows (`25` per page by default), derived `tenure` separated from `physicalState`, inspection state and due timestamps, active position alerts, `useClasses`, and view counts for `all`, `assigned`, `available`, `inspection_due`, and `off_position`. Unpaged `GET /api/v1/admin/moorings` and public `GET /api/v1/map` remain unchanged.
 - **Synced map API (`GET /api/v1/admin/moorings/directory/map`):** Reuses the exact same search (`q`), `view`, `field`, `useClass`, `status`, `physicalState`, and `inspection` filter predicates to return GeoJSON features for matching moorings. `cap` defaults to `1000` (maximum `2000`) and reports `total`, `cap`, and `truncated` explicitly.
 - **CSV export (`POST /api/v1/admin/moorings/directory/export`, issue #254):** [router.go](../../backend/internal/api/router.go) mounts this route behind `auth.RequireAdmin`. [export_moorings.go](../../backend/internal/api/export_moorings.go) streams moorings through `internal/csv.Serve` and [moorings_export.sql](../../backend/queries/moorings_export.sql) inside `WithTenantTx`. The endpoint accepts `CsvExportRequest` with `selectedIds` or directory filters, views, and sorts. It streams all matching rows without a row limit. It keeps tenure separate from physical state and formats depth in the `depth_unit` of the town. It leaves `anchor` blank until tackle storage lands and rejects unknown columns with `400 ErrorResponse`.
-- **Table, filters, preferences, and URL state:** The page uses `IndexPage`, `useIndexUrlState` (`?mode=list|map`), `List | Map` segmented switching in `headerActions`, six default columns (`mooring`, `holder`, `vessel`, `useClass`, `nextInspection`, `status`), three optional columns (`depth`, `ratedCapacity`, `anchor`), and persisted preferences under list key `"moorings"` ([table_preferences.go](../../backend/internal/api/table_preferences.go)).
+- **Table, filters, preferences, and URL state:** The page uses `IndexPage`, `useIndexUrlState`, the `List | Map` switch (`ListMapSwitch`) in `headerActions`, six default columns (`mooring`, `holder`, `vessel`, `useClass`, `nextInspection`, `status`), three optional columns (`depth`, `ratedCapacity`, `anchor`), and persisted preferences under list key `"moorings"` ([table_preferences.go](../../backend/internal/api/table_preferences.go)).
 
 ### Mooring details page (issues #186, #476, #479, #250, #481)
 
@@ -915,13 +989,13 @@ Migration [`0147_patons.up.sql`](../../backend/migrations/0147_patons.up.sql), [
   - `mooring_fields.waitlist_open` defaults to `false`. `Area`, `AreaInput`, and `AreaUpdate` carry `waitlistOpen` on `/admin/mooring-fields` writes and reads, and `GET /api/v1/map` returns `waitlistOpen` on each `mooringFields` feature (plus `waitingCount` for authorized Town Admins).
   - `AdminHarbor.tsx` renders `Waitlist open` and `Waitlist closed` badges in the mooring fields list and lets Town Admins toggle `Field waitlist open` on creation and in the `Editing Mooring field` card.
 
-### Fields and areas directory and list or map views (issues #185, #204)
+### Fields and areas directory and the chart (issues #185, #204)
 
 - **Route (`/console/areas`):** [AdminAreas.tsx](../../web/src/pages/AdminAreas.tsx) mounts inside `RequireAdmin` in [App.tsx](../../web/src/App.tsx) and matches `routeTable` in [embed.go](../../backend/internal/webui/embed.go). Area row links open `/console/areas/:kind/:id` with `returnTo` preserved, and editor links open `/console/harbor`.
 - **Scope (`#185` D1 `C`):** `GET /api/v1/admin/areas/directory` and `GET /api/v1/admin/areas/directory/map` ([directory_areas.go](../../backend/internal/api/directory_areas.go), [areas_directory.sql](../../backend/queries/areas_directory.sql)) run inside `WithTenantTx` with forced RLS and list `mooring_fields` and `restricted_areas` only. They exclude `harbors` and `permit_types` with `spatial_mode = 'area'`, while keeping existing unpaged endpoints unchanged.
 - **Counts, geometry, and nulls:** Mooring fields with geometry compute active mooring totals (`assigned` and `available`) via `ST_Covers` (`0` for empty fields) and per-field waitlist counts (`#4`). Mooring fields without geometry show `"No geometry"` with `null` spatial and mooring counts while still reporting `waitingCount` and `waitlistOpen`. Restricted areas return `null` (`—`) for mooring counts, `waitlistOpen`, and `waitingCount`. Surveyed MLLW `minDepthM` and `maxDepthM` calculate only for paged rows with geometry.
-- **Table, filters, preferences, and map parity:** `AdminAreas` uses `IndexPage`, `useIndexUrlState` (`?mode=list|map`), top `List | Map` controls at `1440 px` and `390 px`, saved views (`all`, `mooring_fields`, `restricted`, `archived`), filters (`kind`, `waitlist`, `geometry`), missing-geometry notices, `cap` (`1000` default, `2000` max), and table preferences under list key `"areas"` ([table_preferences.go](../../backend/internal/api/table_preferences.go)).
-- **CSV export (`POST /api/v1/admin/areas/directory/export`, [#233](https://github.com/Town-of-Provincetown/pierkeeper/issues/233)):** [router.go](../../backend/internal/api/router.go) mounts this handler inside `auth.RequireAdmin` ([export_areas.go](../../backend/internal/api/export_areas.go), [areas_export.sql](../../backend/queries/areas_export.sql)). It streams matching rows through `csv.Serve` ([export.go](../../backend/internal/csv/export.go)) inside `WithTenantTx` with no row cap. The endpoint accepts `CsvExportRequest` (`selectedIds`, `filters`, `columns`). When `selectedIds` has IDs, the query exports only those town areas (including archived rows) and ignores `q`, `view`, and `criteria`. The column allowlist permits only `area`, `kind`, `moorings`, `waiting`, `rules`, `depthRange`, `notices`, and `geometry`. The server rejects `"actions"` and unknown keys with `400`. `rules` and `notices` remain blank because schema support does not exist yet. `depthRange` uses `harbor_settings.depth_unit` and remains blank without a covering depth survey. The export excludes harbors, area-mode permit types, and holder data. This read-only export writes no audit or feed entries.
+- **Table, filters and preferences:** `AdminAreas` uses `IndexPage`, `useIndexUrlState`, the `List | Map` switch (`ListMapSwitch`) at `1440 px` and `390 px`, saved views (`all`, `mooring_fields`, `restricted`, `archived`), filters (`kind`, `waitlist`, `geometry`), missing-geometry notices, `cap` (`1000` default, `2000` max), and table preferences under list key `"areas"` ([table_preferences.go](../../backend/internal/api/table_preferences.go)).
+- **CSV export (`POST /api/v1/admin/areas/directory/export`, [#233](https://github.com/Town-of-Provincetown/pierkeeper/issues/233)):** [router.go](../../backend/internal/api/router.go) mounts this handler inside `auth.RequireAdmin` ([export_areas.go](../../backend/internal/api/export_areas.go), [areas_export.sql](../../backend/queries/areas_export.sql)). It streams matching rows through `csv.Serve` ([export.go](../../backend/internal/csv/export.go)) inside `WithTenantTx` with no row cap. The endpoint accepts `CsvExportRequest` (`selectedIds`, `filters`, `columns`). When `selectedIds` has IDs, the query exports only those town areas (including archived rows) and ignores `q`, `view`, and `criteria`. The column allowlist permits only `area`, `kind`, `moorings`, `waiting`, `rules`, `depthRange`, `notices`, and `geometry`. The server rejects `"actions"` and unknown keys with `400`. `rules` and `notices` remain blank because schema support does not exist yet. `depthRange` uses `harbor_settings.depth_unit` and remains blank without a covering depth survey. The export excludes harbors, area-mode permit types, and holder data. Each export writes one audit row and one Logbook row ([conventions](conventions.md), number 26).
 
 ### Area Details adapter (`#223`)
 

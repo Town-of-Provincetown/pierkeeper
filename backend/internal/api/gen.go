@@ -2513,6 +2513,24 @@ func (e IssueResultPayment) Valid() bool {
 	}
 }
 
+// Defines values for LinkableRecordKind.
+const (
+	LinkableRecordKindPerson LinkableRecordKind = "person"
+	LinkableRecordKindVessel LinkableRecordKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the LinkableRecordKind enum.
+func (e LinkableRecordKind) Valid() bool {
+	switch e {
+	case LinkableRecordKindPerson:
+		return true
+	case LinkableRecordKindVessel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogEntrySubjectKind.
 const (
 	LogEntrySubjectKindApplication LogEntrySubjectKind = "application"
@@ -3956,6 +3974,24 @@ func (e RecordKind) Valid() bool {
 	case RecordKindVessels:
 		return true
 	case RecordKindWaitlists:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordMentionKind.
+const (
+	RecordMentionKindPerson RecordMentionKind = "person"
+	RecordMentionKindVessel RecordMentionKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the RecordMentionKind enum.
+func (e RecordMentionKind) Valid() bool {
+	switch e {
+	case RecordMentionKindPerson:
+		return true
+	case RecordMentionKindVessel:
 		return true
 	default:
 		return false
@@ -7560,6 +7596,74 @@ type BulkMooringInspectionsResponse struct {
 	SavedCount int                               `json:"savedCount"`
 }
 
+// CatalogLayer A layer of a public data catalog, ready to draw.
+type CatalogLayer struct {
+	Attribution *string `json:"attribution,omitempty"`
+
+	// Bounds west, south, east, north
+	Bounds       *[]float64         `json:"bounds,omitempty"`
+	CatalogId    openapi_types.UUID `json:"catalogId"`
+	CatalogTitle string             `json:"catalogTitle"`
+	Description  *string            `json:"description,omitempty"`
+
+	// Draw The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+	Draw *CatalogLayerDraw `json:"draw,omitempty"`
+
+	// Facts the fields to show about a feature, in order
+	Facts *[]struct {
+		Field string `json:"field"`
+		Label string `json:"label"`
+	} `json:"facts,omitempty"`
+
+	// Format pmtiles or xyz
+	Format string `json:"format"`
+
+	// Id the stable name of the layer in its catalog
+	Id string `json:"id"`
+
+	// Kind vector or raster
+	Kind    string `json:"kind"`
+	MaxZoom int    `json:"maxZoom"`
+	MinZoom int    `json:"minZoom"`
+
+	// SourceLayer the layer inside a vector file
+	SourceLayer *string `json:"sourceLayer,omitempty"`
+	TileSize    int     `json:"tileSize"`
+	Title       string  `json:"title"`
+	Url         string  `json:"url"`
+}
+
+// CatalogLayerChoice defines model for CatalogLayerChoice.
+type CatalogLayerChoice struct {
+	// CoversHarbor the layer reaches the center of this map
+	CoversHarbor bool `json:"coversHarbor"`
+
+	// Layer A layer of a public data catalog, ready to draw.
+	Layer    CatalogLayer `json:"layer"`
+	Selected bool         `json:"selected"`
+}
+
+// CatalogLayerDraw The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+type CatalogLayerDraw struct {
+	Color   string `json:"color"`
+	ColorBy *struct {
+		Field  string `json:"field"`
+		Values []struct {
+			Color string `json:"color"`
+			Label string `json:"label"`
+			Value string `json:"value"`
+		} `json:"values"`
+	} `json:"colorBy,omitempty"`
+	Dashed *bool `json:"dashed,omitempty"`
+
+	// Geometry polygon, line or point
+	Geometry   []string `json:"geometry"`
+	LabelField *string  `json:"labelField,omitempty"`
+	Opacity    *float64 `json:"opacity,omitempty"`
+	Outline    *string  `json:"outline,omitempty"`
+	Width      *float64 `json:"width,omitempty"`
+}
+
 // Charge defines model for Charge.
 type Charge struct {
 	AmountCents   int                 `json:"amountCents"`
@@ -8116,16 +8220,12 @@ type CreateIncidentReportShareRequest struct {
 
 // CreateIncidentRequest defines model for CreateIncidentRequest.
 type CreateIncidentRequest struct {
-	ActionsTaken      *string               `json:"actionsTaken,omitempty"`
-	Findings          *string               `json:"findings,omitempty"`
-	FollowUp          *string               `json:"followUp,omitempty"`
 	IncidentType      *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople    *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText      *string               `json:"locationText,omitempty"`
 	LogEntryIds       *[]openapi_types.UUID `json:"logEntryIds,omitempty"`
 	Narrative         *string               `json:"narrative,omitempty"`
 	OccurredAt        *time.Time            `json:"occurredAt,omitempty"`
-	Outcome           *string               `json:"outcome,omitempty"`
 	ResponsibleUserId *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	Title             *string               `json:"title,omitempty"`
 	WeatherText       *string               `json:"weatherText,omitempty"`
@@ -8917,6 +9017,12 @@ type FinanceStatusPayoutsStatus string
 // FinanceStatusReadiness the administrator-facing Accounts v2 onboarding/readiness state
 type FinanceStatusReadiness string
 
+// FindRecordMentionsRequest defines model for FindRecordMentionsRequest.
+type FindRecordMentionsRequest struct {
+	// Texts the text after each "@"
+	Texts []string `json:"texts"`
+}
+
 // GLCode defines model for GLCode.
 type GLCode struct {
 	Active bool `json:"active"`
@@ -9063,14 +9169,11 @@ type InboxPage struct {
 
 // IncidentDetail defines model for IncidentDetail.
 type IncidentDetail struct {
-	ActionsTaken          string                  `json:"actionsTaken"`
 	Attachments           []EvidenceAttachment    `json:"attachments"`
 	CreatedAt             time.Time               `json:"createdAt"`
 	CreatedByName         string                  `json:"createdByName"`
 	CustodyTransfers      []CustodyTransfer       `json:"custodyTransfers"`
 	Entries               []LogEntry              `json:"entries"`
-	Findings              string                  `json:"findings"`
-	FollowUp              string                  `json:"followUp"`
 	Id                    openapi_types.UUID      `json:"id"`
 	IncidentNumber        string                  `json:"incidentNumber"`
 	IncidentType          IncidentType            `json:"incidentType"`
@@ -9078,7 +9181,6 @@ type IncidentDetail struct {
 	LocationText          string                  `json:"locationText"`
 	Narrative             string                  `json:"narrative"`
 	OccurredAt            time.Time               `json:"occurredAt"`
-	Outcome               string                  `json:"outcome"`
 	Reports               []IncidentReportVersion `json:"reports"`
 	ResponsibleIdentityId *openapi_types.UUID     `json:"responsibleIdentityId,omitempty"`
 	ResponsibleName       string                  `json:"responsibleName"`
@@ -9142,15 +9244,12 @@ type IncidentReportTimelineEntry struct {
 
 // IncidentReportVersion defines model for IncidentReportVersion.
 type IncidentReportVersion struct {
-	ActionsTaken      string                        `json:"actionsTaken"`
 	Custody           []CustodyTransfer             `json:"custody"`
 	Evidence          []EvidenceAttachment          `json:"evidence"`
 	FiledAt           time.Time                     `json:"filedAt"`
 	FiledByIdentityId *openapi_types.UUID           `json:"filedByIdentityId,omitempty"`
 	FiledByName       string                        `json:"filedByName"`
 	FiledByUserId     *openapi_types.UUID           `json:"filedByUserId,omitempty"`
-	Findings          string                        `json:"findings"`
-	FollowUp          string                        `json:"followUp"`
 	Id                openapi_types.UUID            `json:"id"`
 	IncidentId        openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber    string                        `json:"incidentNumber"`
@@ -9159,7 +9258,6 @@ type IncidentReportVersion struct {
 	LocationText      string                        `json:"locationText"`
 	Narrative         string                        `json:"narrative"`
 	OccurredAt        time.Time                     `json:"occurredAt"`
-	Outcome           string                        `json:"outcome"`
 	ReportKind        IncidentReportKind            `json:"reportKind"`
 	ResponsibleName   string                        `json:"responsibleName"`
 	StatusAtFiling    IncidentStatus                `json:"statusAtFiling"`
@@ -10041,6 +10139,23 @@ type LinkIncidentEntriesRequest struct {
 	LogEntryIds []openapi_types.UUID `json:"logEntryIds"`
 }
 
+// LinkableRecord defines model for LinkableRecord.
+type LinkableRecord struct {
+	// Details what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person
+	Details []string           `json:"details"`
+	Id      openapi_types.UUID `json:"id"`
+	Kind    LinkableRecordKind `json:"kind"`
+
+	// Label a name that no other record of the kind has in this municipality
+	Label string `json:"label"`
+
+	// Removed true for a vessel that its owner removed
+	Removed bool `json:"removed"`
+}
+
+// LinkableRecordKind defines model for LinkableRecord.Kind.
+type LinkableRecordKind string
+
 // LinkedIncidentSummary defines model for LinkedIncidentSummary.
 type LinkedIncidentSummary struct {
 	Id             openapi_types.UUID `json:"id"`
@@ -10083,11 +10198,16 @@ type LogEntry struct {
 
 // LogEntrySubject defines model for LogEntrySubject.
 type LogEntrySubject struct {
-	Id        openapi_types.UUID  `json:"id"`
-	Kind      LogEntrySubjectKind `json:"kind"`
-	Label     string              `json:"label"`
-	Link      *string             `json:"link,omitempty"`
-	RoleLabel string              `json:"roleLabel"`
+	Id   openapi_types.UUID  `json:"id"`
+	Kind LogEntrySubjectKind `json:"kind"`
+
+	// Label the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze
+	Label string  `json:"label"`
+	Link  *string `json:"link,omitempty"`
+
+	// Name the plain name, which another record can have too
+	Name      string `json:"name"`
+	RoleLabel string `json:"roleLabel"`
 }
 
 // LogEntrySubjectInput defines model for LogEntrySubjectInput.
@@ -10109,9 +10229,30 @@ type LoginRequest struct {
 	Password string              `json:"password"`
 }
 
+// MapCatalog defines model for MapCatalog.
+type MapCatalog struct {
+	// CheckError why the last read failed; empty after a good read
+	CheckError string             `json:"checkError"`
+	CheckedAt  time.Time          `json:"checkedAt"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Layers the titles of its layers
+	Layers []string `json:"layers"`
+	Title  string   `json:"title"`
+	Url    string   `json:"url"`
+}
+
+// MapCatalogInput defines model for MapCatalogInput.
+type MapCatalogInput struct {
+	Url string `json:"url"`
+}
+
 // MapData defines model for MapData.
 type MapData struct {
 	ApprovedWaters *map[string]any `json:"approvedWaters,omitempty"`
+
+	// CatalogLayers The layers of public data catalogs that this map offers. Each address is the latest file.
+	CatalogLayers *[]CatalogLayer `json:"catalogLayers,omitempty"`
 
 	// Eelgrass FeatureCollection of survey eelgrass beds (display-only, NOT a placement gate)
 	Eelgrass *map[string]any `json:"eelgrass,omitempty"`
@@ -11042,12 +11183,15 @@ type PendingEmailChangeResponse struct {
 
 // PeopleDirectoryHold Active permit or active waitlisted/offered application held by a person in this municipality (#180).
 type PeopleDirectoryHold struct {
-	Href           string                  `json:"href"`
-	Id             openapi_types.UUID      `json:"id"`
-	Kind           PeopleDirectoryHoldKind `json:"kind"`
-	Label          string                  `json:"label"`
-	LocationLabel  *string                 `json:"locationLabel,omitempty"`
-	PermitTypeName string                  `json:"permitTypeName"`
+	Href          string                  `json:"href"`
+	Id            openapi_types.UUID      `json:"id"`
+	Kind          PeopleDirectoryHoldKind `json:"kind"`
+	Label         string                  `json:"label"`
+	LocationLabel *string                 `json:"locationLabel,omitempty"`
+
+	// MooringId The mooring of the permit, or the mooring that the application is offered. The chart shows the person there.
+	MooringId      *openapi_types.UUID `json:"mooringId,omitempty"`
+	PermitTypeName string              `json:"permitTypeName"`
 }
 
 // PeopleDirectoryHoldKind defines model for PeopleDirectoryHold.Kind.
@@ -11586,40 +11730,46 @@ type PermitsDirectoryFilterOptions struct {
 
 // PermitsDirectoryItem defines model for PermitsDirectoryItem.
 type PermitsDirectoryItem struct {
-	ApplicationId     *openapi_types.UUID            `json:"applicationId,omitempty"`
-	ApplicationStatus *string                        `json:"applicationStatus,omitempty"`
-	BalanceCents      int                            `json:"balanceCents"`
-	Conditional       bool                           `json:"conditional"`
-	CreatedAt         time.Time                      `json:"createdAt"`
-	FeeCents          *int                           `json:"feeCents,omitempty"`
-	FeeEstimated      bool                           `json:"feeEstimated"`
-	HolderEmail       string                         `json:"holderEmail"`
-	HolderName        string                         `json:"holderName"`
-	HolderUserId      *openapi_types.UUID            `json:"holderUserId,omitempty"`
-	Href              string                         `json:"href"`
-	IsMooring         bool                           `json:"isMooring"`
-	Key               string                         `json:"key"`
-	Lane              PermitsDirectoryItemLane       `json:"lane"`
-	Next              string                         `json:"next"`
-	PaidCents         int                            `json:"paidCents"`
-	PaymentFailed     bool                           `json:"paymentFailed"`
-	PaymentState      *string                        `json:"paymentState,omitempty"`
-	PeriodEnd         *openapi_types.Date            `json:"periodEnd,omitempty"`
-	PeriodStart       *openapi_types.Date            `json:"periodStart,omitempty"`
-	PermitId          *openapi_types.UUID            `json:"permitId,omitempty"`
-	PermitNumber      *string                        `json:"permitNumber,omitempty"`
-	PermitTypeId      openapi_types.UUID             `json:"permitTypeId"`
-	PermitTypeName    string                         `json:"permitTypeName"`
-	Reference         *string                        `json:"reference,omitempty"`
-	SpotLabel         *string                        `json:"spotLabel,omitempty"`
-	Status            string                         `json:"status"`
-	StatusKind        PermitsDirectoryItemStatusKind `json:"statusKind"`
-	VesselId          *openapi_types.UUID            `json:"vesselId,omitempty"`
-	VesselLengthFt    *float64                       `json:"vesselLengthFt,omitempty"`
-	VesselName        *string                        `json:"vesselName,omitempty"`
-	WaitlistPosition  *int                           `json:"waitlistPosition,omitempty"`
-	WaitlistSize      *int                           `json:"waitlistSize,omitempty"`
-	Year              *int                           `json:"year,omitempty"`
+	ApplicationId     *openapi_types.UUID      `json:"applicationId,omitempty"`
+	ApplicationStatus *string                  `json:"applicationStatus,omitempty"`
+	BalanceCents      int                      `json:"balanceCents"`
+	Conditional       bool                     `json:"conditional"`
+	CreatedAt         time.Time                `json:"createdAt"`
+	FeeCents          *int                     `json:"feeCents,omitempty"`
+	FeeEstimated      bool                     `json:"feeEstimated"`
+	HolderEmail       string                   `json:"holderEmail"`
+	HolderName        string                   `json:"holderName"`
+	HolderUserId      *openapi_types.UUID      `json:"holderUserId,omitempty"`
+	Href              string                   `json:"href"`
+	IsMooring         bool                     `json:"isMooring"`
+	Key               string                   `json:"key"`
+	Lane              PermitsDirectoryItemLane `json:"lane"`
+
+	// MooringFieldId The mooring field that the application asks for. Null for a granted permit.
+	MooringFieldId *openapi_types.UUID `json:"mooringFieldId,omitempty"`
+
+	// MooringId The mooring of the record. The chart shows the record there.
+	MooringId        *openapi_types.UUID            `json:"mooringId,omitempty"`
+	Next             string                         `json:"next"`
+	PaidCents        int                            `json:"paidCents"`
+	PaymentFailed    bool                           `json:"paymentFailed"`
+	PaymentState     *string                        `json:"paymentState,omitempty"`
+	PeriodEnd        *openapi_types.Date            `json:"periodEnd,omitempty"`
+	PeriodStart      *openapi_types.Date            `json:"periodStart,omitempty"`
+	PermitId         *openapi_types.UUID            `json:"permitId,omitempty"`
+	PermitNumber     *string                        `json:"permitNumber,omitempty"`
+	PermitTypeId     openapi_types.UUID             `json:"permitTypeId"`
+	PermitTypeName   string                         `json:"permitTypeName"`
+	Reference        *string                        `json:"reference,omitempty"`
+	SpotLabel        *string                        `json:"spotLabel,omitempty"`
+	Status           string                         `json:"status"`
+	StatusKind       PermitsDirectoryItemStatusKind `json:"statusKind"`
+	VesselId         *openapi_types.UUID            `json:"vesselId,omitempty"`
+	VesselLengthFt   *float64                       `json:"vesselLengthFt,omitempty"`
+	VesselName       *string                        `json:"vesselName,omitempty"`
+	WaitlistPosition *int                           `json:"waitlistPosition,omitempty"`
+	WaitlistSize     *int                           `json:"waitlistSize,omitempty"`
+	Year             *int                           `json:"year,omitempty"`
 }
 
 // PermitsDirectoryItemLane defines model for PermitsDirectoryItemLane.
@@ -11763,6 +11913,61 @@ type PlatformPersonStatus string
 type PlatformPersonMunicipality struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+}
+
+// PlatformSchemaCounts Records of all authorities together, and of the parts that only Superusers have.
+type PlatformSchemaCounts struct {
+	ActivePermits int `json:"activePermits"`
+	Admins        int `json:"admins"`
+
+	// ApplicationsInReview applications that wait for a decision
+	ApplicationsInReview int `json:"applicationsInReview"`
+
+	// Areas mooring fields and restricted areas
+	Areas               int `json:"areas"`
+	Authorities         int `json:"authorities"`
+	ChargesOwed         int `json:"chargesOwed"`
+	ComplianceDevices   int `json:"complianceDevices"`
+	ComplianceProviders int `json:"complianceProviders"`
+	Customers           int `json:"customers"`
+
+	// Inspections mooring inspections
+	Inspections int `json:"inspections"`
+	LogEntries  int `json:"logEntries"`
+
+	// Messages questions and replies
+	Messages int `json:"messages"`
+	Moorings int `json:"moorings"`
+
+	// Notices messages that staff sent to a group
+	Notices      int `json:"notices"`
+	OpenInvoices int `json:"openInvoices"`
+
+	// Organizations active organizations
+	Organizations int `json:"organizations"`
+
+	// Patons private aids to navigation
+	Patons int `json:"patons"`
+
+	// Payments payments that succeeded
+	Payments int `json:"payments"`
+
+	// People people with a record here, also those with no account
+	People        int `json:"people"`
+	PermitTypes   int `json:"permitTypes"`
+	Products      int `json:"products"`
+	ResearchLogos int `json:"researchLogos"`
+
+	// ResearchSources web pages that the research about Authorities reads
+	ResearchSources int `json:"researchSources"`
+	Sales           int `json:"sales"`
+	Superusers      int `json:"superusers"`
+
+	// TrackerItems bugs and feature requests about PierKeeper
+	TrackerItems   int `json:"trackerItems"`
+	VesselTypes    int `json:"vesselTypes"`
+	Vessels        int `json:"vessels"`
+	WaitlistPlaces int `json:"waitlistPlaces"`
 }
 
 // PositionCheck defines model for PositionCheck.
@@ -12106,6 +12311,16 @@ type RecordComplianceReviewRequest struct {
 
 // RecordKind The directory that selectedIds come from.
 type RecordKind string
+
+// RecordMention The name after "@" in a staff text, and the record that it means. Two records can have one name; then the page shows no link.
+type RecordMention struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind RecordMentionKind  `json:"kind"`
+	Name string             `json:"name"`
+}
+
+// RecordMentionKind defines model for RecordMention.Kind.
+type RecordMentionKind string
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -12455,6 +12670,50 @@ type SaleResultPayment string
 // SaleResultSettlement defines model for SaleResult.Settlement.
 type SaleResultSettlement string
 
+// SchemaCounts Records of one authority. Each number follows the rule of its list page.
+type SchemaCounts struct {
+	ActivePermits int `json:"activePermits"`
+	Admins        int `json:"admins"`
+
+	// ApplicationsInReview applications that wait for a decision
+	ApplicationsInReview int `json:"applicationsInReview"`
+
+	// Areas mooring fields and restricted areas
+	Areas       int `json:"areas"`
+	ChargesOwed int `json:"chargesOwed"`
+	Customers   int `json:"customers"`
+
+	// Inspections mooring inspections
+	Inspections int `json:"inspections"`
+	LogEntries  int `json:"logEntries"`
+
+	// Messages questions and replies
+	Messages int `json:"messages"`
+	Moorings int `json:"moorings"`
+
+	// Notices messages that staff sent to a group
+	Notices      int `json:"notices"`
+	OpenInvoices int `json:"openInvoices"`
+
+	// Organizations active organizations
+	Organizations int `json:"organizations"`
+
+	// Patons private aids to navigation
+	Patons int `json:"patons"`
+
+	// Payments payments that succeeded
+	Payments int `json:"payments"`
+
+	// People people with a record here, also those with no account
+	People         int `json:"people"`
+	PermitTypes    int `json:"permitTypes"`
+	Products       int `json:"products"`
+	Sales          int `json:"sales"`
+	VesselTypes    int `json:"vesselTypes"`
+	Vessels        int `json:"vessels"`
+	WaitlistPlaces int `json:"waitlistPlaces"`
+}
+
 // SearchAuthorizedContact defines model for SearchAuthorizedContact.
 type SearchAuthorizedContact struct {
 	Email *string `json:"email,omitempty"`
@@ -12500,15 +12759,18 @@ type SearchPersonItem struct {
 	EmergencyContactName  *string                   `json:"emergencyContactName,omitempty"`
 	EmergencyContactPhone *string                   `json:"emergencyContactPhone,omitempty"`
 	Id                    openapi_types.UUID        `json:"id"`
-	Name                  string                    `json:"name"`
-	Phone                 *string                   `json:"phone,omitempty"`
-	QuickAction           SearchQuickAction         `json:"quickAction"`
-	Role                  *string                   `json:"role,omitempty"`
-	Status                *string                   `json:"status,omitempty"`
-	TenantName            *string                   `json:"tenantName,omitempty"`
-	TenantSlug            *string                   `json:"tenantSlug,omitempty"`
-	To                    string                    `json:"to"`
-	UserId                *openapi_types.UUID       `json:"userId,omitempty"`
+
+	// Label the name, with the email or the phone when another person here has the same name
+	Label       string              `json:"label"`
+	Name        string              `json:"name"`
+	Phone       *string             `json:"phone,omitempty"`
+	QuickAction SearchQuickAction   `json:"quickAction"`
+	Role        *string             `json:"role,omitempty"`
+	Status      *string             `json:"status,omitempty"`
+	TenantName  *string             `json:"tenantName,omitempty"`
+	TenantSlug  *string             `json:"tenantSlug,omitempty"`
+	To          string              `json:"to"`
+	UserId      *openapi_types.UUID `json:"userId,omitempty"`
 }
 
 // SearchQuickAction defines model for SearchQuickAction.
@@ -12543,16 +12805,22 @@ type SearchSlipItem struct {
 
 // SearchVesselItem defines model for SearchVesselItem.
 type SearchVesselItem struct {
-	Id          openapi_types.UUID `json:"id"`
-	LengthFt    float64            `json:"lengthFt"`
-	Name        string             `json:"name"`
-	OwnerName   *string            `json:"ownerName,omitempty"`
-	OwnerPhone  *string            `json:"ownerPhone,omitempty"`
-	QuickAction SearchQuickAction  `json:"quickAction"`
-	TenantName  *string            `json:"tenantName,omitempty"`
-	TenantSlug  *string            `json:"tenantSlug,omitempty"`
-	To          string             `json:"to"`
-	TypeName    string             `json:"typeName"`
+	Id openapi_types.UUID `json:"id"`
+
+	// Label the name, with the number or the owner when another vessel here has the same name
+	Label    string  `json:"label"`
+	LengthFt float64 `json:"lengthFt"`
+	Name     string  `json:"name"`
+
+	// Number the registration number, or the hull ID when there is none; empty when neither is known
+	Number      string            `json:"number"`
+	OwnerName   *string           `json:"ownerName,omitempty"`
+	OwnerPhone  *string           `json:"ownerPhone,omitempty"`
+	QuickAction SearchQuickAction `json:"quickAction"`
+	TenantName  *string           `json:"tenantName,omitempty"`
+	TenantSlug  *string           `json:"tenantSlug,omitempty"`
+	To          string            `json:"to"`
+	TypeName    string            `json:"typeName"`
 }
 
 // SelectedInvoicesPreview defines model for SelectedInvoicesPreview.
@@ -12742,15 +13010,12 @@ type SettingsInputDepthUnit string
 
 // SharedIncidentReportDetail defines model for SharedIncidentReportDetail.
 type SharedIncidentReportDetail struct {
-	ActionsTaken          string                        `json:"actionsTaken"`
 	ApprovedAt            time.Time                     `json:"approvedAt"`
 	ApprovedByName        string                        `json:"approvedByName"`
 	Custody               []CustodyTransfer             `json:"custody"`
 	Evidence              []EvidenceAttachment          `json:"evidence"`
 	FiledAt               time.Time                     `json:"filedAt"`
 	FiledByName           string                        `json:"filedByName"`
-	Findings              string                        `json:"findings"`
-	FollowUp              string                        `json:"followUp"`
 	IncidentId            openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber        string                        `json:"incidentNumber"`
 	IncidentType          IncidentType                  `json:"incidentType"`
@@ -12762,7 +13027,6 @@ type SharedIncidentReportDetail struct {
 	OriginatingTenantId   openapi_types.UUID            `json:"originatingTenantId"`
 	OriginatingTenantName string                        `json:"originatingTenantName"`
 	OriginatingTenantSlug string                        `json:"originatingTenantSlug"`
-	Outcome               string                        `json:"outcome"`
 	ReportId              openapi_types.UUID            `json:"reportId"`
 	ReportKind            IncidentReportKind            `json:"reportKind"`
 	ResponsibleName       string                        `json:"responsibleName"`
@@ -13837,16 +14101,12 @@ type UpdateEvidenceMetadataRequest struct {
 
 // UpdateIncidentRequest defines model for UpdateIncidentRequest.
 type UpdateIncidentRequest struct {
-	ActionsTaken          *string               `json:"actionsTaken,omitempty"`
 	ClearResponsibleUser  *bool                 `json:"clearResponsibleUser,omitempty"`
-	Findings              *string               `json:"findings,omitempty"`
-	FollowUp              *string               `json:"followUp,omitempty"`
 	IncidentType          *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople        *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText          *string               `json:"locationText,omitempty"`
 	Narrative             *string               `json:"narrative,omitempty"`
 	OccurredAt            *time.Time            `json:"occurredAt,omitempty"`
-	Outcome               *string               `json:"outcome,omitempty"`
 	ResponsibleUserId     *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
 	Title                 *string               `json:"title,omitempty"`
@@ -14280,7 +14540,10 @@ type VesselsDirectoryInsuranceStatus string
 
 // VesselsDirectoryItem One row in the paged Vessels directory (#181).
 type VesselsDirectoryItem struct {
-	Commercial          bool                            `json:"commercial"`
+	Commercial bool `json:"commercial"`
+
+	// DocumentationNumber USCG documentation number
+	DocumentationNumber *string                         `json:"documentationNumber,omitempty"`
 	DraftFt             *float64                        `json:"draftFt,omitempty"`
 	FieldValues         map[string]any                  `json:"fieldValues"`
 	HeroPhotoId         *openapi_types.UUID             `json:"heroPhotoId,omitempty"`
@@ -14299,9 +14562,12 @@ type VesselsDirectoryItem struct {
 	OwnerName           *string                         `json:"ownerName,omitempty"`
 	RegistrationNumber  *string                         `json:"registrationNumber,omitempty"`
 	RemovedAt           *time.Time                      `json:"removedAt,omitempty"`
-	TownPermitNumber    *string                         `json:"townPermitNumber,omitempty"`
-	TypeName            string                          `json:"typeName"`
-	VesselTypeId        openapi_types.UUID              `json:"vesselTypeId"`
+
+	// SerialNumber manufacturer serial number
+	SerialNumber     *string            `json:"serialNumber,omitempty"`
+	TownPermitNumber *string            `json:"townPermitNumber,omitempty"`
+	TypeName         string             `json:"typeName"`
+	VesselTypeId     openapi_types.UUID `json:"vesselTypeId"`
 }
 
 // VesselsDirectoryLocation Active permitted mooring or inventory unit currently assigned to a vessel (#181).
@@ -14652,6 +14918,11 @@ type CompareAuthoritiesParams struct {
 type UploadAdminAuthorityLogoMultipartBody struct {
 	// File PNG, JPEG, WebP, or SVG logo, at most 2 MB.
 	File openapi_types.File `json:"file"`
+}
+
+// ChooseCatalogLayerJSONBody defines body for ChooseCatalogLayer for application/json ContentType.
+type ChooseCatalogLayerJSONBody struct {
+	Selected bool `json:"selected"`
 }
 
 // ListChargesParams defines parameters for ListCharges.
@@ -15691,6 +15962,9 @@ type DecideAuthorityResearchFactJSONRequestBody = DecideAuthorityFactRequest
 // DecideAuthorityResearchFieldJSONRequestBody defines body for DecideAuthorityResearchField for application/json ContentType.
 type DecideAuthorityResearchFieldJSONRequestBody = DecideAuthorityFieldRequest
 
+// ChooseCatalogLayerJSONRequestBody defines body for ChooseCatalogLayer for application/json ContentType.
+type ChooseCatalogLayerJSONRequestBody ChooseCatalogLayerJSONBody
+
 // RecordChargePaymentJSONRequestBody defines body for RecordChargePayment for application/json ContentType.
 type RecordChargePaymentJSONRequestBody RecordChargePaymentJSONBody
 
@@ -15850,6 +16124,9 @@ type UpdateLogEntryJSONRequestBody = UpdateLogEntryRequest
 // CorrectLogEntryJSONRequestBody defines body for CorrectLogEntry for application/json ContentType.
 type CorrectLogEntryJSONRequestBody = CorrectLogEntryRequest
 
+// ApproveMapCatalogJSONRequestBody defines body for ApproveMapCatalog for application/json ContentType.
+type ApproveMapCatalogJSONRequestBody = MapCatalogInput
+
 // SendBroadcastJSONRequestBody defines body for SendBroadcast for application/json ContentType.
 type SendBroadcastJSONRequestBody = BroadcastRequest
 
@@ -15972,6 +16249,12 @@ type RestoreProductJSONRequestBody = RestoreProductRequest
 
 // SaveProfileSchemaJSONRequestBody defines body for SaveProfileSchema for application/json ContentType.
 type SaveProfileSchemaJSONRequestBody SaveProfileSchemaJSONBody
+
+// SaveRecordMentionJSONRequestBody defines body for SaveRecordMention for application/json ContentType.
+type SaveRecordMentionJSONRequestBody = RecordMention
+
+// FindRecordMentionsJSONRequestBody defines body for FindRecordMentions for application/json ContentType.
+type FindRecordMentionsJSONRequestBody = FindRecordMentionsRequest
 
 // UpdateResearchSettingsJSONRequestBody defines body for UpdateResearchSettings for application/json ContentType.
 type UpdateResearchSettingsJSONRequestBody = UpdateResearchSettingsRequest
@@ -16486,6 +16769,12 @@ type ServerInterface interface {
 	// ListAuthorityTrackedSources List tracked research source URLs and check status for an Authority (super-admin only)
 	// (GET /admin/authorities/{slug}/sources)
 	ListAuthorityTrackedSources(w http.ResponseWriter, r *http.Request, slug string)
+	// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+	// (GET /admin/catalog-layers)
+	ListCatalogLayers(w http.ResponseWriter, r *http.Request)
+	// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+	// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+	ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string)
 	// ListCharges All charges for the tenant (admin), optionally filtered by status
 	// (GET /admin/charges)
 	ListCharges(w http.ResponseWriter, r *http.Request, params ListChargesParams)
@@ -16804,6 +17093,15 @@ type ServerInterface interface {
 	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
 	// (POST /admin/log-entries/{id}/correct)
 	CorrectLogEntry(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListMapCatalogs The public data catalogs approved for the map (super user)
+	// (GET /admin/map-catalogs)
+	ListMapCatalogs(w http.ResponseWriter, r *http.Request)
+	// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+	// (POST /admin/map-catalogs)
+	ApproveMapCatalog(w http.ResponseWriter, r *http.Request)
+	// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+	// (DELETE /admin/map-catalogs/{id})
+	RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(w http.ResponseWriter, r *http.Request)
@@ -17047,6 +17345,9 @@ type ServerInterface interface {
 	// UnlockPlatformAccount Clear the lock after five failed sign-ins (super-admin only,
 	// (POST /admin/platform/people/{id}/unlock)
 	UnlockPlatformAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+	// (GET /admin/platform/schema/counts)
+	GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request)
 	// ListTownTwoFactorPolicies The two-factor policy of every town (super-admin only,
 	// (GET /admin/platform/two-factor)
 	ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request)
@@ -17074,6 +17375,15 @@ type ServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(w http.ResponseWriter, r *http.Request)
+	// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+	// (GET /admin/record-mentions)
+	ListLinkableRecords(w http.ResponseWriter, r *http.Request)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(w http.ResponseWriter, r *http.Request)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(w http.ResponseWriter, r *http.Request)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(w http.ResponseWriter, r *http.Request)
@@ -17104,6 +17414,9 @@ type ServerInterface interface {
 	// BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 	// (POST /admin/sales/bill-accounts)
 	BillAccounts(w http.ResponseWriter, r *http.Request, params BillAccountsParams)
+	// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+	// (GET /admin/schema/counts)
+	GetSchemaCounts(w http.ResponseWriter, r *http.Request)
 	// DeleteSonarSurvey Remove the tenant's sonar survey (admin)
 	// (DELETE /admin/sonar-survey)
 	DeleteSonarSurvey(w http.ResponseWriter, r *http.Request)
@@ -18113,6 +18426,18 @@ func (_ Unimplemented) ListAuthorityTrackedSources(w http.ResponseWriter, r *htt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+// (GET /admin/catalog-layers)
+func (_ Unimplemented) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+func (_ Unimplemented) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCharges All charges for the tenant (admin), optionally filtered by status
 // (GET /admin/charges)
 func (_ Unimplemented) ListCharges(w http.ResponseWriter, r *http.Request, params ListChargesParams) {
@@ -18747,6 +19072,24 @@ func (_ Unimplemented) CorrectLogEntry(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMapCatalogs The public data catalogs approved for the map (super user)
+// (GET /admin/map-catalogs)
+func (_ Unimplemented) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+// (POST /admin/map-catalogs)
+func (_ Unimplemented) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+// (DELETE /admin/map-catalogs/{id})
+func (_ Unimplemented) RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 // (GET /admin/messages)
 func (_ Unimplemented) ListBroadcasts(w http.ResponseWriter, r *http.Request) {
@@ -19223,6 +19566,12 @@ func (_ Unimplemented) UnlockPlatformAccount(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+// (GET /admin/platform/schema/counts)
+func (_ Unimplemented) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTownTwoFactorPolicies The two-factor policy of every town (super-admin only,
 // (GET /admin/platform/two-factor)
 func (_ Unimplemented) ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request) {
@@ -19274,6 +19623,24 @@ func (_ Unimplemented) GetProfileSchema(w http.ResponseWriter, r *http.Request) 
 // SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 // (PUT /admin/profile-fields)
 func (_ Unimplemented) SaveProfileSchema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+// (GET /admin/record-mentions)
+func (_ Unimplemented) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+// (POST /admin/record-mentions)
+func (_ Unimplemented) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+// (POST /admin/record-mentions/find)
+func (_ Unimplemented) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19330,6 +19697,12 @@ func (_ Unimplemented) RecordSale(w http.ResponseWriter, r *http.Request) {
 // BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 // (POST /admin/sales/bill-accounts)
 func (_ Unimplemented) BillAccounts(w http.ResponseWriter, r *http.Request, params BillAccountsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+// (GET /admin/schema/counts)
+func (_ Unimplemented) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22503,6 +22876,55 @@ func (siw *ServerInterfaceWrapper) ListAuthorityTrackedSources(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// ListCatalogLayers operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogLayers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChooseCatalogLayer operation middleware
+func (siw *ServerInterfaceWrapper) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "catalogId" -------------
+	var catalogId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "catalogId", chi.URLParam(r, "catalogId"), &catalogId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "catalogId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "layerId" -------------
+	var layerId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layerId", chi.URLParam(r, "layerId"), &layerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseCatalogLayer(w, r, catalogId, layerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCharges operation middleware
 func (siw *ServerInterfaceWrapper) ListCharges(w http.ResponseWriter, r *http.Request) {
 
@@ -25201,6 +25623,60 @@ func (siw *ServerInterfaceWrapper) CorrectLogEntry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CorrectLogEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMapCatalogs operation middleware
+func (siw *ServerInterfaceWrapper) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMapCatalogs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMapCatalog operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMapCatalog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMapCatalog operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMapCatalog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMapCatalog(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27912,6 +28388,20 @@ func (siw *ServerInterfaceWrapper) UnlockPlatformAccount(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlatformSchemaCounts operation middleware
+func (siw *ServerInterfaceWrapper) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlatformSchemaCounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTownTwoFactorPolicies operation middleware
 func (siw *ServerInterfaceWrapper) ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request) {
 
@@ -28096,6 +28586,48 @@ func (siw *ServerInterfaceWrapper) SaveProfileSchema(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SaveProfileSchema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLinkableRecords operation middleware
+func (siw *ServerInterfaceWrapper) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLinkableRecords(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveRecordMention operation middleware
+func (siw *ServerInterfaceWrapper) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveRecordMention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRecordMentions operation middleware
+func (siw *ServerInterfaceWrapper) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRecordMentions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28323,6 +28855,20 @@ func (siw *ServerInterfaceWrapper) BillAccounts(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BillAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSchemaCounts operation middleware
+func (siw *ServerInterfaceWrapper) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSchemaCounts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35532,6 +36078,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/admin/platform/people/{id}/two-factor/remove", wrapper.RemovePlatformPersonTwoFactor)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/platform/schema/counts", wrapper.GetPlatformSchemaCounts)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/platform/two-factor", wrapper.ListTownTwoFactorPolicies)
 	})
 	r.Group(func(r chi.Router) {
@@ -35884,6 +36433,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/survey-layers/archived", wrapper.ListArchivedSurveyLayers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/map-catalogs", wrapper.ListMapCatalogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/map-catalogs", wrapper.ApproveMapCatalog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/map-catalogs/{id}", wrapper.RemoveMapCatalog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/catalog-layers", wrapper.ListCatalogLayers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/admin/catalog-layers/{catalogId}/{layerId}", wrapper.ChooseCatalogLayer)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/admin/survey-layer/{kind}", wrapper.DeleteSurveyLayer)
@@ -36528,6 +37092,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/admin/two-factor/policy", wrapper.UpdateTwoFactorPolicy)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/schema/counts", wrapper.GetSchemaCounts)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/waitlist/settings", wrapper.GetPublicWaitlistSettings)
 	})
 	r.Group(func(r chi.Router) {
@@ -36691,6 +37258,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/account", wrapper.GetMyAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/record-mentions", wrapper.ListLinkableRecords)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions", wrapper.SaveRecordMention)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions/find", wrapper.FindRecordMentions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/log-entries", wrapper.ListLogEntries)
@@ -39046,6 +39622,91 @@ func (response ListAuthorityTrackedSources403Response) VisitListAuthorityTracked
 type ListAuthorityTrackedSources404JSONResponse ErrorResponse
 
 func (response ListAuthorityTrackedSources404JSONResponse) VisitListAuthorityTrackedSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogLayersRequestObject struct {
+}
+
+type ListCatalogLayersResponseObject interface {
+	VisitListCatalogLayersResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogLayers200JSONResponse []CatalogLayerChoice
+
+func (response ListCatalogLayers200JSONResponse) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogLayers401Response struct {
+}
+
+func (response ListCatalogLayers401Response) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListCatalogLayers403Response struct {
+}
+
+func (response ListCatalogLayers403Response) VisitListCatalogLayersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ChooseCatalogLayerRequestObject struct {
+	CatalogId openapi_types.UUID `json:"catalogId"`
+	LayerId   string             `json:"layerId"`
+	Body      *ChooseCatalogLayerJSONRequestBody
+}
+
+type ChooseCatalogLayerResponseObject interface {
+	VisitChooseCatalogLayerResponse(w http.ResponseWriter) error
+}
+
+type ChooseCatalogLayer204Response struct {
+}
+
+func (response ChooseCatalogLayer204Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChooseCatalogLayer401Response struct {
+}
+
+func (response ChooseCatalogLayer401Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ChooseCatalogLayer403Response struct {
+}
+
+func (response ChooseCatalogLayer403Response) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ChooseCatalogLayer404JSONResponse ErrorResponse
+
+func (response ChooseCatalogLayer404JSONResponse) VisitChooseCatalogLayerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -44992,6 +45653,149 @@ func (response CorrectLogEntry409JSONResponse) VisitCorrectLogEntryResponse(w ht
 	return err
 }
 
+type ListMapCatalogsRequestObject struct {
+}
+
+type ListMapCatalogsResponseObject interface {
+	VisitListMapCatalogsResponse(w http.ResponseWriter) error
+}
+
+type ListMapCatalogs200JSONResponse []MapCatalog
+
+func (response ListMapCatalogs200JSONResponse) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMapCatalogs401Response struct {
+}
+
+func (response ListMapCatalogs401Response) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListMapCatalogs403Response struct {
+}
+
+func (response ListMapCatalogs403Response) VisitListMapCatalogsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ApproveMapCatalogRequestObject struct {
+	Body *ApproveMapCatalogJSONRequestBody
+}
+
+type ApproveMapCatalogResponseObject interface {
+	VisitApproveMapCatalogResponse(w http.ResponseWriter) error
+}
+
+type ApproveMapCatalog200JSONResponse MapCatalog
+
+func (response ApproveMapCatalog200JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMapCatalog400JSONResponse ErrorResponse
+
+func (response ApproveMapCatalog400JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMapCatalog401Response struct {
+}
+
+func (response ApproveMapCatalog401Response) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ApproveMapCatalog403Response struct {
+}
+
+func (response ApproveMapCatalog403Response) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ApproveMapCatalog409JSONResponse ErrorResponse
+
+func (response ApproveMapCatalog409JSONResponse) VisitApproveMapCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMapCatalogRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RemoveMapCatalogResponseObject interface {
+	VisitRemoveMapCatalogResponse(w http.ResponseWriter) error
+}
+
+type RemoveMapCatalog204Response struct {
+}
+
+func (response RemoveMapCatalog204Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMapCatalog401Response struct {
+}
+
+func (response RemoveMapCatalog401Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RemoveMapCatalog403Response struct {
+}
+
+func (response RemoveMapCatalog403Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RemoveMapCatalog404Response struct {
+}
+
+func (response RemoveMapCatalog404Response) VisitRemoveMapCatalogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
 type ListBroadcastsRequestObject struct {
 }
 
@@ -49696,6 +50500,43 @@ func (response UnlockPlatformAccount409JSONResponse) VisitUnlockPlatformAccountR
 	return err
 }
 
+type GetPlatformSchemaCountsRequestObject struct {
+}
+
+type GetPlatformSchemaCountsResponseObject interface {
+	VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error
+}
+
+type GetPlatformSchemaCounts200JSONResponse PlatformSchemaCounts
+
+func (response GetPlatformSchemaCounts200JSONResponse) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformSchemaCounts401Response struct {
+}
+
+func (response GetPlatformSchemaCounts401Response) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetPlatformSchemaCounts403Response struct {
+}
+
+func (response GetPlatformSchemaCounts403Response) VisitGetPlatformSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
 type ListTownTwoFactorPoliciesRequestObject struct {
 }
 
@@ -50195,6 +51036,183 @@ func (response SaveProfileSchema403Response) VisitSaveProfileSchemaResponse(w ht
 	return nil
 }
 
+type ListLinkableRecordsRequestObject struct {
+}
+
+type ListLinkableRecordsResponseObject interface {
+	VisitListLinkableRecordsResponse(w http.ResponseWriter) error
+}
+
+type ListLinkableRecords200JSONResponse []LinkableRecord
+
+func (response ListLinkableRecords200JSONResponse) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLinkableRecords401Response struct {
+}
+
+func (response ListLinkableRecords401Response) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListLinkableRecords403Response struct {
+}
+
+func (response ListLinkableRecords403Response) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListLinkableRecords404JSONResponse ErrorResponse
+
+func (response ListLinkableRecords404JSONResponse) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecordMentionRequestObject struct {
+	Body *SaveRecordMentionJSONRequestBody
+}
+
+type SaveRecordMentionResponseObject interface {
+	VisitSaveRecordMentionResponse(w http.ResponseWriter) error
+}
+
+type SaveRecordMention204Response struct {
+}
+
+func (response SaveRecordMention204Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveRecordMention400JSONResponse ErrorResponse
+
+func (response SaveRecordMention400JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecordMention401Response struct {
+}
+
+func (response SaveRecordMention401Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type SaveRecordMention403Response struct {
+}
+
+func (response SaveRecordMention403Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SaveRecordMention404JSONResponse ErrorResponse
+
+func (response SaveRecordMention404JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentionsRequestObject struct {
+	Body *FindRecordMentionsJSONRequestBody
+}
+
+type FindRecordMentionsResponseObject interface {
+	VisitFindRecordMentionsResponse(w http.ResponseWriter) error
+}
+
+type FindRecordMentions200JSONResponse []RecordMention
+
+func (response FindRecordMentions200JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions400JSONResponse ErrorResponse
+
+func (response FindRecordMentions400JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions401Response struct {
+}
+
+func (response FindRecordMentions401Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type FindRecordMentions403Response struct {
+}
+
+func (response FindRecordMentions403Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type FindRecordMentions404JSONResponse ErrorResponse
+
+func (response FindRecordMentions404JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetResearchSettingsRequestObject struct {
 }
 
@@ -50670,6 +51688,43 @@ func (response BillAccounts409JSONResponse) VisitBillAccountsResponse(w http.Res
 	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetSchemaCountsRequestObject struct {
+}
+
+type GetSchemaCountsResponseObject interface {
+	VisitGetSchemaCountsResponse(w http.ResponseWriter) error
+}
+
+type GetSchemaCounts200JSONResponse SchemaCounts
+
+func (response GetSchemaCounts200JSONResponse) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSchemaCounts401Response struct {
+}
+
+func (response GetSchemaCounts401Response) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetSchemaCounts403Response struct {
+}
+
+func (response GetSchemaCounts403Response) VisitGetSchemaCountsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
 }
 
 type DeleteSonarSurveyRequestObject struct {
@@ -64108,6 +65163,12 @@ type StrictServerInterface interface {
 	// ListAuthorityTrackedSources List tracked research source URLs and check status for an Authority (super-admin only)
 	// (GET /admin/authorities/{slug}/sources)
 	ListAuthorityTrackedSources(ctx context.Context, request ListAuthorityTrackedSourcesRequestObject) (ListAuthorityTrackedSourcesResponseObject, error)
+	// ListCatalogLayers The layers of the approved catalogs, and which ones this map offers (admin)
+	// (GET /admin/catalog-layers)
+	ListCatalogLayers(ctx context.Context, request ListCatalogLayersRequestObject) (ListCatalogLayersResponseObject, error)
+	// ChooseCatalogLayer Add a catalog layer to this map, or take it off (admin)
+	// (PUT /admin/catalog-layers/{catalogId}/{layerId})
+	ChooseCatalogLayer(ctx context.Context, request ChooseCatalogLayerRequestObject) (ChooseCatalogLayerResponseObject, error)
 	// ListCharges All charges for the tenant (admin), optionally filtered by status
 	// (GET /admin/charges)
 	ListCharges(ctx context.Context, request ListChargesRequestObject) (ListChargesResponseObject, error)
@@ -64426,6 +65487,15 @@ type StrictServerInterface interface {
 	// CorrectLogEntry Record a correction that supersedes an active log entry while preserving the original (admin)
 	// (POST /admin/log-entries/{id}/correct)
 	CorrectLogEntry(ctx context.Context, request CorrectLogEntryRequestObject) (CorrectLogEntryResponseObject, error)
+	// ListMapCatalogs The public data catalogs approved for the map (super user)
+	// (GET /admin/map-catalogs)
+	ListMapCatalogs(ctx context.Context, request ListMapCatalogsRequestObject) (ListMapCatalogsResponseObject, error)
+	// ApproveMapCatalog Approve a data catalog by the address of its map layer list (super user)
+	// (POST /admin/map-catalogs)
+	ApproveMapCatalog(ctx context.Context, request ApproveMapCatalogRequestObject) (ApproveMapCatalogResponseObject, error)
+	// RemoveMapCatalog Remove a data catalog and take its layers off every map (super user)
+	// (DELETE /admin/map-catalogs/{id})
+	RemoveMapCatalog(ctx context.Context, request RemoveMapCatalogRequestObject) (RemoveMapCatalogResponseObject, error)
 	// ListBroadcasts Messages sent to customers, newest first (permission messages.send)
 	// (GET /admin/messages)
 	ListBroadcasts(ctx context.Context, request ListBroadcastsRequestObject) (ListBroadcastsResponseObject, error)
@@ -64669,6 +65739,9 @@ type StrictServerInterface interface {
 	// UnlockPlatformAccount Clear the lock after five failed sign-ins (super-admin only,
 	// (POST /admin/platform/people/{id}/unlock)
 	UnlockPlatformAccount(ctx context.Context, request UnlockPlatformAccountRequestObject) (UnlockPlatformAccountResponseObject, error)
+	// GetPlatformSchemaCounts How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only)
+	// (GET /admin/platform/schema/counts)
+	GetPlatformSchemaCounts(ctx context.Context, request GetPlatformSchemaCountsRequestObject) (GetPlatformSchemaCountsResponseObject, error)
 	// ListTownTwoFactorPolicies The two-factor policy of every town (super-admin only,
 	// (GET /admin/platform/two-factor)
 	ListTownTwoFactorPolicies(ctx context.Context, request ListTownTwoFactorPoliciesRequestObject) (ListTownTwoFactorPoliciesResponseObject, error)
@@ -64696,6 +65769,15 @@ type StrictServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(ctx context.Context, request SaveProfileSchemaRequestObject) (SaveProfileSchemaResponseObject, error)
+	// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+	// (GET /admin/record-mentions)
+	ListLinkableRecords(ctx context.Context, request ListLinkableRecordsRequestObject) (ListLinkableRecordsResponseObject, error)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(ctx context.Context, request SaveRecordMentionRequestObject) (SaveRecordMentionResponseObject, error)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(ctx context.Context, request FindRecordMentionsRequestObject) (FindRecordMentionsResponseObject, error)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(ctx context.Context, request GetResearchSettingsRequestObject) (GetResearchSettingsResponseObject, error)
@@ -64726,6 +65808,9 @@ type StrictServerInterface interface {
 	// BillAccounts Bill unbilled account purchases, one invoice per customer (admin)
 	// (POST /admin/sales/bill-accounts)
 	BillAccounts(ctx context.Context, request BillAccountsRequestObject) (BillAccountsResponseObject, error)
+	// GetSchemaCounts How many records of each kind this authority has, for the Schema page (admin)
+	// (GET /admin/schema/counts)
+	GetSchemaCounts(ctx context.Context, request GetSchemaCountsRequestObject) (GetSchemaCountsResponseObject, error)
 	// DeleteSonarSurvey Remove the tenant's sonar survey (admin)
 	// (DELETE /admin/sonar-survey)
 	DeleteSonarSurvey(ctx context.Context, request DeleteSonarSurveyRequestObject) (DeleteSonarSurveyResponseObject, error)
@@ -66712,6 +67797,64 @@ func (sh *strictHandler) ListAuthorityTrackedSources(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAuthorityTrackedSourcesResponseObject); ok {
 		if err := validResponse.VisitListAuthorityTrackedSourcesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogLayers operation middleware
+func (sh *strictHandler) ListCatalogLayers(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogLayersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogLayers(ctx, request.(ListCatalogLayersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogLayers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogLayersResponseObject); ok {
+		if err := validResponse.VisitListCatalogLayersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChooseCatalogLayer operation middleware
+func (sh *strictHandler) ChooseCatalogLayer(w http.ResponseWriter, r *http.Request, catalogId openapi_types.UUID, layerId string) {
+	var request ChooseCatalogLayerRequestObject
+
+	request.CatalogId = catalogId
+	request.LayerId = layerId
+
+	var body ChooseCatalogLayerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseCatalogLayer(ctx, request.(ChooseCatalogLayerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseCatalogLayer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseCatalogLayerResponseObject); ok {
+		if err := validResponse.VisitChooseCatalogLayerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -69777,6 +70920,87 @@ func (sh *strictHandler) CorrectLogEntry(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListMapCatalogs operation middleware
+func (sh *strictHandler) ListMapCatalogs(w http.ResponseWriter, r *http.Request) {
+	var request ListMapCatalogsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMapCatalogs(ctx, request.(ListMapCatalogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMapCatalogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMapCatalogsResponseObject); ok {
+		if err := validResponse.VisitListMapCatalogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveMapCatalog operation middleware
+func (sh *strictHandler) ApproveMapCatalog(w http.ResponseWriter, r *http.Request) {
+	var request ApproveMapCatalogRequestObject
+
+	var body ApproveMapCatalogJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveMapCatalog(ctx, request.(ApproveMapCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveMapCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveMapCatalogResponseObject); ok {
+		if err := validResponse.VisitApproveMapCatalogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMapCatalog operation middleware
+func (sh *strictHandler) RemoveMapCatalog(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RemoveMapCatalogRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMapCatalog(ctx, request.(RemoveMapCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMapCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMapCatalogResponseObject); ok {
+		if err := validResponse.VisitRemoveMapCatalogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListBroadcasts operation middleware
 func (sh *strictHandler) ListBroadcasts(w http.ResponseWriter, r *http.Request) {
 	var request ListBroadcastsRequestObject
@@ -72137,6 +73361,30 @@ func (sh *strictHandler) UnlockPlatformAccount(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// GetPlatformSchemaCounts operation middleware
+func (sh *strictHandler) GetPlatformSchemaCounts(w http.ResponseWriter, r *http.Request) {
+	var request GetPlatformSchemaCountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPlatformSchemaCounts(ctx, request.(GetPlatformSchemaCountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlatformSchemaCounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlatformSchemaCountsResponseObject); ok {
+		if err := validResponse.VisitGetPlatformSchemaCountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTownTwoFactorPolicies operation middleware
 func (sh *strictHandler) ListTownTwoFactorPolicies(w http.ResponseWriter, r *http.Request) {
 	var request ListTownTwoFactorPoliciesRequestObject
@@ -72394,6 +73642,92 @@ func (sh *strictHandler) SaveProfileSchema(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveProfileSchemaResponseObject); ok {
 		if err := validResponse.VisitSaveProfileSchemaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLinkableRecords operation middleware
+func (sh *strictHandler) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+	var request ListLinkableRecordsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLinkableRecords(ctx, request.(ListLinkableRecordsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLinkableRecords")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLinkableRecordsResponseObject); ok {
+		if err := validResponse.VisitListLinkableRecordsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveRecordMention operation middleware
+func (sh *strictHandler) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	var request SaveRecordMentionRequestObject
+
+	var body SaveRecordMentionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveRecordMention(ctx, request.(SaveRecordMentionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveRecordMention")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveRecordMentionResponseObject); ok {
+		if err := validResponse.VisitSaveRecordMentionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRecordMentions operation middleware
+func (sh *strictHandler) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+	var request FindRecordMentionsRequestObject
+
+	var body FindRecordMentionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRecordMentions(ctx, request.(FindRecordMentionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRecordMentions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRecordMentionsResponseObject); ok {
+		if err := validResponse.VisitFindRecordMentionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -72692,6 +74026,30 @@ func (sh *strictHandler) BillAccounts(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BillAccountsResponseObject); ok {
 		if err := validResponse.VisitBillAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSchemaCounts operation middleware
+func (sh *strictHandler) GetSchemaCounts(w http.ResponseWriter, r *http.Request) {
+	var request GetSchemaCountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSchemaCounts(ctx, request.(GetSchemaCountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSchemaCounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSchemaCountsResponseObject); ok {
+		if err := validResponse.VisitGetSchemaCountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -25,6 +25,7 @@ import { SaveStatus } from "../ui/SaveStatus";
 import { useOptionalRecordDraftStore, useRecordDraft } from "../nav/recordDraftStore";
 import { useContextSlug } from "../tenant/context";
 import { DetailsCard } from "./DetailsLayout";
+import { MentionText } from "../ui/MentionText";
 
 export type FieldsBoxFieldKind = FieldKind;
 
@@ -51,6 +52,8 @@ export interface FieldsBoxField {
   tabular?: boolean;
   /** Span both columns in the desktop grid. */
   fullWidth?: boolean;
+  /** Only staff read this text, so "@" can link a person or a vessel in it (type "textarea"). */
+  staffText?: boolean;
   /** Allow inline editing for this field when canEdit is true. Defaults to true. */
   editable?: boolean;
   /** Optional custom read-only formatter for non-empty values. */
@@ -122,6 +125,7 @@ const DEFAULT_MONO_KEYS = new Set([
   "hull_id",
   "registration_number",
   "documentation_number",
+  "serial_number",
   "uscg_number",
   "permit_number",
   "llnr",
@@ -700,6 +704,10 @@ export function FieldsBox({
       );
     }
 
+    if (field.staffText && typeof value === "string") {
+      return <span className="whitespace-pre-wrap font-medium text-tideline-abyss"><MentionText text={value} /></span>;
+    }
+
     if (field.formatValue) {
       return (
         <span
@@ -825,6 +833,7 @@ export function FieldsBox({
                   required: field.required,
                   options: field.options,
                   config: field.config,
+                  staffText: field.staffText,
                 };
                 const discrete = isDiscreteField(field.type);
 

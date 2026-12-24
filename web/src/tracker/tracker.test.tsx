@@ -32,6 +32,7 @@ const item = (over: Partial<TrackerItem> = {}): TrackerItem => ({
 });
 
 beforeEach(() => {
+  window.localStorage.clear(); // the list remembers its filters (#482)
   server.use(
     http.get("*/api/v1/auth/me", () => HttpResponse.json(ops)),
     http.get(`${API}/admin/tenants`, () => HttpResponse.json([{ id: PTOWN, slug: "ptown", name: "Provincetown", primaryColor: "#000" }])),

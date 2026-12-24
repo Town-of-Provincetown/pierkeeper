@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { TIDELINE_COLORS } from "./tokens";
 
 export interface PierKeeperMarkProps {
   className?: string;
@@ -8,7 +8,17 @@ export interface PierKeeperMarkProps {
 }
 
 /**
- * Render the PierKeeper pin-and-waves mark with an optional text label.
+ * The shapes of the keeper: a dock cleat for the body and a striped mooring ball for the head.
+ * The stripe is a gap, so the surface behind the mark shows through it.
+ * `web/public/favicon.svg` and `backend/internal/webui/ogimage.go` draw the same cleat.
+ */
+export const KEEPER_CLEAT_PATH =
+  "M5 31.5C17 33.2 47 33.2 59 31.5C63.5 31 65 36 61 37.7C55 40.1 49 40.3 46.5 44C44.2 47.4 47 54.5 53 59.5H39.5C39 51.5 36.5 48.5 32 48.5S25 51.5 24.5 59.5H11C17 54.5 19.8 47.4 17.5 44C15 40.3 9 40.1 3 37.7C-1 36 0.5 31 5 31.5Z";
+export const KEEPER_BALL_PATH =
+  "M19.45 12.6A13 13 0 0 1 44.55 12.6Q32 15.6 19.45 12.6ZM19.03 16.9Q32 19.9 44.97 16.9A13 13 0 0 1 19.03 16.9Z";
+
+/**
+ * Render the PierKeeper keeper mark with an optional text label. Use it on light surfaces.
  */
 export function PierKeeperMark({
   className,
@@ -16,7 +26,6 @@ export function PierKeeperMark({
   label,
   showLabel = false,
 }: PierKeeperMarkProps) {
-  const gradientId = useId();
   const labelText = label ?? (showLabel ? "PierKeeper" : undefined);
   const svgClassName = markClassName ?? (!labelText && className ? className : "h-8 w-8 shrink-0");
 
@@ -30,30 +39,8 @@ export function PierKeeperMark({
       focusable="false"
       className={svgClassName}
     >
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#38bdf8" />
-          <stop offset="1" stopColor="#0284c7" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="14" fill={`url(#${gradientId})`} />
-      {/* Location pin */}
-      <path
-        d="M32 13c-6.4 0-11.5 5.1-11.5 11.5 0 8 9.8 16.8 10.9 17.8a0.9 0.9 0 0 0 1.2 0c1.1-1 10.9-9.8 10.9-17.8C43.5 18.1 38.4 13 32 13z"
-        fill="#ffffff"
-      />
-      <circle cx="32" cy="24.5" r="4.3" fill="#0284c7" />
-      {/* Harbor water */}
-      <g fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round">
-        <path
-          d="M13 49.5c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0"
-          opacity="0.95"
-        />
-        <path
-          d="M13 56c3.2-2.5 6.3-2.5 9.5 0s6.3 2.5 9.5 0 6.3-2.5 9.5 0 6.3 2.5 9.5 0"
-          opacity="0.7"
-        />
-      </g>
+      <path fill={TIDELINE_COLORS.abyss} d={KEEPER_CLEAT_PATH} />
+      <path fill={TIDELINE_COLORS.magenta} d={KEEPER_BALL_PATH} />
     </svg>
   );
 

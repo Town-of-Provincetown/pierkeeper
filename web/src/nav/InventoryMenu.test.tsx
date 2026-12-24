@@ -52,7 +52,7 @@ describe("municipality inventory navigation", () => {
     const labels = (name: string) => within(within(menu).getByRole("region", { name })).getAllByRole("link").map((link) => link.querySelector("span")?.textContent);
     expect(labels("Helm Station")).toEqual(["Logbook", "Needs you", "Issue a permit", "Sell a Product", "Review Applications", "Send Messages"]);
     expect(labels("Manifest")).toEqual(["Kayak racks", "Accounting", "People", "Vessels", "Moorings", "Fields & areas", "Waitlists", "Permits & applications", "PATONs"]);
-    expect(labels("Engine Room")).toEqual(["Harbor settings", "Sign-in security", "Finances", "Permits", "Manage Products", "Set up Vessels", "Edit Applications"]);
+    expect(labels("Engine Room")).toEqual(["Harbor settings", "Sign-in security", "Finances", "Permits", "Manage Products", "Set up Vessels", "Edit Applications", "Schema"]);
     expect(ADMIN_GROUPS[1].links.map((link) => link.label)).toEqual(["Accounting", "People", "Vessels", "Moorings", "Fields & areas", "Waitlists", "Permits & applications", "PATONs"]);
   });
 

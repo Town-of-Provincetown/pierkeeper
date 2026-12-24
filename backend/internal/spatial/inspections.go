@@ -709,6 +709,7 @@ func recordMooringInspectionInTx(
 		actorName := resolveInspectionFeedActor(ctx, q, actor)
 		return feed.Record(ctx, q, tid, feed.Event{
 			Kind:            "mooring.inspection_recorded",
+			Texts:           []string{insp.Notes},
 			ActorKind:       feed.ActorStaff,
 			ActorUserID:     pgUUIDToUUIDPtr(actorUserID),
 			ActorIdentityID: pgUUIDToUUIDPtr(actorIdentID),
@@ -893,6 +894,7 @@ func (s *Service) CorrectMooringInspectionWithSummary(
 			actorName := resolveInspectionFeedActor(ctx, q, actor)
 			return feed.Record(ctx, q, tid, feed.Event{
 				Kind:            "mooring.inspection_corrected",
+				Texts:           []string{insp.Notes},
 				ActorKind:       feed.ActorStaff,
 				ActorUserID:     pgUUIDToUUIDPtr(actorUserID),
 				ActorIdentityID: pgUUIDToUUIDPtr(actorIdentID),
@@ -1154,6 +1156,7 @@ func (s *Service) RecordPositionCheck(
 			}
 			return feed.Record(ctx, q, tid, feed.Event{
 				Kind:            "mooring.position_checked",
+				Texts:           []string{notes},
 				ActorKind:       feed.ActorStaff,
 				ActorUserID:     pgUUIDToUUIDPtr(actorUserID),
 				ActorIdentityID: pgUUIDToUUIDPtr(actorIdentID),

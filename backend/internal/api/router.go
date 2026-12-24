@@ -394,6 +394,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Put("/admin/towns/{geoid}/hidden", si.SetTownHidden)
 			r.Put("/admin/towns/{geoid}/website", si.SetTownWebsite)
 			// Super users and the compliance section (#10, #266).
+			r.Get("/admin/platform/schema/counts", si.GetPlatformSchemaCounts)
 			r.Get("/admin/platform/people", si.SearchPlatformPeople)
 			r.Put("/admin/platform/people/{id}/super-user", si.SetPlatformSuperUser)
 			r.Put("/admin/platform/people/{id}/status", si.SetPlatformAccountStatus)
@@ -405,6 +406,9 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/platform/people/{id}/two-factor/remove", si.RemovePlatformPersonTwoFactor)
 			r.Get("/admin/platform/two-factor", si.ListTownTwoFactorPolicies)
 			r.Put("/admin/platform/two-factor/{tenantId}", si.UpdateTownTwoFactorPolicy)
+			r.Get("/admin/map-catalogs", si.ListMapCatalogs)
+			r.Post("/admin/map-catalogs", si.ApproveMapCatalog)
+			r.Delete("/admin/map-catalogs/{id}", si.RemoveMapCatalog)
 			r.Get("/admin/compliance/overview", si.GetComplianceOverview)
 			r.Get("/admin/compliance/program", si.GetComplianceProgram)
 			r.Put("/admin/compliance/program", si.UpdateComplianceProgram)
@@ -493,8 +497,13 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/accounting/owed", si.GetOwedReport)
 			// The live activity feed: every interaction in the municipality (admin).
 			r.Get("/admin/activity", si.ListActivity)
+			r.Post("/admin/activity/export", server.handleExportLogbookCSV) // CSV stream: hand-mounted
 			r.Get("/admin/activity/counts", si.GetActivityCounts)
 			r.Get("/admin/activity/vessels", si.ListActivityVessels)
+			// The people and vessels that staff link with "@" in a staff text (admin).
+			r.Get("/admin/record-mentions", si.ListLinkableRecords)
+			r.Post("/admin/record-mentions", si.SaveRecordMention)
+			r.Post("/admin/record-mentions/find", si.FindRecordMentions)
 			// Staff harbor log entries, incidents, evidence, custody, filed reports, and cross-municipality shares (admin).
 			r.Get("/admin/log-entries", si.ListLogEntries)
 			r.Post("/admin/log-entries", si.CreateLogEntry)
@@ -521,10 +530,12 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Post("/admin/incidents/{id}/reports/{reportId}/shares", si.CreateIncidentReportShare)
 			r.Post("/admin/incidents/{id}/shares/{shareId}/revoke", si.RevokeIncidentReportShare)
 			r.Get("/admin/charges", si.ListCharges)
+			r.Post("/admin/charges/export", server.handleExportChargesCSV) // CSV stream: hand-mounted
 			r.Post("/admin/charges/{id}/record-payment", si.RecordChargePayment)
 			r.Post("/admin/charges/{id}/void", si.VoidCharge)
 			// Invoices (HM): list, manual create, resend email, void, invoice-level payment.
 			r.Get("/admin/invoices", si.ListInvoices)
+			r.Post("/admin/invoices/export", server.handleExportInvoicesCSV) // CSV stream: hand-mounted
 			r.Post("/admin/invoices", si.CreateInvoice)
 			r.Post("/admin/invoices/{id}/resend", si.ResendInvoice)
 			r.Post("/admin/invoices/send-open", si.SendOpenInvoices)
@@ -561,6 +572,7 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			// Waitlist offer cycle (HM): move onto the list, offer a spot, advance the next.
 			r.Get("/admin/two-factor/policy", si.GetTwoFactorPolicy)
 			r.Put("/admin/two-factor/policy", si.UpdateTwoFactorPolicy)
+			r.Get("/admin/schema/counts", si.GetSchemaCounts)
 			r.Get("/admin/waitlist/settings", si.GetPublicWaitlistSettings)
 			r.Put("/admin/waitlist/settings", si.UpdatePublicWaitlistSettings)
 			r.Get("/admin/waitlist", si.GetWaitlist)
@@ -691,6 +703,9 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/survey-layer/{kind}", si.GetSurveyLayer)
 			r.Delete("/admin/survey-layer/{kind}", si.DeleteSurveyLayer)
 			r.Post("/admin/survey-layer/{kind}/restore", si.RestoreSurveyLayer)
+			// Layers of the approved public data catalogs that this map offers.
+			r.Get("/admin/catalog-layers", si.ListCatalogLayers)
+			r.Put("/admin/catalog-layers/{catalogId}/{layerId}", si.ChooseCatalogLayer)
 			r.Get("/admin/restricted-areas", si.ListRestrictedAreas)
 			r.Post("/admin/restricted-areas", si.CreateRestrictedArea)
 			r.Put("/admin/restricted-areas/{id}", si.UpdateRestrictedArea)

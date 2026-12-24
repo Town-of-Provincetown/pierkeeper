@@ -61,6 +61,8 @@ function makeVessel(overrides: Partial<VesselsDirectoryItem> & { id: string; nam
     registrationNumber: null,
     townPermitNumber: null,
     hullId: null,
+    documentationNumber: null,
+    serialNumber: null,
     draftFt: null,
     makeModel: null,
     insuranceStatus: "valid",
@@ -83,6 +85,7 @@ function makeFixtureVessels(): VesselsDirectoryItem[] {
       lengthFt: 28,
       registrationNumber: "MA-123",
       hullId: "HIN123",
+      documentationNumber: "1234567",
       draftFt: 0,
       makeModel: "Boston Whaler",
       insuranceStatus: "valid",
@@ -280,6 +283,8 @@ describe("AdminVessels IndexPage (#200)", () => {
     const table = screen.getByRole("table", { name: "All vessels" });
     const seaLink = within(table).getByRole("link", { name: /Sea Breeze/ });
     expect(seaLink.getAttribute("href")).toContain("/console/vessels/v1");
+    expect(within(table).getByText("USCG documentation")).toBeInTheDocument();
+    expect(within(table).getByText("1234567")).toBeInTheDocument();
     expect(within(table).getByText("commercial")).toBeInTheDocument();
     expect(within(table).getByText("Removed")).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: "M-14" })).toHaveAttribute("href", "/console/moorings/m14");

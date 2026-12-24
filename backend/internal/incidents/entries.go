@@ -145,14 +145,13 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 				EntityID:              entryID,
 				Caption:               f.Caption,
 				OriginalFilename:      f.OriginalFilename,
-				DeclaredContentType:   f.DeclaredContentType,
 				UploaderIdentityID:    actIdent,
 				CollectedByIdentityID: &actIdent,
 				CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
 				CollectedAt:           colAt,
 				CollectedLocation:     colLoc,
 				EvidenceTag:           f.EvidenceTag,
-				Raw:                   f.Raw,
+				Source:                f.Source,
 			})
 			if err != nil {
 				cleanupAll()
@@ -626,14 +625,13 @@ func (s *Service) AttachEntryEvidence(ctx context.Context, tid uuid.UUID, actor 
 		EntityID:              entryID,
 		Caption:               ev.Caption,
 		OriginalFilename:      ev.OriginalFilename,
-		DeclaredContentType:   ev.DeclaredContentType,
 		UploaderIdentityID:    actIdent,
 		CollectedByIdentityID: &actIdent,
 		CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
 		CollectedAt:           ev.CollectedAt,
 		CollectedLocation:     ev.CollectedLocation,
 		EvidenceTag:           ev.EvidenceTag,
-		Raw:                   ev.Raw,
+		Source:                ev.Source,
 	})
 	if err != nil {
 		return attachments.Attachment{}, err
@@ -681,7 +679,7 @@ func (s *Service) AttachEntryEvidence(ctx context.Context, tid uuid.UUID, actor 
 }
 
 // OpenEntryEvidence streams one attachment attached to a log entry inside tid.
-func (s *Service) OpenEntryEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID, attachmentID uuid.UUID, thumb bool) ([]byte, string, string, error) {
+func (s *Service) OpenEntryEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, entryID, attachmentID uuid.UUID, thumb bool) (*attachments.Content, string, string, error) {
 	if !isAdminForTenant(actor, tid) {
 		return nil, "", "", ErrForbidden
 	}

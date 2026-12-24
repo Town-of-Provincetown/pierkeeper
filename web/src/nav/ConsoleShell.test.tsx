@@ -19,7 +19,8 @@ import { GitHubSyncStatus } from "../tracker/GitHubPanel";
 import { AppLayout } from "./AppLayout";
 import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 import { resolveSnapTarget } from "./ConsoleGrip";
-import { mooringsFromMapData, visibleBounds } from "./ConsoleInView";
+import { visibleBounds } from "./chartFrame";
+import { mooringsFromMapData } from "./ConsoleInView";
 
 const HARBOR_DATA: MapData = {
   settings: {
@@ -1226,14 +1227,14 @@ describe("Console V2 shell in town context", () => {
         { type: "Feature", geometry: { type: "Point", coordinates: [-70.1, 42] }, properties: { label: "no id" } },
       ],
     });
-    expect(moorings).toEqual([{ id: "a", label: "A-1", status: "assigned", lng: -70.2, lat: 42 }]);
+    expect(moorings).toMatchObject([{ id: "a", label: "A-1", status: { key: "assigned" }, places: [{ point: [-70.2, 42] }] }]);
     expect(mooringsFromMapData(null)).toEqual([]);
 
     const view = { zoom: 14, bounds: [0, 0, 10, 8] as [number, number, number, number] };
     expect(visibleBounds(view, "left", 1440)).toEqual([4, 0, 10, 8]);
     expect(visibleBounds(view, "right", 1440)).toEqual([0, 0, 6, 8]);
     expect(visibleBounds(view, "visor", 1440)).toEqual([0, 0, 10, 6]);
-    expect(visibleBounds(view, "half", 1440)).toEqual([0, 0, 10, 8]);
+    expect(visibleBounds(view, "half", 1440)).toEqual([0, 0, 10, 4]);
     // Below 768 px a side panel covers 72% of the width, at most 300 px.
     expect(visibleBounds(view, "left", 390)[0]).toBeCloseTo(7.2);
     expect(visibleBounds(view, "left", 600)[0]).toBeCloseTo(5);

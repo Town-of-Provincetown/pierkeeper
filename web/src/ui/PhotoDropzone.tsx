@@ -1,10 +1,7 @@
-import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { PHOTO_ACCEPT, photoFileError } from "../lib/photoFiles";
-
-function hasFiles(transfer: DataTransfer | null) {
-  return !!transfer && (Array.from(transfer.types ?? []).includes("Files") || (transfer.files?.length ?? 0) > 0);
-}
+import { useFileDrop } from "./useFileDrop";
 
 /** Selection only. The modal still owns captions, sharing and explicit upload confirmation. */
 export function PhotoDropzone({ busy = false, disabled = false, compact = false, inputLabel = "Choose photos to upload", onFiles, onError, children }: {
@@ -17,30 +14,7 @@ export function PhotoDropzone({ busy = false, disabled = false, compact = false,
   onError: (message: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const depth = useRef(0);
-  const [dragging, setDragging] = useState(false);
   const hintId = useId();
-  const resetDrag = () => { depth.current = 0; setDragging(false); };
-
-  useEffect(() => {
-    // Dropping a file outside the target must not navigate away from the draft.
-    const preventNavigation = (event: globalThis.DragEvent) => {
-      if (hasFiles(event.dataTransfer)) event.preventDefault();
-    };
-    const finishDrop = (event: globalThis.DragEvent) => { preventNavigation(event); resetDrag(); };
-    document.addEventListener("dragover", preventNavigation);
-    document.addEventListener("drop", finishDrop);
-    document.addEventListener("dragend", resetDrag);
-    window.addEventListener("blur", resetDrag);
-    return () => {
-      document.removeEventListener("dragover", preventNavigation);
-      document.removeEventListener("drop", finishDrop);
-      document.removeEventListener("dragend", resetDrag);
-      window.removeEventListener("blur", resetDrag);
-    };
-  }, []);
-
-  useEffect(() => { if (busy || disabled) resetDrag(); }, [busy, disabled]);
 
   function select(files: File[]) {
     if (busy || disabled || files.length === 0) return;
@@ -51,34 +25,18 @@ export function PhotoDropzone({ busy = false, disabled = false, compact = false,
     onFiles(files);
   }
 
-  function dragOver(event: DragEvent) {
-    if (!hasFiles(event.dataTransfer)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = busy || disabled ? "none" : "copy";
-  }
+  const { dragging, dropProps } = useFileDrop({
+    disabled: busy || disabled,
+    claimAll: true,
+    onDrop: (files) => {
+      if (!files.length) { onError("Drop photo files here, or choose photos."); return; }
+      select(files);
+    },
+  });
 
   return <div role="region" aria-label="Drop photos here" aria-disabled={busy || disabled || undefined}
     className={`min-w-0 rounded-lg border-2 border-dashed ${compact ? "p-3" : "p-4"} text-center transition-colors ${dragging ? "border-slate-600 bg-slate-100 ring-2 ring-slate-300" : "border-slate-300 bg-slate-50"}`}
-    onDragEnter={(event) => {
-      if (!hasFiles(event.dataTransfer)) return;
-      event.preventDefault();
-      if (!busy && !disabled) { depth.current++; setDragging(true); }
-    }}
-    onDragOver={dragOver}
-    onDragLeave={(event) => {
-      event.preventDefault();
-      depth.current = Math.max(0, depth.current - 1);
-      if (depth.current === 0) setDragging(false);
-    }}
-    onDrop={(event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      resetDrag();
-      if (busy || disabled) return;
-      const files = Array.from(event.dataTransfer.files);
-      if (!files.length) { onError("Drop photo files here, or choose photos."); return; }
-      select(files);
-    }}>
+    {...dropProps}>
     <input ref={input} type="file" className="sr-only" tabIndex={-1} accept={PHOTO_ACCEPT} multiple aria-label={inputLabel} disabled={busy || disabled}
       onChange={(event) => { select(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
     <button type="button" aria-label="Choose photos" aria-describedby={hintId} disabled={busy || disabled} onClick={() => input.current?.click()}

@@ -50,10 +50,6 @@ type SharedIncidentReportDetail struct {
 	ResponsibleName       string
 	InvolvedPeopleJSON    []byte
 	Narrative             string
-	Findings              string
-	ActionsTaken          string
-	Outcome               string
-	FollowUp              string
 	TimelineSnapshotJSON  []byte
 	EvidenceSnapshotJSON  []byte
 	CustodySnapshotJSON   []byte
@@ -113,7 +109,7 @@ func (s *Store) GetSharedIncidentReportForRecipient(ctx context.Context, recipie
 		SELECT share_id, originating_tenant_id, originating_tenant_slug, originating_tenant_name,
 		       incident_id, report_id, incident_number, version_number, report_kind,
 		       title, incident_type, status_at_filing, occurred_at, location_text, weather_text,
-		       responsible_name, involved_people, narrative, findings, actions_taken, outcome, follow_up,
+		       responsible_name, involved_people, narrative,
 		       timeline_snapshot, evidence_snapshot, custody_snapshot, filed_by_name, filed_at,
 		       selected_attachment_ids, approved_by_name, approved_at, note
 		FROM get_shared_incident_report_for_recipient($1, $2)
@@ -121,7 +117,7 @@ func (s *Store) GetSharedIncidentReportForRecipient(ctx context.Context, recipie
 		&r.ShareID, &r.OriginatingTenantID, &r.OriginatingTenantSlug, &r.OriginatingTenantName,
 		&r.IncidentID, &r.ReportID, &r.IncidentNumber, &r.VersionNumber, &r.ReportKind,
 		&r.Title, &r.IncidentType, &r.StatusAtFiling, &r.OccurredAt, &r.LocationText, &r.WeatherText,
-		&r.ResponsibleName, &r.InvolvedPeopleJSON, &r.Narrative, &r.Findings, &r.ActionsTaken, &r.Outcome, &r.FollowUp,
+		&r.ResponsibleName, &r.InvolvedPeopleJSON, &r.Narrative,
 		&r.TimelineSnapshotJSON, &r.EvidenceSnapshotJSON, &r.CustodySnapshotJSON, &r.FiledByName, &r.FiledAt,
 		&r.SelectedAttachmentIDs, &r.ApprovedByName, &r.ApprovedAt, &r.Note,
 	)

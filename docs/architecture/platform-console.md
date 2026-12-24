@@ -108,7 +108,7 @@ creation (`internal/platform`).
   three-column Town-Sheet-centered research review workspace (left `Moorings, slips & transient` rail with `Proposed new fields`, center live Town Sheet preview with `Desktop` / `390 px` toggle, `+ Add fact`, inline `FormShell` row editor, drag-to-approve/reorder/remove, and right `Office, ramp & links` rail with `Changed only` toggle), plus a 4-panel collapsible bottom drawer (**Authority details** with tier, per-transaction fee, and feature controls, **Tracked sources**, **Auto-approve settings**, and **Audit log**). Legacy `/console/municipalities*` routes redirect to `/console/authorities*`, and
   saved navigation entries normalize `/console/municipalities` to `/console/authorities`. Both
   routes work at the apex and inside `/<slug>/console/*`, and the sidebar shows `Platform`
-  (with `Authority`, `User Accounts` and `Two-factor sign-in`), `Compliance`, and `Tracker` for Superusers everywhere. The
+  (with `Authority`, `User Accounts`, `Two-factor sign-in` and `Map catalogs`), `Compliance`, and `Tracker` for Superusers everywhere. The
   list and the detail page show each town's address, `<platform host>/<slug>`, as a link to
   `/<slug>` (the **Address** line). The detail screen uses the reusable
   `map/LocationPicker.tsx` (a `HarborMap` with `layers="none"` + a fixed center pin →
@@ -132,10 +132,18 @@ creation (`internal/platform`).
   sends `replacementId`, and `replaceInProgram` names the new person and makes the change in
   the same transaction (audit `compliance.program.replace`). Without `replacementId`, the
   server answers 409 with the field `replacementId`. You never have to go to the Program page first.
+- **Schema (`/console/platform/schema`).** The Schema page of the Engine Room for the whole platform.
+  `GET /admin/platform/schema/counts` counts each town in its own `WithTenantTx` and adds the numbers.
+  People, organizations and vessels come from their platform tables, so a person whom two towns know
+  counts one time. A box without a page at the root says that each Authority has the records in its own Console.
 - **Two-factor sign-in (`/console/platform/two-factor`, #635).** One row for each town with the
   switches "Staff" and "Customers" and a `SaveStatus` for each row. The rules are in
   `docs/architecture/auth.md` ("Two-factor visibility and recovery by a super user").
   User Accounts shows each person's kinds of factor and the action "Remove two-factor".
+- **Map catalogs (`/console/platform/map-catalogs`).** A Superuser approves a data catalog with the
+  address of its layer list, or removes it. Each row shows the layers, the last read and the reason
+  when the last read failed. Each change writes `platform_audit_log`. The rules are in
+  `docs/architecture/maps.md` ("Catalog layers").
 - **User Accounts (`/console/platform/people`, #315, #418).** The page "Accounts" became "User Accounts" (the
   menu link, document title, and page heading). It renders inside a full-width Tideline `.tideline-surface`
   `SortableTable` with saved views (`All`, `Superusers`, `Blocked`, `Locked`, `No password`, and
@@ -244,7 +252,9 @@ creation (`internal/platform`).
     field with `from` and `to`; a save that changes nothing writes nothing),
     `tracker.item.link.add`, `tracker.item.link.remove`. The tracker writes no Logbook row: the
     Logbook belongs to a municipality, and the tracker belongs to none.
-  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default),
+  - Web: `tracker/TrackerList.tsx` (the filters live in the address; open items by default.
+    The browser remembers the last filters and the List or Board view in `localStorage`, but not the search text.
+    An address with no parameters opens them. An address with parameters always wins),
     `tracker/TrackerNew.tsx` (opens the new item after the save), `tracker/TrackerItemPage.tsx`
     (the item fields and GitHub board column autosave with `SaveStatus`, then separate forms for GitHub issues, files, and links),
     and `tracker/TrackerApiKeys.tsx` all use full-width responsive layouts (`max-w-none`).

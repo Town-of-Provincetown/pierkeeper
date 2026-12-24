@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -7,6 +8,7 @@ import { useFlash } from "../flash/FlashProvider";
 import { apiCall, serverMessage } from "../lib/apiCall";
 import { formatDay } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -321,6 +323,30 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
         };
       }),
     [data?.items, entryOverrides],
+  );
+
+  // The chart shows the entries on this page of the list, at the mooring or field they wait for.
+  useChartRecords(
+    data
+      ? {
+          kind: "waitlist",
+          noun: { one: "waitlist entry", many: "waitlist entries" },
+          indexRoute: "/console/waitlists",
+          matching: data.meta.total,
+          records: items.map((item) => ({
+            id: item.id,
+            label: entryLabel(item),
+            route: `/console/waitlists/${encodeURIComponent(item.id)}`,
+            places:
+              item.location.id && item.location.kind === "mooring"
+                ? [{ mooringId: item.location.id }]
+                : item.location.id && item.location.kind === "mooring_field"
+                  ? [{ areaId: item.location.id }]
+                  : [],
+            detail: [item.location.label, item.vesselName].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
   );
 
   const handleEntryPublicChange = useCallback(
@@ -689,9 +715,15 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
           ? undefined
           : "Full-queue FIFO order across permits, spot offers, and public waitlist visibility."
       }
+      onChart
       backLink={embedded ? undefined : { to: "/console", label: "Console" }}
       primaryAction={primaryAction}
       storageKey={WAITLISTS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/waitlist/directory/export",
+        noun: { one: "waitlist entry", many: "waitlist entries" },
+        filters: directoryExportFilters(urlState.state),
+      }}
       aboveTable={aboveTable}
       items={items}
       meta={data?.meta ?? null}

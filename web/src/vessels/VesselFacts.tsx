@@ -23,7 +23,13 @@ const TYPE_KEY = "__vessel_type__";
 const LENGTH_KEY = "__length_ft__";
 const COMMERCIAL_KEY = "__commercial__";
 
-const MONO_KEYS = new Set(["hull_id", "registration_number", "town_permit_number"]);
+const MONO_KEYS = new Set([
+  "documentation_number",
+  "registration_number",
+  "hull_id",
+  "serial_number",
+  "town_permit_number",
+]);
 
 function inferFieldType(value: unknown): FieldsBoxFieldKind {
   if (typeof value === "boolean") return "boolean";

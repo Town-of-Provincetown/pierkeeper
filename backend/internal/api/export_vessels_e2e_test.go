@@ -387,9 +387,11 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 
 	// 2) Bravo Tender: commercial=false (explicit Recreational), expiring policy, usage ONLY via approved permit_vessels.
 	vExtraPv := insertVessel(ptownID, &boaterID, vtPowerID, "Powerboat", "Bravo Tender", 16.0, false, &expiringPolicyID, map[string]any{
-		"registration_number": "MA-2002",
-		"draft_ft":            2.5,
-		"make":                "Grady-White",
+		"registration_number":  "MA-2002",
+		"documentation_number": "1234567",
+		"serial_number":        "SN-2002",
+		"draft_ft":             2.5,
+		"make":                 "Grady-White",
 	}, false)
 
 	// 3) Charlie Charter: commercial=true, expired policy, active inventory slip location.
@@ -528,7 +530,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	glouAdmin := newPrefTestClient(t, addr, "glou")
 	loginPrefClient(t, glouAdmin, "vexp-admin@glou.test")
 
-	// Count audit and feed rows after logins and before exports to prove exports are strictly read-only.
+	// Count audit and feed rows after logins and before exports to prove that every export is recorded.
 	countAuditAndFeed := func() (int64, int64) {
 		var auditCount, feedCount int64
 		if err := superPool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_audit_log`).Scan(&auditCount); err != nil {
@@ -622,7 +624,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	}
 
 	records := parseExportCSV(raw)
-	wantHeaders := []string{"Vessel", "Owner", "LOA", "Registration", "On", "Insurance", "Hull ID", "Draft", "Make and model"}
+	wantHeaders := []string{"Vessel", "Owner", "LOA", "Registration", "On", "Insurance", "Hull ID", "USCG documentation", "Manufacturer serial", "Draft", "Make and model"}
 	if !slices.Equal(records[0], wantHeaders) {
 		t.Fatalf("headers = %v, want %v", records[0], wantHeaders)
 	}
@@ -650,6 +652,8 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		"M-14; MacMillan Pier › S4",
 		"Valid (expires " + validExpiry.Format("Jan 2, 2006") + ")",
 		"HIN1001",
+		"",
+		"",
 		"0 ft",
 		"Boston Whaler Montauk",
 	}
@@ -666,6 +670,8 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		"M-14",
 		"Expiring (expires " + expiringExpiry.Format("Jan 2, 2006") + ")",
 		"",
+		"1234567",
+		"SN-2002",
 		"2.5 ft",
 		"Grady-White",
 	}
@@ -682,6 +688,8 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		"MacMillan Pier › S4",
 		"Expired (expires " + expiredExpiry.Format("Jan 2, 2006") + ")",
 		"HIN_CHARTER",
+		"",
+		"",
 		"4.2 ft",
 		"",
 	}
@@ -700,6 +708,8 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		"",
 		"",
 		"",
+		"",
+		"",
 	}
 	if !slices.Equal(echo, wantEcho) {
 		t.Fatalf("Echo Unclaimed row = %#v\nwant                 %#v", echo, wantEcho)
@@ -711,7 +721,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	}
 
 	golf := rowByVesselPrefix(records, "Golf Paddle ·")
-	if golf[5] != "Not needed" || golf[7] != "" {
+	if golf[5] != "Not needed" || golf[9] != "" {
 		t.Fatalf("Golf Paddle row unexpected: %#v", golf)
 	}
 
@@ -726,8 +736,8 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 	if formulaRow[6] != `'-2+3` {
 		t.Fatalf("formula hullId cell = %q, want '-2+3", formulaRow[6])
 	}
-	if formulaRow[8] != `'@SUM(A1:A2) Trim` {
-		t.Fatalf("formula makeModel cell = %q, want '@SUM(A1:A2) Trim", formulaRow[8])
+	if formulaRow[10] != `'@SUM(A1:A2) Trim` {
+		t.Fatalf("formula makeModel cell = %q, want '@SUM(A1:A2) Trim", formulaRow[10])
 	}
 
 	// 3. Exact parity with GET /api/v1/admin/vessels/directory across views, filters, search, and sorts.
@@ -821,7 +831,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		t.Fatalf("draft asc export status = %d", c)
 	} else {
 		recs := parseExportCSV(b)
-		if !strings.HasPrefix(recs[1][0], "Alpha Wave ·") || recs[1][7] != "0 ft" {
+		if !strings.HasPrefix(recs[1][0], "Alpha Wave ·") || recs[1][9] != "0 ft" {
 			t.Fatalf("draft asc first row = %#v, want Alpha Wave with 0 ft", recs[1])
 		}
 	}
@@ -943,9 +953,7 @@ func TestExportVesselsDirectoryE2E(t *testing.T) {
 		})
 	}
 
-	// 8. Verify read-only contract: ZERO audit or Logbook rows written by exports.
+	// 8. Verify each export wrote one audit row and one Logbook row.
 	auditAfter, feedAfter := countAuditAndFeed()
-	if auditAfter != auditBefore || feedAfter != feedBefore {
-		t.Fatalf("export mutated audit/feed: audit %d->%d, feed %d->%d", auditBefore, auditAfter, feedBefore, feedAfter)
-	}
+	checkExportsRecorded(t, int64(auditAfter-auditBefore), int64(feedAfter-feedBefore))
 }

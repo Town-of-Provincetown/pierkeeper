@@ -19,6 +19,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
 const (
@@ -138,6 +139,7 @@ func recordAuditAndFeed(
 	summary string,
 	link string,
 	feedDetail map[string]any,
+	texts ...string, // staff texts whose "@" names put the row in the Logbook of that record
 ) error {
 	if err := recordAudit(ctx, q, tid, act, auditAction, targetUserID, auditDetail); err != nil {
 		return err
@@ -152,6 +154,7 @@ func recordAuditAndFeed(
 		ActorIdentityID: pgUUIDToPtr(act.identityID),
 		ActorName:       act.name,
 		Subjects:        subjects,
+		Texts:           texts,
 		Summary:         summary,
 		Link:            link,
 		Detail:          feedDetail,
@@ -342,6 +345,31 @@ type rawLogEntry struct {
 	UpdatedAt        pgtype.Timestamptz
 }
 
+// subjectNames gives the unique names of the people and the vessels that these entries name.
+func subjectNames(ctx context.Context, q *gen.Queries, rows []gen.ListLogEntrySubjectsByEntryIDsRow) (map[uuid.UUID]recordname.Name, error) {
+	var people, vessels []uuid.UUID
+	for _, r := range rows {
+		switch r.SubjectKind {
+		case "person":
+			people = append(people, r.SubjectID)
+		case "vessel":
+			vessels = append(vessels, r.SubjectID)
+		}
+	}
+	out, err := recordname.Vessels(ctx, q, vessels)
+	if err != nil {
+		return nil, err
+	}
+	byPerson, err := recordname.People(ctx, q, people)
+	if err != nil {
+		return nil, err
+	}
+	for id, n := range byPerson {
+		out[id] = n
+	}
+	return out, nil
+}
+
 func (s *Service) hydrateEntriesTx(ctx context.Context, q *gen.Queries, rows []rawLogEntry) ([]LogEntry, error) {
 	out := make([]LogEntry, 0, len(rows))
 	if len(rows) == 0 {
@@ -356,12 +384,21 @@ func (s *Service) hydrateEntriesTx(ctx context.Context, q *gen.Queries, rows []r
 	if err != nil {
 		return nil, err
 	}
+	names, err := subjectNames(ctx, q, subRows)
+	if err != nil {
+		return nil, err
+	}
 	subsByEntry := make(map[uuid.UUID][]Subject, len(ids))
 	for _, sr := range subRows {
+		label := sr.SubjectLabel
+		if n := names[sr.SubjectID]; n.Label != "" {
+			label = n.Label
+		}
 		subsByEntry[sr.LogEntryID] = append(subsByEntry[sr.LogEntryID], Subject{
 			Kind:      sr.SubjectKind,
 			ID:        sr.SubjectID,
-			Label:     sr.SubjectLabel,
+			Name:      sr.SubjectLabel,
+			Label:     label,
 			RoleLabel: sr.RoleLabel,
 			Link:      subjectAdminLink(sr.SubjectKind, sr.SubjectID),
 		})

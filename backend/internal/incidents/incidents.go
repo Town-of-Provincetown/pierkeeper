@@ -18,6 +18,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
 func normalizeIncidentType(raw string) (string, error) {
@@ -114,6 +115,9 @@ func resolveResponsibleStaff(ctx context.Context, q *gen.Queries, tid uuid.UUID,
 	if err != nil {
 		return pgtype.UUID{}, pgtype.UUID{}, "", err
 	}
+	if u.Role != auth.RoleAdmin {
+		return pgtype.UUID{}, pgtype.UUID{}, "", invalidField("responsibleUserId", "Choose a valid staff member in this municipality.")
+	}
 	name, err := feed.Name(ctx, q, requested, "")
 	if err != nil {
 		return pgtype.UUID{}, pgtype.UUID{}, "", err
@@ -153,10 +157,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 	locationText := strings.TrimSpace(in.LocationText)
 	weatherText := strings.TrimSpace(in.WeatherText)
 	narrative := strings.TrimSpace(in.Narrative)
-	findings := strings.TrimSpace(in.Findings)
-	actionsTaken := strings.TrimSpace(in.ActionsTaken)
-	outcome := strings.TrimSpace(in.Outcome)
-	followUp := strings.TrimSpace(in.FollowUp)
 
 	for _, c := range []struct {
 		v, field, msg string
@@ -166,10 +166,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 		{locationText, "locationText", "Keep locations under 200 characters.", 200},
 		{weatherText, "weatherText", "Keep weather notes under 200 characters.", 200},
 		{narrative, "narrative", "Keep narratives under 20,000 characters.", 20000},
-		{findings, "findings", "Keep findings under 10,000 characters.", 10000},
-		{actionsTaken, "actionsTaken", "Keep actions taken under 10,000 characters.", 10000},
-		{outcome, "outcome", "Keep outcomes under 10,000 characters.", 10000},
-		{followUp, "followUp", "Keep follow-up notes under 10,000 characters.", 10000},
 	} {
 		if err := checkLen(c.v, c.field, c.msg, c.max); err != nil {
 			return IncidentDetail{}, err
@@ -285,10 +281,6 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			InvolvedPeople:        peopleJSON,
 			SelectedAttachmentIds: selectedAtts,
 			Narrative:             narrative,
-			Findings:              findings,
-			ActionsTaken:          actionsTaken,
-			Outcome:               outcome,
-			FollowUp:              followUp,
 			CreatedByUserID:       act.userID,
 			CreatedByIdentityID:   act.identityID,
 			CreatedByName:         act.name,
@@ -328,6 +320,7 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 				"incidentId":     incID.String(),
 				"incidentNumber": incNumber,
 			},
+			narrative,
 		)
 	})
 	if err != nil {
@@ -586,10 +579,6 @@ func (s *Service) loadIncidentDetailTx(ctx context.Context, q *gen.Queries, inci
 		InvolvedPeople:        involved,
 		SelectedAttachmentIDs: selectedIDs,
 		Narrative:             inc.Narrative,
-		Findings:              inc.Findings,
-		ActionsTaken:          inc.ActionsTaken,
-		Outcome:               inc.Outcome,
-		FollowUp:              inc.FollowUp,
 		Entries:               entries,
 		Attachments:           allAtts,
 		CustodyTransfers:      custody,
@@ -700,34 +689,6 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 				return err
 			}
 		}
-		findings := inc.Findings
-		if in.Findings != nil {
-			findings = strings.TrimSpace(*in.Findings)
-			if err := checkLen(findings, "findings", "Keep findings under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		actionsTaken := inc.ActionsTaken
-		if in.ActionsTaken != nil {
-			actionsTaken = strings.TrimSpace(*in.ActionsTaken)
-			if err := checkLen(actionsTaken, "actionsTaken", "Keep actions taken under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		outcome := inc.Outcome
-		if in.Outcome != nil {
-			outcome = strings.TrimSpace(*in.Outcome)
-			if err := checkLen(outcome, "outcome", "Keep outcomes under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
-		followUp := inc.FollowUp
-		if in.FollowUp != nil {
-			followUp = strings.TrimSpace(*in.FollowUp)
-			if err := checkLen(followUp, "followUp", "Keep follow-up notes under 10,000 characters.", 10000); err != nil {
-				return err
-			}
-		}
 
 		respUser := inc.ResponsibleUserID
 		respIdent := inc.ResponsibleIdentityID
@@ -789,10 +750,6 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			InvolvedPeople:        peopleJSON,
 			SelectedAttachmentIds: selectedAtts,
 			Narrative:             narrative,
-			Findings:              findings,
-			ActionsTaken:          actionsTaken,
-			Outcome:               outcome,
-			FollowUp:              followUp,
 			ID:                    incidentID,
 		}); err != nil {
 			return err
@@ -813,7 +770,15 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			"incidentId":     incidentID.String(),
 			"incidentNumber": inc.IncidentNumber,
 		}
-		if sameRun {
+		// A person or a vessel that this edit names for the first time gets a line of its own.
+		var named []string
+		if err := feed.Guard(ctx, q, "incident.updated", func() (err error) {
+			named, err = newMentions(ctx, q, inc.Narrative, narrative)
+			return err
+		}); err != nil {
+			return err
+		}
+		if sameRun && len(named) == 0 {
 			return recordAudit(ctx, q, tid, act, "incident.update", pgtype.UUID{}, detail)
 		}
 		return recordAuditAndFeed(
@@ -826,6 +791,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			act.name+" updated incident "+inc.IncidentNumber,
 			"/console/incidents/"+incidentID.String(),
 			detail,
+			named...,
 		)
 	})
 	if err != nil {
@@ -913,8 +879,8 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -995,8 +961,8 @@ func (s *Service) UnlinkEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -1070,14 +1036,13 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 		EntityID:              incidentID,
 		Caption:               ev.Caption,
 		OriginalFilename:      ev.OriginalFilename,
-		DeclaredContentType:   ev.DeclaredContentType,
 		UploaderIdentityID:    actIdent,
 		CollectedByIdentityID: &actIdent,
 		CollectedByName:       feed.Or(actor.DisplayName, actor.RealEmail()),
 		CollectedAt:           ev.CollectedAt,
 		CollectedLocation:     ev.CollectedLocation,
 		EvidenceTag:           ev.EvidenceTag,
-		Raw:                   ev.Raw,
+		Source:                ev.Source,
 	})
 	if err != nil {
 		return attachments.Attachment{}, err
@@ -1116,8 +1081,8 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: nextSelected,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -1151,7 +1116,7 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 }
 
 // OpenIncidentEvidence streams an attachment visible in the incident workspace.
-func (s *Service) OpenIncidentEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, incidentID, attachmentID uuid.UUID, thumb bool) ([]byte, string, string, error) {
+func (s *Service) OpenIncidentEvidence(ctx context.Context, tid uuid.UUID, actor *auth.Identity, incidentID, attachmentID uuid.UUID, thumb bool) (*attachments.Content, string, string, error) {
 	if !isAdminForTenant(actor, tid) {
 		return nil, "", "", ErrForbidden
 	}
@@ -1292,6 +1257,7 @@ func (s *Service) RecordCustodyTransfer(ctx context.Context, tid uuid.UUID, acto
 				"incidentNumber": inc.IncidentNumber,
 				"custodyId":      out.ID.String(),
 			},
+			notes,
 		)
 	})
 	return out, err
@@ -1314,4 +1280,27 @@ func genCustodyToModel(r gen.EvidenceCustodyTransfer) CustodyTransfer {
 		RecordedByName:       r.RecordedByName,
 		CreatedAt:            r.CreatedAt.Time.UTC(),
 	}
+}
+
+// newMentions gives, as "@" texts, the people and vessels that the text after an edit names and
+// the text before it does not.
+func newMentions(ctx context.Context, q *gen.Queries, before, after string) ([]string, error) {
+	if before == after {
+		return nil, nil
+	}
+	was, err := recordname.InTexts(ctx, q, before)
+	if err != nil {
+		return nil, err
+	}
+	is, err := recordname.InTexts(ctx, q, after)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range is {
+		if !slices.ContainsFunc(was, func(w recordname.Mention) bool { return w.ID == m.ID }) {
+			out = append(out, "@"+m.Name)
+		}
+	}
+	return out, nil
 }

@@ -1616,6 +1616,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/schema/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many records of each kind all authorities have together, for the Schema page of the platform (super-admin only) */
+        get: operations["getPlatformSchemaCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/two-factor": {
         parameters: {
             query?: never;
@@ -3328,6 +3345,75 @@ export interface paths {
         /** List archived survey display layer snapshots (admin) */
         get: operations["listArchivedSurveyLayers"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/map-catalogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public data catalogs approved for the map (super user) */
+        get: operations["listMapCatalogs"];
+        put?: never;
+        /** Approve a data catalog by the address of its map layer list (super user) */
+        post: operations["approveMapCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/map-catalogs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a data catalog and take its layers off every map (super user) */
+        delete: operations["removeMapCatalog"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/catalog-layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The layers of the approved catalogs, and which ones this map offers (admin) */
+        get: operations["listCatalogLayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/catalog-layers/{catalogId}/{layerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a catalog layer to this map, or take it off (admin) */
+        put: operations["chooseCatalogLayer"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5460,6 +5546,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/invoices/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export invoices as CSV (admin; hand-mounted CSV)
+         * @description Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or an invoice status.
+         */
+        post: operations["exportInvoicesCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/invoices/{id}/resend": {
         parameters: {
             query?: never;
@@ -5596,6 +5702,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/charges/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export charges as CSV (admin; hand-mounted CSV)
+         * @description Streams CSV through internal/csv.Serve and writes an audit row. selectedIds sets the rows and their order. Without them, filters.view is all or a charge status.
+         */
+        post: operations["exportChargesCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/charges/{id}/record-payment": {
         parameters: {
             query?: never;
@@ -5678,6 +5804,26 @@ export interface paths {
         get: operations["listActivity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/activity/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the filtered Logbook as CSV (admin; hand-mounted CSV)
+         * @description Streams CSV through internal/csv.Serve and writes an audit row. filters.criteria takes from, to, person, vessel, mooring, permit, categories and minor as text, as GET /admin/activity does. sortDir asc gives the oldest row first.
+         */
+        post: operations["exportLogbookCsv"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6409,6 +6555,23 @@ export interface paths {
         get: operations["getTwoFactorPolicy"];
         /** Require two-factor sign-in in this town for employees, customers, or both (admin). Logged. */
         put: operations["updateTwoFactorPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/schema/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many records of each kind this authority has, for the Schema page (admin) */
+        get: operations["getSchemaCounts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7293,6 +7456,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/record-mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every person and vessel that a staff text can name with "@" (admin) */
+        get: operations["listLinkableRecords"];
+        put?: never;
+        /** Keep which person or vessel an "@" name in a staff text means (admin) */
+        post: operations["saveRecordMention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/record-mentions/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the people and vessels that "@" names in a staff text mean (admin) */
+        post: operations["findRecordMentions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/log-entries": {
         parameters: {
             query?: never;
@@ -8158,8 +8356,81 @@ export interface components {
             };
             /** @description Active area-mode permit types with their designated map shapes. */
             permitAreas?: components["schemas"]["PermitArea"][];
+            /** @description The layers of public data catalogs that this map offers. Each address is the latest file. */
+            catalogLayers?: components["schemas"]["CatalogLayer"][];
             /** @description Applications currently waiting or offered on this municipality's waitlists. */
             waitlistCount?: number;
+        };
+        /** @description A layer of a public data catalog, ready to draw. */
+        CatalogLayer: {
+            /** Format: uuid */
+            catalogId: string;
+            catalogTitle: string;
+            /** @description the stable name of the layer in its catalog */
+            id: string;
+            title: string;
+            description?: string;
+            /** @description vector or raster */
+            kind: string;
+            /** @description pmtiles or xyz */
+            format: string;
+            url: string;
+            /** @description the layer inside a vector file */
+            sourceLayer?: string;
+            minZoom: number;
+            maxZoom: number;
+            tileSize: number;
+            /** @description west, south, east, north */
+            bounds?: number[];
+            attribution?: string;
+            draw?: components["schemas"]["CatalogLayerDraw"];
+            /** @description the fields to show about a feature, in order */
+            facts?: {
+                field: string;
+                label: string;
+            }[];
+        };
+        /** @description The look of a vector layer. The catalog sets it, so every tool draws the same colors. */
+        CatalogLayerDraw: {
+            /** @description polygon, line or point */
+            geometry: string[];
+            color: string;
+            outline?: string;
+            /** Format: double */
+            opacity?: number;
+            /** Format: double */
+            width?: number;
+            dashed?: boolean;
+            labelField?: string;
+            colorBy?: {
+                field: string;
+                values: {
+                    value: string;
+                    label: string;
+                    color: string;
+                }[];
+            };
+        };
+        CatalogLayerChoice: {
+            layer: components["schemas"]["CatalogLayer"];
+            selected: boolean;
+            /** @description the layer reaches the center of this map */
+            coversHarbor: boolean;
+        };
+        MapCatalog: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            title: string;
+            /** @description the titles of its layers */
+            layers: string[];
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description why the last read failed; empty after a good read */
+            checkError: string;
+        };
+        MapCatalogInput: {
+            url: string;
         };
         /** @description An active area-mode permit type and its designated map shape. */
         PermitArea: {
@@ -12937,6 +13208,52 @@ export interface components {
             /** @description every other signed-in person in this town needs a factor; an email code is enough */
             customers: boolean;
         };
+        /** @description Records of one authority. Each number follows the rule of its list page. */
+        SchemaCounts: {
+            /** @description people with a record here, also those with no account */
+            people: number;
+            admins: number;
+            customers: number;
+            /** @description active organizations */
+            organizations: number;
+            moorings: number;
+            /** @description mooring fields and restricted areas */
+            areas: number;
+            vessels: number;
+            /** @description private aids to navigation */
+            patons: number;
+            vesselTypes: number;
+            permitTypes: number;
+            products: number;
+            /** @description applications that wait for a decision */
+            applicationsInReview: number;
+            waitlistPlaces: number;
+            activePermits: number;
+            sales: number;
+            chargesOwed: number;
+            openInvoices: number;
+            /** @description payments that succeeded */
+            payments: number;
+            /** @description mooring inspections */
+            inspections: number;
+            logEntries: number;
+            /** @description questions and replies */
+            messages: number;
+            /** @description messages that staff sent to a group */
+            notices: number;
+        };
+        /** @description Records of all authorities together, and of the parts that only Superusers have. */
+        PlatformSchemaCounts: components["schemas"]["SchemaCounts"] & {
+            authorities: number;
+            superusers: number;
+            /** @description bugs and feature requests about PierKeeper */
+            trackerItems: number;
+            complianceProviders: number;
+            complianceDevices: number;
+            /** @description web pages that the research about Authorities reads */
+            researchSources: number;
+            researchLogos: number;
+        };
         TownTwoFactorPolicy: {
             /** Format: uuid */
             tenantId: string;
@@ -13212,6 +13529,8 @@ export interface components {
             /** Format: uuid */
             userId?: string | null;
             name: string;
+            /** @description the name, with the email or the phone when another person here has the same name */
+            label: string;
             email?: string | null;
             phone?: string | null;
             role?: string | null;
@@ -13228,6 +13547,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description the name, with the number or the owner when another vessel here has the same name */
+            label: string;
+            /** @description the registration number, or the hull ID when there is none; empty when neither is known */
+            number: string;
             typeName: string;
             /** Format: double */
             lengthFt: number;
@@ -13328,6 +13651,8 @@ export interface components {
             filters?: components["schemas"]["CsvExportFilter"];
             /** @description Ordered column keys that match visible UI columns. Omit or pass empty to use the default column order. Unknown keys return 400 ErrorResponse. */
             columns?: string[];
+            /** @description IANA time zone of the dates in the Invoices, Charges and Logbook files. The default is UTC. An unknown zone returns 400 ErrorResponse. */
+            timeZone?: string;
         };
         /** @enum {string} */
         AuthorityFieldGroup: "office" | "moorings" | "slips" | "transient" | "launch_ramp" | "links";
@@ -13936,6 +14261,11 @@ export interface components {
             label: string;
             permitTypeName: string;
             locationLabel?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring of the permit, or the mooring that the application is offered. The chart shows the person there.
+             */
+            mooringId?: string | null;
             href: string;
         };
         /** @description One row in the paged People directory (#180). */
@@ -14011,6 +14341,10 @@ export interface components {
             registrationNumber?: string | null;
             townPermitNumber?: string | null;
             hullId?: string | null;
+            /** @description USCG documentation number */
+            documentationNumber?: string | null;
+            /** @description manufacturer serial number */
+            serialNumber?: string | null;
             /** Format: double */
             draftFt?: number | null;
             makeModel?: string | null;
@@ -14601,6 +14935,16 @@ export interface components {
             /** Format: date */
             periodEnd?: string | null;
             spotLabel?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring of the record. The chart shows the record there.
+             */
+            mooringId?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring field that the application asks for. Null for a granted permit.
+             */
+            mooringFieldId?: string | null;
             /** Format: uuid */
             vesselId?: string | null;
             vesselName?: string | null;
@@ -14636,6 +14980,9 @@ export interface components {
             kind: components["schemas"]["LogEntrySubjectKind"];
             /** Format: uuid */
             id: string;
+            /** @description the plain name, which another record can have too */
+            name: string;
+            /** @description the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze */
             label: string;
             roleLabel: string;
             link?: string;
@@ -14713,6 +15060,30 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description The name after "@" in a staff text, and the record that it means. Two records can have one name; then the page shows no link. */
+        RecordMention: {
+            name: string;
+            /** @enum {string} */
+            kind: "person" | "vessel";
+            /** Format: uuid */
+            id: string;
+        };
+        LinkableRecord: {
+            /** @enum {string} */
+            kind: "person" | "vessel";
+            /** Format: uuid */
+            id: string;
+            /** @description a name that no other record of the kind has in this municipality */
+            label: string;
+            /** @description what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person */
+            details: string[];
+            /** @description true for a vessel that its owner removed */
+            removed: boolean;
+        };
+        FindRecordMentionsRequest: {
+            /** @description the text after each "@" */
+            texts: string[];
         };
         CreateLogEntryRequest: {
             entryType?: components["schemas"]["LogEntryType"];
@@ -14829,10 +15200,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
@@ -14924,10 +15291,6 @@ export interface components {
             involvedPeople: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds: string[];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             entries: components["schemas"]["LogEntry"][];
             attachments: components["schemas"]["EvidenceAttachment"][];
             custodyTransfers: components["schemas"]["CustodyTransfer"][];
@@ -14950,10 +15313,6 @@ export interface components {
             responsibleUserId?: string | null;
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             narrative?: string;
-            findings?: string;
-            actionsTaken?: string;
-            outcome?: string;
-            followUp?: string;
             logEntryIds?: string[];
         };
         UpdateIncidentRequest: {
@@ -14969,10 +15328,6 @@ export interface components {
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds?: string[];
             narrative?: string | null;
-            findings?: string | null;
-            actionsTaken?: string | null;
-            outcome?: string | null;
-            followUp?: string | null;
         };
         LinkIncidentEntriesRequest: {
             logEntryIds: string[];
@@ -15029,10 +15384,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
@@ -19596,6 +19947,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    getPlatformSchemaCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSchemaCounts"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -25505,6 +25890,221 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMapCatalogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description catalogs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapCatalog"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveMapCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapCatalog"];
+                };
+            };
+            /** @description the address is not a map layer list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description already approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeMapCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCatalogLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description layers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogLayerChoice"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chooseCatalogLayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalogId: string;
+                layerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    selected: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no approved catalog has this layer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -33311,6 +33911,66 @@ export interface operations {
             };
         };
     };
+    exportInvoicesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CsvExportRequest"];
+            };
+        };
+        responses: {
+            /** @description CSV export attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description invalid export request, column key, or filter predicate */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description municipality not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     resendInvoice: {
         parameters: {
             query?: never;
@@ -33698,6 +34358,66 @@ export interface operations {
             };
         };
     };
+    exportChargesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CsvExportRequest"];
+            };
+        };
+        responses: {
+            /** @description CSV export attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description invalid export request, column key, or filter predicate */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description municipality not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     recordChargePayment: {
         parameters: {
             query?: never;
@@ -33951,6 +34671,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    exportLogbookCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CsvExportRequest"];
+            };
+        };
+        responses: {
+            /** @description CSV export attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description invalid export request, column key, or filter predicate */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description administrator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description municipality not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -36369,6 +37149,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSchemaCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaCounts"];
                 };
             };
             /** @description unauth */
@@ -39185,6 +39999,159 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listLinkableRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the people and vessels of this municipality */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkableRecord"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveRecordMention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMention"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such record in this municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    findRecordMentions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRecordMentionsRequest"];
+            };
+        };
+        responses: {
+            /** @description the linked names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordMention"][];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

@@ -5,11 +5,12 @@ import { api } from "../auth/csrf";
 import { useBrand } from "../auth/ui";
 import { useFlash } from "../flash/FlashProvider";
 import { apiCall } from "../lib/apiCall";
-import { money, paymentMethodLabel } from "../lib/format";
 import { PageShell } from "../ui/PageShell";
-import { StatusBadge, ChargeStatusBadge } from "./MyApplications";
+import { StatusBadge } from "./MyApplications";
+import { useChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { RecordsRegistry } from "./AdminPermits";
-import { InvoicesView } from "./AdminInvoices";
+import { PaymentsTab } from "./PaymentsTab";
 import AdminWaitlists from "./AdminWaitlists";
 import type { components } from "@harbor/core";
 import type { QueueLane } from "../lib/queueLane";
@@ -41,10 +42,6 @@ type PermitType = {
   name: string;
   fields: PermitField[];
 };
-
-type Charge = components["schemas"]["Charge"];
-
-const kindLabel = (k: string) => (k === "waitlist_fee" ? "Waitlist fee" : "Permit fee");
 
 // Simple admin transitions map to distinct typed endpoints. This typed dispatch
 // replaces the old runtime-interpolated `/admin/applications/{id}/${verb}` path
@@ -163,6 +160,29 @@ export default function AdminConsole() {
     return m;
   }, [records]);
 
+  // The chart shows the records of the queue, at their moorings.
+  useChartRecords(
+    tab === "queue" && permits
+      ? {
+          kind: "permit",
+          noun: { one: "permit", many: "permits" },
+          indexRoute: "/console/permits",
+          records: LANES.flatMap(({ key, title }) =>
+            lanes[key].map((r) => {
+              const mooringId = permits.find((p) => p.id === r.permitId)?.mooringId ?? r.app?.mooringId;
+              return {
+                id: r.key,
+                label: r.spotLabel || r.who,
+                route: r.href,
+                places: mooringId ? [{ mooringId }] : [],
+                detail: [r.spotLabel ? r.who : "", title].filter(Boolean).join(" · "),
+              };
+            }),
+          ),
+        }
+      : null,
+  );
+
   async function assignNumber(permitId: string, permitNumber: string) {
     await apiCall(
       () => api.POST("/admin/permits/{id}/assign-number", { params: { path: { id: permitId } }, body: { permitNumber } }),
@@ -187,6 +207,7 @@ export default function AdminConsole() {
       // One width for every tab: the queue needs room for its three columns, and a
       // width that changed per tab moved the title and the tab bar on every switch.
       maxWidth="max-w-7xl"
+      actions={tab === "queue" ? <ListMapSwitch /> : undefined}
     >
       {/* Tab bar: scrolls horizontally on narrow screens so all four fit on mobile. */}
       <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
@@ -234,12 +255,7 @@ export default function AdminConsole() {
         )}
         {tab === "permits" && <RecordsRegistry brand={brand} onMutation={() => void load()} />}
         {tab === "waitlists" && <AdminWaitlists embedded />}
-        {tab === "payments" && (
-          <div className="space-y-8">
-            <InvoicesView brand={brand} />
-            <ChargesView brand={brand} />
-          </div>
-        )}
+        {tab === "payments" && <PaymentsTab brand={brand} />}
       </div>
     </PageShell>
   );
@@ -357,145 +373,5 @@ function RecordActions({
         <PermitActions permitId={r.permitId as string} paymentState={r.paymentState} paidCents={r.paidCents} onDone={onChanged} />
       )}
     </>
-  );
-}
-
-function ChargesView({ brand }: { brand: string }) {
-  const [filter, setFilter] = useState<"" | "owed" | "paid" | "void">("");
-  const [charges, setCharges] = useState<Charge[]>([]);
-
-  const load = useCallback(async () => {
-    const { data } = await api.GET("/admin/charges", {
-      params: { query: filter ? { status: filter } : {} },
-    });
-    setCharges((data as Charge[]) ?? []);
-  }, [filter]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  return (
-    <section>
-      <div className="mb-3 flex items-center justify-end">
-        <select
-          className="rounded-sm border border-slate-300 px-2 py-1 text-sm"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as "" | "owed" | "paid" | "void")}
-          aria-label="Filter charges by status"
-        >
-          <option value="">All</option>
-          <option value="owed">Owed</option>
-          <option value="paid">Paid</option>
-          <option value="void">Void</option>
-        </select>
-      </div>
-      <ul className="space-y-2">
-        {charges.map((c) => (
-          <ChargeRow key={c.id} charge={c} brand={brand} onChange={load} />
-        ))}
-        {charges.length === 0 && <li className="text-slate-400 text-sm">No charges.</li>}
-      </ul>
-    </section>
-  );
-}
-
-function ChargeRow({ charge, brand, onChange }: { charge: Charge; brand: string; onChange: () => Promise<void> }) {
-  const [method, setMethod] = useState<"cash" | "check" | "other">("cash");
-  const [reference, setReference] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-
-  async function record() {
-    setBusy(true);
-    setMsg("");
-    const { response } = await api.POST("/admin/charges/{id}/record-payment", {
-      params: { path: { id: charge.id } },
-      body: { method, reference: reference || undefined },
-    });
-    setBusy(false);
-    if (response.status === 204) await onChange();
-    else setMsg("Could not record payment.");
-  }
-
-  async function voidCharge() {
-    setBusy(true);
-    setMsg("");
-    const { response } = await api.POST("/admin/charges/{id}/void", { params: { path: { id: charge.id } } });
-    setBusy(false);
-    if (response.status === 204) await onChange();
-    else setMsg("Could not void charge.");
-  }
-
-  return (
-    <li className="rounded-xl border bg-white px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <div className="font-medium text-slate-800">
-            {charge.description} <span className="text-slate-500">· {money(charge.amountCents)}</span>
-          </div>
-          <div className="text-xs text-slate-400">
-            {/* Whose charge this is, linked to that person's page. */}
-            {charge.holderUserId && (
-              <>
-                <Link to={`/console/users/${charge.holderUserId}`} className="font-medium text-slate-600 hover:underline">
-                  {charge.holderName || charge.holderEmail}
-                </Link>
-                {" · "}
-              </>
-            )}
-            {kindLabel(charge.kind)} · GL {charge.glCode}
-          </div>
-          {charge.status === "paid" && (
-            <div className="text-xs text-slate-500 mt-0.5">
-              Paid by {paymentMethodLabel(charge.method, charge.cardBrand, charge.cardLast4)}{charge.reference ? ` · ${charge.reference}` : ""}
-              {charge.paidAt ? ` · ${new Date(charge.paidAt).toLocaleDateString()}` : ""}
-            </div>
-          )}
-        </div>
-        <ChargeStatusBadge status={charge.status} />
-      </div>
-
-      {charge.status === "owed" && (
-        <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
-          <label className="block">
-            <span className="block text-xs text-slate-500 mb-1">Method</span>
-            <select
-              className="rounded-sm border border-slate-300 px-2 py-1 text-sm"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as "cash" | "check" | "other")}
-            >
-              <option value="cash">Cash</option>
-              <option value="check">Check</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-          <label className="block">
-            <span className="block text-xs text-slate-500 mb-1">Reference (optional)</span>
-            <input
-              className="rounded-sm border border-slate-300 px-2 py-1 text-sm"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="check #, receipt…"
-            />
-          </label>
-          <button
-            onClick={() => void record()}
-            disabled={busy}
-            className="rounded-sm px-3 py-1.5 text-sm text-white disabled:opacity-50"
-            style={{ background: brand }}
-          >
-            Record
-          </button>
-          <button
-            onClick={() => void voidCharge()}
-            disabled={busy}
-            className="rounded-sm border px-3 py-1.5 text-sm text-red-600 border-red-300 hover:bg-red-50 disabled:opacity-50"
-          >
-            Void
-          </button>
-          {msg && <span className="text-sm text-red-600">{msg}</span>}
-        </div>
-      )}
-    </li>
   );
 }

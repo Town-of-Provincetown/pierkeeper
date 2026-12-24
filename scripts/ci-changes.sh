@@ -21,6 +21,8 @@ classify() {
     case "$f" in
       # Words only: no test, build or image reads them.
       docs/* | *.md | LICENSE | .github/dependabot.yml) ;;
+      # The Schema page draws this file (web/schema-map/schemaMap.ts), so a web test checks it.
+      backend/internal/db/schema.sql) backend=true web=true ;;
       backend/*) backend=true ;;
       web/* | e2e/*) web=true ;;
       # The contract, the shared packages, the lockfiles, the workflows and anything new.

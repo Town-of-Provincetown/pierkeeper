@@ -227,6 +227,8 @@ func (s *Server) ListVesselsDirectory(ctx context.Context, req ListVesselsDirect
 				RegistrationNumber:  optStringPtr(r.RegistrationNumber),
 				TownPermitNumber:    optStringPtr(r.TownPermitNumber),
 				HullId:              optStringPtr(r.HullID),
+				DocumentationNumber: optStringPtr(r.DocumentationNumber),
+				SerialNumber:        optStringPtr(r.SerialNumber),
 				DraftFt:             nullableFloat64(r.DraftFt),
 				MakeModel:           optStringPtr(r.MakeModel),
 				InsuranceStatus:     VesselsDirectoryInsuranceStatus(r.InsuranceStatus),

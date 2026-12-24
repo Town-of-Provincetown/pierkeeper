@@ -171,10 +171,6 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			ResponsibleName:   inc.ResponsibleName,
 			InvolvedPeople:    inc.InvolvedPeople,
 			Narrative:         inc.Narrative,
-			Findings:          inc.Findings,
-			ActionsTaken:      inc.ActionsTaken,
-			Outcome:           inc.Outcome,
-			FollowUp:          inc.FollowUp,
 			TimelineSnapshot:  timelineJSON,
 			EvidenceSnapshot:  evidenceJSON,
 			CustodySnapshot:   custodyJSON,
@@ -193,8 +189,8 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			OccurredAt: inc.OccurredAt, LocationText: inc.LocationText, WeatherText: inc.WeatherText,
 			ResponsibleUserID: inc.ResponsibleUserID, ResponsibleIdentityID: inc.ResponsibleIdentityID, ResponsibleName: inc.ResponsibleName,
 			InvolvedPeople: inc.InvolvedPeople, SelectedAttachmentIds: chosenIDs,
-			Narrative: inc.Narrative, Findings: inc.Findings, ActionsTaken: inc.ActionsTaken, Outcome: inc.Outcome, FollowUp: inc.FollowUp,
-			ID: incidentID,
+			Narrative: inc.Narrative,
+			ID:        incidentID,
 		}); err != nil {
 			return err
 		}
@@ -221,6 +217,7 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 				"versionNumber":  nextVer,
 				"reportKind":     reportKind,
 			},
+			inc.Narrative,
 		)
 	})
 	if err != nil {
@@ -304,10 +301,6 @@ func genReportToModel(r gen.IncidentReport) (ReportVersion, error) {
 		ResponsibleName:   r.ResponsibleName,
 		InvolvedPeople:    involved,
 		Narrative:         r.Narrative,
-		Findings:          r.Findings,
-		ActionsTaken:      r.ActionsTaken,
-		Outcome:           r.Outcome,
-		FollowUp:          r.FollowUp,
 		Timeline:          timeline,
 		Evidence:          evidence,
 		Custody:           custody,

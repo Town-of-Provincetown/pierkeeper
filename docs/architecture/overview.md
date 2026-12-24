@@ -98,7 +98,7 @@ need; do not share the UI layer.
   Code reads it at call time with `currentSlug()` and `currentBasePath()`. The shared `api`
   client picks the client of the current context at each call (`auth/csrf.ts`, `clientFor`).
   Two guard tests in `web/src/lib/appBase.test.ts` keep it so. `main.tsx` renders
-  `tenant/ContextShell.tsx`: `FlashProvider`, then `FrameMapProvider` (the one map), then a
+  `tenant/ContextShell.tsx`: `FlashProvider`, then `ExportProvider` (the CSV exports in progress), then `FrameMapProvider` (the one map), then a
   `BrowserRouter` keyed by the town, then `App` (`TenantThemeProvider` → `AuthProvider` → the
   routes). `switchContext(href, opts)`
   pushes the address and sends `popstate`; `contextHref(slug, path)` builds the address. A

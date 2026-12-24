@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { components, paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
@@ -15,6 +16,7 @@ import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bu
 import { formatDay, money } from "../lib/format";
 import { useFormErrors } from "../lib/formErrors";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   toDirectoryApiQuery,
   useAbortableDirectoryFetch,
@@ -588,6 +590,25 @@ function TenantPeopleDirectory() {
     { fallbackErrorMessage: "Could not load people directory." },
   );
 
+  // The chart shows the people on this page of the list, at the moorings that they hold.
+  useChartRecords(
+    data
+      ? {
+          kind: "person",
+          noun: { one: "person", many: "people" },
+          indexRoute: "/console/users",
+          matching: data.meta.total,
+          records: data.items.map((p) => ({
+            id: p.id,
+            label: personLabel(p),
+            route: `/console/users/${p.id}`,
+            places: p.holds.flatMap((h) => (h.mooringId ? [{ mooringId: h.mooringId }] : [])),
+            detail: p.holds.map((h) => h.locationLabel).filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
+  );
+
   useEffect(() => {
     const items = data?.items;
     if (!items || items.length === 0) return;
@@ -1000,6 +1021,12 @@ function TenantPeopleDirectory() {
         pageTitle={false}
         subtitle="Harbor customers, permit holders, waitlisted applicants, and staff."
         storageKey={PEOPLE_LIST_KEY}
+        exportCsv={{
+          path: "/admin/people/directory/export",
+          noun: { one: "person", many: "people" },
+          filters: directoryExportFilters(urlState.state),
+        }}
+        onChart
         primaryAction={
           !adding
             ? {

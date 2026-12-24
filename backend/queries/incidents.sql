@@ -193,24 +193,24 @@ RETURNING last_seq;
 INSERT INTO incidents (
     id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12,
-    $13, $14, $15, $16, $17, $18, $19,
-    $20, $21, $22
+    $13, $14, $15,
+    $16, $17, $18
 )
 RETURNING id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at;
 
 -- name: GetIncident :one
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE id = $1;
@@ -218,7 +218,7 @@ WHERE id = $1;
 -- name: GetIncidentForUpdate :one
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE id = $1
@@ -227,7 +227,7 @@ FOR UPDATE;
 -- name: ListIncidents :many
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
@@ -254,15 +254,11 @@ SET title = sqlc.arg(title),
     involved_people = sqlc.arg(involved_people),
     selected_attachment_ids = sqlc.arg(selected_attachment_ids)::uuid[],
     narrative = sqlc.arg(narrative),
-    findings = sqlc.arg(findings),
-    actions_taken = sqlc.arg(actions_taken),
-    outcome = sqlc.arg(outcome),
-    follow_up = sqlc.arg(follow_up),
     updated_at = now()
 WHERE id = sqlc.arg(id)
 RETURNING id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at;
 
 -- name: IncidentEditRunOpen :one
@@ -330,27 +326,27 @@ WHERE incident_id = $1;
 INSERT INTO incident_reports (
     id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13,
-    $14, $15, $16, $17, $18, $19,
-    $20, $21, $22,
-    $23, $24, $25
+    $14, $15,
+    $16, $17, $18,
+    $19, $20, $21
 )
 RETURNING id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at;
 
 -- name: GetIncidentReport :one
 SELECT id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at
 FROM incident_reports
@@ -359,7 +355,7 @@ WHERE id = $1 AND incident_id = $2;
 -- name: ListIncidentReportsByIncidentID :many
 SELECT id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at
 FROM incident_reports

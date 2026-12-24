@@ -22,6 +22,7 @@ check "markdown in a code dir" "backend=false web=false" backend/README.md web/s
 check "dependabot config"      "backend=false web=false" .github/dependabot.yml
 check "backend only"           "backend=true web=false"  backend/internal/api/router.go
 check "a migration"            "backend=true web=false"  backend/migrations/0095_x.up.sql
+check "the schema file"        "backend=true web=true"   backend/internal/db/schema.sql
 check "web only"               "backend=false web=true"  web/src/App.tsx
 check "smoke tests"            "backend=false web=true"  e2e/tests/public.spec.ts
 check "both"                   "backend=true web=true"   backend/go.mod web/package.json

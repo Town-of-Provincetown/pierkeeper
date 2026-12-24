@@ -60,8 +60,8 @@ func TestVesselTypeConfiguratorE2E(t *testing.T) {
 			t.Fatalf("seeded type %q should carry its field schema", vt.Slug)
 		}
 	}
-	if len(catalog.BuiltInFields) != 11 {
-		t.Fatalf("expected 11 built-in catalog fields, got %d", len(catalog.BuiltInFields))
+	if len(catalog.BuiltInFields) != 13 {
+		t.Fatalf("expected 13 built-in catalog fields, got %d", len(catalog.BuiltInFields))
 	}
 
 	// locate the powerboat built-in type for the edit test.

@@ -14,8 +14,10 @@ var builtinFields = []catalogField{
 	{"propulsion", "Propulsion", "select", []string{"human", "power", "sail", "sail+power"}},
 	{"beam_ft", "Beam (ft)", "number", nil},
 	{"draft_ft", "Draft (ft)", "number", nil},
-	{"registration_number", "Registration #", "text", nil},
+	{"documentation_number", "USCG documentation #", "text", nil},
+	{"registration_number", "State registration #", "text", nil},
 	{"hull_id", "Hull ID (HIN)", "text", nil},
+	{"serial_number", "Manufacturer serial #", "text", nil},
 	{"town_permit_number", "Town permit #", "text", nil},
 	{"commercial_use", "Commercial use", "select", []string{"fishing", "charter", "passenger", "rental", "other"}},
 	{"year", "Year", "number", nil},
@@ -53,22 +55,23 @@ type seedType struct {
 }
 
 // defaultTypes encodes the spec §4 matrix. (Show: "always"|"commercial"; Requirement:
-// "optional"|"required"|"required_if_commercial".)
+// "optional"|"required"|"required_if_commercial".) Each type has the four vessel numbers. None is
+// required, because the person who adds the vessel may not have them at hand.
 var defaultTypes = []seedType{
 	{Name: "Kayak / Canoe / Paddleboard", Slug: "kayak", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"color", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}}},
+		Fields: []seedField{{"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"color", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}}},
 	{Name: "Dinghy / Tender", Slug: "dinghy", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 	{Name: "Powerboat", Slug: "powerboat", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"registration_number", "always", "required"}, {"hull_id", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 	{Name: "Sailboat", Slug: "sailboat", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 	{Name: "Personal watercraft", Slug: "pwc", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"registration_number", "always", "required"}, {"hull_id", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 	{Name: "Commercial / working vessel", Slug: "commercial", InsuranceShow: "always", InsuranceRequired: "required",
-		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"registration_number", "always", "required"}, {"hull_id", "always", "optional"}, {"commercial_use", "always", "required"}, {"town_permit_number", "always", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "always", "required"}, {"town_permit_number", "always", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 	{Name: "Other", Slug: "other", InsuranceShow: "always", InsuranceRequired: "required_if_commercial",
-		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
+		Fields: []seedField{{"propulsion", "always", "optional"}, {"beam_ft", "always", "optional"}, {"draft_ft", "always", "optional"}, {"documentation_number", "always", "optional"}, {"registration_number", "always", "optional"}, {"hull_id", "always", "optional"}, {"serial_number", "always", "optional"}, {"commercial_use", "commercial", "required"}, {"town_permit_number", "commercial", "optional"}, {"year", "always", "optional"}, {"make", "always", "optional"}, {"model", "always", "optional"}, {"color", "always", "optional"}}},
 }
 
 // catalogLookup resolves a built-in field_key from the catalog.

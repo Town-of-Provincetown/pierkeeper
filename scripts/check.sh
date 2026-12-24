@@ -65,7 +65,13 @@ classify_staging() {
           */package.json) need_pnpm_install=true ;;
         esac
         ;;
-      backend/migrations/* | backend/internal/db/schema.sql)
+      backend/internal/db/schema.sql)
+        need_backend=true
+        need_db_tests=true
+        # The Schema page draws this file (web/schema-map/schemaMap.ts).
+        need_web=true
+        ;;
+      backend/migrations/*)
         need_backend=true
         need_db_tests=true
         ;;
