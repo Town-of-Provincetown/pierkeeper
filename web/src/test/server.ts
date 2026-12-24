@@ -114,6 +114,7 @@ export const handlers = [
   http.get(`${API}/admin/depth-survey/archived`, () => HttpResponse.json([])),
   http.get(`${API}/admin/sonar-survey/archived`, () => HttpResponse.json([])),
   http.get(`${API}/admin/survey-layers/archived`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/catalog-layers`, () => HttpResponse.json([])),
   // PermitRecord loads the correspondence thread whenever a record has a linked application.
   // Several tests assert on something else and finish while that fetch is still in flight,
   // so it lands after afterEach has reset the handlers and the "error" strategy turns it

@@ -167,6 +167,7 @@ var Kinds = map[string]Kind{
 	"setup.stripe":         major(CategorySetup),
 	"setup.harbor":         major(CategorySetup), // moorings, areas, fields, harbors, settings
 	"setup.survey":         major(CategorySetup), // depth, sonar, survey layers
+	"setup.map_layer":      major(CategorySetup), // a data catalog layer on the map
 	"setup.vessel_type":    major(CategorySetup),
 	"setup.profile_fields": major(CategorySetup),
 	"setup.municipality":   major(CategorySetup), // a platform super-admin's change

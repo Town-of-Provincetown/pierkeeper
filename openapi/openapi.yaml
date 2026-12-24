@@ -3278,6 +3278,57 @@ paths:
         "200": { description: archived survey layers, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ArchivedSurveyLayer" } } } } }
         "401": { description: unauth }
         "403": { description: forbidden }
+  /admin/map-catalogs:
+    get:
+      operationId: listMapCatalogs
+      summary: The public data catalogs approved for the map (super user)
+      responses:
+        "200": { description: catalogs, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/MapCatalog" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+    post:
+      operationId: approveMapCatalog
+      summary: Approve a data catalog by the address of its map layer list (super user)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MapCatalogInput" } } } }
+      responses:
+        "200": { description: approved, content: { application/json: { schema: { $ref: "#/components/schemas/MapCatalog" } } } }
+        "400": { description: "the address is not a map layer list", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "409": { description: already approved, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/map-catalogs/{id}:
+    delete:
+      operationId: removeMapCatalog
+      summary: Remove a data catalog and take its layers off every map (super user)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: removed }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: not found }
+  /admin/catalog-layers:
+    get:
+      operationId: listCatalogLayers
+      summary: The layers of the approved catalogs, and which ones this map offers (admin)
+      responses:
+        "200": { description: layers, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CatalogLayerChoice" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+  /admin/catalog-layers/{catalogId}/{layerId}:
+    put:
+      operationId: chooseCatalogLayer
+      summary: Add a catalog layer to this map, or take it off (admin)
+      parameters:
+        - { in: path, name: catalogId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: layerId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [selected], properties: { selected: { type: boolean } } } } }
+      responses:
+        "204": { description: saved }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no approved catalog has this layer, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/survey-layer/{kind}:
     post:
       operationId: importSurveyLayer
@@ -8112,7 +8163,77 @@ components:
           type: array
           description: "Active area-mode permit types with their designated map shapes."
           items: { $ref: "#/components/schemas/PermitArea" }
+        catalogLayers:
+          type: array
+          description: "The layers of public data catalogs that this map offers. Each address is the latest file."
+          items: { $ref: "#/components/schemas/CatalogLayer" }
         waitlistCount: { type: integer, description: "Applications currently waiting or offered on this municipality's waitlists." }
+    CatalogLayer:
+      type: object
+      description: A layer of a public data catalog, ready to draw.
+      required: [catalogId, catalogTitle, id, title, kind, format, url, minZoom, maxZoom, tileSize]
+      properties:
+        catalogId: { type: string, format: uuid }
+        catalogTitle: { type: string }
+        id: { type: string, description: "the stable name of the layer in its catalog" }
+        title: { type: string }
+        description: { type: string }
+        kind: { type: string, description: "vector or raster" }
+        format: { type: string, description: "pmtiles or xyz" }
+        url: { type: string }
+        sourceLayer: { type: string, description: "the layer inside a vector file" }
+        minZoom: { type: integer }
+        maxZoom: { type: integer }
+        tileSize: { type: integer }
+        bounds: { type: array, items: { type: number, format: double }, description: "west, south, east, north" }
+        attribution: { type: string }
+        draw: { $ref: "#/components/schemas/CatalogLayerDraw" }
+        facts:
+          type: array
+          description: "the fields to show about a feature, in order"
+          items: { type: object, required: [field, label], properties: { field: { type: string }, label: { type: string } } }
+    CatalogLayerDraw:
+      type: object
+      description: The look of a vector layer. The catalog sets it, so every tool draws the same colors.
+      required: [geometry, color]
+      properties:
+        geometry: { type: array, items: { type: string }, description: "polygon, line or point" }
+        color: { type: string }
+        outline: { type: string }
+        opacity: { type: number, format: double }
+        width: { type: number, format: double }
+        dashed: { type: boolean }
+        labelField: { type: string }
+        colorBy:
+          type: object
+          required: [field, values]
+          properties:
+            field: { type: string }
+            values:
+              type: array
+              items: { type: object, required: [value, label, color], properties: { value: { type: string }, label: { type: string }, color: { type: string } } }
+    CatalogLayerChoice:
+      type: object
+      required: [layer, selected, coversHarbor]
+      properties:
+        layer: { $ref: "#/components/schemas/CatalogLayer" }
+        selected: { type: boolean }
+        coversHarbor: { type: boolean, description: "the layer reaches the center of this map" }
+    MapCatalog:
+      type: object
+      required: [id, url, title, layers, checkedAt, checkError]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        title: { type: string }
+        layers: { type: array, items: { type: string }, description: "the titles of its layers" }
+        checkedAt: { type: string, format: date-time }
+        checkError: { type: string, description: "why the last read failed; empty after a good read" }
+    MapCatalogInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
     PermitArea:
       type: object
       description: An active area-mode permit type and its designated map shape.

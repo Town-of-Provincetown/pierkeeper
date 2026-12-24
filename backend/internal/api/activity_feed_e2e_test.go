@@ -63,6 +63,7 @@ var notCovered = map[string]string{
 	"person.table_preferences_updated": "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
 	"person.table_preferences_reset":   "TestTablePreferencesTenantIsolationAuditAndFeedE2E (table_preferences_test.go) writes and verifies the row until tenant list keys land in M7/M8",
 	"records.exported":                 "TestServeAuthValidationAndErrorLoggingWithRealPostGIS (internal/csv/export_test.go) and TestExportFinanceAndLogbookCSVE2E write it and check the row",
+	"setup.map_layer":                  "TestMapCatalogsE2E (map_catalogs_e2e_test.go) writes it from a catalog server and checks the row",
 	"system.survey_ingest":             "needs the GDAL command-line tools and a GeoTIFF; the ingest worker tests cover the job, not the feed row",
 }
 

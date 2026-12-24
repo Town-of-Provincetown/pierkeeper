@@ -627,6 +627,42 @@ turns features on with props and never adds a source, a layer, a marker or a con
   All edits go through the existing partial-COALESCE PUTs (`HarborUpdate`/`AreaUpdate`/
   `MooringUpdate`) — no backend change.
 
+### Catalog layers (built)
+
+A data catalog publishes map layers, such as eelgrass beds or an aerial photo. PierKeeper shows
+them on the chart. Three rules decide how:
+
+1. **A Superuser approves a catalog** (`/console/platform/map-catalogs`) with the `https` address
+   of its layer list. The table is `map_catalogs`.
+2. **The admins of each organization choose layers** in **Harbor settings**, section
+   **Catalog layers** (`map/CatalogLayerPicker.tsx`). The table is `tenant_catalog_layers` (RLS).
+   Each change writes the audit log and the Logbook (`setup.map_layer`).
+3. **A chosen layer always shows the latest edition.** There is no review step and no pinned
+   edition. The server reads each catalog again when its copy is 10 minutes old
+   (`mapcatalogs.Service.Run`). When a read fails, the last good copy stays, and the Map catalogs
+   page shows the reason (`check_error`). A layer that the catalog removes disappears from the map.
+
+- **The layer list** is a JSON file of the catalog. It names each layer, its group, its colors, its
+  legend and the facts to show. So each tool that uses the catalog draws the same picture. The list
+  points to the live manifest, which gives the file of the latest edition. `mapcatalogs/list.go`
+  reads and checks both. Every address must be `https`, and the reader refuses private network
+  addresses (`authorityfacts.Get`).
+- **The browser reads the tiles directly from the map server of the catalog.** That server must
+  accept requests from the PierKeeper host (CORS).
+- **Drawing** (`map/catalogLayers.ts`): vector and raster PMTiles, and XYZ raster tiles. A layer
+  starts off, and the browser remembers the choice. Catalog layers draw below the harbor data.
+  A raster also draws below the depth layers and below the vector catalog layers.
+- **Placing a mooring** (`map/useCatalogSpot.tsx`): an admin sees what the catalog has under the
+  pointer before the click, and at the pin after it ("At the pointer", "At the pin"). The readout
+  uses every chosen vector layer, also the layers that are off. It reads an invisible copy
+  (`probe:catalog:…`) of each layer.
+- **Click order:** a catalog feature opens its card only when no harbor feature is there.
+- **API:** `GET/POST /admin/map-catalogs`, `DELETE /admin/map-catalogs/{id}` (Superuser),
+  `GET /admin/catalog-layers`, `PUT /admin/catalog-layers/{catalogId}/{layerId}` (admin), and
+  `catalogLayers` in the map data.
+- Tests: `mapcatalogs/list_test.go`, `api/map_catalogs_e2e_test.go`, `map/catalogLayers.test.tsx`,
+  `map/CatalogLayerPicker.test.tsx`, `pages/MapCatalogs.test.tsx`.
+
 ### Permit type map layers (issue #31)
 
 - **`GET /api/v1/map`:** Returns `permitAreas` with `id`, `name`, `slug`, and `areaGeom` for each active permit type with `spatialMode` set to `area` and a non-null geometry. `ListPermitAreasForMap` runs inside `WithTenantTx` under forced row-level security and sorts rows by `name` and `id`.

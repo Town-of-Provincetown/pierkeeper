@@ -25,7 +25,7 @@ describe("Tideline NOAA chart style (basemap.ts)", () => {
     expect(chartStyle.sources.noaa).toEqual({
       type: "vector",
       url: "pmtiles:///tiles/noaa-enc-new-england.pmtiles",
-      attribution: "NOAA ENC (not for navigation)",
+      attribution: "NOAA ENC",
     });
   });
 

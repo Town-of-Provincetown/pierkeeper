@@ -15,6 +15,8 @@ import { useTownLayers, TOWN_FILL_LAYER } from "./useTownLayers";
 import { clickTarget } from "./clickTarget";
 import { setMapInput } from "./mapInput";
 import { RECORD_MARKS_LAYERS, RECORD_POINT_LAYERS, setContextFade, setRecordMarks, type RecordMarks } from "./recordMarks";
+import { catalogHitIds, catalogLayerOf, catalogPopupHTML } from "./catalogLayers";
+import { CatalogSpot, useCatalogSpot } from "./useCatalogSpot";
 import { useMapDrift } from "./useMapDrift";
 import { prefersReducedMotion } from "../lib/reducedMotion";
 import { DepthReadout, DepthLegend } from "./DepthOverlays";
@@ -319,6 +321,18 @@ export function HarborMap(props: HarborMapProps) {
     enabled: showPointerCoords,
     copyDisabled: props.editingPolygon === true,
   });
+  // What the catalog has where an admin places a mooring: at the pin, and before there is a pin
+  // under the pointer (a drawing page, or a page that places by a click).
+  const placing = !!props.onReady || !!props.onPick;
+  const catalogSpot = useCatalogSpot({
+    mapRef,
+    ready,
+    enabled: harbor && !thumb && admin,
+    waiting: placing,
+    layers: data?.catalogLayers,
+    at: props.pin ?? (placing ? coords : null),
+    prefix: curPrefix,
+  });
 
   // The layers of the other towns on the map that answer a click (they name the town that was hit).
   // The current town is read at call time: the pointer handler of useTownLayers is made once.
@@ -543,6 +557,7 @@ export function HarborMap(props: HarborMapProps) {
       }
       const ids = [
         ...presentLayers(map, [...INVENTORY_CLICK_LAYERS.map(own), PLACE_AREA_LAYER, own("moorings-pt"), own("patons-pt"), own("structures-3d"), own("mooring-blocks-pt"), own("permit-areas-pt"), own("permit-areas-fill"), TOWN_FILL_LAYER]),
+        ...catalogHitIds(map, p.data?.catalogLayers),
         ...otherClickLayers(map),
       ];
       const hits = ids.length > 0 ? map.queryRenderedFeatures(ev.point, { layers: ids }) : [];
@@ -561,6 +576,7 @@ export function HarborMap(props: HarborMapProps) {
       }
       const block = find(own("mooring-blocks-pt"));
       const permitArea = find(own("permit-areas-pt")) ?? find(own("permit-areas-fill"));
+      const catalogHit = hits.find((h) => catalogLayerOf(p.data?.catalogLayers, h.layer.id));
       // Which town was hit (whichTown): inside the current town the click is the current town's.
       // Anywhere in another linked town (a mooring, a dot, the water, the land) opens that town.
       // A town without PierKeeper shows its card. A town counts only on a map that draws the towns.
@@ -578,7 +594,8 @@ export function HarborMap(props: HarborMapProps) {
         !paton &&
         !structure &&
         !block &&
-        !permitArea
+        !permitArea &&
+        !catalogHit
       ) {
         const townHit = find(TOWN_FILL_LAYER);
         if (townHit) {
@@ -609,6 +626,7 @@ export function HarborMap(props: HarborMapProps) {
         structure: !!structure,
         block: !!block,
         permitArea: !!permitArea,
+        catalog: !!catalogHit,
         picking: !!p.onPick,
         drawing: !!p.onReady,
         otherTown: !!switchSlug && !!p.onTownClick,
@@ -663,6 +681,9 @@ export function HarborMap(props: HarborMapProps) {
           return;
         case "popup-permit-area":
           popup(permitAreaPopupHTML(permitArea!.properties ?? {}));
+          return;
+        case "popup-catalog":
+          popup(catalogPopupHTML(catalogLayerOf(p.data?.catalogLayers, catalogHit!.layer.id)!, catalogHit!.properties ?? {}));
           return;
         case "other-town":
           // The gentle click: the address changes, the towns fade and brighten, nothing else.
@@ -788,6 +809,7 @@ export function HarborMap(props: HarborMapProps) {
           copyStatus={showPointerCoords ? copyStatus : null}
         />
       )}
+      {!controlsHidden && catalogSpot && (props.pin || catalogSpot.length > 0) && <CatalogSpot facts={catalogSpot} where={props.pin ? "pin" : "pointer"} compact={size !== "full"} />}
       {!controlsHidden && hasDepth && depthOn && <DepthLegend range={data?.settings.depthRange ?? null} unit={unit} compact={size !== "full"} />}
       {children}
     </>

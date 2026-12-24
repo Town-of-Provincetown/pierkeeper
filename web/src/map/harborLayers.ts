@@ -256,7 +256,7 @@ export function presentLayers(map: maplibregl.Map, ids: string[]): string[] {
   return ids.filter((id) => map.getLayer(id));
 }
 
-function esc(v: unknown): string {
+export function esc(v: unknown): string {
   return String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 }
 
