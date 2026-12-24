@@ -441,7 +441,6 @@ export default function AdminMoorings() {
           noun: { one: "mooring", many: "moorings" },
           indexRoute: "/console/moorings",
           records: mapError ? [] : mooringsFromMapData(mapDirectoryData).map((m) => ({ ...m, mark: mooringMark(m.status?.key) })),
-          listMapSwitch: true,
           total: mapDirectoryData?.truncated ? mapDirectoryData.total : undefined,
           problem: mapError ? { message: mapError, retry: retryMap } : undefined,
         }

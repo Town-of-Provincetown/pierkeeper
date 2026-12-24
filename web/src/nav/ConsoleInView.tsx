@@ -251,7 +251,7 @@ export function ConsoleInView() {
           placeholder={kind === "mooring" ? "Filter by mooring, holder, vessel or permit" : `Filter ${noun.many}`}
           className="min-h-9 min-w-0 flex-1 rounded-full border border-tideline-line bg-tideline-paper px-3 text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
         />
-        {set?.listMapSwitch && !onRecordPage ? (
+        {set && !onRecordPage ? (
           <ListMapSwitch />
         ) : (
           <Link
@@ -267,6 +267,11 @@ export function ConsoleInView() {
       {set?.total !== undefined && (
         <p className="px-1 text-xs text-tideline-slate">
           The chart shows {all.length} of {set.total} {noun.many}. Use the filters of the list to show fewer.
+        </p>
+      )}
+      {set?.matching !== undefined && set.matching > all.length && (
+        <p className="px-1 text-xs text-tideline-slate">
+          The chart shows one page of the list: {all.length} of {set.matching} {noun.many}. Go to List to change the page.
         </p>
       )}
       {withoutPlace > 0 && (

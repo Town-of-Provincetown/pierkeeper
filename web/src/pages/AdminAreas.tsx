@@ -393,7 +393,6 @@ export default function AdminAreas() {
     mapDirectoryData || mapError
       ? {
           ...areaChartRecords(mapError ? [] : (mapDirectoryData?.features as unknown as GeoJSON.Feature[])),
-          listMapSwitch: true,
           withoutLocation: mapDirectoryData?.missingGeometryCount,
           total: mapDirectoryData?.truncated ? mapDirectoryData.mappedTotal : undefined,
           problem: mapError ? { message: mapError, retry: retryMap } : undefined,

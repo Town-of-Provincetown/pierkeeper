@@ -8,7 +8,11 @@ vi.mock("maplibre-gl", async () => (await import("../test/maplibreMock")).maplib
 import { resetRegionCache } from "../map/useRegionTowns";
 import type { MapData } from "../map/useMapData";
 import AdminPatons from "../patons/AdminPatons";
+import AdminConsole from "../pages/AdminConsole";
+import AdminInventoryRecords from "../pages/AdminInventoryRecords";
 import AdminUsers from "../pages/AdminUsers";
+import AdminVessels from "../pages/AdminVessels";
+import AdminWaitlists from "../pages/AdminWaitlists";
 import { mapMock } from "../test/maplibreMock";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
 import { server } from "../test/server";
@@ -71,6 +75,10 @@ function mount(route: string) {
         <Route path="/console/patons" element={<AdminPatons />} />
         <Route path="/console/patons/:id" element={<h1>PATON record</h1>} />
         <Route path="/console/users" element={<AdminUsers />} />
+        <Route path="/console/vessels" element={<AdminVessels />} />
+        <Route path="/console/permits" element={<AdminConsole />} />
+        <Route path="/console/waitlists" element={<AdminWaitlists />} />
+        <Route path="/console/inventory-records/:rootId" element={<AdminInventoryRecords />} />
         <Route
           path="/console/activity"
           element={
@@ -215,6 +223,42 @@ describe("the chart shows the records of the page in the Console", () => {
     const list = await screen.findByRole("list", { name: "People in view" });
     expect(within(list).getAllByRole("button")).toHaveLength(1);
     expect(screen.getByText("1 person in the list has no location on the chart.")).toBeInTheDocument();
+  });
+});
+
+describe("the List and Map switch", () => {
+  const meta = { page: 1, pageSize: 25, total: 40, from: 1, to: 25, view: "all", sort: "", dir: "asc", viewCounts: {} };
+
+  it.each([
+    ["/console/patons", "PATONs"],
+    ["/console/vessels", "vessels"],
+    ["/console/users", "people"],
+    ["/console/permits?tab=permits", "permits"],
+    ["/console/permits?tab=queue", "permits"],
+    ["/console/waitlists", "waitlist entries"],
+    ["/console/inventory-records/slips", "places"],
+  ])("moves the Console of %s to Left side and back", async (route, many) => {
+    const empty = () => HttpResponse.json({ items: [], filterOptions: { permitTypes: [], years: [] }, meta: { ...meta, total: 0, from: 0, to: 0 } });
+    server.use(
+      http.get("*/api/v1/admin/vessels/directory", empty),
+      http.get("*/api/v1/admin/people/directory", empty),
+      http.get("*/api/v1/admin/permits/directory", empty),
+      http.get("*/api/v1/admin/waitlists/directory", empty),
+    );
+    const { user, container } = mount(route);
+    const shell = () => container.querySelector("[data-console-shell]")?.getAttribute("data-console-position");
+    await user.click(await screen.findByRole("button", { name: "Map" }));
+    await waitFor(() => expect(shell()).toBe("left"));
+    expect(await screen.findByRole("searchbox", { name: `Filter ${many} in view` })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "List" }));
+    await waitFor(() => expect(shell()).toBe("half"));
+  });
+
+  it("says that the chart shows one page of a long list", async () => {
+    server.use(http.get("*/api/v1/admin/vessels/directory", () => HttpResponse.json({ items: [], meta })));
+    const { user } = mount("/console/vessels");
+    await user.click(await screen.findByRole("button", { name: "Map" }));
+    expect(await screen.findByText(/The chart shows one page of the list: 0 of 40 vessels/)).toBeInTheDocument();
   });
 });
 

@@ -9,6 +9,7 @@ import { money, paymentMethodLabel } from "../lib/format";
 import { PageShell } from "../ui/PageShell";
 import { StatusBadge, ChargeStatusBadge } from "./MyApplications";
 import { useChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { RecordsRegistry } from "./AdminPermits";
 import { InvoicesView } from "./AdminInvoices";
 import AdminWaitlists from "./AdminWaitlists";
@@ -211,6 +212,7 @@ export default function AdminConsole() {
       // One width for every tab: the queue needs room for its three columns, and a
       // width that changed per tab moved the title and the tab bar on every switch.
       maxWidth="max-w-7xl"
+      actions={tab === "queue" ? <ListMapSwitch /> : undefined}
     >
       {/* Tab bar: scrolls horizontally on narrow screens so all four fit on mobile. */}
       <div className="flex gap-1 overflow-x-auto border-b border-slate-200">

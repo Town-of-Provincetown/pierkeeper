@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { components, paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
@@ -596,6 +597,7 @@ function TenantPeopleDirectory() {
           kind: "person",
           noun: { one: "person", many: "people" },
           indexRoute: "/console/users",
+          matching: data.meta.total,
           records: data.items.map((p) => ({
             id: p.id,
             label: personLabel(p),
@@ -1019,6 +1021,7 @@ function TenantPeopleDirectory() {
         pageTitle={false}
         subtitle="Harbor customers, permit holders, waitlisted applicants, and staff."
         storageKey={PEOPLE_LIST_KEY}
+        headerActions={<ListMapSwitch />}
         primaryAction={
           !adding
             ? {

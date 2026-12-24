@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useLocation } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -339,6 +340,7 @@ export default function AdminVessels() {
           kind: "vessel",
           noun: { one: "vessel", many: "vessels" },
           indexRoute: "/console/vessels",
+          matching: data.meta.total,
           records: data.items.map((v) => ({
             id: v.id,
             label: v.name || "(unnamed)",
@@ -587,6 +589,7 @@ export default function AdminVessels() {
       pageTitle={false}
       subtitle="Vessels registered or permitted in this municipality."
       storageKey={VESSELS_LIST_KEY}
+      headerActions={<ListMapSwitch />}
       primaryAction={{ label: "Add vessel", to: "/console/vessels/new" }}
       items={data?.items ?? []}
       meta={data?.meta ?? null}

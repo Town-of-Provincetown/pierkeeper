@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChartRecords } from "../nav/chartRecords";
+import { ListMapSwitch } from "../nav/ListMapSwitch";
 import { Link, useNavigate } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -532,6 +533,7 @@ export function RecordsRegistry({
           kind: "permit",
           noun: { one: "permit", many: "permits" },
           indexRoute: "/console/permits",
+          matching: data.meta.total,
           records: data.items.map((item) => ({
             id: item.key,
             label: item.spotLabel || recordHeadline(item),
@@ -856,6 +858,7 @@ export function RecordsRegistry({
       pageTitle={false}
       subtitle="Applications and granted permits across every status."
       storageKey={PERMITS_LIST_KEY}
+      headerActions={<ListMapSwitch />}
       className="p-0 sm:p-0 min-h-0"
       items={data?.items ?? []}
       meta={data?.meta ?? null}

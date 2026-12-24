@@ -843,10 +843,11 @@ The Console floats over the chart. The page in the Console decides what the char
   list counts the records that have no location. A page with no located records, such as the Logbook,
   lists the moorings, and the chart shows the whole harbor.
 - **Retracted keeps the records** of the page on the chart.
-- **List and Map** (`web/src/nav/ListMapSwitch.tsx`) is on Moorings and on Fields and areas. **Map** moves the
+- **List and Map** (`web/src/nav/ListMapSwitch.tsx`) is on each list that has locations: PATONs,
+  Moorings, Fields and areas, Vessels, People, Permits, the queue, Waitlists and Places. **Map** moves the
   Console to Left side: the panel lists the records and the chart highlights them. **List** brings the full
   list back in Half down. The page has no map of its own, and the page address does not keep the choice.
-  The panel says when the chart shows only the first records, and offers **Try again** when they did not load.
+  The panel says when the chart shows only the first records or one page of the list, and offers **Try again** when they did not load.
 - A record that a link opened shows on the chart when it is a mooring, a PATON or an area. A person, a
   vessel, a permit or a place shows when its list opened it.
 - `mooringId` on a People hold, and `mooringId` and `mooringFieldId` on a Permits directory item, give the place.
