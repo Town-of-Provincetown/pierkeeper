@@ -74,9 +74,9 @@ const VESSEL_COLUMN_DESCRIPTORS: readonly ColumnPreferenceDescriptor[] = [
   { key: "owner", locked: false, defaultVisible: true },
   { key: "loa", locked: false, defaultVisible: true },
   { key: "registration", locked: false, defaultVisible: true },
+  { key: "documentation", locked: false, defaultVisible: true },
   { key: "location", locked: false, defaultVisible: true },
   { key: "insurance", locked: false, defaultVisible: true },
-  { key: "documentation", locked: false, defaultVisible: true },
   { key: "hullId", locked: false, defaultVisible: false },
   { key: "serial", locked: false, defaultVisible: false },
   { key: "draft", locked: false, defaultVisible: false },
@@ -422,6 +422,18 @@ export default function AdminVessels() {
         },
       },
       {
+        key: "documentation",
+        label: documentationLabel,
+        defaultVisible: true,
+        sortable: false,
+        render: (v) =>
+          v.documentationNumber ? (
+            <span className="tideline-mono text-xs text-tideline-abyss">{v.documentationNumber}</span>
+          ) : (
+            <span className="text-tideline-muted">—</span>
+          ),
+      },
+      {
         key: "location",
         label: "On",
         sortable: false,
@@ -459,18 +471,6 @@ export default function AdminVessels() {
             </div>
           );
         },
-      },
-      {
-        key: "documentation",
-        label: documentationLabel,
-        defaultVisible: true,
-        sortable: false,
-        render: (v) =>
-          v.documentationNumber ? (
-            <span className="tideline-mono text-xs text-tideline-abyss">{v.documentationNumber}</span>
-          ) : (
-            <span className="text-tideline-muted">—</span>
-          ),
       },
       {
         key: "hullId",
