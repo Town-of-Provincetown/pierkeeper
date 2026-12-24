@@ -17,6 +17,7 @@ import { trailingThrottle, type Throttled } from "../lib/throttle";
 import { useAutosave } from "../lib/useAutosave";
 import { findOverlappingMooringIds } from "../map/placementValidation";
 import { useMapEditor } from "../map/useMapEditor";
+import { CatalogLayerPicker } from "../map/CatalogLayerPicker";
 import { useEditorMap } from "../map/useEditorMap";
 import { FEATURE_STYLES, MOORING_PHYSICAL_STATE_LABELS, MOORING_PHYSICAL_STATE_OPTIONS, MOORING_STATUS_OPTIONS, MOORING_STATUS_LABELS, PATON_STATUS_MARKERS, patonIsAlertStatus, patonStatusLabel, patonStatusValue, structureKindLabel, type MooringPhysicalState } from "../map/featureStyles";
 import { EMPTY_PATON_FORM, PatonFieldsGrid, patonToFormValues, type Paton, type PatonFormValues } from "../patons/shared";
@@ -2444,6 +2445,8 @@ export default function AdminHarbor() {
             </ul>
           )}
         </div>
+
+        <CatalogLayerPicker />
 
         {/* ── Survey data: the bathymetry GeoTIFF that drives depth validation ── */}
         <div className="border-t pt-3 space-y-2 min-w-0">

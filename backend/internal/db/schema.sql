@@ -76,6 +76,7 @@ grant harbor_app inventory_trait_defs DELETE,INSERT,SELECT,UPDATE
 grant harbor_app invoices DELETE,INSERT,SELECT,UPDATE
 grant harbor_app log_entries DELETE,INSERT,SELECT,UPDATE
 grant harbor_app log_entry_subjects DELETE,INSERT,SELECT,UPDATE
+grant harbor_app map_catalogs DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_field_definitions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_fields DELETE,INSERT,SELECT,UPDATE
 grant harbor_app mooring_inspections DELETE,INSERT,SELECT,UPDATE
@@ -125,6 +126,7 @@ grant harbor_app sessions DELETE,INSERT,SELECT,UPDATE
 grant harbor_app sonar_raster_tiles DELETE,INSERT,SELECT,UPDATE
 grant harbor_app sonar_surveys DELETE,INSERT,SELECT,UPDATE
 grant harbor_app survey_vector_features DELETE,INSERT,SELECT,UPDATE
+grant harbor_app tenant_catalog_layers DELETE,INSERT,SELECT,UPDATE
 grant harbor_app tenant_slug_aliases DELETE,INSERT,SELECT,UPDATE
 grant harbor_app tenant_stripe_account_creation_intents DELETE,INSERT,SELECT,UPDATE
 grant harbor_app tenant_stripe_accounts DELETE,INSERT,SELECT,UPDATE
@@ -1465,6 +1467,19 @@ table log_entry_subjects index idx_log_entry_subjects_entry CREATE INDEX idx_log
 table log_entry_subjects index idx_log_entry_subjects_subject CREATE INDEX idx_log_entry_subjects_subject ON public.log_entry_subjects USING btree (tenant_id, subject_kind, subject_id, log_entry_id)
 table log_entry_subjects policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table log_entry_subjects rls=true forced=true
+table map_catalogs column check_error text not null default ''::text
+table map_catalogs column checked_at timestamp with time zone not null default now()
+table map_catalogs column created_at timestamp with time zone not null default now()
+table map_catalogs column id uuid not null default gen_random_uuid()
+table map_catalogs column layers jsonb not null
+table map_catalogs column title text not null
+table map_catalogs column url text not null
+table map_catalogs constraint map_catalogs_layers_check CHECK (jsonb_typeof(layers) = 'array'::text)
+table map_catalogs constraint map_catalogs_pkey PRIMARY KEY (id)
+table map_catalogs constraint map_catalogs_title_check CHECK (char_length(title) >= 1 AND char_length(title) <= 400)
+table map_catalogs constraint map_catalogs_url_check CHECK (char_length(url) >= 1 AND char_length(url) <= 2000)
+table map_catalogs constraint map_catalogs_url_key UNIQUE (url)
+table map_catalogs rls=false forced=false
 table mooring_field_definitions column archived boolean not null default false
 table mooring_field_definitions column created_at timestamp with time zone not null default now()
 table mooring_field_definitions column field_type text not null
@@ -2763,6 +2778,17 @@ table survey_vector_features index idx_survey_vector_features_geom CREATE INDEX 
 table survey_vector_features index idx_survey_vector_features_kind CREATE INDEX idx_survey_vector_features_kind ON public.survey_vector_features USING btree (tenant_id, kind)
 table survey_vector_features policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
 table survey_vector_features rls=true forced=true
+table tenant_catalog_layers column catalog_id uuid not null
+table tenant_catalog_layers column created_at timestamp with time zone not null default now()
+table tenant_catalog_layers column layer_id text not null
+table tenant_catalog_layers column tenant_id uuid not null
+table tenant_catalog_layers constraint tenant_catalog_layers_catalog_id_fkey FOREIGN KEY (catalog_id) REFERENCES map_catalogs(id) ON DELETE CASCADE
+table tenant_catalog_layers constraint tenant_catalog_layers_layer_id_check CHECK (char_length(layer_id) >= 1 AND char_length(layer_id) <= 80)
+table tenant_catalog_layers constraint tenant_catalog_layers_pkey PRIMARY KEY (tenant_id, catalog_id, layer_id)
+table tenant_catalog_layers constraint tenant_catalog_layers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+table tenant_catalog_layers index tenant_catalog_layers_catalog_idx CREATE INDEX tenant_catalog_layers_catalog_idx ON public.tenant_catalog_layers USING btree (catalog_id)
+table tenant_catalog_layers policy tenant_isolation ALL PERMISSIVE roles=public using=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid) check=(tenant_id = (current_setting('app.current_tenant_id'::text, true))::uuid)
+table tenant_catalog_layers rls=true forced=true
 table tenant_slug_aliases column created_at timestamp with time zone not null default now()
 table tenant_slug_aliases column slug text not null
 table tenant_slug_aliases column tenant_id uuid not null

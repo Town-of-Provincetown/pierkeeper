@@ -211,11 +211,14 @@
       "counts": [
         { "of": "logEntries", "one": "log entry", "many": "log entries" }
       ],
-      "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it.",
+      "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it. The map layers from data catalogs are records too.",
       "links": [
         { "to": "/console/activity", "label": "Logbook" }
       ],
-      "tables": ["log_entries", "log_entry_subjects", "record_mentions", "incident_entries", "incident_reports", "incident_report_shares", "attachments", "documents", "insurance_policies", "vessel_photos", "mooring_photos", "paton_check_photos", "depth_surveys", "sonar_surveys", "survey_vector_features", "authority_facts", "authority_fields"]
+      "platform": {
+        "links": [{ "to": "/console/platform/map-catalogs", "label": "Map catalogs" }]
+      },
+      "tables": ["log_entries", "log_entry_subjects", "record_mentions", "incident_entries", "incident_reports", "incident_report_shares", "attachments", "documents", "insurance_policies", "vessel_photos", "mooring_photos", "paton_check_photos", "depth_surveys", "sonar_surveys", "survey_vector_features", "authority_facts", "authority_fields", "map_catalogs", "tenant_catalog_layers"]
     },
     "message": {
       "name": "Message",

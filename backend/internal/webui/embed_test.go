@@ -155,6 +155,7 @@ func TestRouteMetaMatcher(t *testing.T) {
 		{"/console/schema", "Schema", true},
 		{"/console/platform/schema", "Platform schema", true},
 		{"/console/platform/two-factor", "Two-factor sign-in", true},
+		{"/console/platform/map-catalogs", "Map catalogs", true},
 		{"/console/moorings/log-inspections", "Log inspections", true},
 		{"/admin/moorings/log-inspections", "Log inspections", true},
 		{"/console/moorings", "Moorings", true},

@@ -344,8 +344,13 @@
      "many": "log entries"
     }
    ],
-   "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it.",
-   "links": [],
+   "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it. The map layers from data catalogs are records too.",
+   "links": [
+    {
+     "to": "/console/platform/map-catalogs",
+     "label": "Map catalogs"
+    }
+   ],
    "tables": [
     "log_entries",
     "log_entry_subjects",
@@ -363,7 +368,9 @@
     "sonar_surveys",
     "survey_vector_features",
     "authority_facts",
-    "authority_fields"
+    "authority_fields",
+    "map_catalogs",
+    "tenant_catalog_layers"
    ]
   },
   {

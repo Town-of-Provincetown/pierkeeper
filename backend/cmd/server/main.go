@@ -177,6 +177,7 @@ func main() {
 	spatialsvc.SetBlob(blob)
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
 	server.SetEvidence(documents.NewEvidenceService(store))
+	go server.MapCatalogs().Run(context.Background())
 	server.SetTestLogin(cfg.TestLogin)
 	server.PreviewSignInEnabled = cfg.PreviewSignIn
 	server.SharedDevAdmin = cfg.SharedDevAdmin
