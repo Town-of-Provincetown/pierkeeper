@@ -9,7 +9,7 @@ function exampleLines(examples: string): string[] {
   for (const [i, part] of parts.entries()) {
     const text = i < parts.length - 1 ? `${part},` : part;
     const last = rows[rows.length - 1];
-    if (last && `${last} ${text}`.length > 21) rows.push(text);
+    if (last && `${last} ${text}`.length > 19) rows.push(text);
     else rows[rows.length - 1] = last ? `${last} ${text}` : text;
   }
   return rows;
@@ -26,7 +26,7 @@ export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSel
   return (
     <svg
       viewBox={`0 0 ${layout.width} ${layout.height}`}
-      className="block h-auto w-full min-w-[1320px]"
+      className="block h-auto w-full min-w-[1080px]"
       role="group"
       aria-label="Diagram of the parts of PierKeeper"
     >
@@ -46,13 +46,13 @@ export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSel
         line && (
           <g key={index} opacity={!selected || ofSelected(index) ? 1 : 0.35} aria-hidden="true">
             <rect
-              x={line.label.x - (line.label.text.length * 7.4 + 8) / 2}
+              x={line.label.x - (line.label.text.length * 8.3 + 8) / 2}
               y={line.label.y - 10}
-              width={line.label.text.length * 7.4 + 8}
+              width={line.label.text.length * 8.3 + 8}
               height={20}
               className="fill-tideline-paper"
             />
-            <text x={line.label.x} y={line.label.y + 5} textAnchor="middle" fontSize={15} className="fill-tideline-slate">
+            <text x={line.label.x} y={line.label.y + 5} textAnchor="middle" fontSize={17} className="fill-tideline-slate">
               {line.label.text}
             </text>
           </g>
@@ -86,11 +86,11 @@ export function SchemaDiagram({ selected, onSelect }: { selected?: string; onSel
               strokeWidth={isSelected ? 3 : 1.5}
               className={`${isSelected ? "fill-tideline-shoal stroke-tideline-abyss" : "fill-tideline-deep stroke-tideline-muted group-hover:fill-tideline-shoal"} group-focus-visible:stroke-tideline-magenta group-focus-visible:[stroke-width:4]`}
             />
-            <text x={at.x + 14} y={at.y + 28} fontSize={18} fontWeight={600} className="fill-tideline-abyss">
+            <text x={at.x + 14} y={at.y + 28} fontSize={20} fontWeight={600} className="fill-tideline-abyss">
               {box.name}
             </text>
             {exampleLines(box.examples).map((row, i) => (
-              <text key={row} x={at.x + 14} y={at.y + 49 + i * 18} fontSize={14.5} className="fill-tideline-slate">
+              <text key={row} x={at.x + 13} y={at.y + 51 + i * 19} fontSize={16} className="fill-tideline-slate">
                 {row}
               </text>
             ))}

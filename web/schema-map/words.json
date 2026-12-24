@@ -1,9 +1,10 @@
 {
-  "about": "The words of the Schema page. The script reads the tables and their links from backend/internal/db/schema.sql. This file says what each table is, and what each line says. The column places a box from left to right. The diagram draws only the lines with main: true; the page names the others when you select a box. Run `pnpm --filter web schema-map` after you change this file.",
+  "about": "The words of the Schema page. The script reads the tables and their links from backend/internal/db/schema.sql. This file says what each table is, and what each line says. The column and the row place a box from left to right and from top to bottom. The diagram draws only the lines with main: true; the page names the others when you select a box. Run `pnpm --filter web schema-map` after you change this file.",
   "boxes": {
     "person": {
       "name": "Person",
       "column": 0,
+      "row": 0,
       "kind": "who",
       "examples": "customers, admins",
       "says": "One human being, with one sign-in for all of PierKeeper. A Visitor can browse without one.",
@@ -15,6 +16,7 @@
     "organization": {
       "name": "Organization",
       "column": 0,
+      "row": 1,
       "kind": "who",
       "examples": "companies, clubs, agencies",
       "says": "A company, club or agency that an Authority deals with. Only a person can hold a permit or get an invoice now.",
@@ -26,6 +28,7 @@
     "place": {
       "name": "Place",
       "column": 0,
+      "row": 2,
       "kind": "where",
       "examples": "harbors, moorings, slips",
       "says": "Somewhere on the chart: a harbor, a mooring field, a mooring, a slip or a restricted area. A place can be part of a larger place.",
@@ -38,6 +41,7 @@
     "thing": {
       "name": "Thing",
       "column": 0,
+      "row": 3,
       "kind": "what",
       "examples": "vessels, PATONs",
       "says": "A physical object that you can recognize over time: a vessel, or a private aid to navigation (PATON).",
@@ -50,6 +54,7 @@
     "authority": {
       "name": "Authority",
       "column": 1,
+      "row": 0,
       "kind": "right",
       "examples": "a town, a marina",
       "says": "The body that runs a harbor on PierKeeper and makes offerings there. Almost everything in PierKeeper belongs to one Authority. The diagram shows that line only where it helps.",
@@ -61,6 +66,7 @@
     "privilege": {
       "name": "Privilege",
       "column": 2,
+      "row": 0,
       "kind": "right",
       "examples": "Admin, Customer",
       "says": "What a person can do in one Authority, as an Admin or as a Customer. One person can be an Admin in one Authority and a Customer in another. Visitors need no privilege. A Superuser works in all Authorities.",
@@ -72,6 +78,7 @@
     "type": {
       "name": "Thing type",
       "column": 1,
+      "row": 2,
       "kind": "type",
       "examples": "powerboat, sailboat",
       "says": "The kind of a thing, and the questions PierKeeper asks about that kind. Only vessels have types now.",
@@ -83,6 +90,7 @@
     "offering": {
       "name": "Offering",
       "column": 2,
+      "row": 1,
       "kind": "type",
       "examples": "permit types, products",
       "says": "What an Authority offers, with its price and rules. You set up an offering once, and many customers can take it.",
@@ -95,6 +103,7 @@
     "request": {
       "name": "Request",
       "column": 3,
+      "row": 0,
       "kind": "right",
       "examples": "applications, waitlist places",
       "says": "Someone asks for something and waits for a decision. An approved request leads to an agreement. A denied request does not.",
@@ -107,6 +116,7 @@
     "agreement": {
       "name": "Agreement",
       "column": 4,
+      "row": 1,
       "kind": "right",
       "examples": "permits, sales",
       "says": "What a customer and an Authority agreed: a permit that someone holds, or a sale.",
@@ -117,7 +127,8 @@
     },
     "obligation": {
       "name": "Obligation",
-      "column": 3,
+      "column": 2,
+      "row": 2,
       "kind": "right",
       "examples": "charges, invoices",
       "says": "One thing that a person owes to the Authority. Today every obligation is money.",
@@ -128,7 +139,8 @@
     },
     "event": {
       "name": "Event",
-      "column": 2,
+      "column": 1,
+      "row": 1,
       "kind": "event",
       "examples": "payments, inspections",
       "says": "Something that happened at a time: a payment, an inspection, a decision or an incident.",
@@ -140,7 +152,8 @@
     },
     "record": {
       "name": "Record",
-      "column": 3,
+      "column": 2,
+      "row": 3,
       "kind": "info",
       "examples": "log entries, photos, papers",
       "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it.",
@@ -152,6 +165,7 @@
     "message": {
       "name": "Message",
       "column": 4,
+      "row": 0,
       "kind": "info",
       "examples": "questions, replies, notices",
       "says": "What one person tells or asks another, usually about a request or a vessel. A conversation is a chain of messages.",

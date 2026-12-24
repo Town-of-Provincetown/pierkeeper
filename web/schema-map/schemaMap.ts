@@ -15,6 +15,7 @@ type BoxWords = {
   name: string;
   kind: Kind;
   column: number;
+  row: number;
   examples: string;
   says: string;
   links: { to: string; label: string }[];
@@ -138,15 +139,15 @@ export function buildModel(schema: Schema, words: Words): Model {
   };
 }
 
-const BOX = { width: 168, height: 84 };
+const BOX = { width: 168, height: 88 };
 const SIDE = 66;
-// A width for a label without a browser: wide enough for Geist at 15 px.
-const labelWidth = (text: string) => Math.ceil(text.length * 7.6) + 14;
+// A width for a label without a browser: wide enough for Geist at 17 px.
+const labelWidth = (text: string) => Math.ceil(text.length * 8.4) + 12;
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export async function layOut(model: Model): Promise<Layout> {
   const column = new Map(model.boxes.map((box) => [box.id, box.column]));
-  const firstColumn = model.boxes.filter((box) => box.column === 0).map((box) => box.id);
+  const firstColumn = model.boxes.filter((box) => box.column === 0).sort((a, b) => a.row - b.row).map((box) => box.id);
   const isSide = (line: Line) => firstColumn.includes(line.from) && firstColumn.includes(line.to);
   // The words of a line read from left to right, so they start at the box on the left.
   const drawn = model.lines
@@ -178,13 +179,14 @@ export async function layOut(model: Model): Promise<Layout> {
           "elk.direction": "RIGHT",
           "elk.edgeRouting": "ORTHOGONAL",
           "elk.edgeLabels.inline": "true",
-          "elk.partitioning.activate": "true",
+          // Each box stays in its column: the layers come from the positions below.
+          "elk.layered.layering.strategy": "INTERACTIVE",
           "elk.randomSeed": String(seed),
           "elk.layered.crossingMinimization.semiInteractive": "true",
           "elk.layered.nodePlacement.strategy": placement,
           "elk.layered.thoroughness": "40",
-          "elk.layered.spacing.nodeNodeBetweenLayers": "24",
-          "elk.layered.spacing.edgeNodeBetweenLayers": "14",
+          "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+          "elk.layered.spacing.edgeNodeBetweenLayers": "10",
           "elk.layered.spacing.edgeEdgeBetweenLayers": "10",
           "elk.spacing.nodeNode": "28",
           "elk.spacing.edgeNode": "18",
@@ -200,8 +202,8 @@ export async function layOut(model: Model): Promise<Layout> {
             "elk.nodeSize.minimum": `(${BOX.width},${BOX.height})`,
             "elk.spacing.portPort": "15",
             "elk.spacing.portsSurrounding": "[top=12,left=12,bottom=12,right=12]",
-            "elk.partitioning.partition": String(box.column),
-            ...(box.column === 0 ? { "elk.layered.layering.layerConstraint": "FIRST", "elk.alignment": "LEFT", "elk.position": `(0,${firstColumn.indexOf(box.id) * 400})` } : {}),
+            "elk.position": `(${box.column * 600},${box.row * 400})`,
+            "elk.alignment": box.column === 0 ? "LEFT" : "CENTER",
           },
           ports: ports.get(box.id)!.map((id) => ({ id, width: 0.01, height: 0.01 })),
         })),

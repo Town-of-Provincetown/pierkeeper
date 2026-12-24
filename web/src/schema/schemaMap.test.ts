@@ -16,9 +16,9 @@ const SQL = [
   "table boats constraint boats_recorded_fkey FOREIGN KEY (recorded_by_user_id) REFERENCES people(id)",
   "table boats constraint boats_berth_fkey FOREIGN KEY (tenant_id, berth_id) REFERENCES berths(tenant_id, id) ON DELETE CASCADE",
 ].join("\n");
-const box = (name: string, column: number, tables: string[]) => ({ name, column, tables, kind: "what" as const, examples: "", says: "", links: [] });
+const box = (name: string, column: number, row: number, tables: string[]) => ({ name, column, row, tables, kind: "what" as const, examples: "", says: "", links: [] });
 const words = (): Words => ({
-  boxes: { person: box("Person", 0, ["people"]), thing: box("Thing", 0, ["boats"]), place: box("Place", 1, ["berths"]) },
+  boxes: { person: box("Person", 0, 0, ["people"]), thing: box("Thing", 0, 1, ["boats"]), place: box("Place", 1, 0, ["berths"]) },
   notShown: {},
   whoDidIt: ["_by_user_id$"],
   meansPerson: [],
