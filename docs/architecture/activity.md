@@ -182,12 +182,12 @@ Staff record daily harbor patrols, assists, enforcement actions, and photo-only 
     with `recordname.InTexts` and adds the subjects. An edit of an incident adds only the names that the narrative did not
     have before. It writes a row for them also inside a run of edits. The long fields of a mooring do not do this.
   - A filed report shows the links on the page, but a shared report shows plain names.
-- **The place on Chart (`web/src/nav/chartPick.tsx`):** The **Place** box of an entry has a map icon (`web/src/incidents/PlaceInput.tsx`). It moves the
+- **The place on Chart (`web/src/nav/chartPick.tsx`):** The **Place** box of an entry has a pin icon (`web/src/incidents/PlaceInput.tsx`). It moves the
   focus to Chart. The person moves Chart, clicks or drags a pin, then **Use this place**. The Console stays as it is. Only Full covers Chart, so from Full the
   Console moves to Left side with the form in view, and goes back to Full after the choice. On a phone it moves to Half down, because Left side
   leaves no room. **Log it** during the choice takes the place of the pin. The point goes to `locationLat` and `locationLng`,
   and the text stays the person's own. A click on a mooring takes the point of the mooring, and its name when the box is empty. Escape and a move
-  to another page cancel the choice. A saved entry with a point shows a map icon beside its place, and a click shows the point on Chart.
+  to another page cancel the choice. A saved entry with a point shows a pin icon beside its place, and a click shows the point on Chart.
   Another form can use `useChartPick()` in the same way.
 - **The `@` list:** The first focus of a text box reads every person and vessel of the municipality one time
   (`GET /admin/record-mentions`, `web/src/ui/useLinkableRecords.ts`), so a key sends no request. A new focus or a new `@` reads

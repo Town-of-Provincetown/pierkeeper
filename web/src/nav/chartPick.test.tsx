@@ -73,7 +73,8 @@ describe("The place of a log entry on Chart", () => {
     const { click, panel, pin } = await mount();
     const note = await screen.findByRole("textbox", { name: "Note" });
     await user.type(note, "Oil on the water");
-    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    expect(document.querySelector("[data-pin-add]")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add a pin on Chart" }));
     const bar = screen.getByRole("region", { name: "Place of the log entry" });
     expect(panel()).toHaveAttribute("data-console-panel-position", "half");
     expect(note).toBeVisible();
@@ -88,7 +89,8 @@ describe("The place of a log entry on Chart", () => {
     expect(panel()).toHaveAttribute("data-console-panel-position", "half");
     expect(note).toHaveValue("Oil on the water");
     expect(screen.getByRole("textbox", { name: "Place" })).toHaveValue("");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Change the place on Chart" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Move the pin on Chart" })).toHaveFocus());
+    expect(document.querySelector("[data-pin-add]")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(created).toHaveLength(1));
     expect(created[0]).toMatchObject({ note: "Oil on the water", locationLat: 42.046, locationLng: -70.186 });
@@ -101,7 +103,7 @@ describe("The place of a log entry on Chart", () => {
     await move("Full down");
     const note = await screen.findByRole("textbox", { name: "Note" });
     await user.type(note, "Oil");
-    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Add a pin on Chart" }));
     expect(panel()).toHaveAttribute("data-console-panel-position", "left");
     expect(note).toBeVisible();
     click(-70.185, 42.045);
@@ -110,7 +112,7 @@ describe("The place of a log entry on Chart", () => {
     expect(note).toHaveValue("Oil");
 
     // A person who moves the Console during the choice keeps their own position.
-    await user.click(screen.getByRole("button", { name: "Change the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Move the pin on Chart" }));
     await move("Half down");
     await user.click(within(screen.getByRole("region", { name: "Place of the log entry" })).getByRole("button", { name: "Cancel" }));
     expect(panel()).toHaveAttribute("data-console-panel-position", "half");
@@ -120,7 +122,7 @@ describe("The place of a log entry on Chart", () => {
     const user = userEvent.setup();
     const { click } = await mount();
     await user.type(await screen.findByRole("textbox", { name: "Note" }), "Oil");
-    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Add a pin on Chart" }));
     click(-70.185, 42.045);
     await user.click(screen.getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(created).toHaveLength(1));
@@ -135,18 +137,18 @@ describe("The place of a log entry on Chart", () => {
     const { click, panel } = await mount();
     // The box stays open with no note, although each click on Chart is a click outside it.
     await user.click(await screen.findByRole("textbox", { name: "Note" }));
-    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Add a pin on Chart" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: "Place of the log entry" })).not.toBeInTheDocument();
     expect(panel()).toHaveAttribute("data-console-panel-position", "half");
 
-    await user.click(screen.getByRole("button", { name: "Choose the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Add a pin on Chart" }));
     const layer = [...mapMock.last().layers.keys()].find((id) => id.endsWith("moorings-pt"))!;
     click(-70.1901, 42.0401, [{ layer: { id: layer }, properties: { id: "m-114", status: "available" }, geometry: { type: "Point", coordinates: [-70.19, 42.04] } }]);
     await user.click(screen.getByRole("button", { name: "Use this place" }));
     expect(screen.getByRole("textbox", { name: "Place" })).toHaveValue("Mooring M-114");
     expect(screen.getByText("On Chart:", { exact: false })).toHaveTextContent("42.04000");
-    await user.click(screen.getByRole("button", { name: "Remove the place on Chart" }));
+    await user.click(screen.getByRole("button", { name: "Remove the pin on Chart" }));
     expect(screen.queryByText("On Chart:", { exact: false })).not.toBeInTheDocument();
   });
 
@@ -162,13 +164,13 @@ describe("The place of a log entry on Chart", () => {
 
     await user.click(screen.getByRole("button", { name: /Edit details and links/ }));
     const dialog = screen.getByRole("dialog", { name: "Edit details and links" });
-    await user.click(within(dialog).getByRole("button", { name: "Change the place on Chart" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move the pin on Chart" }));
     expect(dialog).not.toBeVisible();
     click(-70.2, 42.06);
     await user.click(screen.getByRole("button", { name: "Use this place" }));
     expect(dialog).toBeVisible();
     await waitFor(() => expect(patched.at(-1)).toMatchObject({ locationText: "Channel marker 4", locationLat: 42.06, locationLng: -70.2 }));
-    await user.click(within(dialog).getByRole("button", { name: "Remove the place on Chart" }));
+    await user.click(within(dialog).getByRole("button", { name: "Remove the pin on Chart" }));
     await waitFor(() => expect(patched.at(-1)).toMatchObject({ clearLocationCoords: true }));
   });
 });

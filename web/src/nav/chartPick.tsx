@@ -164,7 +164,7 @@ export function ChartPickBar() {
         <p role="status" className="text-tideline-slate">
           {place ? (
             <>{place.name && `${place.name} · `}<span className="tideline-mono">{formatDecimalDegrees(place.lat, place.lng)}</span></>
-          ) : "Click the place on Chart."}
+          ) : "Click Chart to place the pin."}
         </p>
       </div>
       <div className="flex items-center gap-2">

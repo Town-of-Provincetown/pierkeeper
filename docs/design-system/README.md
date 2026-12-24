@@ -240,7 +240,7 @@ The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
 - **Ticked bar:** Abyss, sticky at the top. It replaces the hint and the live status. **Add to incident** is the one Chart magenta action in it.
 - **Held entries:** a white pill, "2 new entries", floats under the bar while the page is scrolled down.
 
-**Choose on Chart:** a map icon at the right end of the **Place** box, 44 px square. It is Slate with no point and Chart magenta with one. While a person
+**Choose on Chart:** a pin on a map (`MapPinIcon`) at the right end of the **Place** box, 44 px square. With no point it is Slate with a plus in the pin ("Add a pin on Chart"). With a point it is Chart magenta with a dot ("Move the pin on Chart"). While a person
 chooses, the Console stays in view and one glass bar shows at the bottom of the open part of Chart (`ChartPickBar`): the point, **Use this place** and **Cancel**. The coordinates show below the box with **Remove**.
 
 The `@` list (`web/src/ui/MentionTextarea.tsx`) mixes people and vessels, best match first. `RecordTile` starts each row:
