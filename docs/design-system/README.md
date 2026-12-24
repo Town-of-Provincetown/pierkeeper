@@ -235,7 +235,7 @@ No new visual values are introduced. Cards, input fields, spacing and status col
 The Helm Station menu calls the event feed **Logbook** (`/console/activity`). It is one timeline of staff entries and system activity.
 The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
 
-- **Entry box:** always at the top, with the prompt "What happened?". It is small when empty. The type, the time, the place and the links open when a person starts to write or adds a file. **Camera** shows on a phone only.
+- **Entry box:** always at the top, with the prompt "What happened?". It is one row when empty: the note, a slim drop area and **Log it**. The other choices open when a person starts to write or adds a file. Then two tiles sit beside the note: **Place** (a pin over a short text) and the dashed drop area. One row below holds the types, the time ("Now" until a person changes it), the link search and **Log it**. The linked records show below that row. The width of the box decides the layout (`@container`), so a narrow Console puts the tiles below the note. **Camera** shows on a phone only.
 - **Staff entry:** a white card with the time and a checkbox on the left. It shows the full note, large photos, the links and the incident numbers.
 - **Corrected:** a dotted text button beside the name. It opens the earlier text, struck through.
 - **System activity:** one plain line with an icon, no card. Two or more routine lines fold into "3 routine events" with **Show**.
@@ -243,11 +243,25 @@ The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
 - **Ticked bar:** Abyss, sticky at the top. It replaces the hint and the live status. **Add to incident** is the one Chart magenta action in it.
 - **Held entries:** a white pill, "2 new entries", floats under the bar while the page is scrolled down.
 
+**Choose on Chart:** a pin on a map (`MapPinIcon`), in the **Place** tile of the entry box and at the right end of the **Place** box in the edit window. With no point it is Slate with a plus in the pin ("Add a pin on Chart"). With a point it is Chart magenta with a dot ("Move the pin on Chart"). While a person
+chooses, the Console stays in view and one glass bar shows at the bottom of the open part of Chart (`ChartPickBar`): the point, **Use this place** and **Cancel**. In the edit window the coordinates show below the box with **Remove**. In the entry box the tile shows "Pin placed" and a × that removes the pin.
+
+The `@` list (`web/src/ui/MentionTextarea.tsx`) mixes people and vessels, best match first. `RecordTile` starts each row:
+a vessel has a boat in a `tideline-shoal` square, and a person has initials in a `tideline-slate` circle. The word **Vessel** or **Person** ends the row.
+The letters that match are bold with a magenta line. In a saved text, `MentionParts` shows the name as a link with a small boat on `tideline-shoal`
+or a small person on `tideline-fog`. Color is never the only sign.
 Record pages show the same entries in `web/src/activity/Logbook.tsx`, without checkboxes.
 The section locks reads to its record and hides that record's picker. Other filters stay inside the section.
 Person details show a **Logbook** section below their existing content. Vessel details combine these activity rows with their conversation and photos.
 The `before` and `renderItems` slots keep the vessel composer and combined rows inside the shared admin feed.
 The activity feed appears only in the admin area. The owner's vessel Logbook uses only authorized owner history.
+
+### Incident page
+
+`/console/incidents/:id` uses `DetailsLayout` with `wide="left"`. The wide column has **Narrative** first, then **Associated logbook entries**.
+The narrow column has **Details**, **People involved** and **Vessels**. Evidence, filed reports and sharing are below, at full width.
+**Draft** or **Filed** is a label, not a menu. **Add a person** searches PierKeeper people and offers the typed name when there is no record.
+A record shows as a link to the person page. The page saves by itself and shows `SaveStatus`.
 
 ### Add vessel
 
@@ -295,8 +309,10 @@ The images are in `web/public/`. This folder does not copy them.
 ## Iconography
 
 - There is no icon library. The app uses words, a few text glyphs (`✓ × ← → ·`), the bell for action items, and four small line icons (16px, 1.7 stroke) beside the admin side menu's Helm Station, Manifest, Engine Room and Platform headings.
-- The wave from the app icon returns as faint wave lines across both navigation bars.
-- The app icon (`Logos/favicon.svg`) is a white location pin over two white waves on a rounded sky-blue square (`logo-sky-top` → `logo-sky-bottom`). There is no separate wordmark: set "PierKeeper" (apex) or the municipality name in `nav-brand`.
+- Faint wave lines run across both navigation bars.
+- The mark is the keeper: a dock cleat for the body and a striped mooring ball for the head. Together they show a person with open arms. `PierKeeperMark` draws it in Tideline abyss and magenta, without a tile. Use it on light surfaces. The stripe is a gap, so the surface shows through it.
+- The app icon (`Logos/favicon.svg`) shows the keeper on an abyss tile: a paper cleat and a `logo-magenta-night` ball. Its stripe is wider, so that it stays open at 16 px.
+- There is no drawn wordmark. Set "PierKeeper" (apex) or the municipality name in plain text beside the mark. Do not put the cleat in the letters.
 - The per-municipality link-preview image is generated at request time (name + brand color); `Logos/og-image.png` is the apex version.
 
 ## Components

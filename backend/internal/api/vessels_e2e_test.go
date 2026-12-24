@@ -55,15 +55,15 @@ func TestVesselsE2E(t *testing.T) {
 	if !ok {
 		t.Fatalf("powerboat type missing")
 	}
-	// Powerboat requires registration_number and is insurance required_if_commercial.
+	// Powerboat has the registration number but does not require it, and is insurance required_if_commercial.
 	var hasReg bool
 	for _, f := range powerboat.Fields {
-		if f.Key == "registration_number" && f.Requirement == "required_to_submit" {
+		if f.Key == "registration_number" && f.Requirement == "optional" {
 			hasReg = true
 		}
 	}
 	if !hasReg {
-		t.Fatalf("powerboat should require registration_number: %+v", powerboat.Fields)
+		t.Fatalf("powerboat should have an optional registration_number: %+v", powerboat.Fields)
 	}
 	if powerboat.InsuranceRequired != "required_if_commercial" {
 		t.Fatalf("powerboat insuranceRequired: want required_if_commercial, got %q", powerboat.InsuranceRequired)

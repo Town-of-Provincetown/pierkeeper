@@ -204,6 +204,11 @@ LEFT JOIN users u ON u.identity_id = v.identity_id
 WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
   AND (
     v.name ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
+    -- "Sea Breeze MS1234": the name and the number together, as ListVesselNames gives them.
+    OR EXISTS (
+      SELECT 1 FROM unnest(ARRAY['registration_number', 'documentation_number', 'hull_id', 'serial_number']) AS k(key)
+      WHERE concat_ws(' ', btrim(v.name), NULLIF(btrim(v.field_values->>k.key), '')) ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
+    )
     OR v.vessel_type_name ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
     OR v.field_values::text ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
     OR COALESCE(i.display_name, '') ILIKE '%' || sqlc.arg(pattern)::text || '%' ESCAPE '\'
@@ -452,3 +457,70 @@ WHERE pm.holder_user_id = sqlc.arg(user_id)
   )
 ORDER BY (pm.status <> 'active'), lower(COALESCE(NULLIF(pm.permit_number, ''), pt.name)), pm.id
 LIMIT sqlc.arg(max_rows);
+
+-- name: ListVesselNames :many
+-- What tells one vessel of this municipality from another: the name, the first number that
+-- is known (state registration, USCG documentation, hull ID, serial), the owner, and whether another vessel here has the same name.
+SELECT v.id,
+       btrim(v.name)::text AS name,
+       COALESCE(NULLIF(btrim(v.field_values->>'registration_number'), ''),
+                NULLIF(btrim(v.field_values->>'documentation_number'), ''),
+                NULLIF(btrim(v.field_values->>'hull_id'), ''),
+                NULLIF(btrim(v.field_values->>'serial_number'), ''), '')::text AS number,
+       COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
+       EXISTS (
+         SELECT 1 FROM tenant_vessel_usage tvu
+         JOIN vessels other ON other.id = tvu.vessel_id
+         WHERE other.id <> v.id AND lower(btrim(other.name)) = lower(btrim(v.name))
+       )::boolean AS name_shared
+FROM vessels v
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN organizations o ON o.id = v.owner_organization_id
+WHERE v.id = ANY(sqlc.arg(ids)::uuid[])
+  AND v.id IN (SELECT vessel_id FROM tenant_vessel_usage);
+
+-- name: ListPersonNames :many
+-- The same for the people of this municipality. The email, or the phone, tells two people apart.
+SELECT u.id,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS name,
+       COALESCE(ie.email, i.phone, '')::text AS contact,
+       EXISTS (
+         SELECT 1 FROM users ou
+         JOIN identities oi ON oi.id = ou.identity_id
+         WHERE ou.id <> u.id AND i.display_name <> '' AND lower(btrim(oi.display_name)) = lower(btrim(i.display_name))
+       )::boolean AS name_shared
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+WHERE u.id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: ListLinkableVessels :many
+-- Every vessel of this municipality that has a name or a number, for the "@" list. The names
+-- come out as in ListVesselNames. One pass: the window counts the vessels with the same name.
+SELECT v.id,
+       btrim(v.name)::text AS name,
+       ARRAY(
+         SELECT btrim(v.field_values->>k.key)
+         FROM unnest(ARRAY['registration_number', 'documentation_number', 'hull_id', 'serial_number']) WITH ORDINALITY AS k(key, n)
+         WHERE btrim(v.field_values->>k.key) <> '' ORDER BY k.n
+       )::text[] AS numbers,
+       COALESCE(NULLIF(i.display_name, ''), o.legal_name, '')::text AS owner,
+       (v.removed_at IS NOT NULL)::boolean AS removed,
+       (count(*) OVER (PARTITION BY lower(btrim(v.name))) > 1)::boolean AS name_shared
+FROM vessels v
+LEFT JOIN identities i ON i.id = v.identity_id
+LEFT JOIN organizations o ON o.id = v.owner_organization_id
+WHERE v.id IN (SELECT vessel_id FROM tenant_vessel_usage)
+ORDER BY lower(btrim(v.name)), v.id;
+
+-- name: ListLinkablePeople :many
+-- Every person of this municipality, for the "@" list. The names come out as in ListPersonNames.
+SELECT u.id,
+       COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')::text AS name,
+       COALESCE(ie.email, '')::text AS email,
+       COALESCE(i.phone, '')::text AS phone,
+       (i.display_name <> '' AND count(*) OVER (PARTITION BY lower(btrim(i.display_name))) > 1)::boolean AS name_shared
+FROM users u
+JOIN identities i ON i.id = u.identity_id
+LEFT JOIN identity_emails ie ON ie.identity_id = i.id AND ie.is_primary
+ORDER BY lower(COALESCE(NULLIF(i.display_name, ''), ie.email, i.phone, '')), u.id;

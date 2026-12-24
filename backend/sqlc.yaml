@@ -177,6 +177,8 @@ sql:
       - "migrations/0178_mooring_message_photos.up.sql"
       - "migrations/0179_mooring_tackle_history.up.sql"
       - "migrations/0181_one_logbook_row_per_entry.up.sql"
+      - "migrations/0182_remove_incident_report_fields.up.sql"
+      - "migrations/0184_record_mentions.up.sql"
     queries: "queries"
     gen:
       go:

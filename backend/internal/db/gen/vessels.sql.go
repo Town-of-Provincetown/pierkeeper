@@ -62,6 +62,8 @@ base AS (
     NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    NULLIF(TRIM(COALESCE(v.field_values->>'documentation_number', '')), '')::text AS documentation_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'serial_number', '')), '')::text AS serial_number,
     COALESCE(vt.insurance_required = 'required' OR (vt.insurance_required = 'required_if_commercial' AND v.commercial), false) AS insurance_needed,
     CASE
       WHEN ip.id IS NOT NULL AND ip.expiry_date IS NOT NULL AND ip.expiry_date < CURRENT_DATE THEN 'expired'
@@ -81,7 +83,7 @@ base AS (
   LEFT JOIN active_locations al ON al.vessel_id = v.id
 ),
 filtered_scope AS (
-  SELECT id, identity_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, commercial, registration_number, town_permit_number, hull_id, insurance_needed, insurance_status, removed_at, has_active_location
+  SELECT id, identity_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, commercial, registration_number, town_permit_number, hull_id, documentation_number, serial_number, insurance_needed, insurance_status, removed_at, has_active_location
   FROM base b
   WHERE (
     $2::text = ''
@@ -89,6 +91,8 @@ filtered_scope AS (
     OR COALESCE(b.registration_number, '') ILIKE $2::text ESCAPE '\'
     OR COALESCE(b.town_permit_number, '') ILIKE $2::text ESCAPE '\'
     OR COALESCE(b.hull_id, '') ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.documentation_number, '') ILIKE $2::text ESCAPE '\'
+    OR COALESCE(b.serial_number, '') ILIKE $2::text ESCAPE '\'
     OR COALESCE(b.owner_name, '') ILIKE $2::text ESCAPE '\'
     OR b.owner_email ILIKE $2::text ESCAPE '\'
     OR b.owner_phone ILIKE $2::text ESCAPE '\'
@@ -1239,6 +1243,8 @@ base AS (
     NULLIF(TRIM(COALESCE(v.field_values->>'registration_number', '')), '')::text AS registration_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'town_permit_number', '')), '')::text AS town_permit_number,
     NULLIF(TRIM(COALESCE(v.field_values->>'hull_id', '')), '')::text AS hull_id,
+    NULLIF(TRIM(COALESCE(v.field_values->>'documentation_number', '')), '')::text AS documentation_number,
+    NULLIF(TRIM(COALESCE(v.field_values->>'serial_number', '')), '')::text AS serial_number,
     CASE
       WHEN (v.field_values->>'draft_ft') ~ '^-?[0-9]+(\.[0-9]+)?$'
       THEN (v.field_values->>'draft_ft')::double precision
@@ -1269,7 +1275,7 @@ base AS (
   LEFT JOIN active_locations al ON al.vessel_id = v.id
 ),
 filtered_scope AS (
-  SELECT id, identity_id, owner_member_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, length_ft, commercial, registration_number, town_permit_number, hull_id, draft_ft, make_model, insurance_needed, insurance_status, insurance_expiry_date, insurance_policy_id, hero_photo_id, removed_at, field_values, has_active_location
+  SELECT id, identity_id, owner_member_id, owner_name, owner_email, owner_phone, vessel_type_id, type_name, name, length_ft, commercial, registration_number, town_permit_number, hull_id, documentation_number, serial_number, draft_ft, make_model, insurance_needed, insurance_status, insurance_expiry_date, insurance_policy_id, hero_photo_id, removed_at, field_values, has_active_location
   FROM base b
   WHERE (
     $6::text = ''
@@ -1277,6 +1283,8 @@ filtered_scope AS (
     OR COALESCE(b.registration_number, '') ILIKE $6::text ESCAPE '\'
     OR COALESCE(b.town_permit_number, '') ILIKE $6::text ESCAPE '\'
     OR COALESCE(b.hull_id, '') ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.documentation_number, '') ILIKE $6::text ESCAPE '\'
+    OR COALESCE(b.serial_number, '') ILIKE $6::text ESCAPE '\'
     OR COALESCE(b.owner_name, '') ILIKE $6::text ESCAPE '\'
     OR b.owner_email ILIKE $6::text ESCAPE '\'
     OR b.owner_phone ILIKE $6::text ESCAPE '\'
@@ -1309,6 +1317,8 @@ SELECT
   COALESCE(registration_number, '')::text AS registration_number,
   COALESCE(town_permit_number, '')::text AS town_permit_number,
   COALESCE(hull_id, '')::text AS hull_id,
+  COALESCE(documentation_number, '')::text AS documentation_number,
+  COALESCE(serial_number, '')::text AS serial_number,
   draft_ft,
   COALESCE(make_model, '')::text AS make_model,
   insurance_status,
@@ -1370,6 +1380,8 @@ type ListVesselsDirectoryRow struct {
 	RegistrationNumber  string             `json:"registration_number"`
 	TownPermitNumber    string             `json:"town_permit_number"`
 	HullID              string             `json:"hull_id"`
+	DocumentationNumber string             `json:"documentation_number"`
+	SerialNumber        string             `json:"serial_number"`
 	DraftFt             interface{}        `json:"draft_ft"`
 	MakeModel           string             `json:"make_model"`
 	InsuranceStatus     string             `json:"insurance_status"`
@@ -1414,6 +1426,8 @@ func (q *Queries) ListVesselsDirectory(ctx context.Context, arg ListVesselsDirec
 			&i.RegistrationNumber,
 			&i.TownPermitNumber,
 			&i.HullID,
+			&i.DocumentationNumber,
+			&i.SerialNumber,
 			&i.DraftFt,
 			&i.MakeModel,
 			&i.InsuranceStatus,

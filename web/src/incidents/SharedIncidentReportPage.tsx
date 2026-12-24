@@ -128,30 +128,6 @@ export default function SharedIncidentReportPage() {
               <div className="text-xs font-semibold text-tideline-muted">Narrative</div>
               <p className="mt-1 whitespace-pre-wrap text-tideline-abyss">{detail.narrative}</p>
             </div>
-            {detail.findings && (
-              <div>
-                <div className="text-xs font-semibold text-tideline-muted">Findings</div>
-                <p className="mt-0.5 text-tideline-slate">{detail.findings}</p>
-              </div>
-            )}
-            {detail.actionsTaken && (
-              <div>
-                <div className="text-xs font-semibold text-tideline-muted">Actions taken</div>
-                <p className="mt-0.5 text-tideline-slate">{detail.actionsTaken}</p>
-              </div>
-            )}
-            {detail.outcome && (
-              <div>
-                <div className="text-xs font-semibold text-tideline-muted">Outcome</div>
-                <p className="mt-0.5 text-tideline-slate">{detail.outcome}</p>
-              </div>
-            )}
-            {detail.followUp && (
-              <div>
-                <div className="text-xs font-semibold text-tideline-muted">Follow-up</div>
-                <p className="mt-0.5 text-tideline-slate">{detail.followUp}</p>
-              </div>
-            )}
           </DetailsCard>
 
           <DetailsCard title="People involved" headingId="shared-people-heading" className="space-y-2 text-xs">

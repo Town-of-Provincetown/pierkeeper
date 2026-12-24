@@ -7293,6 +7293,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/record-mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every person and vessel that a staff text can name with "@" (admin) */
+        get: operations["listLinkableRecords"];
+        put?: never;
+        /** Keep which person or vessel an "@" name in a staff text means (admin) */
+        post: operations["saveRecordMention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/record-mentions/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the people and vessels that "@" names in a staff text mean (admin) */
+        post: operations["findRecordMentions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/log-entries": {
         parameters: {
             query?: never;
@@ -13199,6 +13234,8 @@ export interface components {
             /** Format: uuid */
             userId?: string | null;
             name: string;
+            /** @description the name, with the email or the phone when another person here has the same name */
+            label: string;
             email?: string | null;
             phone?: string | null;
             role?: string | null;
@@ -13215,6 +13252,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description the name, with the number or the owner when another vessel here has the same name */
+            label: string;
+            /** @description the registration number, or the hull ID when there is none; empty when neither is known */
+            number: string;
             typeName: string;
             /** Format: double */
             lengthFt: number;
@@ -14003,6 +14044,10 @@ export interface components {
             registrationNumber?: string | null;
             townPermitNumber?: string | null;
             hullId?: string | null;
+            /** @description USCG documentation number */
+            documentationNumber?: string | null;
+            /** @description manufacturer serial number */
+            serialNumber?: string | null;
             /** Format: double */
             draftFt?: number | null;
             makeModel?: string | null;
@@ -14638,6 +14683,9 @@ export interface components {
             kind: components["schemas"]["LogEntrySubjectKind"];
             /** Format: uuid */
             id: string;
+            /** @description the plain name, which another record can have too */
+            name: string;
+            /** @description the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze */
             label: string;
             roleLabel: string;
             link?: string;
@@ -14715,6 +14763,30 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description The name after "@" in a staff text, and the record that it means. Two records can have one name; then the page shows no link. */
+        RecordMention: {
+            name: string;
+            /** @enum {string} */
+            kind: "person" | "vessel";
+            /** Format: uuid */
+            id: string;
+        };
+        LinkableRecord: {
+            /** @enum {string} */
+            kind: "person" | "vessel";
+            /** Format: uuid */
+            id: string;
+            /** @description a name that no other record of the kind has in this municipality */
+            label: string;
+            /** @description what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person */
+            details: string[];
+            /** @description true for a vessel that its owner removed */
+            removed: boolean;
+        };
+        FindRecordMentionsRequest: {
+            /** @description the text after each "@" */
+            texts: string[];
         };
         CreateLogEntryRequest: {
             entryType?: components["schemas"]["LogEntryType"];
@@ -14831,10 +14903,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
@@ -14926,10 +14994,6 @@ export interface components {
             involvedPeople: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds: string[];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             entries: components["schemas"]["LogEntry"][];
             attachments: components["schemas"]["EvidenceAttachment"][];
             custodyTransfers: components["schemas"]["CustodyTransfer"][];
@@ -14952,10 +15016,6 @@ export interface components {
             responsibleUserId?: string | null;
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             narrative?: string;
-            findings?: string;
-            actionsTaken?: string;
-            outcome?: string;
-            followUp?: string;
             logEntryIds?: string[];
         };
         UpdateIncidentRequest: {
@@ -14971,10 +15031,6 @@ export interface components {
             involvedPeople?: components["schemas"]["IncidentPerson"][];
             selectedAttachmentIds?: string[];
             narrative?: string | null;
-            findings?: string | null;
-            actionsTaken?: string | null;
-            outcome?: string | null;
-            followUp?: string | null;
         };
         LinkIncidentEntriesRequest: {
             logEntryIds: string[];
@@ -15031,10 +15087,6 @@ export interface components {
             responsibleName: string;
             involvedPeople: components["schemas"]["IncidentPerson"][];
             narrative: string;
-            findings: string;
-            actionsTaken: string;
-            outcome: string;
-            followUp: string;
             timeline: components["schemas"]["IncidentReportTimelineEntry"][];
             evidence: components["schemas"]["EvidenceAttachment"][];
             custody: components["schemas"]["CustodyTransfer"][];
@@ -39187,6 +39239,159 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listLinkableRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the people and vessels of this municipality */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkableRecord"][];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveRecordMention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMention"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such record in this municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    findRecordMentions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRecordMentionsRequest"];
+            };
+        };
+        responses: {
+            /** @description the linked names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordMention"][];
+                };
+            };
+            /** @description invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauth */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no municipality */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

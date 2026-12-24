@@ -52,8 +52,8 @@ func TestAdmin_ListAllTypesAndBuiltInFields(t *testing.T) {
 		}
 	}
 
-	if got := svc.BuiltInFields(); len(got) != 11 {
-		t.Fatalf("BuiltInFields: want 11 catalog entries, got %d", len(got))
+	if got := svc.BuiltInFields(); len(got) != 13 {
+		t.Fatalf("BuiltInFields: want 13 catalog entries, got %d", len(got))
 	}
 }
 

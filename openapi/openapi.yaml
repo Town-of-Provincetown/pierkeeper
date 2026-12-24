@@ -7065,6 +7065,40 @@ paths:
       responses:
         "200": { description: "the account (the zero account when the person has nothing in this town)", content: { application/json: { schema: { $ref: "#/components/schemas/MyAccount" } } } }
         "401": { description: "no session. A signed-in person with no record in this town is never refused with 401" }
+  /admin/record-mentions:
+    get:
+      operationId: listLinkableRecords
+      summary: List every person and vessel that a staff text can name with "@" (admin)
+      responses:
+        "200": { description: the people and vessels of this municipality, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/LinkableRecord" } } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      operationId: saveRecordMention
+      summary: Keep which person or vessel an "@" name in a staff text means (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RecordMention" } } }
+      responses:
+        "204": { description: saved }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no such record in this municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/record-mentions/find:
+    post:
+      operationId: findRecordMentions
+      summary: Find the people and vessels that "@" names in a staff text mean (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FindRecordMentionsRequest" } } }
+      responses:
+        "200": { description: the linked names, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RecordMention" } } } } }
+        "400": { description: invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: unauth }
+        "403": { description: forbidden }
+        "404": { description: no municipality, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/log-entries:
     get:
       operationId: listLogEntries
@@ -12088,11 +12122,12 @@ components:
         email: { type: string, nullable: true }
     SearchPersonItem:
       type: object
-      required: [id, name, to, authorizedContacts, quickAction]
+      required: [id, name, label, to, authorizedContacts, quickAction]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid, nullable: true }
         name: { type: string }
+        label: { type: string, description: "the name, with the email or the phone when another person here has the same name" }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         role: { type: string, nullable: true }
@@ -12108,10 +12143,12 @@ components:
         quickAction: { $ref: "#/components/schemas/SearchQuickAction" }
     SearchVesselItem:
       type: object
-      required: [id, name, typeName, lengthFt, to, quickAction]
+      required: [id, name, label, number, typeName, lengthFt, to, quickAction]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        label: { type: string, description: "the name, with the number or the owner when another vessel here has the same name" }
+        number: { type: string, description: "the registration number, or the hull ID when there is none; empty when neither is known" }
         typeName: { type: string }
         lengthFt: { type: number, format: double }
         ownerName: { type: string, nullable: true }
@@ -13036,6 +13073,8 @@ components:
         registrationNumber: { type: string, nullable: true }
         townPermitNumber: { type: string, nullable: true }
         hullId: { type: string, nullable: true }
+        documentationNumber: { type: string, nullable: true, description: "USCG documentation number" }
+        serialNumber: { type: string, nullable: true, description: "manufacturer serial number" }
         draftFt: { type: number, format: double, nullable: true }
         makeModel: { type: string, nullable: true }
         insuranceStatus: { $ref: "#/components/schemas/VesselsDirectoryInsuranceStatus" }
@@ -13816,11 +13855,12 @@ components:
         roleLabel: { type: string }
     LogEntrySubject:
       type: object
-      required: [kind, id, label, roleLabel]
+      required: [kind, id, name, label, roleLabel]
       properties:
         kind: { $ref: "#/components/schemas/LogEntrySubjectKind" }
         id: { type: string, format: uuid }
-        label: { type: string }
+        name: { type: string, description: "the plain name, which another record can have too" }
+        label: { type: string, description: "the name that tells this record from the others here, such as \"Sea Breeze MS1234\" when two vessels are named Sea Breeze" }
         roleLabel: { type: string }
         link: { type: string }
     EvidenceAttachmentKind:
@@ -13932,6 +13972,28 @@ components:
           items: { $ref: "#/components/schemas/LinkedIncidentSummary" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    RecordMention:
+      type: object
+      required: [name, kind, id]
+      description: "The name after \"@\" in a staff text, and the record that it means. Two records can have one name; then the page shows no link."
+      properties:
+        name: { type: string, maxLength: 300 }
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+    LinkableRecord:
+      type: object
+      required: [kind, id, label, details, removed]
+      properties:
+        kind: { type: string, enum: [person, vessel] }
+        id: { type: string, format: uuid }
+        label: { type: string, description: "a name that no other record of the kind has in this municipality" }
+        details: { type: array, items: { type: string }, description: "what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person" }
+        removed: { type: boolean, description: "true for a vessel that its owner removed" }
+    FindRecordMentionsRequest:
+      type: object
+      required: [texts]
+      properties:
+        texts: { type: array, maxItems: 200, items: { type: string, maxLength: 300 }, description: "the text after each \"@\"" }
     CreateLogEntryRequest:
       type: object
       properties:
@@ -14066,10 +14128,6 @@ components:
         - responsibleName
         - involvedPeople
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - timeline
         - evidence
         - custody
@@ -14092,10 +14150,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         timeline:
           type: array
           items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }
@@ -14216,10 +14270,6 @@ components:
         - involvedPeople
         - selectedAttachmentIds
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - entries
         - attachments
         - custodyTransfers
@@ -14247,10 +14297,6 @@ components:
           type: array
           items: { type: string, format: uuid }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         entries:
           type: array
           items: { $ref: "#/components/schemas/LogEntry" }
@@ -14282,10 +14328,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         logEntryIds:
           type: array
           items: { type: string, format: uuid }
@@ -14306,10 +14348,6 @@ components:
           type: array
           items: { type: string, format: uuid }
         narrative: { type: string, nullable: true }
-        findings: { type: string, nullable: true }
-        actionsTaken: { type: string, nullable: true }
-        outcome: { type: string, nullable: true }
-        followUp: { type: string, nullable: true }
     LinkIncidentEntriesRequest:
       type: object
       required: [logEntryIds]
@@ -14382,10 +14420,6 @@ components:
         - responsibleName
         - involvedPeople
         - narrative
-        - findings
-        - actionsTaken
-        - outcome
-        - followUp
         - timeline
         - evidence
         - custody
@@ -14415,10 +14449,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/IncidentPerson" }
         narrative: { type: string }
-        findings: { type: string }
-        actionsTaken: { type: string }
-        outcome: { type: string }
-        followUp: { type: string }
         timeline:
           type: array
           items: { $ref: "#/components/schemas/IncidentReportTimelineEntry" }

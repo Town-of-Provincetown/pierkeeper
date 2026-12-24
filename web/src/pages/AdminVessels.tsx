@@ -75,9 +75,11 @@ const VESSEL_COLUMN_DESCRIPTORS: readonly ColumnPreferenceDescriptor[] = [
   { key: "owner", locked: false, defaultVisible: true },
   { key: "loa", locked: false, defaultVisible: true },
   { key: "registration", locked: false, defaultVisible: true },
+  { key: "documentation", locked: false, defaultVisible: true },
   { key: "location", locked: false, defaultVisible: true },
   { key: "insurance", locked: false, defaultVisible: true },
   { key: "hullId", locked: false, defaultVisible: false },
+  { key: "serial", locked: false, defaultVisible: false },
   { key: "draft", locked: false, defaultVisible: false },
   { key: "makeModel", locked: false, defaultVisible: false },
 ];
@@ -354,6 +356,8 @@ export default function AdminVessels() {
   const activeTypeFilter = singleFilter(urlState.state.filters.type);
   const regLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "registration_number", "Registration");
   const hullLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "hull_id", "Hull ID");
+  const documentationLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "documentation_number", "USCG documentation");
+  const serialLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "serial_number", "Manufacturer serial");
   const draftLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "draft_ft", "Draft");
   const makeLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "make", "");
   const modelLabel = resolveConfiguredLabel(vesselTypes, activeTypeFilter, "model", "");
@@ -438,6 +442,18 @@ export default function AdminVessels() {
         },
       },
       {
+        key: "documentation",
+        label: documentationLabel,
+        defaultVisible: true,
+        sortable: false,
+        render: (v) =>
+          v.documentationNumber ? (
+            <span className="tideline-mono text-xs text-tideline-abyss">{v.documentationNumber}</span>
+          ) : (
+            <span className="text-tideline-muted">—</span>
+          ),
+      },
+      {
         key: "location",
         label: "On",
         sortable: false,
@@ -489,6 +505,18 @@ export default function AdminVessels() {
           ),
       },
       {
+        key: "serial",
+        label: serialLabel,
+        defaultVisible: false,
+        sortable: false,
+        render: (v) =>
+          v.serialNumber ? (
+            <span className="tideline-mono text-xs text-tideline-abyss">{v.serialNumber}</span>
+          ) : (
+            <span className="text-tideline-muted">—</span>
+          ),
+      },
+      {
         key: "draft",
         label: draftLabel,
         defaultVisible: false,
@@ -516,7 +544,7 @@ export default function AdminVessels() {
           ),
       },
     ],
-    [regLabel, hullLabel, draftLabel, makeModelLabel, urlState],
+    [regLabel, documentationLabel, hullLabel, serialLabel, draftLabel, makeModelLabel, urlState],
   );
 
   const filterControls = (

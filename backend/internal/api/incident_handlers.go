@@ -24,8 +24,11 @@ import (
 )
 
 const (
-	maxMultipartEvidenceTotal = int64(55 << 20)
-	maxEvidenceFilesPerEntry  = 10
+	maxEvidenceFilesPerEntry = 10
+	// One entry can have 10 files of the full size. The extra 1 MB is for the other fields.
+	maxMultipartEvidenceTotal = maxEvidenceFilesPerEntry*attachments.MaxFileBytes + 1<<20
+	// Larger parts of a form go to a temporary file on disk, not to memory.
+	evidenceFormMemory = 8 << 20
 )
 
 func authIdentity(ctx context.Context) *auth.Identity {
@@ -137,6 +140,7 @@ func subjectToAPI(sub incidents.Subject, includeLink bool) LogEntrySubject {
 	out := LogEntrySubject{
 		Id:        sub.ID,
 		Kind:      LogEntrySubjectKind(sub.Kind),
+		Name:      sub.Name,
 		Label:     sub.Label,
 		RoleLabel: sub.RoleLabel,
 	}
@@ -315,10 +319,6 @@ func reportVersionToAPI(rv incidents.ReportVersion, slug string) IncidentReportV
 		ResponsibleName:   rv.ResponsibleName,
 		InvolvedPeople:    incidentPeopleToAPI(rv.InvolvedPeople),
 		Narrative:         rv.Narrative,
-		Findings:          rv.Findings,
-		ActionsTaken:      rv.ActionsTaken,
-		Outcome:           rv.Outcome,
-		FollowUp:          rv.FollowUp,
 		Timeline:          timeline,
 		Evidence:          evidence,
 		Custody:           custody,
@@ -367,10 +367,6 @@ func incidentDetailToAPI(d incidents.IncidentDetail, slug string) IncidentDetail
 		InvolvedPeople:        incidentPeopleToAPI(d.InvolvedPeople),
 		SelectedAttachmentIds: selected,
 		Narrative:             d.Narrative,
-		Findings:              d.Findings,
-		ActionsTaken:          d.ActionsTaken,
-		Outcome:               d.Outcome,
-		FollowUp:              d.FollowUp,
 		Entries:               entries,
 		Attachments:           atts,
 		CustodyTransfers:      custody,
@@ -654,10 +650,6 @@ func (s *Server) CreateIncident(ctx context.Context, req CreateIncidentRequestOb
 		WeatherText:       strOrEmpty(b.WeatherText),
 		ResponsibleUserID: b.ResponsibleUserId,
 		Narrative:         strOrEmpty(b.Narrative),
-		Findings:          strOrEmpty(b.Findings),
-		ActionsTaken:      strOrEmpty(b.ActionsTaken),
-		Outcome:           strOrEmpty(b.Outcome),
-		FollowUp:          strOrEmpty(b.FollowUp),
 	}
 	if b.IncidentType != nil {
 		in.IncidentType = string(*b.IncidentType)
@@ -819,10 +811,6 @@ func (s *Server) GetSharedIncidentReport(ctx context.Context, req GetSharedIncid
 		ResponsibleName:       d.ResponsibleName,
 		InvolvedPeople:        incidentPeopleToAPI(d.InvolvedPeople),
 		Narrative:             d.Narrative,
-		Findings:              d.Findings,
-		ActionsTaken:          d.ActionsTaken,
-		Outcome:               d.Outcome,
-		FollowUp:              d.FollowUp,
 		Timeline:              timeline,
 		Evidence:              evidence,
 		Custody:               custody,
@@ -874,10 +862,6 @@ func (s *Server) UpdateIncident(ctx context.Context, req UpdateIncidentRequestOb
 		ResponsibleUserID:    b.ResponsibleUserId,
 		ClearResponsibleUser: b.ClearResponsibleUser != nil && *b.ClearResponsibleUser,
 		Narrative:            b.Narrative,
-		Findings:             b.Findings,
-		ActionsTaken:         b.ActionsTaken,
-		Outcome:              b.Outcome,
-		FollowUp:             b.FollowUp,
 	}
 	if b.IncidentType != nil {
 		v := string(*b.IncidentType)
@@ -1120,27 +1104,22 @@ func readEvidenceFormHeader(r *http.Request) (caption, location, tag string, col
 	return caption, location, tag, collectedAt, errResp
 }
 
-func readMultipartFileBytes(fh *multipart.FileHeader, caption, location, tag string, collectedAt *time.Time) (incidents.EvidenceMetadata, int, *ErrorResponse) {
-	f, err := fh.Open()
-	if err != nil {
-		return incidents.EvidenceMetadata{}, http.StatusBadRequest, &ErrorResponse{Message: "Could not read the uploaded file.", Field: fieldPtr("file")}
+// evidenceFromForm describes one uploaded file. The service opens it later and reads it as a
+// stream, so a large file never fills the memory.
+func evidenceFromForm(fh *multipart.FileHeader, caption, location, tag string, collectedAt *time.Time) (incidents.EvidenceMetadata, int, *ErrorResponse) {
+	if fh.Size > attachments.MaxFileBytes {
+		return incidents.EvidenceMetadata{}, http.StatusRequestEntityTooLarge, &ErrorResponse{Message: fh.Filename + " is larger than 100 MB.", Field: fieldPtr("file")}
 	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, attachments.MaxFileBytes+1))
-	if err != nil {
-		return incidents.EvidenceMetadata{}, http.StatusBadRequest, &ErrorResponse{Message: "Could not read the uploaded file.", Field: fieldPtr("file")}
-	}
-	if int64(len(raw)) > attachments.MaxFileBytes {
-		return incidents.EvidenceMetadata{}, http.StatusRequestEntityTooLarge, &ErrorResponse{Message: "Upload a file up to 25 MB.", Field: fieldPtr("file")}
+	if fh.Size == 0 {
+		return incidents.EvidenceMetadata{}, http.StatusBadRequest, &ErrorResponse{Message: fh.Filename + " is empty.", Field: fieldPtr("file")}
 	}
 	return incidents.EvidenceMetadata{
-		Caption:             caption,
-		OriginalFilename:    fh.Filename,
-		DeclaredContentType: fh.Header.Get("Content-Type"),
-		CollectedAt:         collectedAt,
-		CollectedLocation:   location,
-		EvidenceTag:         tag,
-		Raw:                 raw,
+		Caption:           caption,
+		OriginalFilename:  fh.Filename,
+		CollectedAt:       collectedAt,
+		CollectedLocation: location,
+		EvidenceTag:       tag,
+		Source:            attachments.Source{Size: fh.Size, Open: func() (io.ReadSeekCloser, error) { return fh.Open() }},
 	}, 0, nil
 }
 
@@ -1152,6 +1131,8 @@ func writeIncidentServiceError(ctx context.Context, w http.ResponseWriter, err e
 	switch {
 	case errors.Is(err, attachments.ErrInvalidFile):
 		writeAPIErrorField(w, http.StatusBadRequest, err.Error(), "file")
+	case errors.Is(err, attachments.ErrFileTooLarge):
+		writeAPIErrorField(w, http.StatusRequestEntityTooLarge, err.Error(), "file")
 	case errors.Is(err, attachments.ErrNoStorage):
 		writeAPIError(w, http.StatusServiceUnavailable, "File storage is not available right now.")
 	case errors.Is(err, incidents.ErrForbidden):
@@ -1174,9 +1155,9 @@ func (s *Server) handleCreateLogEntryWithEvidence(w http.ResponseWriter, r *http
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxMultipartEvidenceTotal)
-	if err := r.ParseMultipartForm(attachments.MaxFileBytes); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
+	if err := r.ParseMultipartForm(evidenceFormMemory); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
 		if tooLarge(err) {
-			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload files up to 55 MB in one entry.", "file")
+			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload files up to 100 MB each, and at most 10 in one entry.", "file")
 			return
 		}
 		writeAPIErrorField(w, http.StatusBadRequest, "Send the log entry as multipart form data.", "file")
@@ -1230,7 +1211,7 @@ func (s *Server) handleCreateLogEntryWithEvidence(w http.ResponseWriter, r *http
 
 	files := make([]incidents.EvidenceMetadata, 0, len(headers))
 	for _, fh := range headers {
-		ev, status, errResp := readMultipartFileBytes(fh, caption, collectedLoc, evidenceTag, collectedAt)
+		ev, status, errResp := evidenceFromForm(fh, caption, collectedLoc, evidenceTag, collectedAt)
 		if errResp != nil {
 			writeAPIErrorField(w, status, errResp.Message, strOrEmpty(errResp.Field))
 			return
@@ -1268,9 +1249,9 @@ func (s *Server) handleUploadLogEntryEvidence(w http.ResponseWriter, r *http.Req
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, attachments.MaxFileBytes+(1<<20))
-	if err := r.ParseMultipartForm(attachments.MaxFileBytes); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
+	if err := r.ParseMultipartForm(evidenceFormMemory); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
 		if tooLarge(err) {
-			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload a file up to 25 MB.", "file")
+			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload files up to 100 MB each.", "file")
 			return
 		}
 		writeAPIErrorField(w, http.StatusBadRequest, "Send the evidence file as multipart form data.", "file")
@@ -1281,7 +1262,7 @@ func (s *Server) handleUploadLogEntryEvidence(w http.ResponseWriter, r *http.Req
 	}
 	_, fh, err := r.FormFile("file")
 	if err != nil {
-		writeAPIErrorField(w, http.StatusBadRequest, "Choose a photo or document file to upload.", "file")
+		writeAPIErrorField(w, http.StatusBadRequest, "Choose a file to upload.", "file")
 		return
 	}
 	caption, collectedLoc, evidenceTag, collectedAt, errResp := readEvidenceFormHeader(r)
@@ -1289,7 +1270,7 @@ func (s *Server) handleUploadLogEntryEvidence(w http.ResponseWriter, r *http.Req
 		writeAPIErrorField(w, http.StatusBadRequest, errResp.Message, strOrEmpty(errResp.Field))
 		return
 	}
-	ev, status, errResp := readMultipartFileBytes(fh, caption, collectedLoc, evidenceTag, collectedAt)
+	ev, status, errResp := evidenceFromForm(fh, caption, collectedLoc, evidenceTag, collectedAt)
 	if errResp != nil {
 		writeAPIErrorField(w, status, errResp.Message, strOrEmpty(errResp.Field))
 		return
@@ -1322,10 +1303,10 @@ func (s *Server) handleDownloadLogEntryEvidence(w http.ResponseWriter, r *http.R
 	thumb := r.URL.Query().Get("thumb") == "1" || r.URL.Query().Get("size") == "thumb"
 	b, ct, filename, err := s.incidents.OpenEntryEvidence(ctx, t.ID, authIdentity(ctx), entryID, attID, thumb)
 	if err != nil {
-		writeEvidenceDownloadError(w, err)
+		writeEvidenceDownloadError(ctx, w, err)
 		return
 	}
-	writeEvidenceFile(w, b, ct, filename)
+	writeEvidenceFile(ctx, w, b, ct, filename)
 }
 
 func (s *Server) handleUploadIncidentEvidence(w http.ResponseWriter, r *http.Request) {
@@ -1341,9 +1322,9 @@ func (s *Server) handleUploadIncidentEvidence(w http.ResponseWriter, r *http.Req
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, attachments.MaxFileBytes+(1<<20))
-	if err := r.ParseMultipartForm(attachments.MaxFileBytes); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
+	if err := r.ParseMultipartForm(evidenceFormMemory); err != nil { // #nosec G120 -- MaxBytesReader caps the full request body above.
 		if tooLarge(err) {
-			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload a file up to 25 MB.", "file")
+			writeAPIErrorField(w, http.StatusRequestEntityTooLarge, "Upload files up to 100 MB each.", "file")
 			return
 		}
 		writeAPIErrorField(w, http.StatusBadRequest, "Send the evidence file as multipart form data.", "file")
@@ -1354,7 +1335,7 @@ func (s *Server) handleUploadIncidentEvidence(w http.ResponseWriter, r *http.Req
 	}
 	_, fh, err := r.FormFile("file")
 	if err != nil {
-		writeAPIErrorField(w, http.StatusBadRequest, "Choose a photo or document file to upload.", "file")
+		writeAPIErrorField(w, http.StatusBadRequest, "Choose a file to upload.", "file")
 		return
 	}
 	caption, collectedLoc, evidenceTag, collectedAt, errResp := readEvidenceFormHeader(r)
@@ -1362,7 +1343,7 @@ func (s *Server) handleUploadIncidentEvidence(w http.ResponseWriter, r *http.Req
 		writeAPIErrorField(w, http.StatusBadRequest, errResp.Message, strOrEmpty(errResp.Field))
 		return
 	}
-	ev, status, errResp := readMultipartFileBytes(fh, caption, collectedLoc, evidenceTag, collectedAt)
+	ev, status, errResp := evidenceFromForm(fh, caption, collectedLoc, evidenceTag, collectedAt)
 	if errResp != nil {
 		writeAPIErrorField(w, status, errResp.Message, strOrEmpty(errResp.Field))
 		return
@@ -1395,10 +1376,10 @@ func (s *Server) handleDownloadIncidentEvidence(w http.ResponseWriter, r *http.R
 	thumb := r.URL.Query().Get("thumb") == "1" || r.URL.Query().Get("size") == "thumb"
 	b, ct, filename, err := s.incidents.OpenIncidentEvidence(ctx, t.ID, authIdentity(ctx), incidentID, attID, thumb)
 	if err != nil {
-		writeEvidenceDownloadError(w, err)
+		writeEvidenceDownloadError(ctx, w, err)
 		return
 	}
-	writeEvidenceFile(w, b, ct, filename)
+	writeEvidenceFile(ctx, w, b, ct, filename)
 }
 
 func (s *Server) handleDownloadSharedIncidentEvidence(w http.ResponseWriter, r *http.Request) {
@@ -1421,24 +1402,28 @@ func (s *Server) handleDownloadSharedIncidentEvidence(w http.ResponseWriter, r *
 	thumb := r.URL.Query().Get("thumb") == "1" || r.URL.Query().Get("size") == "thumb"
 	b, ct, filename, err := s.incidents.OpenSharedAttachment(ctx, t.ID, authIdentity(ctx), shareID, attID, thumb)
 	if err != nil {
-		writeEvidenceDownloadError(w, err)
+		writeEvidenceDownloadError(ctx, w, err)
 		return
 	}
-	writeEvidenceFile(w, b, ct, filename)
+	writeEvidenceFile(ctx, w, b, ct, filename)
 }
 
-func writeEvidenceDownloadError(w http.ResponseWriter, err error) {
+func writeEvidenceDownloadError(ctx context.Context, w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, incidents.ErrForbidden):
 		http.Error(w, "forbidden", http.StatusForbidden)
 	case errors.Is(err, incidents.ErrNotFound), errors.Is(err, attachments.ErrNotFound):
 		http.Error(w, "not found", http.StatusNotFound)
 	default:
+		slog.ErrorContext(ctx, "incidents: open a stored file", "err", err)
 		http.Error(w, "unavailable", http.StatusInternalServerError)
 	}
 }
 
-func writeEvidenceFile(w http.ResponseWriter, b []byte, ct, filename string) {
+// writeEvidenceFile streams a stored file and closes it. Only a photo type opens in the
+// browser. Every other type downloads, because staff can add a file of any type.
+func writeEvidenceFile(ctx context.Context, w http.ResponseWriter, b *attachments.Content, ct, filename string) {
+	defer b.Close()
 	safe := strings.NewReplacer(";", "_", "/", "_", `\`, "_").Replace(sanitizeFilename(filename))
 	disposition := "attachment; filename=\"" + safe + "\""
 	switch ct {
@@ -1450,5 +1435,11 @@ func writeEvidenceFile(w http.ResponseWriter, b []byte, ct, filename string) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	_, _ = w.Write(b) // #nosec G705 -- Served types are validated raster/document bytes with nosniff and sandbox CSP.
+	if b.Size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(b.Size, 10))
+	}
+	// A closed browser tab ends the request context. That is no error.
+	if _, err := io.Copy(w, b); err != nil && ctx.Err() == nil {
+		slog.ErrorContext(ctx, "incidents: send a stored file", "err", err)
+	}
 }

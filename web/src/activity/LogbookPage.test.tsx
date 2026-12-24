@@ -163,7 +163,7 @@ describe("Logbook", () => {
 
   it("adds a polled row at the top with a highlight", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { polls } = mockFeed({ live: () => [row(4, { summary: "Jane Doe wrote a message", occurredAt: new Date().toISOString() }), FIRST[0]] });
+    const { polls } = mockFeed({ live: () => [row(4, { summary: "Jane Doe wrote a message", occurredAt: at(0, 23) }), FIRST[0]] });
     page();
     await screen.findByText(/applied for a Kayak rack permit/);
 
@@ -229,6 +229,45 @@ describe("Logbook", () => {
     fireEvent.click(within(status).getByRole("button", { name: "Show" }));
     expect(screen.getByTestId("activity-9")).toBeInTheDocument();
     expect(status).toHaveTextContent("Live");
+  });
+
+  it("shows a person their own new entry at once, also when they scrolled down to log it", async () => {
+    mockFeed({ live: () => [row(9, { summary: "The new entry", occurredAt: new Date().toISOString() })] });
+    server.use(http.post("*/api/v1/admin/log-entries", () => HttpResponse.json(staffEntry(), { status: 201 })));
+    const { user } = page();
+    await screen.findByText(/applied for a Kayak rack permit/);
+    await user.type(screen.getByLabelText("Note"), "Checked the float.");
+    Object.defineProperty(window, "scrollY", { value: 400, configurable: true, writable: true });
+    fireEvent.scroll(window);
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    expect(await screen.findByTestId("activity-9")).toBeInTheDocument();
+  });
+
+  it("shows a name in the note as a link, and corrects it with its link", async () => {
+    let body: { note?: string; subjects?: unknown[] } = {};
+    const entry = staffEntry({
+      note: "Towed @Sea Breeze in.",
+      subjects: [{ kind: "vessel", id: BOAT, name: "Sea Breeze", label: "Sea Breeze MS1234", roleLabel: "" }, { kind: "person", id: PAT, name: "Pat Lee", label: "Pat Lee", roleLabel: "" }],
+    });
+    mockFeed({ first: [row(4, { kind: "log_entry.created", category: "harbor", entry })] });
+    server.use(http.post("*/api/v1/admin/log-entries/:id/correct", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(entry, { status: 201 });
+    }));
+    const { user } = page();
+    const link = await screen.findByRole("link", { name: "@Sea Breeze" });
+    expect(link).toHaveAttribute("href", expect.stringContaining(`/console/vessels/${BOAT}`));
+    // The name in the note does not repeat below it. The other link does show there.
+    expect(screen.getAllByRole("link", { name: /Sea Breeze/ })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Pat Lee/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: /entry by/ }));
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    await user.clear(screen.getByLabelText("Corrected note"));
+    await user.type(screen.getByLabelText("Corrected note"), "Towed nobody.");
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+    await waitFor(() => expect(body.note).toBe("Towed nobody."));
+    expect(body.subjects).toEqual([{ kind: "person", id: PAT }]);
   });
 
   it("sends the filters, keeps the text of a search and clears a vessel", async () => {
@@ -309,7 +348,7 @@ describe("Logbook", () => {
     await user.click(screen.getByRole("button", { name: /2 routine events/ }));
     expect(screen.queryByText("Sent the first email")).not.toBeInTheDocument();
     await user.type(screen.getByRole("searchbox", { name: "Search the Logbook" }), "email");
-    expect(await screen.findByText("Sent the first email")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Sent the first email")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /routine events/ })).not.toBeInTheDocument();
   });
 

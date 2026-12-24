@@ -21,6 +21,7 @@ import type { RecordMarks } from "../map/recordMarks";
 import type { SelectedMooringInfo } from "../map/HarborMap";
 import type { MapPin } from "../map/HarborMap";
 import { findOverlappingMooringIds, validatePlacementPoint } from "../map/placementValidation";
+import { ChartPickBar, ChartPickProvider, useChartPick, useChartPickOptions } from "./chartPick";
 import { ChartPlacementBar, draftKeyForSelectedRecord } from "./ChartPlacementBar";
 import { useOptionalRecordDraftStore, useRecordDraft } from "./recordDraftStore";
 import { useFrameTowns, useReadFrameView, useViewerMemberships } from "../map/MapFrame";
@@ -384,7 +385,7 @@ function TownConsoleChartHost({
       overlapMooringIds,
     ],
   );
-  const hostSlot = useFrameHost(options);
+  const hostSlot = useFrameHost(useChartPickOptions(options, data));
   return <div ref={hostSlot} className="absolute inset-0" />;
 }
 
@@ -478,11 +479,16 @@ function AppLayoutShell({
   identity?: string;
 }) {
   const { position, previewPosition, requestPosition, selectedRecord, showInView: showInViewList } = useConsole();
+  // While a person chooses a place on Chart, the page that asks stays in view in each position (chartPick.tsx).
+  const choosing = !!useChartPick()?.task;
   // Visor, Left side and Right side without a record list the records in view on the chart (#843).
   // A List Page with locations keeps its own controls and rows in Left side and Right side.
   const pageOwnsSidePanel = usePageOwnsSidePanel();
   const showInView =
-    isDetailOnlyPosition(position) && selectedRecord === null && !(pageOwnsSidePanel && isSidePosition(position));
+    isDetailOnlyPosition(position) &&
+    selectedRecord === null &&
+    !choosing &&
+    !(pageOwnsSidePanel && isSidePosition(position));
   const compactRecord = isDetailOnlyPosition(position) && selectedRecord !== null;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -665,6 +671,7 @@ function AppLayoutShell({
         </div>
       )}
       {consoleChartActive && <ChartPlacementBar key="chart-placement-bar" />}
+      <ChartPickBar key="chart-pick-bar" />
 
       {area === "admin" ? (
         position !== "retracted" && (
@@ -805,20 +812,22 @@ export function AppLayout() {
         defaultIndexPath={defaultIndexPath}
       >
         <ChartRecordsProvider>
-          <AppLayoutShell
-            area={area}
-            floatingBar={floatingBar}
-            customerSheet={customerSheet}
-            consoleEnabled={consoleEnabled}
-            consoleChartActive={consoleChartActive}
-            drawerOpen={drawerOpen}
-            setDrawerOpen={setDrawerOpen}
-            barRef={barRef}
-            layoutStyle={layoutStyle}
-            closeToChart={closeToChart}
-            tenant={tenant}
-            identity={authLoading ? undefined : me?.id}
-          />
+          <ChartPickProvider enabled={consoleChartActive && !!tenant}>
+            <AppLayoutShell
+              area={area}
+              floatingBar={floatingBar}
+              customerSheet={customerSheet}
+              consoleEnabled={consoleEnabled}
+              consoleChartActive={consoleChartActive}
+              drawerOpen={drawerOpen}
+              setDrawerOpen={setDrawerOpen}
+              barRef={barRef}
+              layoutStyle={layoutStyle}
+              closeToChart={closeToChart}
+              tenant={tenant}
+              identity={authLoading ? undefined : me?.id}
+            />
+          </ChartPickProvider>
         </ChartRecordsProvider>
       </ConsoleProvider>
     </AreaOverride>

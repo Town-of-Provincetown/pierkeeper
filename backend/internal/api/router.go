@@ -495,6 +495,10 @@ func NewRouter(server *Server, resolver tenancy.Resolver, sessions *scs.SessionM
 			r.Get("/admin/activity", si.ListActivity)
 			r.Get("/admin/activity/counts", si.GetActivityCounts)
 			r.Get("/admin/activity/vessels", si.ListActivityVessels)
+			// The people and vessels that staff link with "@" in a staff text (admin).
+			r.Get("/admin/record-mentions", si.ListLinkableRecords)
+			r.Post("/admin/record-mentions", si.SaveRecordMention)
+			r.Post("/admin/record-mentions/find", si.FindRecordMentions)
 			// Staff harbor log entries, incidents, evidence, custody, filed reports, and cross-municipality shares (admin).
 			r.Get("/admin/log-entries", si.ListLogEntries)
 			r.Post("/admin/log-entries", si.CreateLogEntry)

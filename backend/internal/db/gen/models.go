@@ -708,10 +708,6 @@ type Incident struct {
 	InvolvedPeople        []byte             `json:"involved_people"`
 	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
 	Narrative             string             `json:"narrative"`
-	Findings              string             `json:"findings"`
-	ActionsTaken          string             `json:"actions_taken"`
-	Outcome               string             `json:"outcome"`
-	FollowUp              string             `json:"follow_up"`
 	CreatedByUserID       pgtype.UUID        `json:"created_by_user_id"`
 	CreatedByIdentityID   pgtype.UUID        `json:"created_by_identity_id"`
 	CreatedByName         string             `json:"created_by_name"`
@@ -751,10 +747,6 @@ type IncidentReport struct {
 	ResponsibleName   string             `json:"responsible_name"`
 	InvolvedPeople    []byte             `json:"involved_people"`
 	Narrative         string             `json:"narrative"`
-	Findings          string             `json:"findings"`
-	ActionsTaken      string             `json:"actions_taken"`
-	Outcome           string             `json:"outcome"`
-	FollowUp          string             `json:"follow_up"`
 	TimelineSnapshot  []byte             `json:"timeline_snapshot"`
 	EvidenceSnapshot  []byte             `json:"evidence_snapshot"`
 	CustodySnapshot   []byte             `json:"custody_snapshot"`
@@ -1583,6 +1575,14 @@ type PurchaseToken struct {
 	TokenHash    string             `json:"token_hash"`
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type RecordMention struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	Name        string             `json:"name"`
+	SubjectKind string             `json:"subject_kind"`
+	SubjectID   uuid.UUID          `json:"subject_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type Relationship struct {

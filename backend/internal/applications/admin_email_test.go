@@ -46,7 +46,7 @@ func TestAdminSubmittedEmailBodyAndEscaping(t *testing.T) {
 		"Email: jane@example.test",
 		"Phone: +15085550123",
 		"Vessel: Sea Breeze & Sun · Sailboat · 32.5 ft",
-		"Registration #: MA-9988-XY",
+		"State registration #: MA-9988-XY",
 		"Hull ID: US-ABC12345",
 		"Note: Need power nearby <script>alert(1)</script> & ramp access.",
 		"Winter storage: Yes",
@@ -89,7 +89,7 @@ func TestAdminSubmittedEmailBodyAndEscaping(t *testing.T) {
 		PermitTypeName: "Kayak rack",
 		ApplicantEmail: "kayaker@example.test",
 	}), "\n")
-	for _, forbidden := range []string{"Application:", "Location:", "Applicant:", "Phone:", "Vessel:", "Registration #:", "Hull ID:", "Note:"} {
+	for _, forbidden := range []string{"Application:", "Location:", "Applicant:", "Phone:", "Vessel:", "State registration #:", "Hull ID:", "Note:"} {
 		if strings.Contains(minimal, forbidden) {
 			t.Fatalf("minimal body should omit %q:\n%s", forbidden, minimal)
 		}
@@ -136,7 +136,7 @@ func TestAdminAppMessageEmailBodyAndEscaping(t *testing.T) {
 		"Email: crew@example.test",
 		"Phone: +15085550101",
 		"Vessel: Pequod · Powerboat · 28 ft",
-		"Registration #: MA-4421-AA",
+		"State registration #: MA-4421-AA",
 		"Hull ID: HIN554433",
 	} {
 		if !strings.Contains(joinedReplied, want) {

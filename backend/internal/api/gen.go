@@ -2513,6 +2513,24 @@ func (e IssueResultPayment) Valid() bool {
 	}
 }
 
+// Defines values for LinkableRecordKind.
+const (
+	LinkableRecordKindPerson LinkableRecordKind = "person"
+	LinkableRecordKindVessel LinkableRecordKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the LinkableRecordKind enum.
+func (e LinkableRecordKind) Valid() bool {
+	switch e {
+	case LinkableRecordKindPerson:
+		return true
+	case LinkableRecordKindVessel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogEntrySubjectKind.
 const (
 	LogEntrySubjectKindApplication LogEntrySubjectKind = "application"
@@ -3956,6 +3974,24 @@ func (e RecordKind) Valid() bool {
 	case RecordKindVessels:
 		return true
 	case RecordKindWaitlists:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordMentionKind.
+const (
+	RecordMentionKindPerson RecordMentionKind = "person"
+	RecordMentionKindVessel RecordMentionKind = "vessel"
+)
+
+// Valid indicates whether the value is a known member of the RecordMentionKind enum.
+func (e RecordMentionKind) Valid() bool {
+	switch e {
+	case RecordMentionKindPerson:
+		return true
+	case RecordMentionKindVessel:
 		return true
 	default:
 		return false
@@ -8095,16 +8131,12 @@ type CreateIncidentReportShareRequest struct {
 
 // CreateIncidentRequest defines model for CreateIncidentRequest.
 type CreateIncidentRequest struct {
-	ActionsTaken      *string               `json:"actionsTaken,omitempty"`
-	Findings          *string               `json:"findings,omitempty"`
-	FollowUp          *string               `json:"followUp,omitempty"`
 	IncidentType      *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople    *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText      *string               `json:"locationText,omitempty"`
 	LogEntryIds       *[]openapi_types.UUID `json:"logEntryIds,omitempty"`
 	Narrative         *string               `json:"narrative,omitempty"`
 	OccurredAt        *time.Time            `json:"occurredAt,omitempty"`
-	Outcome           *string               `json:"outcome,omitempty"`
 	ResponsibleUserId *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	Title             *string               `json:"title,omitempty"`
 	WeatherText       *string               `json:"weatherText,omitempty"`
@@ -8896,6 +8928,12 @@ type FinanceStatusPayoutsStatus string
 // FinanceStatusReadiness the administrator-facing Accounts v2 onboarding/readiness state
 type FinanceStatusReadiness string
 
+// FindRecordMentionsRequest defines model for FindRecordMentionsRequest.
+type FindRecordMentionsRequest struct {
+	// Texts the text after each "@"
+	Texts []string `json:"texts"`
+}
+
 // GLCode defines model for GLCode.
 type GLCode struct {
 	Active bool `json:"active"`
@@ -9042,14 +9080,11 @@ type InboxPage struct {
 
 // IncidentDetail defines model for IncidentDetail.
 type IncidentDetail struct {
-	ActionsTaken          string                  `json:"actionsTaken"`
 	Attachments           []EvidenceAttachment    `json:"attachments"`
 	CreatedAt             time.Time               `json:"createdAt"`
 	CreatedByName         string                  `json:"createdByName"`
 	CustodyTransfers      []CustodyTransfer       `json:"custodyTransfers"`
 	Entries               []LogEntry              `json:"entries"`
-	Findings              string                  `json:"findings"`
-	FollowUp              string                  `json:"followUp"`
 	Id                    openapi_types.UUID      `json:"id"`
 	IncidentNumber        string                  `json:"incidentNumber"`
 	IncidentType          IncidentType            `json:"incidentType"`
@@ -9057,7 +9092,6 @@ type IncidentDetail struct {
 	LocationText          string                  `json:"locationText"`
 	Narrative             string                  `json:"narrative"`
 	OccurredAt            time.Time               `json:"occurredAt"`
-	Outcome               string                  `json:"outcome"`
 	Reports               []IncidentReportVersion `json:"reports"`
 	ResponsibleIdentityId *openapi_types.UUID     `json:"responsibleIdentityId,omitempty"`
 	ResponsibleName       string                  `json:"responsibleName"`
@@ -9121,15 +9155,12 @@ type IncidentReportTimelineEntry struct {
 
 // IncidentReportVersion defines model for IncidentReportVersion.
 type IncidentReportVersion struct {
-	ActionsTaken      string                        `json:"actionsTaken"`
 	Custody           []CustodyTransfer             `json:"custody"`
 	Evidence          []EvidenceAttachment          `json:"evidence"`
 	FiledAt           time.Time                     `json:"filedAt"`
 	FiledByIdentityId *openapi_types.UUID           `json:"filedByIdentityId,omitempty"`
 	FiledByName       string                        `json:"filedByName"`
 	FiledByUserId     *openapi_types.UUID           `json:"filedByUserId,omitempty"`
-	Findings          string                        `json:"findings"`
-	FollowUp          string                        `json:"followUp"`
 	Id                openapi_types.UUID            `json:"id"`
 	IncidentId        openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber    string                        `json:"incidentNumber"`
@@ -9138,7 +9169,6 @@ type IncidentReportVersion struct {
 	LocationText      string                        `json:"locationText"`
 	Narrative         string                        `json:"narrative"`
 	OccurredAt        time.Time                     `json:"occurredAt"`
-	Outcome           string                        `json:"outcome"`
 	ReportKind        IncidentReportKind            `json:"reportKind"`
 	ResponsibleName   string                        `json:"responsibleName"`
 	StatusAtFiling    IncidentStatus                `json:"statusAtFiling"`
@@ -10020,6 +10050,23 @@ type LinkIncidentEntriesRequest struct {
 	LogEntryIds []openapi_types.UUID `json:"logEntryIds"`
 }
 
+// LinkableRecord defines model for LinkableRecord.
+type LinkableRecord struct {
+	// Details what else tells the record: the numbers and the owner of a vessel, or the email and phone of a person
+	Details []string           `json:"details"`
+	Id      openapi_types.UUID `json:"id"`
+	Kind    LinkableRecordKind `json:"kind"`
+
+	// Label a name that no other record of the kind has in this municipality
+	Label string `json:"label"`
+
+	// Removed true for a vessel that its owner removed
+	Removed bool `json:"removed"`
+}
+
+// LinkableRecordKind defines model for LinkableRecord.Kind.
+type LinkableRecordKind string
+
 // LinkedIncidentSummary defines model for LinkedIncidentSummary.
 type LinkedIncidentSummary struct {
 	Id             openapi_types.UUID `json:"id"`
@@ -10062,11 +10109,16 @@ type LogEntry struct {
 
 // LogEntrySubject defines model for LogEntrySubject.
 type LogEntrySubject struct {
-	Id        openapi_types.UUID  `json:"id"`
-	Kind      LogEntrySubjectKind `json:"kind"`
-	Label     string              `json:"label"`
-	Link      *string             `json:"link,omitempty"`
-	RoleLabel string              `json:"roleLabel"`
+	Id   openapi_types.UUID  `json:"id"`
+	Kind LogEntrySubjectKind `json:"kind"`
+
+	// Label the name that tells this record from the others here, such as "Sea Breeze MS1234" when two vessels are named Sea Breeze
+	Label string  `json:"label"`
+	Link  *string `json:"link,omitempty"`
+
+	// Name the plain name, which another record can have too
+	Name      string `json:"name"`
+	RoleLabel string `json:"roleLabel"`
 }
 
 // LogEntrySubjectInput defines model for LogEntrySubjectInput.
@@ -12095,6 +12147,16 @@ type RecordComplianceReviewRequest struct {
 // RecordKind The directory that selectedIds come from.
 type RecordKind string
 
+// RecordMention The name after "@" in a staff text, and the record that it means. Two records can have one name; then the page shows no link.
+type RecordMention struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind RecordMentionKind  `json:"kind"`
+	Name string             `json:"name"`
+}
+
+// RecordMentionKind defines model for RecordMention.Kind.
+type RecordMentionKind string
+
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
@@ -12488,15 +12550,18 @@ type SearchPersonItem struct {
 	EmergencyContactName  *string                   `json:"emergencyContactName,omitempty"`
 	EmergencyContactPhone *string                   `json:"emergencyContactPhone,omitempty"`
 	Id                    openapi_types.UUID        `json:"id"`
-	Name                  string                    `json:"name"`
-	Phone                 *string                   `json:"phone,omitempty"`
-	QuickAction           SearchQuickAction         `json:"quickAction"`
-	Role                  *string                   `json:"role,omitempty"`
-	Status                *string                   `json:"status,omitempty"`
-	TenantName            *string                   `json:"tenantName,omitempty"`
-	TenantSlug            *string                   `json:"tenantSlug,omitempty"`
-	To                    string                    `json:"to"`
-	UserId                *openapi_types.UUID       `json:"userId,omitempty"`
+
+	// Label the name, with the email or the phone when another person here has the same name
+	Label       string              `json:"label"`
+	Name        string              `json:"name"`
+	Phone       *string             `json:"phone,omitempty"`
+	QuickAction SearchQuickAction   `json:"quickAction"`
+	Role        *string             `json:"role,omitempty"`
+	Status      *string             `json:"status,omitempty"`
+	TenantName  *string             `json:"tenantName,omitempty"`
+	TenantSlug  *string             `json:"tenantSlug,omitempty"`
+	To          string              `json:"to"`
+	UserId      *openapi_types.UUID `json:"userId,omitempty"`
 }
 
 // SearchQuickAction defines model for SearchQuickAction.
@@ -12531,16 +12596,22 @@ type SearchSlipItem struct {
 
 // SearchVesselItem defines model for SearchVesselItem.
 type SearchVesselItem struct {
-	Id          openapi_types.UUID `json:"id"`
-	LengthFt    float64            `json:"lengthFt"`
-	Name        string             `json:"name"`
-	OwnerName   *string            `json:"ownerName,omitempty"`
-	OwnerPhone  *string            `json:"ownerPhone,omitempty"`
-	QuickAction SearchQuickAction  `json:"quickAction"`
-	TenantName  *string            `json:"tenantName,omitempty"`
-	TenantSlug  *string            `json:"tenantSlug,omitempty"`
-	To          string             `json:"to"`
-	TypeName    string             `json:"typeName"`
+	Id openapi_types.UUID `json:"id"`
+
+	// Label the name, with the number or the owner when another vessel here has the same name
+	Label    string  `json:"label"`
+	LengthFt float64 `json:"lengthFt"`
+	Name     string  `json:"name"`
+
+	// Number the registration number, or the hull ID when there is none; empty when neither is known
+	Number      string            `json:"number"`
+	OwnerName   *string           `json:"ownerName,omitempty"`
+	OwnerPhone  *string           `json:"ownerPhone,omitempty"`
+	QuickAction SearchQuickAction `json:"quickAction"`
+	TenantName  *string           `json:"tenantName,omitempty"`
+	TenantSlug  *string           `json:"tenantSlug,omitempty"`
+	To          string            `json:"to"`
+	TypeName    string            `json:"typeName"`
 }
 
 // SelectedInvoicesPreview defines model for SelectedInvoicesPreview.
@@ -12730,15 +12801,12 @@ type SettingsInputDepthUnit string
 
 // SharedIncidentReportDetail defines model for SharedIncidentReportDetail.
 type SharedIncidentReportDetail struct {
-	ActionsTaken          string                        `json:"actionsTaken"`
 	ApprovedAt            time.Time                     `json:"approvedAt"`
 	ApprovedByName        string                        `json:"approvedByName"`
 	Custody               []CustodyTransfer             `json:"custody"`
 	Evidence              []EvidenceAttachment          `json:"evidence"`
 	FiledAt               time.Time                     `json:"filedAt"`
 	FiledByName           string                        `json:"filedByName"`
-	Findings              string                        `json:"findings"`
-	FollowUp              string                        `json:"followUp"`
 	IncidentId            openapi_types.UUID            `json:"incidentId"`
 	IncidentNumber        string                        `json:"incidentNumber"`
 	IncidentType          IncidentType                  `json:"incidentType"`
@@ -12750,7 +12818,6 @@ type SharedIncidentReportDetail struct {
 	OriginatingTenantId   openapi_types.UUID            `json:"originatingTenantId"`
 	OriginatingTenantName string                        `json:"originatingTenantName"`
 	OriginatingTenantSlug string                        `json:"originatingTenantSlug"`
-	Outcome               string                        `json:"outcome"`
 	ReportId              openapi_types.UUID            `json:"reportId"`
 	ReportKind            IncidentReportKind            `json:"reportKind"`
 	ResponsibleName       string                        `json:"responsibleName"`
@@ -13807,16 +13874,12 @@ type UpdateEvidenceMetadataRequest struct {
 
 // UpdateIncidentRequest defines model for UpdateIncidentRequest.
 type UpdateIncidentRequest struct {
-	ActionsTaken          *string               `json:"actionsTaken,omitempty"`
 	ClearResponsibleUser  *bool                 `json:"clearResponsibleUser,omitempty"`
-	Findings              *string               `json:"findings,omitempty"`
-	FollowUp              *string               `json:"followUp,omitempty"`
 	IncidentType          *IncidentType         `json:"incidentType,omitempty"`
 	InvolvedPeople        *[]IncidentPerson     `json:"involvedPeople,omitempty"`
 	LocationText          *string               `json:"locationText,omitempty"`
 	Narrative             *string               `json:"narrative,omitempty"`
 	OccurredAt            *time.Time            `json:"occurredAt,omitempty"`
-	Outcome               *string               `json:"outcome,omitempty"`
 	ResponsibleUserId     *openapi_types.UUID   `json:"responsibleUserId,omitempty"`
 	SelectedAttachmentIds *[]openapi_types.UUID `json:"selectedAttachmentIds,omitempty"`
 	Title                 *string               `json:"title,omitempty"`
@@ -14250,7 +14313,10 @@ type VesselsDirectoryInsuranceStatus string
 
 // VesselsDirectoryItem One row in the paged Vessels directory (#181).
 type VesselsDirectoryItem struct {
-	Commercial          bool                            `json:"commercial"`
+	Commercial bool `json:"commercial"`
+
+	// DocumentationNumber USCG documentation number
+	DocumentationNumber *string                         `json:"documentationNumber,omitempty"`
 	DraftFt             *float64                        `json:"draftFt,omitempty"`
 	FieldValues         map[string]any                  `json:"fieldValues"`
 	HeroPhotoId         *openapi_types.UUID             `json:"heroPhotoId,omitempty"`
@@ -14269,9 +14335,12 @@ type VesselsDirectoryItem struct {
 	OwnerName           *string                         `json:"ownerName,omitempty"`
 	RegistrationNumber  *string                         `json:"registrationNumber,omitempty"`
 	RemovedAt           *time.Time                      `json:"removedAt,omitempty"`
-	TownPermitNumber    *string                         `json:"townPermitNumber,omitempty"`
-	TypeName            string                          `json:"typeName"`
-	VesselTypeId        openapi_types.UUID              `json:"vesselTypeId"`
+
+	// SerialNumber manufacturer serial number
+	SerialNumber     *string            `json:"serialNumber,omitempty"`
+	TownPermitNumber *string            `json:"townPermitNumber,omitempty"`
+	TypeName         string             `json:"typeName"`
+	VesselTypeId     openapi_types.UUID `json:"vesselTypeId"`
 }
 
 // VesselsDirectoryLocation Active permitted mooring or inventory unit currently assigned to a vessel (#181).
@@ -15943,6 +16012,12 @@ type RestoreProductJSONRequestBody = RestoreProductRequest
 // SaveProfileSchemaJSONRequestBody defines body for SaveProfileSchema for application/json ContentType.
 type SaveProfileSchemaJSONRequestBody SaveProfileSchemaJSONBody
 
+// SaveRecordMentionJSONRequestBody defines body for SaveRecordMention for application/json ContentType.
+type SaveRecordMentionJSONRequestBody = RecordMention
+
+// FindRecordMentionsJSONRequestBody defines body for FindRecordMentions for application/json ContentType.
+type FindRecordMentionsJSONRequestBody = FindRecordMentionsRequest
+
 // UpdateResearchSettingsJSONRequestBody defines body for UpdateResearchSettings for application/json ContentType.
 type UpdateResearchSettingsJSONRequestBody = UpdateResearchSettingsRequest
 
@@ -17044,6 +17119,15 @@ type ServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(w http.ResponseWriter, r *http.Request)
+	// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+	// (GET /admin/record-mentions)
+	ListLinkableRecords(w http.ResponseWriter, r *http.Request)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(w http.ResponseWriter, r *http.Request)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(w http.ResponseWriter, r *http.Request)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(w http.ResponseWriter, r *http.Request)
@@ -19244,6 +19328,24 @@ func (_ Unimplemented) GetProfileSchema(w http.ResponseWriter, r *http.Request) 
 // SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 // (PUT /admin/profile-fields)
 func (_ Unimplemented) SaveProfileSchema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+// (GET /admin/record-mentions)
+func (_ Unimplemented) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+// (POST /admin/record-mentions)
+func (_ Unimplemented) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+// (POST /admin/record-mentions/find)
+func (_ Unimplemented) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28075,6 +28177,48 @@ func (siw *ServerInterfaceWrapper) SaveProfileSchema(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListLinkableRecords operation middleware
+func (siw *ServerInterfaceWrapper) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLinkableRecords(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveRecordMention operation middleware
+func (siw *ServerInterfaceWrapper) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveRecordMention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRecordMentions operation middleware
+func (siw *ServerInterfaceWrapper) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRecordMentions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetResearchSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetResearchSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -36661,6 +36805,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/account", wrapper.GetMyAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/record-mentions", wrapper.ListLinkableRecords)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions", wrapper.SaveRecordMention)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/record-mentions/find", wrapper.FindRecordMentions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/admin/log-entries", wrapper.ListLogEntries)
@@ -50163,6 +50316,183 @@ type SaveProfileSchema403Response struct {
 func (response SaveProfileSchema403Response) VisitSaveProfileSchemaResponse(w http.ResponseWriter) error {
 	w.WriteHeader(403)
 	return nil
+}
+
+type ListLinkableRecordsRequestObject struct {
+}
+
+type ListLinkableRecordsResponseObject interface {
+	VisitListLinkableRecordsResponse(w http.ResponseWriter) error
+}
+
+type ListLinkableRecords200JSONResponse []LinkableRecord
+
+func (response ListLinkableRecords200JSONResponse) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLinkableRecords401Response struct {
+}
+
+func (response ListLinkableRecords401Response) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ListLinkableRecords403Response struct {
+}
+
+func (response ListLinkableRecords403Response) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListLinkableRecords404JSONResponse ErrorResponse
+
+func (response ListLinkableRecords404JSONResponse) VisitListLinkableRecordsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecordMentionRequestObject struct {
+	Body *SaveRecordMentionJSONRequestBody
+}
+
+type SaveRecordMentionResponseObject interface {
+	VisitSaveRecordMentionResponse(w http.ResponseWriter) error
+}
+
+type SaveRecordMention204Response struct {
+}
+
+func (response SaveRecordMention204Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveRecordMention400JSONResponse ErrorResponse
+
+func (response SaveRecordMention400JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveRecordMention401Response struct {
+}
+
+func (response SaveRecordMention401Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type SaveRecordMention403Response struct {
+}
+
+func (response SaveRecordMention403Response) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SaveRecordMention404JSONResponse ErrorResponse
+
+func (response SaveRecordMention404JSONResponse) VisitSaveRecordMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentionsRequestObject struct {
+	Body *FindRecordMentionsJSONRequestBody
+}
+
+type FindRecordMentionsResponseObject interface {
+	VisitFindRecordMentionsResponse(w http.ResponseWriter) error
+}
+
+type FindRecordMentions200JSONResponse []RecordMention
+
+func (response FindRecordMentions200JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions400JSONResponse ErrorResponse
+
+func (response FindRecordMentions400JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRecordMentions401Response struct {
+}
+
+func (response FindRecordMentions401Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type FindRecordMentions403Response struct {
+}
+
+func (response FindRecordMentions403Response) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type FindRecordMentions404JSONResponse ErrorResponse
+
+func (response FindRecordMentions404JSONResponse) VisitFindRecordMentionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetResearchSettingsRequestObject struct {
@@ -64666,6 +64996,15 @@ type StrictServerInterface interface {
 	// SaveProfileSchema Replace the tenant's applicant profile-field schema (admin)
 	// (PUT /admin/profile-fields)
 	SaveProfileSchema(ctx context.Context, request SaveProfileSchemaRequestObject) (SaveProfileSchemaResponseObject, error)
+	// ListLinkableRecords List every person and vessel that a staff text can name with "@" (admin)
+	// (GET /admin/record-mentions)
+	ListLinkableRecords(ctx context.Context, request ListLinkableRecordsRequestObject) (ListLinkableRecordsResponseObject, error)
+	// SaveRecordMention Keep which person or vessel an "@" name in a staff text means (admin)
+	// (POST /admin/record-mentions)
+	SaveRecordMention(ctx context.Context, request SaveRecordMentionRequestObject) (SaveRecordMentionResponseObject, error)
+	// FindRecordMentions Find the people and vessels that "@" names in a staff text mean (admin)
+	// (POST /admin/record-mentions/find)
+	FindRecordMentions(ctx context.Context, request FindRecordMentionsRequestObject) (FindRecordMentionsResponseObject, error)
 	// GetResearchSettings Read platform auto-approve settings for Authority research (super-admin only)
 	// (GET /admin/research/settings)
 	GetResearchSettings(ctx context.Context, request GetResearchSettingsRequestObject) (GetResearchSettingsResponseObject, error)
@@ -72364,6 +72703,92 @@ func (sh *strictHandler) SaveProfileSchema(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveProfileSchemaResponseObject); ok {
 		if err := validResponse.VisitSaveProfileSchemaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLinkableRecords operation middleware
+func (sh *strictHandler) ListLinkableRecords(w http.ResponseWriter, r *http.Request) {
+	var request ListLinkableRecordsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLinkableRecords(ctx, request.(ListLinkableRecordsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLinkableRecords")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLinkableRecordsResponseObject); ok {
+		if err := validResponse.VisitListLinkableRecordsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveRecordMention operation middleware
+func (sh *strictHandler) SaveRecordMention(w http.ResponseWriter, r *http.Request) {
+	var request SaveRecordMentionRequestObject
+
+	var body SaveRecordMentionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveRecordMention(ctx, request.(SaveRecordMentionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveRecordMention")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveRecordMentionResponseObject); ok {
+		if err := validResponse.VisitSaveRecordMentionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRecordMentions operation middleware
+func (sh *strictHandler) FindRecordMentions(w http.ResponseWriter, r *http.Request) {
+	var request FindRecordMentionsRequestObject
+
+	var body FindRecordMentionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRecordMentions(ctx, request.(FindRecordMentionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRecordMentions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRecordMentionsResponseObject); ok {
+		if err := validResponse.VisitFindRecordMentionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

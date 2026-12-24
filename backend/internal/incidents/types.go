@@ -79,7 +79,8 @@ type SubjectInput struct {
 type Subject struct {
 	Kind      string    `json:"kind"`
 	ID        uuid.UUID `json:"id"`
-	Label     string    `json:"label"`
+	Name      string    `json:"name"`  // the plain name, which another record can have too
+	Label     string    `json:"label"` // the name that tells this record from the others
 	RoleLabel string    `json:"roleLabel"`
 	Link      string    `json:"link,omitempty"`
 }
@@ -154,13 +155,12 @@ type UpdateEntryInput struct {
 
 // EvidenceMetadata holds collector, time, location, tag, and caption details for an upload.
 type EvidenceMetadata struct {
-	Caption             string
-	OriginalFilename    string
-	DeclaredContentType string
-	CollectedAt         *time.Time
-	CollectedLocation   string
-	EvidenceTag         string
-	Raw                 []byte
+	Caption           string
+	OriginalFilename  string
+	CollectedAt       *time.Time
+	CollectedLocation string
+	EvidenceTag       string
+	Source            attachments.Source
 }
 
 // IncidentPerson captures one person involved in an incident and their role.
@@ -254,10 +254,6 @@ type ReportVersion struct {
 	ResponsibleName   string                  `json:"responsibleName"`
 	InvolvedPeople    []IncidentPerson        `json:"involvedPeople"`
 	Narrative         string                  `json:"narrative"`
-	Findings          string                  `json:"findings"`
-	ActionsTaken      string                  `json:"actionsTaken"`
-	Outcome           string                  `json:"outcome"`
-	FollowUp          string                  `json:"followUp"`
 	Timeline          []TimelineEntrySnapshot `json:"timeline"`
 	Evidence          []EvidenceSnapshot      `json:"evidence"`
 	Custody           []CustodyTransfer       `json:"custody"`
@@ -328,10 +324,6 @@ type IncidentDetail struct {
 	InvolvedPeople        []IncidentPerson         `json:"involvedPeople"`
 	SelectedAttachmentIDs []uuid.UUID              `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []LogEntry               `json:"entries"`
 	Attachments           []attachments.Attachment `json:"attachments"`
 	CustodyTransfers      []CustodyTransfer        `json:"custodyTransfers"`
@@ -360,10 +352,6 @@ type CreateIncidentInput struct {
 	ResponsibleUserID *uuid.UUID
 	InvolvedPeople    []IncidentPerson
 	Narrative         string
-	Findings          string
-	ActionsTaken      string
-	Outcome           string
-	FollowUp          string
 	LogEntryIDs       []uuid.UUID
 }
 
@@ -379,10 +367,6 @@ type UpdateIncidentInput struct {
 	InvolvedPeople        *[]IncidentPerson
 	SelectedAttachmentIDs *[]uuid.UUID
 	Narrative             *string
-	Findings              *string
-	ActionsTaken          *string
-	Outcome               *string
-	FollowUp              *string
 }
 
 // SharedReportSummary is one active share visible to a recipient Authority.
@@ -426,10 +410,6 @@ type SharedReportDetail struct {
 	ResponsibleName       string                  `json:"responsibleName"`
 	InvolvedPeople        []IncidentPerson        `json:"involvedPeople"`
 	Narrative             string                  `json:"narrative"`
-	Findings              string                  `json:"findings"`
-	ActionsTaken          string                  `json:"actionsTaken"`
-	Outcome               string                  `json:"outcome"`
-	FollowUp              string                  `json:"followUp"`
 	Timeline              []TimelineEntrySnapshot `json:"timeline"`
 	Evidence              []EvidenceSnapshot      `json:"evidence"`
 	Custody               []CustodyTransfer       `json:"custody"`

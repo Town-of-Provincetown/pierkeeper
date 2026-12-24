@@ -210,7 +210,7 @@ describe("VesselsBox", () => {
     await waitFor(() => expect(requestedStatus).toBe("all"));
 
     // Verified roles: Manager and Associate render; unverified and Owner never render.
-    const rolesRegion = within(card).getByLabelText("Verified vessel roles");
+    const rolesRegion = await within(card).findByLabelText("Verified vessel roles");
     expect(within(rolesRegion).getByText("Manager")).toBeInTheDocument();
     expect(within(rolesRegion).getByText("Associate")).toBeInTheDocument();
     expect(within(rolesRegion).queryByText("Pending Person")).toBeNull();

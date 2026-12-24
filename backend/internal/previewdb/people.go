@@ -76,6 +76,30 @@ func ensureDemoPeople(ctx context.Context, conn *pgx.Conn) error {
 			return fmt.Errorf("add the demo person %s: %w", p.email, err)
 		}
 	}
+	// Three vessels with one name show how the pages tell them apart by the number.
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO vessels (origin_tenant_id, identity_id, vessel_type_id, vessel_type_name, vessel_type_slug, name, length_ft, field_values)
+		SELECT u.tenant_id, u.identity_id, vt.id, vt.name, vt.slug, 'Sea Breeze', d.length_ft, jsonb_build_object(d.key, d.number)
+		FROM users u
+		JOIN identity_emails e ON e.identity_id = u.identity_id AND e.email = $1
+		JOIN vessel_types vt ON vt.tenant_id = u.tenant_id AND vt.slug = 'powerboat'
+		CROSS JOIN (VALUES ('registration_number', 'MS1234AB', 22), ('registration_number', 'MS5678CD', 28),
+		  ('documentation_number', '1234567', 45)) AS d(key, number, length_ft)
+		WHERE NOT EXISTS (
+		  SELECT 1 FROM vessels v WHERE v.identity_id = u.identity_id AND d.number IN (v.field_values->>'registration_number', v.field_values->>'documentation_number')
+		)`, CustomerEmail); err != nil {
+		return fmt.Errorf("add the demo vessels with one name: %w", err)
+	}
+	// The harbormaster sees only the vessels that are registered in the municipality. This runs on
+	// each deploy, so an older preview gets the registration too.
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO tenant_vessel_registrations (tenant_id, vessel_id)
+		SELECT v.origin_tenant_id, v.id FROM vessels v
+		JOIN identity_emails e ON e.identity_id = v.identity_id AND e.email = $1
+		WHERE v.origin_tenant_id IS NOT NULL
+		ON CONFLICT DO NOTHING`, CustomerEmail); err != nil {
+		return fmt.Errorf("register the demo vessels: %w", err)
+	}
 	log.Print("preview seed: the demo people for the sign-in page are ready")
 	return nil
 }
