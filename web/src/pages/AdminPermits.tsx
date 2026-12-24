@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useNavigate } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -522,6 +523,28 @@ export function RecordsRegistry({
   const { data, loading, error, forbidden, retry } = useAbortableDirectoryFetch(
     fetcher,
     queryParams,
+  );
+
+  // The chart shows the permits on this page of the list, at their mooring or mooring field.
+  useChartRecords(
+    data
+      ? {
+          kind: "permit",
+          noun: { one: "permit", many: "permits" },
+          indexRoute: "/console/permits",
+          records: data.items.map((item) => ({
+            id: item.key,
+            label: item.spotLabel || recordHeadline(item),
+            route: item.href,
+            places: item.mooringId
+              ? [{ mooringId: item.mooringId }]
+              : item.mooringFieldId
+                ? [{ areaId: item.mooringFieldId }]
+                : [],
+            detail: [item.holderName || item.holderEmail, item.vesselName, item.permitNumber].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
   );
 
   useEffect(() => {

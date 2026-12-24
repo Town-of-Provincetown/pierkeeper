@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useLocation } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -329,6 +330,24 @@ export default function AdminVessels() {
   const { data, loading, error, forbidden, retry } = useAbortableDirectoryFetch(
     fetcher,
     queryParams,
+  );
+
+  // The chart shows the vessels on this page of the list, at their moorings.
+  useChartRecords(
+    data
+      ? {
+          kind: "vessel",
+          noun: { one: "vessel", many: "vessels" },
+          indexRoute: "/console/vessels",
+          records: data.items.map((v) => ({
+            id: v.id,
+            label: v.name || "(unnamed)",
+            route: vesselPagePath("admin", v.id),
+            places: v.locations.flatMap((l) => (l.mooringId ? [{ mooringId: l.mooringId }] : [])),
+            detail: [v.ownerName || v.ownerEmail, ...v.locations.map((l) => l.label)].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
   );
 
   const activeTypeFilter = singleFilter(urlState.state.filters.type);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords, useHasChartRecords, type ChartRecordSet } from "../nav/chartRecords";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -135,10 +136,32 @@ const DEFAULT_MAP_SETTINGS: MapData["settings"] = {
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
+function areaChartRecords(features: readonly GeoJSON.Feature[]): ChartRecordSet {
+  return {
+    kind: "area",
+    noun: { one: "area", many: "areas" },
+    indexRoute: "/console/areas",
+    records: features.flatMap((f) => {
+      const { id, kind, name } = (f.properties ?? {}) as Record<string, unknown>;
+      if (typeof id !== "string" || !f.geometry) return [];
+      return [
+        {
+          id,
+          label: typeof name === "string" && name.trim() ? name.trim() : "Unnamed area",
+          route: `/console/areas/${encodeURIComponent(String(kind))}/${encodeURIComponent(id)}`,
+          places: [{ geometry: f.geometry }],
+          detail: kind === "restricted_area" ? "Restricted area" : "Mooring field",
+        },
+      ];
+    }),
+  };
+}
+
 export default function AdminAreas() {
   usePageTitle("Fields & areas");
 
   const tenant = useTenant();
+  const inConsole = useHasChartRecords();
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(AREAS_URL_CONFIG);
   const mode = urlState.state.scope === "map" ? "map" : "list";
   const isMapMode = mode === "map";
@@ -384,8 +407,11 @@ export default function AdminAreas() {
     forbidden: mapForbidden,
     retry: retryMap,
   } = useAbortableDirectoryFetch(fetchMapDirectory, mapQueryParams, {
-    enabled: isMapMode,
+    enabled: isMapMode || inConsole,
   });
+
+  // The chart shows every area that matches, on all pages of the list.
+  useChartRecords(mapDirectoryData ? areaChartRecords(mapDirectoryData.features as unknown as GeoJSON.Feature[]) : null);
 
   const views: readonly IndexPageView<ViewKey>[] = useMemo(() => {
     const counts = data?.meta?.viewCounts;

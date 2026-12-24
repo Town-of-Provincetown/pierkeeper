@@ -485,11 +485,15 @@ const OPACITY: Record<HarborLayerName, Record<string, number>> = {
 // style (TOWN_FADE_MS in basemap.ts). No layer is removed or added. 1 is the full strength of the
 // current town; OTHER_TOWN_FADE is the strength of another town on a town's map.
 export function setHarborStrength(map: maplibregl.Map, prefix: string, strength: number): void {
-  for (const [name, props] of Object.entries(OPACITY) as [HarborLayerName, Record<string, number>][]) {
-    const id = layerId(prefix, name);
-    if (!map.getLayer(id)) continue;
-    for (const [prop, base] of Object.entries(props)) map.setPaintProperty(id, prop as "fill-opacity", base * strength);
-  }
+  for (const name of Object.keys(OPACITY) as HarborLayerName[]) setLayerStrength(map, prefix, name, strength);
+}
+
+// setLayerStrength changes the opacity of one layer of one harbor.
+export function setLayerStrength(map: maplibregl.Map, prefix: string, name: HarborLayerName, strength: number): void {
+  const id = layerId(prefix, name);
+  const props: Record<string, number> | undefined = OPACITY[name];
+  if (!props || !map.getLayer(id)) return;
+  for (const [prop, base] of Object.entries(props)) map.setPaintProperty(id, prop as "fill-opacity", base * strength);
 }
 
 export const SPOT_POLYGON_HEIGHT_M = 0.3;

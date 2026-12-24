@@ -13923,6 +13923,11 @@ export interface components {
             label: string;
             permitTypeName: string;
             locationLabel?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring of the permit, or the mooring that the application is offered. The chart shows the person there.
+             */
+            mooringId?: string | null;
             href: string;
         };
         /** @description One row in the paged People directory (#180). */
@@ -14588,6 +14593,16 @@ export interface components {
             /** Format: date */
             periodEnd?: string | null;
             spotLabel?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring of the record. The chart shows the record there.
+             */
+            mooringId?: string | null;
+            /**
+             * Format: uuid
+             * @description The mooring field that the application asks for. Null for a granted permit.
+             */
+            mooringFieldId?: string | null;
             /** Format: uuid */
             vesselId?: string | null;
             vesselName?: string | null;

@@ -1,31 +1,24 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { bboxIntersects, bboxOf, type Bbox } from "../lib/geoBounds";
 import { useMapData } from "../map/useMapData";
 import { useFrameView } from "../map/MapFrame";
-import type { FrameView } from "../map/frameStore";
-import { MOORING_STATUS_COLORS, MOORING_STATUS_LABELS, type MooringStatus } from "../map/featureStyles";
 import { useTenant } from "../tenant/TenantThemeProvider";
-import { isSidePosition, useConsole, type ConsolePosition } from "./consoleState";
-
-/** One mooring on the chart, as the Console list shows it. */
-export type InViewMooring = {
-  id: string;
-  label: string;
-  status: string;
-  holderName?: string;
-  vesselName?: string;
-  permitNumber?: string;
-  lng: number;
-  lat: number;
-};
-
-type Bbox = [number, number, number, number];
+import { visibleBounds } from "./chartFrame";
+import {
+  mooringRecordStatus,
+  useConsoleChartView,
+  type ChartRecord,
+  type ChartRecordStatus,
+  type LocatedRecord,
+} from "./chartRecords";
+import { parseConsoleDetailRoute, useConsole } from "./consoleState";
 
 /** Reads the moorings of the town from the chart data (GET /map). Features without a point are skipped. */
-export function mooringsFromMapData(moorings: unknown): InViewMooring[] {
+export function mooringsFromMapData(moorings: unknown): ChartRecord[] {
   const features = (moorings as GeoJSON.FeatureCollection | null | undefined)?.features;
   if (!Array.isArray(features)) return [];
-  const out: InViewMooring[] = [];
+  const out: ChartRecord[] = [];
   for (const f of features) {
     const p = (f.properties ?? {}) as Record<string, unknown>;
     if (f.geometry?.type !== "Point" || typeof p.id !== "string") continue;
@@ -35,41 +28,24 @@ export function mooringsFromMapData(moorings: unknown): InViewMooring[] {
     out.push({
       id: p.id,
       label: str("label") ?? p.id,
-      status: str("status") ?? "default",
-      holderName: str("holderName"),
-      vesselName: str("vesselName"),
-      permitNumber: str("permitNumber"),
-      lng,
-      lat,
+      route: `/console/moorings/${encodeURIComponent(p.id)}`,
+      detail: [str("holderName"), str("vesselName"), str("permitNumber")].filter(Boolean).join(" · ") || undefined,
+      status: mooringRecordStatus(str("status")),
+      places: [{ point: [lng, lat] }],
     });
   }
   return out;
 }
 
-/**
- * Returns the part of the chart that the Console panel does not cover. Left side and Right side cover
- * 40% of the width from 768 px (72% up to 300 px below 768 px). Visor covers the top band.
- */
-export function visibleBounds(view: FrameView, position: ConsolePosition, viewportW: number): Bbox {
-  const [w, s, e, n] = view.bounds;
-  const width = e - w;
-  if (isSidePosition(position)) {
-    const share = viewportW >= 768 ? 0.4 : Math.min(0.72, 300 / Math.max(1, viewportW));
-    return position === "left" ? [w + width * share, s, e, n] : [w, s, e - width * share, n];
-  }
-  if (position === "visor") return [w, s, e, n - (n - s) * 0.25];
-  return [w, s, e, n];
+function inBox(record: LocatedRecord, box: Bbox): boolean {
+  return record.geometries.some((g) => {
+    const b = bboxOf(g);
+    return b !== null && bboxIntersects(b, box);
+  });
 }
 
-function inBox(m: InViewMooring, box: Bbox): boolean {
-  return m.lng >= box[0] && m.lng <= box[2] && m.lat >= box[1] && m.lat <= box[3];
-}
-
-function statusKey(status: string): MooringStatus {
-  return status in MOORING_STATUS_COLORS ? (status as MooringStatus) : "default";
-}
-
-const STATUS_ORDER: MooringStatus[] = [
+// The moorings that need an action come first. Another kind of record keeps the order of its list.
+const MOORING_ORDER: string[] = [
   "applied_for",
   "expired_reserved",
   "derelict",
@@ -81,65 +57,84 @@ const STATUS_ORDER: MooringStatus[] = [
   "default",
 ];
 
-const byLabel = (a: InViewMooring, b: InViewMooring) =>
+const byLabel = (a: ChartRecord, b: ChartRecord) =>
   a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" });
+
+// The moorings of the town, for a page that shows no records of its own on the chart.
+function townMoorings(moorings: unknown): LocatedRecord[] {
+  return mooringsFromMapData(moorings)
+    .map((m) => ({
+      ...m,
+      geometries: m.places.flatMap((p) => ("point" in p ? [{ type: "Point" as const, coordinates: [...p.point] }] : [])),
+    }))
+    .sort(byLabel);
+}
 
 /**
  * ConsoleInView fills Visor, Left side and Right side when no record is selected (#843). It lists the
- * moorings that the chart shows next to the panel, with a count for each status. A status chip and a text
- * filter narrow the list. A move of the chart updates it. A row opens that mooring in the same position.
+ * records of the page in the Console that the chart shows next to the panel. A page with no records on
+ * the chart lists the moorings. A status chip and a text filter narrow the list. A move of the chart
+ * updates it. A row opens that record in the same position.
  */
 export function ConsoleInView() {
   const tenant = useTenant();
-  const { position, openFromChart } = useConsole();
+  const { position, openFromChart, requestPosition } = useConsole();
   const { data, loading } = useMapData();
   const view = useFrameView();
-  const [status, setStatus] = useState<MooringStatus | null>(null);
+  const { pathname, search } = useLocation();
+  const [status, setStatus] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const compact = position === "visor";
 
-  const all = useMemo(() => mooringsFromMapData(tenant ? data?.moorings : null), [tenant, data]);
+  const onRecordPage = parseConsoleDetailRoute(pathname) !== null;
+  const page = useConsoleChartView(null, data);
+  const set = page?.mode === "list" ? page.set : null;
+  const kind = set?.kind ?? "mooring";
+  const noun = set?.noun ?? { one: "mooring", many: "moorings" };
+  // The list under this one keeps its filters. A record page goes back to the whole list.
+  const indexRoute = set && !onRecordPage ? `${pathname}${search}` : (set?.indexRoute ?? "/console/moorings");
+  const all = useMemo(
+    () => (page?.mode === "list" ? page.records : townMoorings(tenant ? data?.moorings : null)),
+    [page, tenant, data],
+  );
+  const located = useMemo(() => all.filter((r) => r.geometries.length > 0), [all]);
+  const withoutPlace = all.length - located.length;
   const viewportW = typeof window === "undefined" ? 1440 : window.innerWidth;
   const inView = useMemo(() => {
-    if (!view) return all;
+    if (!view) return located;
     const box = visibleBounds(view, position, viewportW);
-    return all.filter((m) => inBox(m, box));
-  }, [all, view, position, viewportW]);
+    return located.filter((m) => inBox(m, box));
+  }, [located, view, position, viewportW]);
 
   const counts = useMemo(() => {
-    const c = new Map<MooringStatus, number>();
-    for (const m of inView) c.set(statusKey(m.status), (c.get(statusKey(m.status)) ?? 0) + 1);
-    return STATUS_ORDER.filter((k) => c.has(k)).map((k) => ({ status: k, count: c.get(k)! }));
-  }, [inView]);
+    const c = new Map<string, ChartRecordStatus & { count: number }>();
+    for (const { status: st } of inView) {
+      if (st) c.set(st.key, { ...st, count: (c.get(st.key)?.count ?? 0) + 1 });
+    }
+    const chips = [...c.values()];
+    if (kind !== "mooring") return chips;
+    return chips.sort((a, b) => MOORING_ORDER.indexOf(a.key) - MOORING_ORDER.indexOf(b.key));
+  }, [inView, kind]);
 
   const q = filter.trim().toLowerCase();
   const rows = useMemo(
     () =>
       inView
-        .filter((m) => !status || statusKey(m.status) === status)
-        .filter(
-          (m) =>
-            !q ||
-            [m.label, m.holderName, m.vesselName, m.permitNumber].some((v) => v?.toLowerCase().includes(q)),
-        )
-        .sort(byLabel),
+        .filter((m) => !status || m.status?.key === status)
+        .filter((m) => !q || [m.label, m.detail].some((v) => v?.toLowerCase().includes(q))),
     [inView, status, q],
   );
 
-  const open = (m: InViewMooring) =>
-    openFromChart({
-      kind: "mooring",
-      id: m.id,
-      label: m.label,
-      route: `/console/moorings/${encodeURIComponent(m.id)}`,
-    });
+  const open = (m: ChartRecord) => {
+    if (m.route) openFromChart({ kind, id: m.id, label: m.label, route: m.route });
+  };
 
   const heading = (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h2 className="text-sm font-semibold text-tideline-abyss">In view on the chart</h2>
       <p className="tideline-tabular text-xs text-tideline-slate" role="status" aria-live="polite">
         {tenant
-          ? `${inView.length} ${inView.length === 1 ? "mooring" : "moorings"} in view`
+          ? `${inView.length} ${inView.length === 1 ? noun.one : noun.many} in view`
           : "Open a town"}
       </p>
     </div>
@@ -156,8 +151,8 @@ export function ConsoleInView() {
     );
   }
 
-  const chips = (
-    <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1.5">
+  const chips = counts.length > 0 && (
+    <div role="group" aria-label="Filter by status" className={compact ? "hidden shrink-0 gap-1.5 md:flex" : "flex flex-wrap gap-1.5"}>
       <button
         type="button"
         aria-pressed={status === null}
@@ -166,7 +161,7 @@ export function ConsoleInView() {
       >
         All <span className="tideline-tabular">{inView.length}</span>
       </button>
-      {counts.map(({ status: k, count }) => (
+      {counts.map(({ key: k, label, color, count }) => (
         <button
           key={k}
           type="button"
@@ -174,8 +169,8 @@ export function ConsoleInView() {
           onClick={() => setStatus(status === k ? null : k)}
           className={chipClass(status === k)}
         >
-          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: MOORING_STATUS_COLORS[k] }} />
-          {MOORING_STATUS_LABELS[k]} <span className="tideline-tabular">{count}</span>
+          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+          {label} <span className="tideline-tabular">{count}</span>
         </button>
       ))}
     </div>
@@ -186,24 +181,27 @@ export function ConsoleInView() {
       <p className="px-1 py-2 text-sm text-tideline-slate">Loading the chart…</p>
     ) : inView.length === 0 ? (
       <p className="px-1 py-2 text-sm text-tideline-slate">
-        No moorings in view. Move or zoom out the chart to see more.
+        {set && all.length === 0
+          ? `The list has no ${noun.many} to show.`
+          : set && located.length === 0
+            ? `No ${noun.one} in the list has a location.`
+            : `No ${noun.many} in view. Move or zoom out the chart to see more.`}
       </p>
     ) : rows.length === 0 ? (
-      <p className="px-1 py-2 text-sm text-tideline-slate">No moorings in view match the filter.</p>
+      <p className="px-1 py-2 text-sm text-tideline-slate">No {noun.many} in view match the filter.</p>
     ) : (
       <ul
-        aria-label="Moorings in view"
+        aria-label={`${noun.many.charAt(0).toUpperCase()}${noun.many.slice(1)} in view`}
         className={compact ? "flex gap-2 overflow-x-auto pb-1" : "divide-y divide-tideline-line/70"}
       >
         {rows.map((m) => {
-          const k = statusKey(m.status);
-          const sub = [m.holderName, m.vesselName, m.permitNumber].filter(Boolean).join(" · ");
           return (
             <li key={m.id} className={compact ? "shrink-0" : undefined}>
               <button
                 type="button"
                 onClick={() => open(m)}
-                data-in-view-mooring={m.id}
+                data-in-view-record={m.id}
+                disabled={!m.route}
                 className={`w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta ${
                   compact
                     ? "flex min-h-11 w-56 flex-col justify-center rounded-xl border border-tideline-line bg-tideline-paper px-3 py-2 hover:bg-tideline-fog"
@@ -212,12 +210,14 @@ export function ConsoleInView() {
               >
                 <span className="min-w-0">
                   <span className="tideline-mono block truncate text-sm font-semibold text-tideline-abyss">{m.label}</span>
-                  {sub && <span className="block truncate text-xs text-tideline-slate">{sub}</span>}
+                  {m.detail && <span className="block truncate text-xs text-tideline-slate">{m.detail}</span>}
                 </span>
-                <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-tideline-slate ${compact ? "mt-1" : ""}`}>
-                  <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: MOORING_STATUS_COLORS[k] }} />
-                  {MOORING_STATUS_LABELS[k]}
-                </span>
+                {m.status && (
+                  <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-tideline-slate ${compact ? "mt-1" : ""}`}>
+                    <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: m.status.color }} />
+                    {m.status.label}
+                  </span>
+                )}
               </button>
             </li>
           );
@@ -232,24 +232,31 @@ export function ConsoleInView() {
       className={compact ? "space-y-2 px-4 py-3" : "flex min-h-0 flex-col gap-3 p-4"}
     >
       {heading}
-      {chips}
+      {!compact && chips}
       <div className="flex flex-wrap items-center gap-2">
+        {compact && chips}
         <input
           type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          aria-label="Filter moorings in view"
-          placeholder="Filter by mooring, holder, vessel or permit"
+          aria-label={`Filter ${noun.many} in view`}
+          placeholder={kind === "mooring" ? "Filter by mooring, holder, vessel or permit" : `Filter ${noun.many}`}
           className="min-h-9 min-w-0 flex-1 rounded-full border border-tideline-line bg-tideline-paper px-3 text-sm text-tideline-abyss placeholder:text-tideline-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta"
         />
         <Link
-          to="/console/moorings"
+          to={indexRoute}
+          onClick={() => requestPosition("half")}
           className="shrink-0 rounded-full px-2 py-1 text-xs font-medium text-tideline-slate hover:bg-tideline-fog hover:text-tideline-abyss"
         >
-          All moorings
+          All {noun.many}
         </Link>
       </div>
       {list}
+      {withoutPlace > 0 && (
+        <p className="px-1 text-xs text-tideline-slate">
+          {withoutPlace} {withoutPlace === 1 ? `${noun.one} in the list has` : `${noun.many} in the list have`} no location on the chart.
+        </p>
+      )}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { apiCall } from "../lib/apiCall";
 import { money, paymentMethodLabel } from "../lib/format";
 import { PageShell } from "../ui/PageShell";
 import { StatusBadge, ChargeStatusBadge } from "./MyApplications";
+import { useChartRecords } from "../nav/chartRecords";
 import { RecordsRegistry } from "./AdminPermits";
 import { InvoicesView } from "./AdminInvoices";
 import AdminWaitlists from "./AdminWaitlists";
@@ -162,6 +163,29 @@ export default function AdminConsole() {
     for (const r of records) m[r.lane].push(r);
     return m;
   }, [records]);
+
+  // The chart shows the records of the queue, at their moorings.
+  useChartRecords(
+    tab === "queue" && permits
+      ? {
+          kind: "permit",
+          noun: { one: "permit", many: "permits" },
+          indexRoute: "/console/permits",
+          records: LANES.flatMap(({ key, title }) =>
+            lanes[key].map((r) => {
+              const mooringId = permits.find((p) => p.id === r.permitId)?.mooringId ?? r.app?.mooringId;
+              return {
+                id: r.key,
+                label: r.spotLabel || r.who,
+                route: r.href,
+                places: mooringId ? [{ mooringId }] : [],
+                detail: [r.spotLabel ? r.who : "", title].filter(Boolean).join(" · "),
+              };
+            }),
+          ),
+        }
+      : null,
+  );
 
   async function assignNumber(permitId: string, permitNumber: string) {
     await apiCall(

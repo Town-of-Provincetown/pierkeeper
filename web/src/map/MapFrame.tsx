@@ -177,6 +177,11 @@ export function useViewerMemberships(enabled = true): MembershipList | null {
 const IDLE: FrameMapOptions = { brand: "#0f172a", layers: "none" };
 
 // useFrameReady tells if the one map drew its style. A page fades the map in with it.
+/** Gives a function that reads the view of the one map now. It does not render the caller on a move. */
+export function useReadFrameView(): () => FrameView | null {
+  return useContext(FrameStoreCtx)?.getView ?? noView;
+}
+
 /** Reads the view of the one map after each move, or null before the first move or outside the frame. */
 export function useFrameView(): FrameView | null {
   const store = useContext(FrameStoreCtx);
@@ -367,6 +372,8 @@ function MapFrame({ options, town, attached, towns, onStyleReady }: { options: F
       flyTo={o.flyTo}
       controlsHidden={o.controlsHidden}
       selectedMooringId={o.selectedMooringId}
+      recordMarks={o.recordMarks}
+      onSelectRecord={o.onSelectRecord}
       overlapMooringIds={o.overlapMooringIds}
       onSelectMooring={o.onSelectMooring}
       onEmptyWaterClick={o.onEmptyWaterClick}

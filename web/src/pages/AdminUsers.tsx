@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { components, paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
@@ -586,6 +587,24 @@ function TenantPeopleDirectory() {
     },
     apiQuery,
     { fallbackErrorMessage: "Could not load people directory." },
+  );
+
+  // The chart shows the people on this page of the list, at the moorings that they hold.
+  useChartRecords(
+    data
+      ? {
+          kind: "person",
+          noun: { one: "person", many: "people" },
+          indexRoute: "/console/users",
+          records: data.items.map((p) => ({
+            id: p.id,
+            label: personLabel(p),
+            route: `/console/users/${p.id}`,
+            places: p.holds.flatMap((h) => (h.mooringId ? [{ mooringId: h.mooringId }] : [])),
+            detail: p.holds.map((h) => h.locationLabel).filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
   );
 
   useEffect(() => {

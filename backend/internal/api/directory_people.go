@@ -136,6 +136,7 @@ func (s *Server) ListPeopleDirectory(ctx context.Context, req ListPeopleDirector
 					Label:          label,
 					PermitTypeName: pm.PermitTypeName,
 					LocationLabel:  strPtrIfSet(pm.LocationLabel),
+					MooringId:      optUUIDPtr(pm.MooringID),
 					Href:           "/console/permits/" + peoplePermitKey(pm.PermitNumber, pm.ID),
 				})
 			}
@@ -155,6 +156,7 @@ func (s *Server) ListPeopleDirectory(ctx context.Context, req ListPeopleDirector
 					Label:          peopleAppReference(wl.CreatedAt, wl.ApplicationNumber),
 					PermitTypeName: wl.PermitTypeName,
 					LocationLabel:  strPtrIfSet(wl.LocationLabel),
+					MooringId:      optUUIDPtr(wl.MooringID),
 					Href:           "/console/permits/" + wl.ID.String(),
 				})
 			}

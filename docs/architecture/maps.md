@@ -820,6 +820,34 @@ turns features on with props and never adds a source, a layer, a marker or a con
   other towns, the towns layer and the click on the town (to `/<slug>/`) work as before. The
   page shows no message. A failed inventory read gives the harbor without its inventory.
 
+### The records of the Console page
+
+The Console floats over the chart. The page in the Console decides what the chart shows.
+
+- **A List Page publishes its records** with `useChartRecords` (`web/src/nav/chartRecords.tsx`). It passes
+  the kind, the words for one record and more records, and the records. Each record names its place: a
+  point, a shape, a mooring id or an area id. The Console reads the shape of a mooring or an area from
+  `GET /map`. Outside the Console the hook does nothing.
+- **The chart draws those records** (`web/src/map/recordMarks.ts`) with their own source and layers. They show
+  when a person turned that map layer off, and when `GET /map` does not hold the record, such as an
+  archived PATON. The other records of the town fade to 30% and lose their labels (`setContextFade`).
+- **The records follow the page.** A View Tab, the search or a filter changes the chart at the same time.
+  PATONs, Moorings and Fields and areas show every record that matches (at most 1,000 moorings or areas).
+  Vessels, People, Permits, Waitlists and Places show the records on the current page of the list.
+- **The camera moves only when it must** (`web/src/nav/chartFrame.ts`). The records must be in the part of the
+  chart that the Console and **Map Layers** do not cover, and must not be too small. If they are, the
+  camera stays. It checks again when the records change or the Console moves to another position.
+- **A click on a record opens its Record Page** in the same position. The chart then shows only that
+  record, with a magenta halo, and nothing fades.
+- **Visor, Left side and Right side list the records of the page** that are in view (`ConsoleInView`). The
+  list counts the records that have no location. A page with no located records, such as the Logbook,
+  lists the moorings, and the chart shows the whole harbor.
+- **Retracted keeps the records** of the page on the chart.
+- A record that a link opened shows on the chart when it is a mooring, a PATON or an area. A person, a
+  vessel, a permit or a place shows when its list opened it.
+- `mooringId` on a People hold, and `mooringId` and `mooringFieldId` on a Permits directory item, give the place.
+  A record at an inventory unit shows only on the Places list.
+
 ### Tideline chart tiles (issues #342 and #391)
 
 - **The archives.** `scripts/chart/build.sh` builds three PMTiles files for New England:

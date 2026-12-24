@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -321,6 +322,29 @@ export default function AdminWaitlists({ embedded = false }: { embedded?: boolea
         };
       }),
     [data?.items, entryOverrides],
+  );
+
+  // The chart shows the entries on this page of the list, at the mooring or field they wait for.
+  useChartRecords(
+    data
+      ? {
+          kind: "waitlist",
+          noun: { one: "waitlist entry", many: "waitlist entries" },
+          indexRoute: "/console/waitlists",
+          records: items.map((item) => ({
+            id: item.id,
+            label: entryLabel(item),
+            route: `/console/waitlists/${encodeURIComponent(item.id)}`,
+            places:
+              item.location.id && item.location.kind === "mooring"
+                ? [{ mooringId: item.location.id }]
+                : item.location.id && item.location.kind === "mooring_field"
+                  ? [{ areaId: item.location.id }]
+                  : [],
+            detail: [item.location.label, item.vesselName].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
   );
 
   const handleEntryPublicChange = useCallback(

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useLocation, useParams } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -439,6 +440,25 @@ export default function AdminInventoryRecords() {
     slug: matchedNavRoot.slug,
     active: matchedNavRoot.active,
   } : null);
+
+  // The chart shows the places on this page of the list.
+  useChartRecords(
+    activeData
+      ? {
+          kind: "place",
+          noun: { one: "place", many: "places" },
+          indexRoute: `/console/inventory-records/${encodeURIComponent(rootId)}`,
+          records: activeData.items.map((item) => ({
+            id: item.id,
+            label: item.title,
+            route: `/console/inventory-records/${encodeURIComponent(rootId)}/${encodeURIComponent(item.id)}`,
+            places: item.markerPoint?.length === 2 ? [{ point: [item.markerPoint[0], item.markerPoint[1]] as const }] : [],
+            detail: [item.holder?.name, item.vessel?.name].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
+  );
+
   const pageTitleText = activeRoot?.name || "Location records";
   usePageTitle(pageTitleText);
 

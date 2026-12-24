@@ -161,6 +161,12 @@ export class FakeMap {
   getLayer(id: string) {
     return this.layers.get(id);
   }
+  moveLayer(id: string) {
+    const layer = this.layers.get(id);
+    if (!layer) return;
+    this.layers.delete(id);
+    this.layers.set(id, layer);
+  }
   removeLayer(id: string) {
     this.removedLayers.push(id);
     this.layers.delete(id);

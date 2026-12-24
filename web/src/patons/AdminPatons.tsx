@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { patonMark, patonRecordStatus, useChartRecords } from "../nav/chartRecords";
 import { Link } from "react-router";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
@@ -179,6 +180,26 @@ export default function AdminPatons() {
   }
 
   const directory = localDirectory(patons, url.state, DIRECTORY);
+
+  // The chart shows every PATON that matches, on all pages of the list.
+  useChartRecords(
+    loading || loadError
+      ? null
+      : {
+          kind: "paton",
+          noun: { one: "PATON", many: "PATONs" },
+          indexRoute: "/console/patons",
+          records: directory.matches.map((p) => ({
+            id: p.id,
+            label: p.aidName,
+            route: archivedView ? undefined : `/console/patons/${p.id}`,
+            places: [{ point: [p.permittedLng, p.permittedLat] as const }],
+            detail: [p.llnrOrLocalId, p.waterway].filter(Boolean).join(" · ") || undefined,
+            status: patonRecordStatus(p.latestStatus),
+            mark: patonMark(p.latestStatus),
+          })),
+        },
+  );
 
   const columns: SortableTableColumn<Paton>[] = [
     { key: "aidName", label: "Aid", sortable: true, locked: true, render: (p) => p.aidName },

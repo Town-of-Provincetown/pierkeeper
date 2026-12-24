@@ -11021,12 +11021,15 @@ type PendingEmailChangeResponse struct {
 
 // PeopleDirectoryHold Active permit or active waitlisted/offered application held by a person in this municipality (#180).
 type PeopleDirectoryHold struct {
-	Href           string                  `json:"href"`
-	Id             openapi_types.UUID      `json:"id"`
-	Kind           PeopleDirectoryHoldKind `json:"kind"`
-	Label          string                  `json:"label"`
-	LocationLabel  *string                 `json:"locationLabel,omitempty"`
-	PermitTypeName string                  `json:"permitTypeName"`
+	Href          string                  `json:"href"`
+	Id            openapi_types.UUID      `json:"id"`
+	Kind          PeopleDirectoryHoldKind `json:"kind"`
+	Label         string                  `json:"label"`
+	LocationLabel *string                 `json:"locationLabel,omitempty"`
+
+	// MooringId The mooring of the permit, or the mooring that the application is offered. The chart shows the person there.
+	MooringId      *openapi_types.UUID `json:"mooringId,omitempty"`
+	PermitTypeName string              `json:"permitTypeName"`
 }
 
 // PeopleDirectoryHoldKind defines model for PeopleDirectoryHold.Kind.
@@ -11565,40 +11568,46 @@ type PermitsDirectoryFilterOptions struct {
 
 // PermitsDirectoryItem defines model for PermitsDirectoryItem.
 type PermitsDirectoryItem struct {
-	ApplicationId     *openapi_types.UUID            `json:"applicationId,omitempty"`
-	ApplicationStatus *string                        `json:"applicationStatus,omitempty"`
-	BalanceCents      int                            `json:"balanceCents"`
-	Conditional       bool                           `json:"conditional"`
-	CreatedAt         time.Time                      `json:"createdAt"`
-	FeeCents          *int                           `json:"feeCents,omitempty"`
-	FeeEstimated      bool                           `json:"feeEstimated"`
-	HolderEmail       string                         `json:"holderEmail"`
-	HolderName        string                         `json:"holderName"`
-	HolderUserId      *openapi_types.UUID            `json:"holderUserId,omitempty"`
-	Href              string                         `json:"href"`
-	IsMooring         bool                           `json:"isMooring"`
-	Key               string                         `json:"key"`
-	Lane              PermitsDirectoryItemLane       `json:"lane"`
-	Next              string                         `json:"next"`
-	PaidCents         int                            `json:"paidCents"`
-	PaymentFailed     bool                           `json:"paymentFailed"`
-	PaymentState      *string                        `json:"paymentState,omitempty"`
-	PeriodEnd         *openapi_types.Date            `json:"periodEnd,omitempty"`
-	PeriodStart       *openapi_types.Date            `json:"periodStart,omitempty"`
-	PermitId          *openapi_types.UUID            `json:"permitId,omitempty"`
-	PermitNumber      *string                        `json:"permitNumber,omitempty"`
-	PermitTypeId      openapi_types.UUID             `json:"permitTypeId"`
-	PermitTypeName    string                         `json:"permitTypeName"`
-	Reference         *string                        `json:"reference,omitempty"`
-	SpotLabel         *string                        `json:"spotLabel,omitempty"`
-	Status            string                         `json:"status"`
-	StatusKind        PermitsDirectoryItemStatusKind `json:"statusKind"`
-	VesselId          *openapi_types.UUID            `json:"vesselId,omitempty"`
-	VesselLengthFt    *float64                       `json:"vesselLengthFt,omitempty"`
-	VesselName        *string                        `json:"vesselName,omitempty"`
-	WaitlistPosition  *int                           `json:"waitlistPosition,omitempty"`
-	WaitlistSize      *int                           `json:"waitlistSize,omitempty"`
-	Year              *int                           `json:"year,omitempty"`
+	ApplicationId     *openapi_types.UUID      `json:"applicationId,omitempty"`
+	ApplicationStatus *string                  `json:"applicationStatus,omitempty"`
+	BalanceCents      int                      `json:"balanceCents"`
+	Conditional       bool                     `json:"conditional"`
+	CreatedAt         time.Time                `json:"createdAt"`
+	FeeCents          *int                     `json:"feeCents,omitempty"`
+	FeeEstimated      bool                     `json:"feeEstimated"`
+	HolderEmail       string                   `json:"holderEmail"`
+	HolderName        string                   `json:"holderName"`
+	HolderUserId      *openapi_types.UUID      `json:"holderUserId,omitempty"`
+	Href              string                   `json:"href"`
+	IsMooring         bool                     `json:"isMooring"`
+	Key               string                   `json:"key"`
+	Lane              PermitsDirectoryItemLane `json:"lane"`
+
+	// MooringFieldId The mooring field that the application asks for. Null for a granted permit.
+	MooringFieldId *openapi_types.UUID `json:"mooringFieldId,omitempty"`
+
+	// MooringId The mooring of the record. The chart shows the record there.
+	MooringId        *openapi_types.UUID            `json:"mooringId,omitempty"`
+	Next             string                         `json:"next"`
+	PaidCents        int                            `json:"paidCents"`
+	PaymentFailed    bool                           `json:"paymentFailed"`
+	PaymentState     *string                        `json:"paymentState,omitempty"`
+	PeriodEnd        *openapi_types.Date            `json:"periodEnd,omitempty"`
+	PeriodStart      *openapi_types.Date            `json:"periodStart,omitempty"`
+	PermitId         *openapi_types.UUID            `json:"permitId,omitempty"`
+	PermitNumber     *string                        `json:"permitNumber,omitempty"`
+	PermitTypeId     openapi_types.UUID             `json:"permitTypeId"`
+	PermitTypeName   string                         `json:"permitTypeName"`
+	Reference        *string                        `json:"reference,omitempty"`
+	SpotLabel        *string                        `json:"spotLabel,omitempty"`
+	Status           string                         `json:"status"`
+	StatusKind       PermitsDirectoryItemStatusKind `json:"statusKind"`
+	VesselId         *openapi_types.UUID            `json:"vesselId,omitempty"`
+	VesselLengthFt   *float64                       `json:"vesselLengthFt,omitempty"`
+	VesselName       *string                        `json:"vesselName,omitempty"`
+	WaitlistPosition *int                           `json:"waitlistPosition,omitempty"`
+	WaitlistSize     *int                           `json:"waitlistSize,omitempty"`
+	Year             *int                           `json:"year,omitempty"`
 }
 
 // PermitsDirectoryItemLane defines model for PermitsDirectoryItemLane.

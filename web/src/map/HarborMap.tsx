@@ -14,6 +14,7 @@ import { usePointerCoords } from "./usePointerCoords";
 import { useTownLayers, TOWN_FILL_LAYER } from "./useTownLayers";
 import { clickTarget } from "./clickTarget";
 import { setMapInput } from "./mapInput";
+import { RECORD_MARKS_LAYERS, RECORD_POINT_LAYERS, setContextFade, setRecordMarks, type RecordMarks } from "./recordMarks";
 import { useMapDrift } from "./useMapDrift";
 import { prefersReducedMotion } from "../lib/reducedMotion";
 import { DepthReadout, DepthLegend } from "./DepthOverlays";
@@ -82,6 +83,9 @@ export type HarborMapProps = {
   overlapMooringIds?: string[];
   // Highlighted mooring ID for the Console selection halo.
   selectedMooringId?: string | null;
+  // The records of the page in the Console (recordMarks.ts), and the click on one.
+  recordMarks?: RecordMarks | null;
+  onSelectRecord?: (id: string) => void;
   // Overrides the default mooring popup when clicking a mooring on the chart.
   onSelectMooring?: (mooring: SelectedMooringInfo) => void;
   // Fires on a genuine non-drag water click when not placing.
@@ -250,6 +254,19 @@ export function HarborMap(props: HarborMapProps) {
       setSelectedMooring(map, props.selectedMooringId ?? null, curPrefix);
     }
   }, [mapRef, ready, harbor, data, oneMap, curPrefix, props.selectedMooringId]);
+
+  // The records of the page in the Console. On a List Page the other records of the town fade.
+  // A new draw of the harbor (`data`) gives new layers their full strength, so this runs after it.
+  const fadedPrefixRef = useRef<string | null>(null);
+  const recordMarks = props.recordMarks;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    setRecordMarks(map, recordMarks);
+    const fade = recordMarks?.mode === "list";
+    if (fade || fadedPrefixRef.current === curPrefix) setContextFade(map, curPrefix, fade);
+    fadedPrefixRef.current = fade ? curPrefix : null;
+  }, [mapRef, ready, data, oneMap, curPrefix, recordMarks]);
 
   // Update 3D extrusion height on spot polygons when the 3D view toggles.
   useEffect(() => {
@@ -512,6 +529,18 @@ export function HarborMap(props: HarborMapProps) {
       const p = propsRef.current;
       if (p.locked) return;
       const own = ownOf(curPrefixRef.current);
+      // A record of the page in the Console comes first: its point, then its area.
+      const recordAt = (layers: readonly string[]) => {
+        const present = p.recordMarks?.mode === "list" && p.onSelectRecord && !p.onPick ? presentLayers(map, [...layers]) : [];
+        const found = present.length > 0 ? map.queryRenderedFeatures(ev.point, { layers: present }) : [];
+        const hit = found.find((h) => present.includes(h.layer.id));
+        return typeof hit?.properties?.id === "string" ? hit.properties.id : null;
+      };
+      const recordPoint = recordAt(RECORD_POINT_LAYERS);
+      if (recordPoint) {
+        p.onSelectRecord?.(recordPoint);
+        return;
+      }
       const ids = [
         ...presentLayers(map, [...INVENTORY_CLICK_LAYERS.map(own), PLACE_AREA_LAYER, own("moorings-pt"), own("patons-pt"), own("structures-3d"), own("mooring-blocks-pt"), own("permit-areas-pt"), own("permit-areas-fill"), TOWN_FILL_LAYER]),
         ...otherClickLayers(map),
@@ -525,6 +554,11 @@ export function HarborMap(props: HarborMapProps) {
       const mooring = find(own("moorings-pt"));
       const paton = find(own("patons-pt"));
       const structure = find(own("structures-3d"));
+      const recordArea = mooring || paton || unit || group ? null : recordAt([RECORD_MARKS_LAYERS.areaFill]);
+      if (recordArea) {
+        p.onSelectRecord?.(recordArea);
+        return;
+      }
       const block = find(own("mooring-blocks-pt"));
       const permitArea = find(own("permit-areas-pt")) ?? find(own("permit-areas-fill"));
       // Which town was hit (whichTown): inside the current town the click is the current town's.
@@ -660,6 +694,10 @@ export function HarborMap(props: HarborMapProps) {
       map.on("mouseenter", own(name), enter);
       map.on("mouseleave", own(name), leave);
     }
+    for (const id of [...RECORD_POINT_LAYERS, RECORD_MARKS_LAYERS.areaFill]) {
+      map.on("mouseenter", id, enter);
+      map.on("mouseleave", id, leave);
+    }
     const moved = () => {
       const c = map.getCenter();
       const b = map.getBounds();
@@ -711,6 +749,10 @@ export function HarborMap(props: HarborMapProps) {
       for (const name of pointerLayers) {
         map.off("mouseenter", own(name), enter);
         map.off("mouseleave", own(name), leave);
+      }
+      for (const id of [...RECORD_POINT_LAYERS, RECORD_MARKS_LAYERS.areaFill]) {
+        map.off("mouseenter", id, enter);
+        map.off("mouseleave", id, leave);
       }
     };
   }, [mapRef, ready, interactive, curPrefix]);

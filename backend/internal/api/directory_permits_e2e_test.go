@@ -214,6 +214,22 @@ func TestPermitsDirectoryE2E(t *testing.T) {
 	appPaid := insertApp(ptownID, ptownUserID, mooringTypeID, "granted", &mooringKind, false, `{"secretField":"must-not-leak"}`, "private applicant note")
 	pmPaid := insertPermit(ptownID, ptownUserID, mooringTypeID, &appPaid, "M-PAID-1", "active", false, "2026-01-01", end60)
 	insertCharge(ptownID, ptownUserID, &appPaid, &pmPaid, nil, "paid", 12000)
+	var fieldID, mooringID uuid.UUID
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO mooring_fields (tenant_id, name, geom)
+		 VALUES ($1, 'East field', ST_GeomFromText('POLYGON((-70.19 42.04,-70.18 42.04,-70.18 42.05,-70.19 42.05,-70.19 42.04))', 4326)) RETURNING id`, ptownID,
+	).Scan(&fieldID); err != nil {
+		t.Fatal(err)
+	}
+	if err := superPool.QueryRow(ctx,
+		`INSERT INTO moorings (tenant_id, label, geom, status)
+		 VALUES ($1, 'E-101', ST_SetSRID(ST_MakePoint(-70.185, 42.045), 4326), 'assigned') RETURNING id`, ptownID,
+	).Scan(&mooringID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := superPool.Exec(ctx, `UPDATE permits SET mooring_id = $1 WHERE id = $2`, mooringID, pmPaid); err != nil {
+		t.Fatal(err)
+	}
 
 	// 2. Linked application + pending permit number + owed balance (needs_action & payment_due & active).
 	appPend := insertApp(ptownID, ptownUserID, rackTypeID, "granted", nil, false, `{}`, "")
@@ -250,6 +266,9 @@ func TestPermitsDirectoryE2E(t *testing.T) {
 	_ = insertPermit(ptownID, ptownUserID, rackTypeID, &appExp, "K-EXP-1", "expired", false, "2025-05-01", "2025-10-01")
 
 	appWait := insertApp(ptownID, ptownUserID, mooringTypeID, "waitlisted", &mooringKind, true, `{}`, "")
+	if _, err := superPool.Exec(ctx, `UPDATE permit_applications SET mooring_field_id = $1 WHERE id = $2`, fieldID, appWait); err != nil {
+		t.Fatal(err)
+	}
 	_ = insertApp(ptownID, ptownUserID, rackTypeID, "rejected", nil, false, `{}`, "")
 	_ = insertApp(ptownID, ptownUserID, rackTypeID, "withdrawn", nil, false, `{}`, "")
 
@@ -362,6 +381,13 @@ func TestPermitsDirectoryE2E(t *testing.T) {
 	}
 
 	waitItem := seenKeys[appWait.String()]
+	// The chart shows a permit at its mooring, and an application at the field that it asks for.
+	if paidItem.MooringId == nil || *paidItem.MooringId != mooringID || paidItem.MooringFieldId != nil {
+		t.Fatalf("paid item location = %v / %v, want mooring %v", paidItem.MooringId, paidItem.MooringFieldId, mooringID)
+	}
+	if waitItem.MooringId != nil || waitItem.MooringFieldId == nil || *waitItem.MooringFieldId != fieldID {
+		t.Fatalf("waitlist item location = %v / %v, want field %v", waitItem.MooringId, waitItem.MooringFieldId, fieldID)
+	}
 	if waitItem.WaitlistPosition == nil || *waitItem.WaitlistPosition != 1 || waitItem.WaitlistSize == nil || *waitItem.WaitlistSize != 1 {
 		t.Fatalf("waitlist item rank mismatch: %+v", waitItem)
 	}

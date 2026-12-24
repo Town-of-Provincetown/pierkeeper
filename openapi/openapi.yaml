@@ -12937,6 +12937,7 @@ components:
         label: { type: string }
         permitTypeName: { type: string }
         locationLabel: { type: string, nullable: true }
+        mooringId: { type: string, format: uuid, nullable: true, description: "The mooring of the permit, or the mooring that the application is offered. The chart shows the person there." }
         href: { type: string }
     PeopleDirectoryItem:
       type: object
@@ -13779,6 +13780,8 @@ components:
         periodStart: { type: string, format: date, nullable: true }
         periodEnd: { type: string, format: date, nullable: true }
         spotLabel: { type: string, nullable: true }
+        mooringId: { type: string, format: uuid, nullable: true, description: "The mooring of the record. The chart shows the record there." }
+        mooringFieldId: { type: string, format: uuid, nullable: true, description: "The mooring field that the application asks for. Null for a granted permit." }
         vesselId: { type: string, format: uuid, nullable: true }
         vesselName: { type: string, nullable: true }
         vesselLengthFt: { type: number, format: double, nullable: true }

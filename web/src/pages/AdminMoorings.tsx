@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { mooringMark, useChartRecords, useHasChartRecords } from "../nav/chartRecords";
+import { mooringsFromMapData } from "../nav/ConsoleInView";
 import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import type { InspectionMeta } from "../moorings/BulkInspectionsPage";
 import { useContextSlug } from "../tenant/context";
@@ -186,6 +188,7 @@ export default function AdminMoorings() {
 
   const tenant = useTenant();
   const slug = useContextSlug();
+  const inConsole = useHasChartRecords();
   const navigate = useNavigate();
   const selection = useBulkDirectorySelection<InspectionMeta>("moorings");
   const urlState = useIndexUrlState<ViewKey, SortKey, FilterKey>(MOORINGS_URL_CONFIG);
@@ -449,8 +452,20 @@ export default function AdminMoorings() {
     forbidden: mapForbidden,
     retry: retryMap,
   } = useAbortableDirectoryFetch(fetchMapDirectory, mapQueryParams, {
-    enabled: isMapMode,
+    enabled: isMapMode || inConsole,
   });
+
+  // The chart shows every mooring that matches, on all pages of the list.
+  useChartRecords(
+    mapDirectoryData
+      ? {
+          kind: "mooring",
+          noun: { one: "mooring", many: "moorings" },
+          indexRoute: "/console/moorings",
+          records: mooringsFromMapData(mapDirectoryData).map((m) => ({ ...m, mark: mooringMark(m.status?.key) })),
+        }
+      : null,
+  );
 
   const fieldOptions = useMemo(() => {
     const fc = mapData?.mooringFields as GeoJSON.FeatureCollection | undefined;

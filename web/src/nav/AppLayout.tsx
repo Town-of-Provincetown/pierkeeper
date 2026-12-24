@@ -16,13 +16,14 @@ import { useAuth } from "../auth/AuthProvider";
 import { TwoFactorGate } from "../auth/TwoFactorGate";
 import { FeedbackButton } from "../feedback/FeedbackButton";
 import { activityBounds } from "../lib/geoBounds";
-import type { FrameMapOptions } from "../map/frameStore";
+import type { FlyToTarget, FrameMapOptions } from "../map/frameStore";
+import type { RecordMarks } from "../map/recordMarks";
 import type { SelectedMooringInfo } from "../map/HarborMap";
 import type { MapPin } from "../map/HarborMap";
 import { findOverlappingMooringIds, validatePlacementPoint } from "../map/placementValidation";
 import { ChartPlacementBar, draftKeyForSelectedRecord } from "./ChartPlacementBar";
 import { useOptionalRecordDraftStore, useRecordDraft } from "./recordDraftStore";
-import { useFrameTowns, useViewerMemberships } from "../map/MapFrame";
+import { useFrameTowns, useReadFrameView, useViewerMemberships } from "../map/MapFrame";
 import type { StartView } from "../map/startView";
 import { useFrameHost } from "../map/useFrameMap";
 import { useMapData } from "../map/useMapData";
@@ -31,7 +32,15 @@ import { ChartBackdrop } from "../tideline/ChartBackdrop";
 import { AdminSidebar } from "./AdminNav";
 import { ConsoleGrip } from "./ConsoleGrip";
 import { ConsoleTopPill } from "./ConsoleTopPill";
-import { canAccessConsole, ConsoleProvider, isDetailOnlyPosition, useConsole } from "./consoleState";
+import {
+  canAccessConsole,
+  ConsoleProvider,
+  isDetailOnlyPosition,
+  useConsole,
+  type ConsolePosition,
+} from "./consoleState";
+import { framePadding, RECORD_MAX_ZOOM, recordsBbox, showsWell } from "./chartFrame";
+import { ChartRecordsProvider, useConsoleChartView, type ConsoleChartView } from "./chartRecords";
 import { ConsoleInView } from "./ConsoleInView";
 import { ImpersonationBar } from "./ImpersonationBar";
 import { ResidentBar } from "./ResidentBar";
@@ -69,6 +78,51 @@ export function useNavArea(area: "none" | null) {
   }, [area, set]);
 }
 
+// The records of the page in the Console, as the chart draws them.
+function recordMarksOf(view: ConsoleChartView): RecordMarks | null {
+  if (!view) return null;
+  const records = view.mode === "list" ? view.records : [view.record];
+  return {
+    mode: view.mode,
+    features: {
+      type: "FeatureCollection",
+      features: records.flatMap((r) =>
+        r.geometries.map((geometry) => ({
+          type: "Feature" as const,
+          geometry,
+          properties: { id: r.id, label: r.label, ...r.mark },
+        })),
+      ),
+    },
+  };
+}
+
+// useRecordsCamera moves the chart when the Console shows other records, or moves to another
+// position. The records then show in the part of the chart that the Console does not cover. The
+// camera stays where it is when that part shows them well already.
+function useRecordsCamera(view: ConsoleChartView, position: ConsolePosition, ready: boolean): FlyToTarget | null {
+  const readView = useReadFrameView();
+  const [target, setTarget] = useState<FlyToTarget | null>(null);
+  const seq = useRef(0);
+  const box = useMemo(() => recordsBbox(view), [view]);
+  const boxKey = box ? box.join(",") : "";
+  useEffect(() => {
+    // Full covers the chart. The camera moves when the Console leaves Full.
+    if (!ready || !box || position === "full") return;
+    if (showsWell(box, readView(), position, window.innerWidth)) return;
+    seq.current += 1;
+    setTarget({
+      bbox: box,
+      padding: framePadding(position, window.innerWidth, window.innerHeight),
+      maxZoom: RECORD_MAX_ZOOM,
+      seq: seq.current,
+    });
+    // The key stands for the box: a new array with the same numbers moves nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, boxKey, position, readView]);
+  return target;
+}
+
 function TownConsoleChartHost({
   identity,
   brand,
@@ -83,6 +137,18 @@ function TownConsoleChartHost({
   const positionRef = useRef(position);
   positionRef.current = position;
   const selectedMooringId = selectedRecord?.kind === "mooring" ? selectedRecord.id : null;
+  const chartView = useConsoleChartView(selectedRecord, data);
+  const recordMarks = useMemo(() => recordMarksOf(chartView), [chartView]);
+  const flyTo = useRecordsCamera(chartView, position, data !== null);
+  const onSelectRecord = useCallback(
+    (id: string) => {
+      if (chartView?.mode !== "list") return;
+      const record = chartView.records.find((r) => r.id === id);
+      if (!record?.route) return;
+      openFromChart({ kind: chartView.set.kind, id, label: record.label, route: record.route });
+    },
+    [chartView, openFromChart],
+  );
 
   const activeRecordKey = useMemo(
     () => draftKeyForSelectedRecord(selectedRecord),
@@ -286,6 +352,9 @@ function TownConsoleChartHost({
       controlsHidden,
       selectedMooringId,
       onSelectMooring,
+      recordMarks,
+      onSelectRecord,
+      flyTo,
       onEmptyWaterClick,
       ...(placementActive
         ? {
@@ -303,6 +372,9 @@ function TownConsoleChartHost({
       controlsHidden,
       selectedMooringId,
       onSelectMooring,
+      recordMarks,
+      onSelectRecord,
+      flyTo,
       onEmptyWaterClick,
       placementActive,
       pin,
@@ -728,20 +800,22 @@ export function AppLayout() {
         area={area}
         defaultIndexPath={defaultIndexPath}
       >
-        <AppLayoutShell
-          area={area}
-          floatingBar={floatingBar}
-          customerSheet={customerSheet}
-          consoleEnabled={consoleEnabled}
-          consoleChartActive={consoleChartActive}
-          drawerOpen={drawerOpen}
-          setDrawerOpen={setDrawerOpen}
-          barRef={barRef}
-          layoutStyle={layoutStyle}
-          closeToChart={closeToChart}
-          tenant={tenant}
-          identity={authLoading ? undefined : me?.id}
-        />
+        <ChartRecordsProvider>
+          <AppLayoutShell
+            area={area}
+            floatingBar={floatingBar}
+            customerSheet={customerSheet}
+            consoleEnabled={consoleEnabled}
+            consoleChartActive={consoleChartActive}
+            drawerOpen={drawerOpen}
+            setDrawerOpen={setDrawerOpen}
+            barRef={barRef}
+            layoutStyle={layoutStyle}
+            closeToChart={closeToChart}
+            tenant={tenant}
+            identity={authLoading ? undefined : me?.id}
+          />
+        </ChartRecordsProvider>
       </ConsoleProvider>
     </AreaOverride>
   );
