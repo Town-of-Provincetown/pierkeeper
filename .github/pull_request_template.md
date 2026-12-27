@@ -19,6 +19,7 @@ Refs #
 <!-- Name the tests you added or changed. Every change ships with tests (AGENTS.md, convention #17). -->
 
 - [ ] List the checks run and results. For a promotion, list the changes that people reviewed on the source site.
+- [ ] Pull request into `production`? The description has a release note on its own line (`docs/process/git-and-release.md`, "Release note").
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
 - [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A person tried this on the temporary site, or decided from the pull request, and said that the work is done. Name:
