@@ -31,9 +31,10 @@ Close the pull request if nobody wants the experiment.
 6. The queue runs all the tests with the latest `development` and the pull requests ahead of yours. This usually takes 6 more minutes. Then it merges your pull request.
    If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and add it again.
 7. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
-8. Record the deployment result separately from the [issue status](lifecycle.md).
+8. Record the deployment result. [Done](lifecycle.md#when-work-is-done) needs a healthy deployment to development.
 
-**Done** means the complete change merged into `development`, and a second session or a person checked it there ([verification](lifecycle.md#verification)).
+**Done** means that a person approved the change on its temporary site, the complete change merged into `development`, and the deployment there is healthy.
+A risky change also needs a second check on development ([conditions for Done](lifecycle.md#when-work-is-done)).
 If the work has two linked pull requests, both must merge.
 After review, confirm the status and any issue closure with the user.
 
@@ -74,7 +75,7 @@ Revert the change first. Then fix it in a new pull request.
 fix problems on `development`. A person opens and merges each promotion pull request.
 
 1. Agree on the release with the other maintainers. A pull request moves everything on its source branch.
-   Confirm that a second session or a person checked each change on development. Do not promote an unchecked change to staging.
+   Confirm that each change meets the [conditions for Done](lifecycle.md#when-work-is-done). Do not promote a risky change that nobody checked on development.
 2. Open a [pull request from `development` into `staging`](https://github.com/Town-of-Provincetown/pierkeeper/compare/staging...development).
    Tell people to hold merges into `development`, or accept that a new merge joins the pull request and starts the checks again.
 3. Wait for **Release checks** and **staging promotion**. Merge with a merge commit.

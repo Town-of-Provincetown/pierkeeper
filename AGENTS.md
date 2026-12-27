@@ -64,13 +64,13 @@ Detail: `docs/process/git-and-release.md` (checks, promotion, urgent fixes, roll
 ## Issues and the board
 
 Use **Status** in the [PierKeeper GitHub project](https://github.com/orgs/Town-of-Provincetown/projects/3).
-**Backlog → Ready → In progress → In review → Done**. **Done** means the work merged into `development`,
-and a second session or a person checked it there. Until then the issue stays **In review**.
+**Backlog → Ready → In progress → In review → Done**. **Done** means that a person approved the work on
+the temporary site, it merged into `development`, and the deployment there is healthy. A risky change also needs a second check on development. Until then the issue stays **In review**.
 
 - Follow the user’s direction on any issue, regardless of status, missing information, or previous review.
 - For Backlog, add useful detail toward Ready and do the work the user requested.
 - After work and review, recommend the next status, usually one step forward. Confirm the status and any closure with the user before changing either.
-- A separate session or a person checks the merged change on development. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
+- After a risky change merges, a separate session or a person checks it on development. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
 
 ## Where the design rules are
 
