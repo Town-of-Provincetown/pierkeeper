@@ -20,8 +20,8 @@ words to avoid. Read it before you write about PierKeeper in code, docs, issues,
 
 ## The license
 
-The repository does not have a `LICENSE` file yet. The Town chooses the license. Do not add or
-change a license file without a decision from the Town.
+The Town publishes PierKeeper under the [Apache License 2.0](../../LICENSE). The Town chooses the license.
+Do not change the license file without a decision from the Town.
 
 ## Words to use
 
