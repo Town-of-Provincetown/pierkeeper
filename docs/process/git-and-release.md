@@ -80,7 +80,7 @@ fix problems on `development`. A person opens and merges each promotion pull req
    Tell people to hold merges into `development`, or accept that a new merge joins the pull request and starts the checks again.
 3. Wait for **Release checks** and **staging promotion**. Merge with a merge commit.
 4. Wait for **Verify staging**, then review the change on staging.
-5. Open a [pull request from `staging` into `production`](https://github.com/Town-of-Provincetown/pierkeeper/compare/production...staging).
+5. Open a [pull request from `staging` into `production`](https://github.com/Town-of-Provincetown/pierkeeper/compare/production...staging). Put a [release note](#release-note) in its description.
 6. Wait for **Release checks** and **production promotion**. Merge with a merge commit.
 7. Wait for **Verify production**, then check the main pages.
 
@@ -92,6 +92,23 @@ GitHub cannot tell a person from an agent that uses that person's account, so ag
 If a domain is recreated, update its Railway target there and in `scripts/release_test.sh`.
 Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
 Railway skips changes confined to Markdown, `docs/` or `.github/`, so they need no deployment.
+
+### Release note
+
+Each pull request into `production` needs a public release note, also for an urgent fix. This is a rule of the [Town standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md#release-notes).
+The Town shows the note under **Recent updates** on WoodBlock, its list of tools. Put one of these lines in the description of the pull request:
+
+```text
+Release note (pierkeeper): Harbor staff can export the list of permits to a spreadsheet.
+No public impact: Only tests and documents changed.
+```
+
+- Write one plain sentence of 12 to 200 characters. Say what people can now do. The first section of each pull request in the release can help.
+- If the release has many changes, choose the most useful one. WoodBlock shows only the newest note for each tool.
+- Start the line at the left edge, without a bullet, a checkbox or a quotation mark. If not, WoodBlock does not find it.
+- An agent can write a draft. The person who opens the pull request checks it, because WoodBlock publishes it about an hour after the release and nobody reviews it again.
+- Do not describe a security problem or name a person.
+- If the note is missing after the merge, add it to the description of the merged pull request.
 
 ## Urgent fixes to production
 
