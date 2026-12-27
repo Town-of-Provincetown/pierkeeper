@@ -164,5 +164,6 @@ to an issue, a pull request or a commit. Give the tracker number instead.
 ## Example requests
 
 - “Add acceptance criteria to this Backlog issue and suggest the next status.”
-- “Build issue #N and merge it into `development`.”
+- “Build issue #N and open a pull request into `development`.”
+- “The work on issue #N is done. Merge it into `development`.”
 - “Verify issue #N on staging and recommend a status.”

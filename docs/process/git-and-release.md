@@ -26,6 +26,7 @@ Close the pull request if nobody wants the experiment.
 3. Rebase the task branch on `origin/development`. Push the task branch and open a pull request into `development`.
 4. If the change is risky, get an [agent review](lifecycle.md#agent-review-of-risky-changes) and answer each finding.
 5. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then add the pull request to the merge queue without an approval.
+   An agent does this only after its user says that the work is done. The one exception is the [revert](#if-a-change-breaks-development) of its own change.
    Auto-merge can do this step: `gh pr merge --auto`.
 6. The queue runs all the tests with the latest `development` and the pull requests ahead of yours. This usually takes 6 more minutes. Then it merges your pull request.
    If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and add it again.
@@ -45,8 +46,17 @@ the scripts that CI runs, the coverage tool and its settings, and `.gitleaksigno
 - Put a change to a rule file in its own pull request, so that other work does not wait for the approval.
 - If a code change needs a rule file change, open both pull requests together and link them. Use one pull request only if you cannot split them.
   For example, an upgrade of a code generator changes a CI workflow and the generated code together.
-- The other maintainer must approve the pull request before it merges. GitHub refuses the merge without this approval.
+- The other maintainer must approve the pull request before it merges. GitHub refuses the merge without this approval. The only exception is an urgent change (below).
 - An agent must not approve a pull request on its own.
+
+**Urgent changes.** If the other maintainer is away and a delay would cause harm, a maintainer can merge a change to a rule file without the approval.
+For example, a wrong rule stops everyone's work. Only a person can decide this and do these steps. An agent can prepare the pull request.
+
+1. Write on the pull request why it cannot wait.
+2. Wait for **Release checks**. The tests and the merge queue still apply.
+3. Check that no other change to a rule file waits with auto-merge on, because it can merge too.
+4. In the GitHub settings, turn off only the approval rule for `development`. Add the pull request to the queue. When it merges, turn the rule on again at once.
+5. Tell the other maintainer, who reviews the change when they are back.
 
 ### If a change breaks development
 
