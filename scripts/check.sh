@@ -171,7 +171,7 @@ if [ "$mode" = "staging" ]; then
   if [ "$docs_only" = "true" ]; then
     step "Only documentation files changed; staging check passes"
     record_pass ".staging"
-    printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
+    printf '\ncheck: staging check passed on %s. You may open a pull request into development.\n' "${sha:0:7}"
     exit 0
   fi
 
@@ -279,7 +279,7 @@ if [ "$mode" = "staging" ]; then
   fi
 
   record_pass ".staging"
-  printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
+  printf '\ncheck: staging check passed on %s. You may open a pull request into development.\n' "${sha:0:7}"
   exit 0
 fi
 

@@ -359,8 +359,8 @@ Railway deletes the environment and its database when the pull request merges or
     only the services whose files the PR changes. `harbor-db` is an image with no files in
     the repository, so it never started, and `/migrate` failed with `lookup
     harbor-db.railway.internal: no such host`.
-  - **Wait for CI must stay off while CI is off** (`checkSuites: false`; a PR environment
-    copies staging's settings). With it on, a check that failed once (the PR hygiene check
+  - **Wait for CI must stay off** (`checkSuites: false`; a PR environment copies staging's
+    settings). The tests pass before the merge, so Railway does not need to wait. With it on, a check that failed once (the PR hygiene check
     ran before the `large-change` label was added) made Railway SKIP the deploy, and Railway
     never tried again.
 - **To start a skipped or failed PR environment by hand:** deploy `harbor-db` first, then

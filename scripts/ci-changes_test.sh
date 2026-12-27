@@ -52,6 +52,26 @@ trap 'rm -rf "$tmp"' EXIT
     exit 1
   fi
   echo "ok   manual CI with only origin/production"
+
+  # The queue compares with the commit before the change, and runs both halves for any code.
+  queue() {
+    local label=$1 path=$2 want=$3 before
+    before=$(git rev-parse HEAD)
+    mkdir -p "$(dirname "$path")"
+    echo change >"$path"
+    git add "$path"
+    git commit -qm "$label"
+    : >"$tmp/output"
+    EVENT=merge_group QUEUE_BASE="$before" GITHUB_OUTPUT="$tmp/output" "$here/ci-changes.sh" >/dev/null
+    if ! diff -u <(printf 'base=%s\nbackend=%s\nweb=%s\n' "$before" "$want" "$want") "$tmp/output"; then
+      echo "FAIL the queue, $label"
+      exit 1
+    fi
+    echo "ok   the queue, $label"
+  }
+  queue "web only" web/a.ts true
+  queue "backend only" backend/a.go true
+  queue "docs only" docs/a.md false
 )
 
 exit $fail

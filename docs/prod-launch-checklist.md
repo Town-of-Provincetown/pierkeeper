@@ -489,7 +489,7 @@ See [deployment.md](architecture/deployment.md#pr-review-environments-internalpr
 the full preview-environment architecture and demo-data rules.
 
 - [ ] Apply the Railway config in BOTH environments (Wait for CI stays OFF with
-      `checkSuites: false` while GitHub Actions CI runs only by hand; every variable stays
+      `checkSuites: false`, because the tests pass before the merge; every variable stays
       preserved): `railway link --environment staging` → `railway config plan` (expect 0 to
       destroy) → `railway config apply`; then the same for `production`.
 - [ ] Turn on PR environments in the Railway project settings, with `staging` as the base
