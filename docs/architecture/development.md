@@ -204,12 +204,12 @@ Typecheck the isolated suite with `pnpm --filter @harbor/e2e exec tsc -p tsconfi
   undici 8 needs zstd, which Node 23.6 lacks, and every test worker fails to start.
 - **The runtime image is Debian 13** (`debian:13-slim`) with GDAL 3.10 from Debian. It has no
   PostgreSQL client programs (the PR previews load the demo seed through pgx).
-- **Dependabot** opens pull requests into staging; they are exempt from the PR hygiene issue
+- **Dependabot** opens pull requests into `development`; they are exempt from the PR hygiene issue
   and size rules. `.github/dependabot.yml` skips, with the reason beside each: the Stripe
   majors (each one is an API version move, reviewed by hand; endive was done on 2026-10-26) and `scs/postgresstore` (Dependabot
-  misreads it). A failed Dependabot job is a check on the master commit, and a failed check
+  misreads it). A failed Dependabot job is a check on the `production` commit, and a failed check
   makes Railway skip the production deploy, so a Dependabot failure is fixed at its cause.
-  **Dependabot reads `.github/dependabot.yml` from the default branch (`master`)**, so a new
+  **Dependabot reads `.github/dependabot.yml` from the default branch (`production`)**, so a new
   ignore rule works only after it is promoted. Until then a job can still fail on the staging
   head; promote a later commit that has no failed check (found 2026-10-26).
 - **Stripe at API `2026-09-30.endive`** (2026-10-26): stripe-go v87, `@stripe/stripe-js` 10,
