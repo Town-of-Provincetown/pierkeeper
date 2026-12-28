@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 
 function hasFiles(transfer: DataTransfer | null) {
   return !!transfer && (Array.from(transfer.types ?? []).includes("Files") || (transfer.files?.length ?? 0) > 0);
@@ -24,7 +24,9 @@ export function useFileDrop({ disabled = false, claimAll = false, onDrop }: { di
   const [nearby, setNearby] = useState(false);
   const resetDrag = () => { depth.current = 0; setDragging(false); setNearby(false); };
 
-  useEffect(() => {
+  // A layout effect attaches the listeners in the same step that shows the element. A passive
+  // effect can run later on a busy page, and a file drag before it gets no response.
+  useLayoutEffect(() => {
     // Dropping a file outside the target must not navigate away from the draft.
     const preventNavigation = (event: globalThis.DragEvent) => {
       if (hasFiles(event.dataTransfer)) event.preventDefault();
