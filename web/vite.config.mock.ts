@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 /**
+ * Historical navigation study only. Current Tideline Console: docs/design-system/components/Console/.
  * Bundle mock.html into one self-contained HTML file at docs/designs/console-navigation/mockup.html
  * so anyone can open it directly over file:// without a server or Railway deploy.
  */

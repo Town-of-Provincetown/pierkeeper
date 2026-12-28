@@ -33,8 +33,7 @@ menus in `web/src/nav/navLinks.ts`.
 - **Areas.** In a municipality, `/<slug>/console/*` is the **console (admin) area** (the harbormaster acts for
   the municipality; legacy `/admin/*` paths redirect to `/console/*`). Every other path is the **resident area** (a person acts for themselves).
   The URL decides the area, never who the viewer is.
-- **Doors.** "Manage `<Authority>`" needs an admin grant in the town (`users.role = 'admin'`) or Superuser access (`is_platform_admin = true`; Superusers have standing town-admin access in any town). It goes from the resident area to `/<slug>/console/permits?tab=queue`; "← Exit admin" goes
-  back to `/`. No other link crosses. Email follows the same rule.
+- **Doors.** "Manage `<Authority>`" needs an admin grant in the town (`users.role = 'admin'`) or Superuser access (`is_platform_admin = true`; Superusers have standing town-admin access in any town). Use the [Tideline Console](components/Console/README.md) to open the workspace and retract it to return to the chart. Keep personal and Authority actions distinct.
 
 ## 3. The nouns
 

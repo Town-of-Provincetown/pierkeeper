@@ -1,20 +1,12 @@
-# Console shell (Depth 3 Desk)
+# Tideline · Console V2 design handoff
 
-- **Date:** Dec 16, 2026
-- **Status:** Console V2 (Milestones 1–3) active for issue #834. Updates the Dec 9 V1 Desk brief (#349).
-- **Input:** `docs/designs/tideline/`, `docs/design-system/brief.md` (sections 3 and 4).
-- **Design system:** `docs/design-system/` and `web/src/tideline/`.
+**December 28, 2026 · Motion review.** [The Console V2 brief now lives in Tideline](../../design-system/components/Console/README.md). It defines the shell, controls and motion for every Console page. The Top Nav is the retracted Console.
 
-This brief defines the Depth 3 Console V2 shell in `web/src/nav/AppLayout.tsx`, `ConsoleTopPill.tsx`, `ConsoleGrip.tsx`, `consoleState.tsx`, `recordDraftStore.ts`, `ChartPlacementBar.tsx`, and `AdminNav.tsx`.
+[Open the mockup](../console-on-chart/mockup.html) and choose **Play tour**. [Compare desktop and phone](../console-on-chart/README.md). The continuous descent is awaiting review before implementation.
 
-### Interactive studies from December 15
+## 1. Historical screens
 
-Both studies open in your browser through [HTML Preview](https://htmlpreview.github.io/), a third-party service. Use sample data only. Use this V2 brief for implementation.
-
-- [Console on the chart](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/console-on-chart/mockup.html) · Select M-115 to open Visor, then drag the Console grip to move the panel over the chart. [Design notes and screenshots](../console-on-chart/README.md) · [Interaction video (WebM)](../console-on-chart/Tideline-Console.webm)
-- [Earlier chart-panel study](https://htmlpreview.github.io/?https://github.com/Town-of-Provincetown/pierkeeper/blob/4f5b6e4ed1ef7795c3117cddb68768125ad60626/docs/designs/chart-panel/mockup.html) · Select **Compare** to try the panel alternatives from [#831](https://github.com/Town-of-Provincetown/pierkeeper/issues/831). [Design notes and screenshots](../chart-panel/README.md)
-
-## 1. The screens
+The following captures document earlier builds for #349 and #834. Use them for page content only. Their shell geometry, position counts and controls are retired.
 
 | File | Source | Width | State | What it shows |
 | --- | --- | --- | --- | --- |
@@ -44,27 +36,14 @@ Both studies open in your browser through [HTML Preview](https://htmlpreview.git
 
 ## 2. Layout and depth
 
-Console V2 keeps one live `MapFrame` full-viewport chart mounted underneath `/` and `/console/*` for Admins and Superusers:
+Use the [Tideline Console](../../design-system/components/Console/README.md) for both root and town routes. Render the page inside the scrolling body. Keep the chart mounted.
 
-1. The outer shell sets `.tideline-surface` (`#EDF0EF` ground, `#0D1B1E` ink) and `.tideline-type` (`Geist` `13.5px`).
-2. `ImpersonationBar` renders at the top when active, and `--console-top-offset` subtracts `--env-banner-h` and `--impersonation-bar-h`.
-3. `ConsoleTopPill` (`data-console-pill="true"`, `.tideline-glass-place`) stays anchored at the top across all five positions and shows `data-console-selection-actions="true"` when retracted with a selected record.
-4. `ConsoleGrip` (`button[data-console-grip="true"]`) has no menu (#843). A click opens or retracts the Console. A pointer drag moves the tab and the top panel with the pointer and snaps on release. `ConsolePositionButtons` (`role="group"`, **Console position**) in the right column of `ConsoleTopPill` choose `Retracted`, `Visor`, `Half down`, `Full down`, `Left side` or `Right side` with one click, as in `docs/designs/console-on-chart/`. The menu button at the left of `ConsoleTopPill` opens `AdminSidebar` in every position. `Half down` and `Full down` show it as a column from 768 px. The other positions show it as a drawer from the left edge, or from the right edge in `Right side`. One search box on the left (`ChartSearch` with `records`) finds places on the chart and records.
-5. `Full down` (`data-console-full="true"`) adds a soft fog scrim over the live chart and hides interactive chart controls and `ChartPlacementBar`.
-6. The `<Outlet />` pane scrolls inside the `.tideline-glass-desk` sheet and clears print chrome for CG-2554. (V1 `#349` previously used static `ChartBackdrop`, `.tideline-veil-desk`, and `AdminBar`.)
+## 3. Page decisions
 
-## 3. Main design decisions
-
-1. **One Console V2 shell (#834, updating #349):** Keep the Depth 3 `.tideline-glass-desk` sheet over the live `MapFrame` chart.
-2. **Six positions and `Esc` precedence (#843):** Click a top-right position button, drag the **Console** tab, or press `Esc`. `Left side` and `Right side` use 40% of the width. `Esc` closes open modal dialogs, `AccountMenu`, `BaseMap`, `GitHubSyncStatus`, `NotificationBell`, or mid-drag previews before retracting the Console.
-3. **Chart selection and empty-water rules:** Clicking a mooring on the chart from `Retracted` opens `Visor` with `moorings-selected` highlighted. Clicking another mooring swaps only the active record. Tapping empty water (drag at most 6 px) retracts `Visor` and clears selection, while `Half down` and `Left side` keep the current record open.
-4. **Breadcrumbs and index/detail transitions:** Detail routes show a top-left `Breadcrumb` (`<Index> › <Record>`). `Visor` and `Left side` render compact single-record details without `AdminSidebar`. Clicking the breadcrumb index link moves `Visor` and `Left side` to `Half down`.
-5. **Per-record drafts and live-chart placement:** `RecordDraftProvider` sits above `<BrowserRouter>` in `ContextShell.tsx` and scopes `recordDraftStore.ts` drafts by `townSlug` and record key. `FieldsBox`, `InspectionForm`, `AdminReview`, **Move mooring**, and **Place on chart** keep unsaved edits isolated per record across Console moves. `ChartPlacementBar` (`data-chart-placement-bar="true"`) previews candidate points and hazards over the chart without closing the Console.
-6. **Tideline palette and type:** Use Abyss (`#0D1B1E`), Slate (`#3F5157`), Muted (`#5F7075`), Paper (`#FBFCFB`), Fog (`#EDF0EF`), Line (`#D9E0E0`), Geist (`.tideline-type`), and Chart magenta (`#C8197C`, hover `#A8146A`) for primary actions (`+ Issue a permit`, `Confirm`, focus rings).
-7. **Keep existing navigation groups and permissions:** Preserve `Helm Station`, `Manifest`, and `Engine Room` for town admins and `Platform`, `Compliance`, and `Tracker` for superusers across both town and root Consoles (`#421`), along with `sales.record` gating, `NotificationBell`, `AdminMenu` autosaved ordering, and `--env-banner-h` + `--impersonation-bar-h` offsets.
-8. **Phone drawer at 390 px:** Below `md`, `ConsoleTopPill` toggles `AdminSidebar` as an opaque `Paper` drawer in `Half down` and `Full down`. Navigating closes the drawer.
-9. **Authorities pages in Tideline (#547):** `/console/authorities`, `/console/authorities/compare`, `/console/authorities/:slug`, and `/console/authorities/:slug/research` wrap `PageShell` in `.tideline-surface.tideline-type` with `Paper` (`#FBFCFB`) cards, `Deep` (`#F6F9F9`) table headers and suggestion rails, `Line` (`#D9E0E0`) hairlines, `Abyss` (`#0D1B1E`) ink, `Geist Mono` for slugs, GEOIDs, source domains, and audit payloads, `tideline-tabular` for rates and dates, `StateGlyph` badges for active/research/source states, and Chart magenta (`#C8197C`) strictly for primary actions (`Activate`, `Activate Authority`, `Confirm activation`, bulk `Approve`, `Approve field`, `Publish fact`, `Save`, `Link`, `Give access`, `Add me as admin`) and action-needed states (`Needs review`, `Source changed`, `Approve field first`, `Pending logo`).
-10. **Phased page rollout (D2):** Console shell (`#349`) and Authorities (`#547`) are on Tideline. Accounts (`#418`) and Compliance (`#548`) follow next. Tracker pages (`#314`) already follow Tideline.
+1. **Per-record drafts and live-chart placement:** `RecordDraftProvider` sits above `<BrowserRouter>` in `ContextShell.tsx` and scopes `recordDraftStore.ts` drafts by `townSlug` and record key. `FieldsBox`, `InspectionForm`, `AdminReview`, **Move mooring**, and **Place on chart** keep unsaved edits isolated per record across Console moves. `ChartPlacementBar` (`data-chart-placement-bar="true"`) previews candidate points and hazards over the chart without closing the Console.
+2. **Tideline palette and type:** Use Abyss (`#0D1B1E`), Slate (`#3F5157`), Muted (`#5F7075`), Paper (`#FBFCFB`), Fog (`#EDF0EF`), Line (`#D9E0E0`), Geist (`.tideline-type`), and Chart magenta (`#C8197C`, hover `#A8146A`) for primary actions (`+ Issue a permit`, `Confirm`, focus rings).
+3. **Keep existing navigation groups and permissions:** Preserve `Helm Station`, `Manifest`, and `Engine Room` for town admins and `Platform`, `Compliance`, and `Tracker` for superusers across both town and root Consoles (`#421`), along with `sales.record` gating, `NotificationBell`, `AdminMenu` autosaved ordering, and `--env-banner-h` + `--impersonation-bar-h` offsets.
+4. **Authorities pages in Tideline (#547):** `/console/authorities`, `/console/authorities/compare`, `/console/authorities/:slug`, and `/console/authorities/:slug/research` wrap `PageShell` in `.tideline-surface.tideline-type` with `Paper` (`#FBFCFB`) cards, `Deep` (`#F6F9F9`) table headers and suggestion rails, `Line` (`#D9E0E0`) hairlines, `Abyss` (`#0D1B1E`) ink, `Geist Mono` for slugs, GEOIDs, source domains, and audit payloads, `tideline-tabular` for rates and dates, `StateGlyph` badges for active/research/source states, and Chart magenta (`#C8197C`) strictly for primary actions (`Activate`, `Activate Authority`, `Confirm activation`, bulk `Approve`, `Approve field`, `Publish fact`, `Save`, `Link`, `Give access`, `Add me as admin`) and action-needed states (`Needs review`, `Source changed`, `Approve field first`, `Pending logo`).
 
 ## 4. Tweaks
 
@@ -82,7 +61,7 @@ Console V2 keeps one live `MapFrame` full-viewport chart mounted underneath `/` 
 
 ## 7. Compliance section (#548)
 
-All nine Compliance pages render inside the Depth 3 hovering Console sheet using `web/src/compliance/shared.tsx`.
+All nine Compliance pages render inside the Tideline Console using `web/src/compliance/shared.tsx`.
 
 ### Screens
 
@@ -119,6 +98,8 @@ All nine Compliance pages render inside the Depth 3 hovering Console sheet using
 The Console shell and Authorities screenshots render synthetic fixtures from `web/mock/store.ts` (`Provincetown Harbor`, `Wellfleet`, `Chatham`, `Portland`, `Truro`, `Jane Doe`, `Sam Carter`, `Pat Quinn`, `hm@provincetown-ma.gov`, `pete@pierkeeper.com`). The Compliance screenshots render synthetic fixtures (`Menantic Aviation LLC`, `Arel English`, `Pete Whinn`, `Railway`, `Stripe`, `Seth Webster`, `Casey Lin`) inside the real `AppLayout` shell.
 
 ## 9. Changes
+
+- Dec 28, 2026: moved shared behavior into Tideline and proposed a continuous vertical descent.
 
 - Dec 18, 2026: removed the gray-out of `Visor`, `Left side` and `Right side`. Without a record, these positions list the moorings in view on the chart (`ConsoleInView`), with status counts and filters. Issue #843, third change.
 - Dec 18, 2026: merged the chart search and the record search into one search box on the left of the top bar. Added the admin menu as a drawer in `Retracted`, `Visor`, `Left side` and `Right side`. It slides out from the right in `Right side`. Issue #843, second change.

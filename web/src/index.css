@@ -329,7 +329,7 @@
   }
 }
 
-/* Console V2 panel, grip anchor, and drag preview ghost geometry (#834).
+/* Current Console geometry (#834). Design target: docs/design-system/components/Console/.
    Static rules guarantee Tailwind v4 emits every offset rule across breakpoints. */
 [data-console-shell="true"] {
   --console-top-offset: calc(var(--env-banner-h, 0px) + var(--impersonation-bar-h, 0px));
@@ -405,7 +405,7 @@
     transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The retracted tab lives in the middle of the top bar (h-14, 0.75rem inset), as in docs/designs/console-on-chart/. */
+/* The retracted tab lives in the middle of the top bar (h-14, 0.75rem inset). */
 [data-console-grip-anchor="true"][data-console-grip-position="retracted"] {
   top: calc(var(--console-top-offset, 0px) + 2.5rem);
   right: auto;

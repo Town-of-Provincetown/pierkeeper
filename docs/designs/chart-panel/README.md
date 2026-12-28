@@ -1,5 +1,5 @@
 **Date** · Dec 15, 2026<br>
-**Status** · Draft for review. No application code changed.<br>
+**Retired study.** The [Tideline Console](../../design-system/components/Console/README.md) supersedes all placement alternatives below.<br>
 **Input** · [Issue #831](https://github.com/Town-of-Provincetown/pierkeeper/issues/831), [Mooring details](https://github.com/Town-of-Provincetown/pierkeeper/blob/c35060ef/web/src/moorings/MooringPage.tsx) and [Area details](https://github.com/Town-of-Provincetown/pierkeeper/tree/c35060ef/docs/designs/area-details)<br>
 **Design system** · [Tideline](https://github.com/Town-of-Provincetown/pierkeeper/tree/c35060ef/docs/design-system)<br>
 **Mockup / editable source** · [Open the standalone HTML](./mockup.html)<br>
@@ -89,7 +89,7 @@ Select **Compare** to see the alternatives. Select a picture to try that version
 
 ## 4. Fits with
 
-The study keeps the chart active under the record while browsing. The [current desk](https://github.com/Town-of-Provincetown/pierkeeper/tree/c35060ef/docs/designs/console) uses a still chart.
+The original Desk comparison is historical. Use the current Console brief for chart behavior.
 The [Tideline components](https://github.com/Town-of-Provincetown/pierkeeper/tree/c35060ef/web/src/tideline) supply the mark, state glyphs, facts, detail layout, type and colors.
 The [navigation files](https://github.com/Town-of-Provincetown/pierkeeper/tree/c35060ef/web/src/nav) supply the section headings and staff labels.
 The HTML includes their rendered markup. The drawer, placement controls, chart and review bar are specific to this study.
