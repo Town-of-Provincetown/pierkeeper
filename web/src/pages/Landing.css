@@ -45,28 +45,24 @@
 .landing-skip:focus {
   transform: translateY(0);
 }
+.landing-header {
+  padding-block: 20px;
+}
 .landing-nav {
-  height: 104px;
+  min-height: 64px;
+  padding: 8px 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 .landing-brand {
+  height: 34px;
+}
+.landing-nav a {
   display: inline-flex;
   align-items: center;
-  font-size: 23px;
-  letter-spacing: -1px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.landing-brand svg {
-  width: 30px;
-  height: 30px;
-  margin-right: 9px;
-}
-.brand-dot {
-  color: var(--accent);
+  min-height: 44px;
 }
 .landing-nav nav {
   display: flex;
@@ -76,7 +72,9 @@
   font-weight: 550;
 }
 .landing-nav nav > a:not(.landing-button):hover {
-  color: #bc4b18;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .landing-button {
   display: inline-flex;
@@ -181,7 +179,8 @@
   gap: 40px;
   font-size: 9px;
   letter-spacing: 2px;
-  color: #7a8982;
+  padding: 16px 8px;
+  color: var(--ink);
 }
 .product-preview {
   margin-top: 55px;
@@ -322,10 +321,12 @@
 .municipal-heading h2 span {
   color: #a8bead;
 }
-.municipal-heading > svg {
+.municipal-heading > .office-mark {
   width: 90px;
   height: 90px;
-  color: #a1b99c;
+  background: var(--paper);
+  border-radius: 50%;
+  padding: 12px;
   flex-shrink: 0;
 }
 .audience-grid {
@@ -530,11 +531,7 @@
   flex-wrap: wrap;
 }
 .landing-footer .landing-brand {
-  font-size: 18px;
-}
-.landing-footer .landing-brand svg {
-  width: 23px;
-  height: 23px;
+  height: 26px;
 }
 .landing-footer p {
   font-size: 10px;
@@ -589,7 +586,7 @@
     font-size: 12px;
   }
   .hero-coordinate {
-    right: 30px;
+    display: none;
   }
   .cta-rings {
     right: -210px;
@@ -603,17 +600,17 @@
     padding-left: 22px;
     padding-right: 22px;
   }
+  .landing-header {
+    padding-block: 12px;
+    padding-inline: 12px;
+  }
   .landing-nav {
-    height: 82px;
+    min-height: 58px;
+    padding: 6px 12px;
     gap: 12px;
   }
   .landing-brand {
-    font-size: 20px;
-  }
-  .landing-brand svg {
-    width: 25px;
-    height: 25px;
-    margin-right: 6px;
+    height: 27px;
   }
   .landing-nav nav {
     gap: 14px;
@@ -661,9 +658,6 @@
     font-size: 10px;
     line-height: 1.7;
     max-width: 280px;
-  }
-  .hero-coordinate {
-    display: none;
   }
   .product-preview {
     margin-top: 35px;
@@ -724,7 +718,7 @@
     gap: 28px;
     padding: 28px;
   }
-  .municipal-heading > svg {
+  .municipal-heading > .office-mark {
     display: none;
   }
   .audience-grid {
@@ -906,7 +900,7 @@
 }
 
 /* The landing page over the one map (map/MapFrame.tsx). The map is fixed behind the page, and the
-   hero is transparent over it. Every section after the hero is solid and covers the map. */
+   hero and product preview float over it. The solid background begins at the services section. */
 .landing-map {
   position: fixed;
   top: var(--env-banner-h, 0px);
@@ -936,7 +930,7 @@
   position: relative;
 }
 .landing-preview {
-  padding-bottom: 8px;
+  padding-bottom: clamp(24px, 4vw, 48px);
 }
 .landing-preview .product-preview {
   margin-top: 0;
@@ -944,17 +938,15 @@
 .landing-hero {
   min-height: max(520px, calc(88svh - 104px));
 }
-.hero-copy {
+.landing-glass {
   background: var(--veil);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-radius: 14px;
-  padding: 34px 38px;
   box-shadow: 0 18px 50px -28px #17353270;
 }
-.landing-nav .landing-nav-section,
-.landing-nav nav > a:not(.landing-button) {
-  text-shadow: 0 0 10px var(--paper);
+.hero-copy {
+  padding: 34px 38px;
 }
 .hero-map-credit {
   position: absolute;

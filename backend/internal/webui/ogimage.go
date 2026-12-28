@@ -2,7 +2,9 @@ package webui
 
 import (
 	"bytes"
-	"math"
+	_ "embed"
+	"image"
+	"image/png"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,7 +63,11 @@ func renderOGCard(name, brandHex string) (_ []byte, err error) {
 	drawWave(dc, ogH-82, 0xb5, 0xd3, 0xde, 1)
 	drawWave(dc, ogH-42, 0xb5, 0xd3, 0xde, 0.6)
 
-	drawMark(dc, 100, 170, 240)
+	mark, err := keeperImage()
+	if err != nil {
+		return nil, err
+	}
+	dc.DrawImage(mark, 100, 170)
 
 	// municipality name (Tideline abyss; shrink to fit the right column)
 	const textX = 400.0
@@ -87,46 +93,14 @@ func renderOGCard(name, brandHex string) (_ []byte, err error) {
 	return buf.Bytes(), nil
 }
 
-// drawMark renders the keeper, the PierKeeper mark, in a square of the given size whose
-// top-left is (ox, oy). A dock cleat is the body. A striped mooring ball is the head. The
-// shapes come from web/src/tideline/PierKeeperMark.tsx, on its 64-unit grid.
-func drawMark(dc *gg.Context, ox, oy, size float64) {
-	dc.Push()
-	defer dc.Pop()
-	dc.Translate(ox, oy)
-	dc.Scale(size/64, size/64)
+// Rasterized from the same transparent keeper.svg used by the browser.
+//
+//go:embed keeper.png
+var keeperPNG []byte
 
-	// cleat
-	dc.SetRGB255(0x0d, 0x1b, 0x1e)
-	dc.MoveTo(5, 31.5)
-	dc.CubicTo(17, 33.2, 47, 33.2, 59, 31.5)
-	dc.CubicTo(63.5, 31, 65, 36, 61, 37.7)
-	dc.CubicTo(55, 40.1, 49, 40.3, 46.5, 44)
-	dc.CubicTo(44.2, 47.4, 47, 54.5, 53, 59.5)
-	dc.LineTo(39.5, 59.5)
-	dc.CubicTo(39, 51.5, 36.5, 48.5, 32, 48.5)
-	dc.CubicTo(27.5, 48.5, 25, 51.5, 24.5, 59.5)
-	dc.LineTo(11, 59.5)
-	dc.CubicTo(17, 54.5, 19.8, 47.4, 17.5, 44)
-	dc.CubicTo(15, 40.3, 9, 40.1, 3, 37.7)
-	dc.CubicTo(-1, 36, 0.5, 31, 5, 31.5)
-	dc.ClosePath()
-	dc.Fill()
-
-	// mooring ball: two caps with a gap for the stripe
-	const cx, cy, r = 32.0, 16.0, 13.0
-	dc.SetRGB255(0xc8, 0x19, 0x7c)
-	top := math.Asin(-3.4 / r)
-	dc.DrawArc(cx, cy, r, math.Pi-top, 2*math.Pi+top)
-	dc.QuadraticTo(cx, 15.6, 19.45, 12.6)
-	dc.ClosePath()
-	dc.Fill()
-	bottom := math.Asin(0.9 / r)
-	dc.DrawArc(cx, cy, r, bottom, math.Pi-bottom)
-	dc.QuadraticTo(cx, 19.9, 44.97, 16.9)
-	dc.ClosePath()
-	dc.Fill()
-}
+var keeperImage = sync.OnceValues(func() (image.Image, error) {
+	return png.Decode(bytes.NewReader(keeperPNG))
+})
 
 // wavePath appends a sine-like stroke (alternating quadratic humps) to the current path.
 func wavePath(dc *gg.Context, x0, x1, y, amp, step float64) {

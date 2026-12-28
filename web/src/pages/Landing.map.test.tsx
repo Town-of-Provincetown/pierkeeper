@@ -155,6 +155,18 @@ describe("the landing page over the one map", () => {
     expect(screen.getByRole("link", { name: /Explore the harbors/ })).toHaveAttribute("href", "/explore");
   });
 
+  it("returns from About PierKeeper with the wordmark and links on the same panel", async () => {
+    const { user } = start("/explore");
+    await user.click(await screen.findByRole("link", { name: "About PierKeeper" }));
+    const links = await screen.findByRole("navigation", { name: "Main navigation" });
+    const panel = links.closest(".landing-nav");
+    expect(panel).toHaveClass("landing-glass");
+    expect(panel).toContainElement(screen.getByRole("link", { name: "PierKeeper home" }));
+    expect(within(links).getByRole("link", { name: "Map" })).toHaveAttribute("href", "/explore");
+    expect(within(links).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    await waitFor(() => expect(document.querySelector(".landing-map")).toHaveAttribute("inert"));
+  });
+
   it("goes to /explore on the same map, at the same view, and Back returns", async () => {
     const { assign, replace, user } = start("/");
     const map = await theMap();

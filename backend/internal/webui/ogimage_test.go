@@ -43,8 +43,9 @@ func TestRenderOGCardDrawsTheKeeper(t *testing.T) {
 		want color.RGBA
 	}{
 		{"cleat", 32, 42, color.RGBA{0x0d, 0x1b, 0x1e, 0xff}},
-		{"top of the ball", 32, 8, color.RGBA{0xc8, 0x19, 0x7c, 0xff}},
-		{"stripe", 32, 16.2, color.RGBA{0xed, 0xf0, 0xef, 0xff}},
+		{"neckline", 32, 32, color.RGBA{0xed, 0xf0, 0xef, 0xff}},
+		{"top of the ball", 32, 12, color.RGBA{0xc8, 0x19, 0x7c, 0xff}},
+		{"stripe", 32, 18.45, color.RGBA{0xed, 0xf0, 0xef, 0xff}},
 		{"bottom of the ball", 32, 24, color.RGBA{0xc8, 0x19, 0x7c, 0xff}},
 	} {
 		got := color.RGBAModel.Convert(img.At(int(100+c.x*scale), int(170+c.y*scale)))

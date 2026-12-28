@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { ChartBackdrop } from "./ChartBackdrop";
-import { PierKeeperMark } from "./PierKeeperMark";
+import { TaskBrand } from "./PierKeeperMark";
 
 export interface TaskShellProps {
   title: string;
@@ -29,7 +29,6 @@ export function TaskShell({
   children,
 }: TaskShellProps) {
   const tenant = useTenant();
-  const brandLabel = tenant?.name ?? "PierKeeper";
   const stepText = `Step ${step} of ${totalSteps} · ${stepLabel}`;
   const stepCount = Math.max(0, totalSteps);
 
@@ -57,7 +56,7 @@ export function TaskShell({
 
         <header className="mb-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <PierKeeperMark label={brandLabel} markClassName="h-8 w-8 shrink-0" />
+            <TaskBrand town={tenant?.name} />
             <p className="tideline-tabular text-xs font-medium tracking-wide text-tideline-magenta">
               {stepText}
             </p>
