@@ -1,6 +1,7 @@
+import { useLayoutEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { fireEvent, within } from "@testing-library/react";
+import { createEvent, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders, screen, waitFor } from "../test/renderWithProviders";
 import { server } from "../test/server";
@@ -86,6 +87,24 @@ describe("Show where files can go", () => {
     expect(screen.getByRole("button", { name: /^Drop files here/ })).toBeInTheDocument();
     fireEvent.dragLeave(document.body, { dataTransfer: transfer([]) });
     expect(screen.queryByRole("button", { name: /^Drop files here/ })).not.toBeInTheDocument();
+  });
+
+  it("sees files that are over the page at the moment the box appears", async () => {
+    let defaultPrevented = false;
+    // The layout effect of a parent runs after the box is in the document and before React runs
+    // passive effects. A listener that attaches in a passive effect always misses this event.
+    function DragAsBoxAppears({ children }: { children: ReactNode }) {
+      useLayoutEffect(() => {
+        const event = createEvent.dragOver(document.body, { dataTransfer: transfer([fileOf("a.jpg", "image/jpeg")]) });
+        document.body.dispatchEvent(event);
+        defaultPrevented = event.defaultPrevented;
+      }, []);
+      return children;
+    }
+    renderWithProviders(<DragAsBoxAppears><LogEntryComposer onCreated={vi.fn()} /></DragAsBoxAppears>);
+    await screen.findByLabelText("Note");
+    expect(screen.getByRole("button", { name: /^Drop files here/ })).toBeInTheDocument();
+    expect(defaultPrevented).toBe(true);
   });
 });
 
