@@ -757,7 +757,7 @@ function AppLayoutShell({
 // AppLayout frames every page with the navigation of its area. The page (the Outlet)
 // stays at ONE position in the tree across resident/none switches, so a page that hides
 // the bar is never unmounted and mounted again by the switch. Admin Console routes render
-// inside the 5-position Tideline Console overlay over the persistent full-viewport chart.
+// in the Tideline Console over one live chart. See docs/design-system/components/Console/.
 export function AppLayout() {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();

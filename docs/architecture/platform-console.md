@@ -4,6 +4,8 @@
 > the rules for every change and an index of these files. Update this file in the same
 > change as the code it describes (convention #12).
 
+For Top Nav, position controls, motion and layout, follow the [Tideline Console brief](../design-system/components/Console/README.md).
+
 ## Platform console (built)
 
 Super-admin management of municipalities, at the root of the platform host, — replaces the SQL bootstrap for tenant

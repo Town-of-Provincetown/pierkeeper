@@ -25,7 +25,7 @@ function CloseIcon() {
   );
 }
 
-// AdminBar renders the Tideline Depth 3 hovering Console sheet header.
+// Legacy AdminBar for older callers. Use Tideline ConsoleTopPill for Console V2.
 // Clicking × returns to the chart ("/" in both a town and the platform console).
 export function AdminBar({
   drawerOpen,

@@ -4,11 +4,11 @@
 **Status:** Implementation brief for issue #348.
 **Input:** `docs/designs/tideline/screens/layers-desktop.png` (Depth 3 Desk) and `docs/design-system/brief.md`.
 
-This folder defines the Administrator's Desk (`/console/desk`) inside the Tideline Depth 3 hovering Console sheet over `ChartBackdrop`.
+This folder defines the contents of the Administrator’s Desk inside the [Tideline Console](../../design-system/components/Console/README.md).
 
 ## 1. Layout and depth
 
-- `/console/desk` renders inside `AppLayout`'s Depth 3 Console sheet (`.tideline-glass-desk`, `AdminBar`, `AdminSidebar`) over the frozen chart.
+- Keep the existing chart mounted and render the Desk in the scrolling Console body.
 - The page header shows **"Needs you · N"** with `.tideline-tabular` count in Chart magenta (`#C8197C`) when items need a decision, and a **Return to live chart** button that opens `/` in one click.
 
 ## 2. Aggregated sources and inline history

@@ -1,19 +1,8 @@
-# PierKeeper design brief
+# Tideline foundations
 
-**Status:** Decisions confirmed Dec 7, 2026. No application code changed yet.
-**Date:** Dec 5, 2026
-**Owner:** Pete. **Reviewer:** Arel.
-**Direction:** Tideline (Pete decided this on Dec 5, 2026).
+[Tideline](README.md) defines PierKeeper across all roles. Use these principles with the [interaction rules](interactions.md) and [Console V2 brief](components/Console/README.md). Current CSS and older studies document implementation history. A proposed design stays separate from a shipped change until review.
 
-This brief says where the design of PierKeeper goes. Read it before you start a new design
-or a design brief in `docs/designs/<feature>/`.
-
-- **This brief** sets the direction: who the app is for, the principles, and the visual
-  language that new designs use.
-- **`README.md` and `tokens.json` in this folder** say how the built app looks today. The code
-  is the source of truth for a built page.
-- **When the two differ:** a built page keeps its current look until a design brief for that
-  page changes it. A new design follows this brief. Do not restyle the whole app in one change.
+**Owner** Pete · **Reviewer** Arel · Original decisions December 7, 2026
 
 ## 1. What PierKeeper is
 
@@ -64,8 +53,7 @@ a municipality or marina. Never write "member", "membership", or "Boater" as a r
      under it.
    - **Task (depth 2):** one job, such as "Request a mooring, step 2 of 3", on frosted glass.
      The chart stops moving.
-   - **Desk (depth 3):** the Admin's work, such as "Needs you · 7". The chart is a still
-     picture under the desk. It does not load while the person works. One click brings it back.
+   - **Desk (depth 3)** gives staff a workspace over the live chart. The Top Nav expands into the [Console](components/Console/README.md). Preserve chart position and scale when the workspace moves.
 6. **One app, one record, many viewers.** All people see the same page for a record. The
    relationship of the viewer to the record, their permissions and the towns that share data
    decide what shows and which buttons appear. A viewer sees "Seen as …" when it helps. The
@@ -86,7 +74,7 @@ a municipality or marina. Never write "member", "membership", or "Boater" as a r
 
 ## 4. Visual language (Tideline)
 
-This is the target. The built app does not use it yet (see "When the two differ" above).
+Use these values for new work. The catalog identifies older treatments pending migration.
 
 ### Color
 
@@ -124,7 +112,7 @@ large text there.
 | 0 Chart | No glass | The chart is live. |
 | 1 Place | Clear glass | White 66%, blur 26, saturation 1.7. The chart is live under it. |
 | 2 Task | Frosted glass | Blur 10, veil 34%. The chart stops moving. |
-| 3 Desk | Frozen | Blur 26, veil 70%. A still picture, not a map. |
+| 3 Desk | Desk glass | Blur 26 px. Keep one live chart mounted. Full down hides its controls. |
 
 ### Marks on the chart
 
@@ -145,9 +133,6 @@ open mooring (a green ring), taken mooring (a small filled dot).
 
 ## 6. Not designed yet
 
-- The full Desk for the Admin, beyond "Needs you" and the main surface in the Tideline
-  canvas.
-- The platform console in the Tideline look.
 - The claim flow after "Start the claim", and how a town proves that the person works for it.
 - The data behind "every harbor" and the estimates, such as counts from aerial photos.
 - A base map that looks like a nautical chart. The app uses OpenStreetMap today.
@@ -167,6 +152,8 @@ open mooring (a green ring), taken mooring (a small filled dot).
 
 
 ## Changes
+
+- Dec 28, 2026 · Integrated Console V2 and retired the static Desk backdrop.
 
 - Dec 23, 2026: the keeper mark replaces the pin and waves. The name beside it stays plain.
 - Dec 7, 2026: recorded decisions on terminology, magenta primary buttons, brand mark,

@@ -4,6 +4,10 @@ Open source, multi-tenant software for municipal harbor management. The Town of 
 
 See [AGENTS.md](AGENTS.md) for standing rules, conventions, and the documentation index.
 
+## Design
+
+[Tideline](docs/design-system/README.md) is PierKeeper’s single design system. Start there for every screen, control, interaction and transition. The [Console V2 brief](docs/design-system/components/Console/README.md) and [motion study](docs/designs/console-on-chart/mockup.html) show how the workspace opens from the Top Nav.
+
 ## Stack and prerequisites
 
 Pinned toolchain versions live in [package.json](package.json) (`node`, `pnpm`, `typescript`) and [backend/go.mod](backend/go.mod) (`go`).

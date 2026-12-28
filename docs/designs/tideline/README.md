@@ -1,4 +1,6 @@
-# Tideline concept
+# Tideline concept archive
+
+Use [Tideline](../../design-system/README.md) for current guidance. The original canvases document exploration only.
 
 **Date:** Dec 7, 2026
 **Status:** Decisions confirmed Dec 7, 2026 (#338). No application code changed.
@@ -28,7 +30,7 @@
 ## 2. Main design decisions
 
 1. **The chart is home.** Everyone starts on one coastal chart (`Chart.dc.html`, `GlassPhone.dc.html`). Towns that run on PierKeeper show as filled dots; listed towns show as rings.
-2. **Four depths over one chart.** Screens sit at one depth (`Layers.dc.html`, `Glass.dc.html`): Chart (depth 0, live map, no glass), Place (depth 1, clear glass), Task (depth 2, frosted glass), and Desk (depth 3, frozen still picture).
+2. **Four depths over one chart.** Screens sit at one depth (`Layers.dc.html`, `Glass.dc.html`): Chart (depth 0, live map, no glass), Place (depth 1, clear glass), Task (depth 2, frosted glass), and Desk (depth 3, [Console over the live chart](../../design-system/components/Console/README.md)).
 3. **One app, one record, many viewers.** Every viewer sees the same underlying record (`OneApp.dc.html`, `Viewers.dc.html`, `Audit.dc.html`). Role, town relationship, and dated grants control which fields and actions appear.
 4. **Confirmed role words (Dec 7, 2026).** User-facing copy uses **Superuser**, **Admin**, **Customer**, and **Visitor** (`docs/design-system/brief.md` section 7). Note: the exported concept artboards still contain earlier terms such as "harbormaster" or "Boater" in sample prose.
 5. **Primary button color (Dec 7, 2026).** Chart magenta (`#C8197C`, hover `#A8146A`) fills primary buttons across every town and marks items that need a person to act. Note: several earlier concept artboards still render `#0D1B1E` Abyss fills on primary buttons; implementation uses Chart magenta.
@@ -63,8 +65,6 @@
 
 ## 5. Not designed yet
 
-- The full Admin Desk beyond "Needs you" and the main surface in `Main.dc.html`.
-- The platform console in the Tideline look.
 - The claim verification flow after "Start the claim" (`Claim.dc.html`) to prove town employment.
 - The data pipeline behind "every harbor" and aerial-photo mooring estimates.
 - A custom nautical base map beyond OpenStreetMap.
