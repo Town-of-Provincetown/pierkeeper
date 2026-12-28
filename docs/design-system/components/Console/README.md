@@ -1,6 +1,6 @@
 # Tideline · Console V2
 
-**The Top Nav is the retracted Console.** Pulling its lower edge down opens the workspace over the same live chart. This applies to the platform Console and every Authority.
+**The Top Nav is always visible.** Retraction hides only the workspace. Keep the full glass bar, identity, navigation controls and grip visible at rest and throughout motion. Pulling its lower edge down opens the workspace over the same live chart. This applies to the platform Console and every Authority.
 
 **Design review · December 28, 2026.** The continuous descent is proposed. The released UI still positions the nav and panel separately. [Play the interactive study](../../../designs/console-on-chart/mockup.html) or [compare the eight frames](../../../designs/console-on-chart/README.md). The tour control belongs only to the study.
 

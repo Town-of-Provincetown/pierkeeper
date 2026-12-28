@@ -13,6 +13,20 @@ async function check(browser, width, height) {
   page.on("pageerror", error => errors.push(error.message));
   await page.setContent(html);
   const box = id => page.locator("#" + id).boundingBox();
+  async function checkTopNav() {
+    // The transparent header relies on the drawer for its glass, even at rest.
+    const glass = await page.locator("#drawer").evaluate(el => {
+      const style = getComputedStyle(el);
+      return { opacity: style.opacity, visibility: style.visibility, background: style.backgroundColor };
+    });
+    assert.equal(glass.opacity, "1", "Top Nav glass must stay visible");
+    assert.equal(glass.visibility, "visible");
+    assert.notEqual(glass.background, "rgba(0, 0, 0, 0)");
+    assert.ok(await page.locator("#rail .brand svg").isVisible());
+    assert.equal(await page.locator("#rail .dock-buttons button:visible").count(), 4);
+  }
+  await page.locator("#drawer").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  await checkTopNav();
   const rail = await box("rail");
   const position = () => page.locator("#prototype").getAttribute("data-dock");
   const stops = { retracted: rail.y + rail.height, visor: height / 4, half: height / 2, full: height - rail.y };
@@ -20,6 +34,7 @@ async function check(browser, width, height) {
   for (const stop of ["visor", "half", "full", "half", "visor", "retracted"]) {
     await page.waitForSelector('[data-dock="' + stop + '"]', { timeout: 4000 });
     await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.transitionProperty === "height").map(a => a.finished)));
+    await checkTopNav();
     assert.deepEqual(await box("rail"), rail);
     const panel = await box("drawer");
     const grip = await box("grip");

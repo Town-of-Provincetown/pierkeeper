@@ -931,21 +931,9 @@ textarea {
     inset 0 -2px 5px rgb(255 255 255 / 38%),
     0 2px 5px rgb(13 27 30 / 10%),
     0 16px 34px rgb(13 27 30 / 17%);
-  transition:
-    width var(--snap),
-    height var(--snap),
-    opacity 100ms ease-out,
-    border-radius var(--snap);
+  transition: height var(--snap);
 }
-#prototype[data-dock="retracted"]:not(.dragging) #drawer {
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    width var(--snap),
-    height var(--snap),
-    opacity 130ms 155ms,
-    border-radius var(--snap);
-}
+/* Retract the workspace only. The glass behind Top Nav stays in place. */
 [data-dock="retracted"] #drawer > * {
   visibility: hidden;
 }
@@ -2665,11 +2653,9 @@ textarea {
   border-radius: 0;
 }
 #prototype[data-dock] #drawer {
-  opacity: 1;
   background: rgb(251 252 251 / 92%);
   backdrop-filter: blur(26px);
   border-radius: 16px;
-  transition: height var(--snap);
 }
 #prototype.dragging #drawer, #prototype.dragging #grip { transition: none; }
 #prototype:not([data-dock="retracted"]) #rail {

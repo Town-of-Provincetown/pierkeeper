@@ -15,7 +15,7 @@ Drag the grip or choose a position icon. Click the grip to open or retract. With
 | Half down | [Desktop](screens/descent-half-desktop.png) | [Phone](screens/descent-half-phone.png) |
 | Full down | [Desktop](screens/descent-full-desktop.png) | [Phone](screens/descent-full-phone.png) |
 
-Watch the fixed upper corners, the moving lower corners and the mooring markers. Select M-115, switch records, edit a staff note or try moving a mooring. All data are examples. Reload to reset. The tour and compact position buttons are review aids. Side docking is outside this study.
+The entire Top Nav stays visible when retracted. Watch the fixed upper corners, the moving lower corners and the mooring markers. Select M-115, switch records, edit a staff note or try moving a mooring. All data are examples. Reload to reset. The tour and compact position buttons are review aids. Side docking is outside this study.
 
 ## Changes
 
@@ -23,4 +23,4 @@ Watch the fixed upper corners, the moving lower corners and the mooring markers.
 
 ## Check the study
 
-Run `node docs/designs/console-on-chart/check.cjs` from the root with the e2e dependencies and Chromium installed. Set `CHROMIUM_PATH` to use a local browser. Set `STANDALONE_PLAYWRIGHT=1` if only the standalone Playwright package is installed. The check loads only the standalone HTML. It covers both viewport sizes, the tour, edge alignment, keyboard input, cancellation, reduced motion and draft retention.
+Run `node docs/designs/console-on-chart/check.cjs` from the root with the e2e dependencies and Chromium installed. Set `CHROMIUM_PATH` to use a local browser. Set `STANDALONE_PLAYWRIGHT=1` if only the standalone Playwright package is installed. The check loads only the standalone HTML. It covers both viewport sizes, the tour, Top Nav visibility, edge alignment, keyboard input, cancellation, reduced motion and draft retention.
