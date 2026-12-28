@@ -170,6 +170,9 @@ func (l *Lookup) TenantForSlug(ctx context.Context, slug string) (*tenancy.Tenan
 	}, nil
 }
 
+// The linker sets this value when the image builds. A runtime variable can change on redeploy.
+var buildRevision string
+
 // GetHealth reports whether the app can actually serve, not merely whether the process
 // is running. It used to return a hardcoded "ok", which let a total PostGIS outage look
 // green for hours: /health answered 200 while every map, permit and application read
@@ -179,16 +182,25 @@ func (l *Lookup) TenantForSlug(ctx context.Context, slug string) (*tenancy.Tenan
 // The checks live in db.Store.CheckHealth, which the alert monitor (internal/alerts) also
 // runs every minute, so the endpoint and the alerts can never disagree.
 func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
-	h := s.store.CheckHealth(ctx)
+	return healthResponse(s.store.CheckHealth(ctx), buildRevision), nil
+}
+
+func healthResponse(h db.HealthCheck, revision string) GetHealthResponseObject {
 	body := Health{Status: "ok", Database: &h.DatabaseOK, Postgis: &h.PostGISOK}
 	if !h.OK() {
 		body.Status = "degraded"
 		body.Detail = &h.Detail
 		log.Printf("health: degraded — %s", h.Detail)
 		// 503 so uptime monitoring and Railway see the outage instead of a green tick.
-		return GetHealth503JSONResponse(body), nil
+		return GetHealth503JSONResponse{
+			Body:    body,
+			Headers: GetHealth503ResponseHeaders{XPierKeeperRevision: strPtrIfSet(revision)},
+		}
 	}
-	return GetHealth200JSONResponse(body), nil
+	return GetHealth200JSONResponse{
+		Body:    body,
+		Headers: GetHealth200ResponseHeaders{XPierKeeperRevision: strPtrIfSet(revision)},
+	}
 }
 
 func approvedTenantLogoURL(raw *string) *string {

@@ -15412,7 +15412,10 @@ export interface components {
         DirectoryDirParam: components["schemas"]["DirectorySortDir"];
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The full Git commit ID in the server binary. Local builds can omit this header. */
+        BuildRevision: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -15429,6 +15432,7 @@ export interface operations {
             /** @description all dependencies healthy */
             200: {
                 headers: {
+                    "X-PierKeeper-Revision": components["headers"]["BuildRevision"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -15438,6 +15442,7 @@ export interface operations {
             /** @description a required dependency is unavailable */
             503: {
                 headers: {
+                    "X-PierKeeper-Revision": components["headers"]["BuildRevision"];
                     [name: string]: unknown;
                 };
                 content: {

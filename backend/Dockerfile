@@ -57,10 +57,14 @@ RUN --mount=type=cache,id=s/625b52e1-de12-48fd-9ce0-ef5060dab2c3-/go/pkg/mod,tar
     go build ./cmd/server ./cmd/migrate
 # Place the built SPA where go:embed expects it (overwrites the committed placeholder).
 COPY --from=web /app/web/dist/ ./internal/webui/public/
+ARG RAILWAY_GIT_COMMIT_SHA=""
 # Now only internal/webui (the embedded files) and the two main packages change: seconds.
 RUN --mount=type=cache,id=s/625b52e1-de12-48fd-9ce0-ef5060dab2c3-/go/pkg/mod,target=/go/pkg/mod \
     --mount=type=cache,id=s/625b52e1-de12-48fd-9ce0-ef5060dab2c3-/root/.cache/go-build,target=/root/.cache/go-build \
-    go build -o /out/server ./cmd/server && go build -o /out/migrate ./cmd/migrate
+    case "$RAILWAY_GIT_COMMIT_SHA" in *[!0-9a-f]*) exit 1 ;; esac && \
+    { test -z "$RAILWAY_GIT_COMMIT_SHA" || test "${#RAILWAY_GIT_COMMIT_SHA}" -eq 40; } && \
+    go build -ldflags "-X github.com/Town-of-Provincetown/pierkeeper/backend/internal/api.buildRevision=$RAILWAY_GIT_COMMIT_SHA" -o /out/server ./cmd/server && \
+    go build -o /out/migrate ./cmd/migrate
 
 # 3. Runtime with both binaries + the GDAL CLI.
 # NOTE: this is debian:13-slim, NOT distroless-static. The async sonar-ingest worker shells out
