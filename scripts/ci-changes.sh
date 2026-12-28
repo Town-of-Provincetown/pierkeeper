@@ -62,10 +62,12 @@ main() {
     return
   fi
 
-  echo "Changes since $base (the newest ancestor that passed CI):"
-  git diff --name-only "$base" HEAD | sed 's/^/  /'
-  local parts
-  parts=$(git diff --name-only "$base" HEAD | classify)
+  # Rename detection hides the old path. Removing code can require tests even when the new path is documentation.
+  local paths parts
+  paths=$(git diff --no-renames --name-only "$base" HEAD)
+  echo "Changes since $base:"
+  sed 's/^/  /' <<<"$paths"
+  parts=$(classify <<<"$paths")
   # Some tests compare the two halves (tenancy/reserved_test.go reads web/src/App.tsx). A pull
   # request runs only its own half, so the queue runs both for each change to code.
   if [[ ${EVENT:-} == merge_group && $parts == *true* ]]; then

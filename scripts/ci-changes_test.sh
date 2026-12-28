@@ -53,25 +53,47 @@ trap 'rm -rf "$tmp"' EXIT
   fi
   echo "ok   manual CI with only origin/production"
 
+  expect_jobs() {
+    local event=$1 label=$2 backend=$3 web=$4 before base_var=PR_BASE
+    before=$(git rev-parse HEAD^)
+    if [[ $event == merge_group ]]; then base_var=QUEUE_BASE; fi
+    : >"$tmp/output"
+    env EVENT="$event" "$base_var=$before" GITHUB_OUTPUT="$tmp/output" "$here/ci-changes.sh" >/dev/null
+    if ! diff -u <(printf 'base=%s\nbackend=%s\nweb=%s\n' "$before" "$backend" "$web") "$tmp/output"; then
+      echo "FAIL $event, $label"
+      exit 1
+    fi
+    echo "ok   $event, $label"
+  }
+
   # The queue compares with the commit before the change, and runs both halves for any code.
   queue() {
-    local label=$1 path=$2 want=$3 before
-    before=$(git rev-parse HEAD)
+    local label=$1 path=$2 want=$3
     mkdir -p "$(dirname "$path")"
     echo change >"$path"
     git add "$path"
     git commit -qm "$label"
-    : >"$tmp/output"
-    EVENT=merge_group QUEUE_BASE="$before" GITHUB_OUTPUT="$tmp/output" "$here/ci-changes.sh" >/dev/null
-    if ! diff -u <(printf 'base=%s\nbackend=%s\nweb=%s\n' "$before" "$want" "$want") "$tmp/output"; then
-      echo "FAIL the queue, $label"
-      exit 1
-    fi
-    echo "ok   the queue, $label"
+    expect_jobs merge_group "$label" "$want" "$want"
   }
   queue "web only" web/a.ts true
   queue "backend only" backend/a.go true
   queue "docs only" docs/a.md false
+
+  # Reproduce rename detection even when the caller disabled it globally.
+  git config diff.renames true
+  check_move() {
+    local from=$1 to=$2 backend=$3 web=$4 both=false
+    git mv "$from" "$to"
+    git commit -qm "Move $from to $to"
+    expect_jobs pull_request "$from to $to" "$backend" "$web"
+    if [[ $backend == true || $web == true ]]; then both=true; fi
+    expect_jobs merge_group "$from to $to" "$both" "$both"
+  }
+  check_move backend/a.go docs/example.md true false
+  check_move docs/example.md web/example.ts false true
+  check_move web/example.ts backend/example.go true true
+  check_move web/a.ts docs/a.ts false true
+  check_move docs/a.md docs/guide.md false false
 )
 
 exit $fail
