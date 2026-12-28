@@ -140,24 +140,26 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
       <a className="landing-skip" href="#main">
         Skip to content
       </a>
-      <header className="landing-nav landing-container">
-        <a href="#" aria-label="PierKeeper home">
-          <PierKeeperWordmark className="landing-brand" />
-        </a>
-        <nav aria-label="Main navigation">
-          <a className="landing-nav-section" href="#product">
-            The harbor
+      <header className="landing-container landing-header">
+        <div className="landing-nav landing-glass">
+          <a href="#" aria-label="PierKeeper home">
+            <PierKeeperWordmark className="landing-brand" />
           </a>
-          <a className="landing-nav-section" href="#office">
-            The office
-          </a>
-          <Link to="/explore">Map</Link>
-          <Link to="/login">Sign in</Link>
-        </nav>
+          <nav aria-label="Main navigation">
+            <a className="landing-nav-section" href="#product">
+              The harbor
+            </a>
+            <a className="landing-nav-section" href="#office">
+              The office
+            </a>
+            <Link to="/explore">Map</Link>
+            <Link to="/login">Sign in</Link>
+          </nav>
+        </div>
       </header>
       <main id="main">
         <section className="landing-hero landing-container">
-          <div className="hero-copy">
+          <div className="hero-copy landing-glass">
             <p className="landing-eyebrow">
               <span className="status-dot" /> TOWN OF PROVINCETOWN
             </p>
@@ -182,7 +184,7 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
               Owned by the Town of Provincetown.
             </p>
           </div>
-          <div className="hero-coordinate" aria-hidden="true">
+          <div className="hero-coordinate landing-glass" aria-hidden="true">
             <span>OFFICE ↔ WATERFRONT</span>
             <span>ONE SHARED VIEW</span>
           </div>
