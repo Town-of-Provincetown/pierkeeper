@@ -214,22 +214,21 @@
     top bar (`ResidentBar`): the municipality name (→ the map), **Map · Available · Apply · My permits**,
     a **balance button** (what the person owes here, → `/account/payments`; see "Payments page"), and an account menu (**My account · Payments · Messages · My profile · My vessels · My insurance · Sign out**). A visitor
     sees **Sign in · Create account**. An admin also sees a dark **Manage harbor** button
-    with the open-applications count; it is the only door into the admin area. The **admin
-    area** (every `/console/*` path) has an ocean blue bar (`AdminBar`, "{municipality} · Management Panel",
-    **← Exit admin** back to the map, or to the chooser at `/towns` in the platform console, Sign out) and a side menu (`AdminSidebar`, a drawer on
+    with the open-applications count. The **admin
+    area** (every `/console/*` path) uses the [Tideline Console](../design-system/README.md)
+    with Top Nav and a side menu (`AdminSidebar`, a drawer on
     a phone) grouped **Helm Station** (Logbook first, Issue a permit, Sell a Product [requires `sales.record`],
     Review Applications [the combined queue/waitlist/permit destination], Send Messages [every admin reads conversations;
     sending to groups requires `messages.send`]), **Manifest** (one named record index per inventory tree,
     Accounting, People, Vessels), and **Engine Room** (Harbor settings, Finances, Permits,
     Manage Products, Set up Vessels, Edit Applications, Schema), plus **Platform**
-    (Municipalities) for a platform super-admin at the root. The Management Panel chip and side menu identify the admin area.
-    `OceanBar` shares decorative waves between both bars, with styles in `AdminNav.css`.
-    The resident bar uses a sea-green gradient. The Management Panel keeps its ocean blue gradient.
+    (Authorities), **Compliance** and **Tracker** for Superusers at the root.
+    `OceanBar` provides decoration for the resident bar.
     Resident links and the account button use light text. The active link has a translucent white background.
     Below 1024px, the resident links and account actions move into a labeled mobile menu.
     Decorative inline SVG waves scale across the 56px top row and ignore pointer input.
     The waves remain static and stay outside the accessibility tree. The header keeps notification menus visible.
-    On phones, the Admin badge sits below the municipality name. Notifications anchor to the bar to stay inside the screen.
+    On phones, notifications anchor to the bar to stay inside the screen.
     The links are data in **`nav/navLinks.ts`** (`RESIDENT_LINKS`, `ACCOUNT_LINKS`,
     `ADMIN_GROUPS`, `PLATFORM_GROUP`); add a page's link there, never in a page.
     **The URL decides the context, never who the viewer is.** If you are in the admin area
@@ -356,16 +355,10 @@
     (`feed.Guard`), and a failed row is logged and dropped. Put the reads that only the row
     needs inside `feed.Guard` too. In tests a dropped row fails the test (the hook in
     `internal/testutil`).
-22. **The design system follows the UI.** `docs/design-system/` records how PierKeeper
-    looks, reads and behaves: `README.md` (the rules), `information-architecture.md` (the nouns, the areas and the
-    navigation, proposed vs actual), `tokens.json` (every color, type
-    style, spacing step, radius, shadow and size, each with a usage note) and
-    `components/<Name>/README.md` (when to use each shared control). Read the README before
-    you change UI. The code is the source of truth: the folder copies values from
-    `web/src/ui/`, `web/src/nav/`, `web/src/auth/ui.tsx`, `web/src/map/featureStyles.ts` and
-    `web/src/pages/Landing.css`. A change to how one of those looks (a color, a size, a new
-    shared control, new copy rules) updates the matching token, component README or rule in
-    the SAME change.
+22. **Tideline defines all PierKeeper UI.** Start at [Tideline](../design-system/README.md).
+    Define shared controls, states, interaction, keyboard access, motion and responsive behavior there.
+    Keep the component entry, tokens and implementation aligned. Label proposed changes and legacy gaps.
+    Feature studies illustrate the shared rules. Retire conflicting guidance in the same change.
 23. **Every email uses the shared email design.** `backend/internal/email` (`email.Render`)
     renders every message: a 600px table layout with inline styles (the only layout that
     renders the same in Gmail, Outlook and Apple Mail), the brand name and color, a heading,

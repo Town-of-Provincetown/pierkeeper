@@ -74,9 +74,9 @@ the temporary site, it merged into `development`, and the deployment there is he
 
 ## Where the design rules are
 
-Read `docs/design-system/README.md` before you change UI. Update it when the look changes.
-Read `docs/design-system/brief.md` (Tideline) before a new design. A design or mockup for one page or feature goes
-in `docs/designs/<feature>/` (`docs/process/design-handoff.md`), and every related issue names that folder.
+**Tideline is PierKeeper’s only design system.** Read [Tideline](docs/design-system/README.md) before any UI work.
+Define every control, state, interaction and motion there, including the Console. Feature mockups in
+`docs/designs/<feature>/` illustrate those rules. Follow [design handoff](docs/process/design-handoff.md) and name the folder on related issues.
 
 ## Main code paths (the full tree: `docs/architecture/overview.md`)
 
@@ -169,8 +169,7 @@ The full text of each convention, with its reasons and examples, is in
     A feed write never fails the action: `feed.Record` runs inside `feed.Guard`, and the reads
     that only the row needs go inside it too. Use `feed.Service.RecordNow` only where the
     action has no transaction for the request's municipality.
-22. **The design system follows the UI.** A change to the look updates `docs/design-system/`
-    in the same change. The code is the source of truth.
+22. **Use Tideline.** Update the relevant design rule, token or component entry in the same change as the UI. Identify proposals and legacy implementation gaps.
 23. **Every email uses the shared email design** (`email.Render` in `backend/internal/email`).
     Never write an email's HTML by hand. A guard test enforces it.
 24. **Every error goes to Sentry.** Report an error with `slog.ErrorContext(ctx, "<area>: …",
@@ -214,7 +213,7 @@ Read the file for an area before you change that area.
 | `docs/architecture/authority-research.md` | Authority facts: open, typed fields with sources, rate math, and personal-data rules |
 | `docs/roadmap.md` | What is not built yet |
 | `docs/design-system/` | How the UI looks, reads and behaves |
-| `docs/designs/<feature>/` | One design brief for each page or feature |
+| `docs/designs/<feature>/` | Feature examples and review mockups |
 | `docs/superpowers/` | Specs and plans |
 | `docs/prod-launch-checklist.md` | The checks before a release |
 | `docs/security/` | Security program draft, control assessment and incident procedure; adoption and evidence remain open |
