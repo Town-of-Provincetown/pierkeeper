@@ -193,10 +193,10 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
             <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
           </p>
         </section>
-        <div className="landing-solid">
         <section className="landing-container landing-preview">
           <ProductPreview />
         </section>
+        <div className="landing-solid">
         <section
           className="landing-scope"
           aria-label="Supported waterfront services"
