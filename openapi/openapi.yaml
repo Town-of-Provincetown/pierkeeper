@@ -19,11 +19,17 @@ paths:
       responses:
         "200":
           description: all dependencies healthy
+          headers:
+            X-PierKeeper-Revision:
+              $ref: "#/components/headers/BuildRevision"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
         "503":
           description: a required dependency is unavailable
+          headers:
+            X-PierKeeper-Revision:
+              $ref: "#/components/headers/BuildRevision"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
@@ -7519,6 +7525,10 @@ paths:
         "409": { description: already revoked, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
 
 components:
+  headers:
+    BuildRevision:
+      description: The full Git commit ID in the server binary. Local builds can omit this header.
+      schema: { type: string, pattern: "^[0-9a-f]{40}$" }
   securitySchemes:
     trackerKey:
       type: http
