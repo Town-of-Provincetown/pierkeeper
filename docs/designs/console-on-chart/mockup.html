@@ -1568,11 +1568,11 @@ textarea {
 .record-head [data-state="held"] {
   flex-shrink: 0;
 }
-#prototype[data-dock="full"] .workspace {
+#prototype:is([data-dock="full"],[data-dock="left"],[data-dock="right"]) .workspace {
   bottom: 56px;
   border-bottom: var(--rim);
 }
-#prototype[data-dock="full"] .record {
+#prototype:is([data-dock="full"],[data-dock="left"],[data-dock="right"]) .record {
   padding-bottom: 22px;
 }
 @media (max-width: 1160px) {
@@ -1614,21 +1614,6 @@ textarea {
   #rail .context .brief {
     border: 0;
     padding: 0;
-  }
-  #prototype[data-dock="full"] #sections {
-    display: none;
-  }
-  #prototype[data-dock="full"] #sections.show {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    box-shadow: var(--shade);
-    z-index: 3;
-  }
-  [data-dock="full"] .menu-button {
-    display: inline-flex;
   }
   .record-head .buoy {
     width: 116px;
@@ -1814,7 +1799,7 @@ textarea {
   .tabs {
     gap: 10px !important;
   }
-  .workspace.alternate .crumb {
+  [data-dock="half"] .workspace.alternate .crumb {
     flex-wrap: wrap;
     height: auto;
   }
@@ -1940,9 +1925,6 @@ textarea {
   #helper {
     font-size: 12.5px;
   }
-  .record {
-    padding-inline: 11px;
-  }
   #guides span {
     font-size: 12px;
     gap: 5px;
@@ -2066,7 +2048,7 @@ textarea {
 #prototype.dragging #guides {
   background: #0d1b1e12;
 }
-[data-dock="full"] #drawer .workspace.alternate .tabs {
+:is([data-dock="full"],[data-dock="left"],[data-dock="right"]) #drawer .workspace.alternate .tabs {
   display: none;
 }
 @container panel (max-width:635px) {
@@ -2175,11 +2157,22 @@ textarea {
 #prototype[data-dock="half"] #drawer .workspace .record {
   scroll-padding-bottom: 30px;
 }
-@media (max-width: 1010px) {
-  #prototype[data-dock="full"] #sections.show {
-    width: min(280px, 80vw);
+/* Phone Full down and either desktop side use the same compact workspace. */
+.workspace { container: workspace / inline-size; }
+@container workspace (max-width: 751px) {
+  #prototype #drawer .workspace #sections { display: none; }
+  #prototype #drawer .workspace #sections.show {
+    display: block;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(280px, 90%);
     padding-top: 42px;
+    background: var(--paper);
+    box-shadow: var(--shade);
+    z-index: 3;
   }
+  .menu-button { display: inline-flex; }
+  .record { padding-inline: 11px; }
   #sections.show::before {
     content: "";
     position: absolute;
@@ -2728,7 +2721,7 @@ textarea {
 @property --cut-left { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --cut-right { syntax: "<length>"; inherits: true; initial-value: 0px; }
 #prototype {
-  --side-width: calc((100vw - 2 * var(--edge)) * .4);
+  --side-width: calc(390px - 2 * 8px); /* Phone workspace inside the rim. */
   --cut: calc(100vw - 2 * var(--edge) - var(--side-width));
   transition: --cut-left var(--snap), --cut-right var(--snap);
 }
@@ -2793,35 +2786,15 @@ textarea {
   left: 10px; right: 80px; max-width: calc(100% - 90px); margin-inline: auto; transform: none;
 }
 :is([data-dock="left"],[data-dock="right"]) .caption { display: none; }
-:is([data-dock="left"],[data-dock="right"]) .record {
-  padding-inline: 16px; min-width: 0; width: 100%;
-}
-:is([data-dock="left"],[data-dock="right"]) .workspace.alternate .tabs { display: none; }
 @media (min-width:1024px) and (max-width:1280px) {
   #rail .tools .bare span { display:none; }
   #rail .tools { gap: 2px; }
 }
 @media (max-width: 767px) {
-  #prototype { --side-width: min(78vw, calc(100vw - 94px)); }
   #prototype #rail .dock-buttons { gap: 0; margin: 0; }
-  #prototype #rail .dock-buttons button { width: clamp(26px, 8.6vw, 38px); }
-  #prototype[data-dock="retracted"] #grip { left: 26%; min-width: 88px; padding: 0 7px; }
-  #prototype #rail .brand { display: flex; }
+  #prototype #rail .dock-buttons button { width: clamp(32px, 10vw, 44px); }
+  #prototype[data-dock="retracted"] #grip { left: 30%; min-width: 88px; padding: 0 7px; }
   #prototype #rail .brand svg { width: 23px; }
-  #prototype:is([data-dock="left"],[data-dock="right"]) #tour {
-    bottom: auto; top: calc(var(--y) + 12px); left: 6px;
-    font-size: 11px; padding: 9px 4px;
-  }
-  #prototype[data-dock="left"] #tour { left: auto; right: 6px; }
-  :is([data-dock="left"],[data-dock="right"]) #instruments :is(.compass,#chartTools) { display:none; }
-  :is([data-dock="left"],[data-dock="right"]) #instruments .zoom { right: 14px; }
-  #prototype:is([data-dock="left"],[data-dock="right"]) #chartTools.editing {
-    display: flex; position: fixed; inset: auto 8px 76px;
-    max-width: calc(100vw - 16px); z-index: 15;
-  }
-  #prototype:has(#chartTools.editing):is([data-dock="left"],[data-dock="right"]) #instruments {
-    z-index: 6; overflow: visible;
-  }
   #guides span { font-size: 12px; padding: 7px; gap: 3px; }
 }
 </style></head>
@@ -3179,10 +3152,15 @@ const names = {
   left: "Left side",
   right: "Right side",
 };
-const keys = Object.keys(names);
+const phone = matchMedia("(max-width: 767px), (pointer: coarse) and (max-height: 500px)");
+const positions = () => phone.matches ? downStops : Object.keys(names);
 const shortcuts = { retracted: "1", visor: "V", half: "2", full: "3", left: "L", right: "R" };
 const downStops = ["retracted", "visor", "half", "full"];
-let dock = keys.includes(options.get("dock")) ? options.get("dock") : "retracted";
+function allowedDock(k) {
+  if (positions().includes(k)) return k;
+  return k === "left" || k === "right" ? "full" : "retracted";
+}
+let dock = allowedDock(options.get("dock"));
 let rec = +(options.get("id") === "115"),
   section = "record",
   focusTab = "",
@@ -3219,7 +3197,7 @@ const workspace = drawer.querySelector(".workspace");
 const coordSummary = () => coords(points[rec]);
 const activeId = () => ids[rec];
 const gripHelp =
-  "Drag toward either edge to dock left or right. Drag down a quarter for Visor, halfway for Half down, or to the bottom for Full down. Click to open or retract.";
+  "Drag down a quarter for Visor, halfway for Half down, or to the bottom for Full down. Click to open or retract.";
 const reduce = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 function layoutIcon(k) {
   const fill = {
@@ -3249,10 +3227,10 @@ function rail() {
     `<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 2.5 64 64" role="img" aria-label="PierKeeper"><path fill="#0D1B1E" d="M5 31.5C9.13 32.09 15.41 32.47 22.34 32.65A15 15 0 0 0 41.66 32.65C48.59 32.47 54.87 32.09 59 31.5C63.5 31 65 36 61 37.7C55 40.1 49 40.3 46.5 44C44.2 47.4 47 54.5 53 59.5H39.5C39 51.5 36.5 48.5 32 48.5S25 51.5 24.5 59.5H11C17 54.5 19.8 47.4 17.5 44C15 40.3 9 40.1 3 37.7C-1 36 0.5 31 5 31.5Z"/><path fill="#C8197C" d="M20.472207496662683 19.150000000000002A11.7 11.7 0 0 1 43.52779250333732 19.150000000000002 Q32 20.950000000000003 20.472207496662683 19.150000000000002ZM20.301709526601762 20.95Q32 22.75 43.69829047339824 20.95 A11.7 11.7 0 1 1 20.301709526601762 20.95Z"/></svg><span>Provincetown Harbor</span></div>${brief}`;
   $("rail").querySelector(".tools").innerHTML =
     actions +
-    `<div class="dock-buttons" role="group" aria-label="Console position">${keys.map((k) => btn("dock-" + k, layoutIcon(k), k === dock ? "on" : "", names[k] + " · " + shortcuts[k], `aria-pressed="${dock === k}"`)).join("")}</div><div class="person"><div class="avatar" title="Dana Reyes">DR</div></div>`;
+    `<div class="dock-buttons" role="group" aria-label="Console position">${positions().map((k) => btn("dock-" + k, layoutIcon(k), k === dock ? "on" : "", names[k] + " · " + shortcuts[k], `aria-pressed="${dock === k}"`)).join("")}</div><div class="person"><div class="avatar" title="Dana Reyes">DR</div></div>`;
 }
 function initControls() {
-  $("guides").innerHTML = keys
+  $("guides").innerHTML = positions()
     .map((k) => `<span data-guide="${k}">${layoutIcon(k)}${names[k]}</span>`)
     .join("");
   $("sections").innerHTML =
@@ -3262,7 +3240,8 @@ function initControls() {
     btn("plus", icon("plus", 20), "", "Zoom in") +
     btn("minus", icon("minus", 20), "", "Zoom out") +
     btn("fit", icon("locate", 19), "", "Recenter moorings");
-  grip.title = gripHelp;
+  grip.title = gripHelp + (phone.matches ? "" : " Drag toward either edge to dock left or right.");
+  $("helper").textContent = phone.matches ? "Drag down to open." : "Drag down or to either side.";
 }
 function title() {
   const actions = `<span class="inspection">${icon("check", 16)} Inspection current</span>`;
@@ -3536,7 +3515,7 @@ function placement(action) {
   draw();
 }
 function snap(next, animate = true) {
-  if (!names[next]) return;
+  if (!positions().includes(next)) return;
   $("helper").hidden = true;
   const from = dock;
   // A drag already exposes the record. Only reveal it on a fresh opening from the pill.
@@ -3559,7 +3538,7 @@ function snap(next, animate = true) {
   rail();
   if (next !== from) {
     const betweenSides = [from, next].every(k => k === "left" || k === "right");
-    if (next !== "retracted" && !betweenSides) record();
+    if (next !== "retracted" && !betweenSides) record(phone.matches && (from === "left" || from === "right"));
     if (focusTab && next === "full" && section === "record") {
       requestAnimationFrame(() => {
         const elm = $(focusTab === "log" ? "logbook" : "note");
@@ -3574,7 +3553,7 @@ function pull(x, y, g) {
   const bottom = clamp(g.bottom + y - g.y, railH, H - edge);
   const stops = [railH, Math.max(railH + 88, H / 4), Math.max(railH + 110, H / 2), H - edge];
   const nearest = stops.reduce((a, b) => Math.abs(a - bottom) <= Math.abs(b - bottom) ? a : b);
-  const side = y > railH && (x < W * .23 ? "left" : x > W * .77 ? "right" : null);
+  const side = !phone.matches && y > railH && (x < W * .23 ? "left" : x > W * .77 ? "right" : null);
   const next = side || downStops[stops.indexOf(nearest)];
   root.classList.add("dragging");
   grip.style.left = side ? "" : "50%";
@@ -3720,7 +3699,8 @@ tour.onclick = () => {
   if (timer) return stopTour();
   if (rec === null) selectRecord(0);
   tour.textContent = "■ Stop tour";
-  const steps = ["retracted", "left", "retracted", "right", "left", ...downStops, "half", "visor", "retracted"];
+  const sides = phone.matches ? [] : ["retracted", "left", "retracted", "right", "left"];
+  const steps = [...sides, ...downStops, "half", "visor", "retracted"];
   function step() {
     snap(steps.shift());
     if (!steps.length) return stopTour();
@@ -3852,7 +3832,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.target.matches("textarea,input") || e.metaKey || e.ctrlKey || e.altKey || gesture) return;
-  const shortcut = keys.find((k) => shortcuts[k] === e.key.toUpperCase());
+  const shortcut = positions().find((k) => shortcuts[k] === e.key.toUpperCase());
   if (shortcut) {
     e.preventDefault();
     snap(shortcut);
@@ -3878,6 +3858,12 @@ document.addEventListener("keydown", (e) => {
     draw();
   }
   if (placing && e.target === map && e.key === "Enter") preview(worldAt(focusX, focusY));
+});
+phone.addEventListener("change", () => {
+  stopTour();
+  if (gesture) abortDrag();
+  initControls();
+  snap(allowedDock(dock), false);
 });
 window.addEventListener("resize", () => {
   if (gesture) abortDrag();
