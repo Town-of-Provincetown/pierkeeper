@@ -2658,9 +2658,6 @@ textarea {
   border-radius: 16px;
 }
 #prototype.dragging #drawer, #prototype.dragging #grip { transition: none; }
-#prototype:not([data-dock="retracted"]) #rail {
-  box-shadow: inset 0 -1px var(--line);
-}
 #drawer .workspace { bottom: var(--rail); }
 #prototype[data-dock="visor"] #visor {
   height: auto;
@@ -2714,7 +2711,7 @@ textarea {
   #prototype #rail .dock-buttons { display: flex; gap: 0; padding: 0; }
   #prototype #rail .dock-buttons button { width: 32px; height: 40px; }
   #prototype[data-dock] #grip { left: 31%; }
-  #prototype:not([data-dock="retracted"]) #grip { left: 50%; }
+  #prototype:is([data-dock="visor"],[data-dock="half"],[data-dock="full"]) #grip { left: 50%; }
   #prototype #rail { padding: 0 8px; }
 
   #prototype #rail .brand span { display: none; }
@@ -2727,10 +2724,105 @@ textarea {
 @media (prefers-reduced-transparency: reduce) {
   #prototype[data-dock] #drawer { background: var(--paper); }
 }
-@media (max-width: 359px) {
-  #prototype #rail .dock-buttons button { width: 28px; }
-  #prototype #rail .brand { display: none; }
-  #prototype[data-dock="retracted"] #grip { left: 22%; }
+/* A single glass sheet. The two insets only affect the portion below Top Nav. */
+@property --cut-left { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --cut-right { syntax: "<length>"; inherits: true; initial-value: 0px; }
+#prototype {
+  --side-width: calc((100vw - 2 * var(--edge)) * .4);
+  --cut: calc(100vw - 2 * var(--edge) - var(--side-width));
+  transition: --cut-left var(--snap), --cut-right var(--snap);
+}
+#prototype[data-dock="left"] { --cut-right: var(--cut); }
+#prototype[data-dock="right"] { --cut-left: var(--cut); }
+#prototype:is([data-dock="left"], [data-dock="right"]) {
+  --size: calc(100% - 2 * var(--edge));
+}
+#prototype.dragging, #prototype.still { transition: none; }
+@media (prefers-reduced-motion: reduce) { #prototype { transition: none; } }
+#prototype #drawer {
+  --l: var(--cut-left);
+  --r: calc(100% - var(--cut-right));
+  --join: max(0px, min(16px, (100% - var(--rail)) / 2));
+  --a: min(16px, var(--l) / 2);
+  --b: min(16px, var(--cut-right) / 2);
+  /* Straight fallback for browsers without rounded shape() paths. */
+  clip-path: polygon(0 0,100% 0,100% var(--rail),var(--r) var(--rail),var(--r) 100%,var(--l) 100%,var(--l) var(--rail),0 var(--rail));
+  clip-path: shape(from 0px 0px, hline to 100%, vline to calc(var(--rail) - var(--b)),
+    curve to calc(100% - var(--b)) var(--rail) with 100% var(--rail),
+    hline to calc(var(--r) + var(--b)),
+    curve to var(--r) calc(var(--rail) + min(var(--b),var(--join))) with var(--r) var(--rail),
+    vline to calc(100% - var(--join)),
+    curve to calc(var(--r) - var(--join)) 100% with var(--r) 100%,
+    hline to calc(var(--l) + var(--join)),
+    curve to var(--l) calc(100% - var(--join)) with var(--l) 100%,
+    vline to calc(var(--rail) + min(var(--a),var(--join))),
+    curve to calc(var(--l) - var(--a)) var(--rail) with var(--l) var(--rail),
+    hline to var(--a),
+    curve to 0px calc(var(--rail) - var(--a)) with 0px var(--rail), close);
+}
+/* Hold the layout at the docked width while the outside edge is moving. */
+:is([data-dock="left"],[data-dock="retracted"][data-closing="left"]) .workspace {
+  left: var(--cut-left); right: auto; width: var(--side-width);
+}
+:is([data-dock="right"],[data-dock="retracted"][data-closing="right"]) .workspace {
+  right: var(--cut-right); left: auto; width: var(--side-width);
+}
+#prototype[data-dock="left"] #grip {
+  left: calc(var(--edge) + var(--side-width) / 2);
+}
+#prototype[data-dock="right"] #grip {
+  left: calc(100% - var(--edge) - var(--side-width) / 2);
+}
+#prototype:not([data-dock="retracted"]) #rail::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: var(--cut-left);
+  right: var(--cut-right);
+  border-bottom: 1px solid var(--line);
+}
+#guides [data-guide="left"] { top: 60%; left: 16%; }
+#guides [data-guide="right"] { top: 60%; left: 84%; }
+#prototype:is([data-dock="left"],[data-dock="right"]) #landing {
+  width: var(--side-width);
+  left: calc(var(--edge) + var(--cut-left));
+}
+[data-dock="left"] #instruments { left: calc(var(--edge) + var(--side-width)); }
+[data-dock="right"] #instruments { right: calc(var(--edge) + var(--side-width)); }
+:is([data-dock="left"],[data-dock="right"]) #chartTools {
+  left: 10px; right: 80px; max-width: calc(100% - 90px); margin-inline: auto; transform: none;
+}
+:is([data-dock="left"],[data-dock="right"]) .caption { display: none; }
+:is([data-dock="left"],[data-dock="right"]) .record {
+  padding-inline: 16px; min-width: 0; width: 100%;
+}
+:is([data-dock="left"],[data-dock="right"]) .workspace.alternate .tabs { display: none; }
+@media (min-width:1024px) and (max-width:1280px) {
+  #rail .tools .bare span { display:none; }
+  #rail .tools { gap: 2px; }
+}
+@media (max-width: 767px) {
+  #prototype { --side-width: min(78vw, calc(100vw - 94px)); }
+  #prototype #rail .dock-buttons { gap: 0; margin: 0; }
+  #prototype #rail .dock-buttons button { width: clamp(26px, 8.6vw, 38px); }
+  #prototype[data-dock="retracted"] #grip { left: 26%; min-width: 88px; padding: 0 7px; }
+  #prototype #rail .brand { display: flex; }
+  #prototype #rail .brand svg { width: 23px; }
+  #prototype:is([data-dock="left"],[data-dock="right"]) #tour {
+    bottom: auto; top: calc(var(--y) + 12px); left: 6px;
+    font-size: 11px; padding: 9px 4px;
+  }
+  #prototype[data-dock="left"] #tour { left: auto; right: 6px; }
+  :is([data-dock="left"],[data-dock="right"]) #instruments :is(.compass,#chartTools) { display:none; }
+  :is([data-dock="left"],[data-dock="right"]) #instruments .zoom { right: 14px; }
+  #prototype:is([data-dock="left"],[data-dock="right"]) #chartTools.editing {
+    display: flex; position: fixed; inset: auto 8px 76px;
+    max-width: calc(100vw - 16px); z-index: 15;
+  }
+  #prototype:has(#chartTools.editing):is([data-dock="left"],[data-dock="right"]) #instruments {
+    z-index: 6; overflow: visible;
+  }
+  #guides span { font-size: 12px; padding: 7px; gap: 3px; }
 }
 </style></head>
 <body>
@@ -2763,7 +2855,7 @@ textarea {
   <button id="grip" data-grab aria-label="Console. Drag to reposition or click to open or retract." aria-expanded="false" aria-controls="drawer">
     <span class="dots"></span>Console<span class="dots"></span>
   </button>
-  <div id="helper" aria-hidden="true">Drag the Console down or play the tour.</div>
+  <div id="helper" aria-hidden="true">Drag down or to either side.</div>
   <div id="status" role="status"></div>
   <div id="announcement" class="sr" aria-live="polite"></div>
 </main>
@@ -3084,9 +3176,11 @@ const names = {
   visor: "Visor",
   half: "Half down",
   full: "Full down",
+  left: "Left side",
+  right: "Right side",
 };
 const keys = Object.keys(names);
-const shortcuts = { retracted: "1", visor: "V", half: "2", full: "3" };
+const shortcuts = { retracted: "1", visor: "V", half: "2", full: "3", left: "L", right: "R" };
 const downStops = ["retracted", "visor", "half", "full"];
 let dock = keys.includes(options.get("dock")) ? options.get("dock") : "retracted";
 let rec = +(options.get("id") === "115"),
@@ -3125,13 +3219,15 @@ const workspace = drawer.querySelector(".workspace");
 const coordSummary = () => coords(points[rec]);
 const activeId = () => ids[rec];
 const gripHelp =
-  "Drag down a quarter for Visor, halfway for Half down, or to the bottom for Full down. Click to open or retract.";
+  "Drag toward either edge to dock left or right. Drag down a quarter for Visor, halfway for Half down, or to the bottom for Full down. Click to open or retract.";
 const reduce = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 function layoutIcon(k) {
   const fill = {
     retracted: 'x="4" y="5" width="16" height="1.7"',
     visor: 'x="4" y="5" width="16" height="4"',
     half: 'x="4" y="5" width="16" height="7"',
+    left: 'x="4" y="5" width="6.4" height="14"',
+    right: 'x="13.6" y="5" width="6.4" height="14"',
     full: 'x="4" y="5" width="16" height="14"',
   }[k];
   return `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="1.5" y="2.5" width="21" height="19" rx="3.5" stroke="currentColor" stroke-width="1.65"/><rect ${fill} rx="1" fill="currentColor"/></svg>`;
@@ -3462,7 +3558,8 @@ function snap(next, animate = true) {
   grip.style.left = "";
   rail();
   if (next !== from) {
-    if (next !== "retracted") record();
+    const betweenSides = [from, next].every(k => k === "left" || k === "right");
+    if (next !== "retracted" && !betweenSides) record();
     if (focusTab && next === "full" && section === "record") {
       requestAnimationFrame(() => {
         const elm = $(focusTab === "log" ? "logbook" : "note");
@@ -3473,13 +3570,14 @@ function snap(next, animate = true) {
   map.inert = next === "full";
   $("announcement").textContent = "Console · " + names[next];
 }
-function pull(y, g) {
+function pull(x, y, g) {
   const bottom = clamp(g.bottom + y - g.y, railH, H - edge);
   const stops = [railH, Math.max(railH + 88, H / 4), Math.max(railH + 110, H / 2), H - edge];
   const nearest = stops.reduce((a, b) => Math.abs(a - bottom) <= Math.abs(b - bottom) ? a : b);
-  const next = downStops[stops.indexOf(nearest)];
+  const side = y > railH && (x < W * .23 ? "left" : x > W * .77 ? "right" : null);
+  const next = side || downStops[stops.indexOf(nearest)];
   root.classList.add("dragging");
-  grip.style.left = "50%";
+  grip.style.left = side ? "" : "50%";
   grip.style.top = bottom - (railH - edge) / 2 + "px";
   drawer.style.height = bottom - edge + "px";
   if (next === g.target) return;
@@ -3489,7 +3587,7 @@ function pull(y, g) {
   grip.innerHTML = layoutIcon(next) + "<span>" + names[next] + "</span>";
   for (const item of document.querySelectorAll(".dock-buttons button"))
     item.classList.toggle("on", item.dataset.a === "dock-" + next);
-  $("landing").style.height = nearest - edge + "px";
+  $("landing").style.height = (side ? H - edge : nearest) - edge + "px";
   for (const tag of $("guides").children) tag.classList.toggle("on", tag.dataset.guide === next);
 }
 function finishPull(to) {
@@ -3622,7 +3720,7 @@ tour.onclick = () => {
   if (timer) return stopTour();
   if (rec === null) selectRecord(0);
   tour.textContent = "■ Stop tour";
-  const steps = [...downStops, "half", "visor", "retracted"];
+  const steps = ["retracted", "left", "retracted", "right", "left", ...downStops, "half", "visor", "retracted"];
   function step() {
     snap(steps.shift());
     if (!steps.length) return stopTour();
@@ -3692,7 +3790,7 @@ document.addEventListener("pointermove", (e) => {
     g.moved = true;
     if (g.handle.isConnected) g.handle.setPointerCapture(e.pointerId);
   }
-  if (g.type === "console") pull(y, g);
+  if (g.type === "console") pull(x, y, g);
   else {
     panX = clamp(g.panX + dx, -W * z, W * z);
     panY = clamp(g.panY + dy, -H * z, H * z);
@@ -3763,7 +3861,10 @@ document.addEventListener("keydown", (e) => {
   if (grip === e.target && e.key.startsWith("Arrow")) {
     e.preventDefault();
     const current = downStops.indexOf(dock);
-    if (["ArrowDown", "ArrowUp"].includes(e.key))
+    if (e.key === "ArrowLeft") snap("left");
+    else if (e.key === "ArrowRight") snap("right");
+    else if (current < 0) snap(e.key === "ArrowUp" ? "retracted" : "full");
+    else if (["ArrowDown", "ArrowUp"].includes(e.key))
       snap(downStops[clamp(current + (e.key === "ArrowDown" ? 1 : -1), 0, downStops.length - 1)]);
     return;
   }

@@ -2,7 +2,7 @@
 
 **The Top Nav is always visible.** Retraction hides only the workspace. Keep the full glass bar, identity, navigation controls and grip visible at rest and throughout motion. Pulling its lower edge down opens the workspace over the same live chart. This applies to the platform Console and every Authority.
 
-**Design review · December 28, 2026.** The continuous descent is proposed. The released UI still positions the nav and panel separately. [Play the interactive study](../../../designs/console-on-chart/mockup.html) or [compare the eight frames](../../../designs/console-on-chart/README.md). The tour control belongs only to the study.
+**Design review · December 28, 2026.** The continuous descent is proposed. The released UI still positions the nav and panel separately. [Play the interactive study](../../../designs/console-on-chart/mockup.html) or [compare desktop and phone](../../../designs/console-on-chart/README.md). The tour control belongs only to the study.
 
 ## The vertical positions
 
@@ -19,6 +19,14 @@ Use one contour, one outer rim and one shadow. Keep the top corners and both sid
 
 The study uses a 16 px radius, a 12 px inset and a 60 px nav. Below 1024 px it uses 8 px and 56 px. Preserve safe areas and allow compact content to scroll when space runs out. Use Tideline Desk glass over the live chart and solid Paper when transparency is reduced. In Full down keep the chart mounted behind soft fog.
 
+## Left side and Right side
+
+Keep Top Nav at full width. Pull the selected outer edge down to the bottom inset. The opposite edge draws inward beneath the bar. Round the inside corner where the bar turns into the workspace. Continue one glass surface around that turn. Limit the divider to the width of the workspace.
+
+On desktop each side occupies 40% of the width inside the rim. Below 768 px the study uses up to 78% of the viewport and leaves at least 86 px of exposed chart. This phone width is a proposal for review.
+
+Keep the record at its final width as the glass opens. Place the grip inside the lower edge, centered on the workspace. Switching sides slides the workspace across the underside of Top Nav. Preserve the active record, scroll position, draft and chart camera. Keep zoom controls on the exposed chart.
+
 ## Motion and input
 
 - Animate the lower edge and grip together for **380 ms** with `cubic-bezier(.2,.8,.2,1)`. The grip rides just inside the edge. Keep the chart center, scale and nav stationary. Reveal content by clipping, without scaling text.
@@ -26,7 +34,7 @@ The study uses a 16 px radius, a 12 px inset and a 60 px nav. Below 1024 px it u
 - Drag with a finger or pointer without easing. Show the proposed stop, snap on release and restore the starting position on cancellation. A drag must never trigger a second click.
 - Click the grip to open Visor with a selected record or Half down otherwise. Click again to retract. Position buttons give direct access. Provide keyboard equivalents and announce the position. Keep focus visible and move focus out of hidden content.
 - With reduced motion, change position immediately. Explicit dragging still follows the pointer. Never start the tour automatically.
-- Left side and Right side remain available in the product at 40% width on desktop. This review covers the four vertical positions only. Preserve side behavior pending a separate study.
+- Drag toward the left or right edge below Top Nav to preview that side. Release to dock. With focus on the grip, Left and Right choose a side. From either side, Up retracts and Down opens Full down.
 
 ## Interaction with the chart and records
 
