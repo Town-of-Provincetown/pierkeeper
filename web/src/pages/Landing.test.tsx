@@ -43,6 +43,9 @@ describe("Landing", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
       "A clearer view.",
     );
+    const home = screen.getByRole("link", { name: "PierKeeper home" });
+    expect(home.querySelector("img")?.src).toContain("wordmark.svg");
+    expect(document.querySelector("footer img")?.getAttribute("src")).toEqual(home.querySelector("img")?.getAttribute("src"));
     expect(screen.getByRole("button", { name: /Harbor map/ })).toHaveAttribute(
       "aria-pressed",
       "true",

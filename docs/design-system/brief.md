@@ -140,7 +140,7 @@ open mooring (a green ring), taken mooring (a small filled dot).
   accent means one thing. This replaces the old rule where the brand color filled the
   primary button (`README.md`, "Color").
 - **The mark.** The mark is the keeper: a dock cleat with a striped mooring ball above it. Together
-  they show a person with open arms. The name beside it stays in plain Geist. See "Iconography" in
+  they show a person with open arms. Use the outlined Geist wordmark for PierKeeper and plain text for town names. See "Iconography" in
   `README.md`. The magenta ball is the one use of chart magenta that does not mark an action.
 
 ## 6. Not designed yet

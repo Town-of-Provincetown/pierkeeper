@@ -12,7 +12,7 @@ import { contextHref, currentBasePath } from "../tenant/context";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { AuthorityLogo, safeAuthorityLogoUrl } from "../tideline/AuthorityLogo";
 import { ChartSearch } from "../tideline/ChartSearch";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { PierKeeperMark, PierKeeperWordmark } from "../tideline/PierKeeperMark";
 import { useConsole } from "./consoleState";
 import { ConsolePositionButtons } from "./ConsolePositionButtons";
 import { CountBadge } from "./CountBadge";
@@ -90,16 +90,18 @@ export function ConsoleTopPill({
   const createAccountClass =
     "whitespace-nowrap rounded-full bg-tideline-magenta px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8197C]";
 
-  const brandContent = (
+  const brandContent = tenant ? (
     <>
       <AuthorityLogo
-        src={tenant ? tenant.theme.logoUrl : null}
+        src={tenant.theme.logoUrl}
         alt={`${brandLabel} logo`}
         className="h-7 max-w-10 shrink-0 rounded-md object-contain sm:h-8 sm:max-w-24"
-        fallback={<PierKeeperMark markClassName="h-7 w-7 shrink-0" />}
+        fallback={<PierKeeperMark className="h-7 w-7 shrink-0" />}
       />
       <span className="sr-only sm:not-sr-only sm:truncate">{brandLabel}</span>
     </>
+  ) : (
+    <PierKeeperWordmark compact className="h-7" />
   );
 
   const accountName = me ? me.displayName || me.email || me.impersonation?.targetName || "Account" : "";

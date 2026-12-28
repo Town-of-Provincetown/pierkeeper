@@ -53,20 +53,7 @@
   gap: 20px;
 }
 .landing-brand {
-  display: inline-flex;
-  align-items: center;
-  font-size: 23px;
-  letter-spacing: -1px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.landing-brand svg {
-  width: 30px;
-  height: 30px;
-  margin-right: 9px;
-}
-.brand-dot {
-  color: var(--accent);
+  height: 34px;
 }
 .landing-nav nav {
   display: flex;
@@ -322,10 +309,12 @@
 .municipal-heading h2 span {
   color: #a8bead;
 }
-.municipal-heading > svg {
+.municipal-heading > .office-mark {
   width: 90px;
   height: 90px;
-  color: #a1b99c;
+  background: var(--paper);
+  border-radius: 50%;
+  padding: 12px;
   flex-shrink: 0;
 }
 .audience-grid {
@@ -530,11 +519,7 @@
   flex-wrap: wrap;
 }
 .landing-footer .landing-brand {
-  font-size: 18px;
-}
-.landing-footer .landing-brand svg {
-  width: 23px;
-  height: 23px;
+  height: 26px;
 }
 .landing-footer p {
   font-size: 10px;
@@ -608,12 +593,7 @@
     gap: 12px;
   }
   .landing-brand {
-    font-size: 20px;
-  }
-  .landing-brand svg {
-    width: 25px;
-    height: 25px;
-    margin-right: 6px;
+    height: 27px;
   }
   .landing-nav nav {
     gap: 14px;
@@ -724,7 +704,7 @@
     gap: 28px;
     padding: 28px;
   }
-  .municipal-heading > svg {
+  .municipal-heading > .office-mark {
     display: none;
   }
   .audience-grid {

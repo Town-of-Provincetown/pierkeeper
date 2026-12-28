@@ -315,9 +315,11 @@ The images are in `web/public/`. This folder does not copy them.
 - There is no icon library. The app uses words, a few text glyphs (`✓ × ← → ·`), the bell for action items, and four small line icons (16px, 1.7 stroke) beside the admin side menu's Helm Station, Manifest, Engine Room and Platform headings.
 - Faint wave lines run across both navigation bars.
 - The mark is the keeper: a dock cleat for the body and a striped mooring ball for the head. Together they show a person with open arms. `PierKeeperMark` draws it in Tideline abyss and magenta, without a tile. Use it on light surfaces. The stripe is a gap, so the surface shows through it.
-- The app icon (`Logos/favicon.svg`) shows the keeper on an abyss tile: a paper cleat and a `logo-magenta-night` ball. Its stripe is wider, so that it stays open at 16 px.
-- There is no drawn wordmark. Set "PierKeeper" (apex) or the municipality name in plain text beside the mark. Do not put the cleat in the letters.
-- The per-municipality link-preview image is generated at request time (name + brand color); `Logos/og-image.png` is the apex version.
+- The app icon (`web/public/favicon.svg`) shows the keeper on an abyss tile: a paper cleat and a `logo-magenta-night` ball. Its stripe is wider, so that it stays open at 16 px.
+- Use the outlined horizontal wordmark for PierKeeper on the public page, in root navigation and in sign-in and task headers. Compact navigation shows the mark below 640 px. Keep the town name as text and preserve approved town logos.
+- Town link previews use the mark with the town name and brand color. The root preview uses the wordmark in `web/public/og-image.png`.
+
+The two masters are [keeper.svg](../../web/src/tideline/keeper.svg) and [wordmark.svg](../../web/src/tideline/wordmark.svg). After changing them, run `node scripts/render-brand.cjs` from the repository root with the workspace dependencies and Playwright Chromium installed. Set `CHROMIUM_PATH` to use an existing Chromium. Commit the generated browser and touch icons, root preview and `backend/internal/webui/keeper.png` together. Check that the stripe stays open at 16 px.
 
 ## Components
 
