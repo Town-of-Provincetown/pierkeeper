@@ -10,7 +10,7 @@ people move changes to staging and production. Only a person can approve a chang
 | [Staging](https://staging.pierkeeper.com) | `staging` | A person opens and merges a pull request from `development` | Full CI, and development must serve the change |
 | [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging` | Full CI, and staging must serve the change |
 
-Full CI runs the tests for the parts that a change touches. A change to documents only skips the backend and web tests.
+Full CI runs the tests for the parts that a change touches. For a file move, [CI checks both the old and new paths](../../scripts/ci-changes.sh). A change to documents only skips the backend and web tests.
 
 Keep all three environments separate, including their databases, credentials and storage.
 The Railway environment for `development` is named `dev`. Only it accepts the shared demo account.
