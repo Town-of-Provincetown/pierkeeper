@@ -2,7 +2,7 @@
 
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
-**When the user says that the work is done, agents merge it into `development` through a pull request, verify the result there, and stop.**
+**When the user confirms the implementation is done, the builder follows [daily work](docs/process/git-and-release.md#daily-work-a-pull-request-into-development). Merge through a pull request, verify on `development` and stop.**
 Humans alone decide when to promote from `development` to `staging` and from `staging` to `production`.
 Agents must never push to either target, open, approve or merge promotion PRs, or trigger deployments to either environment.
 
@@ -22,13 +22,18 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
 ## Start with your job
 
-Find your job and read its guide before you start. The rules in this file apply to every job.
+If you suspect exposure, stop public reporting and tell a maintainer [in private](docs/process/review.md#private-reporting). For a production failure, preserve evidence and follow [recovery](docs/process/rollback.md). A person decides how to recover production.
 
-| Your job | Read first |
-|---|---|
-| Build a change | "How we work" below, then [daily work](docs/process/git-and-release.md#daily-work-a-pull-request-into-development) |
-| Review a risky change before it merges | [Agent review of risky changes](docs/process/review.md#agent-review-of-risky-changes) |
-| Check a change on its temporary site or on development | [Verification](docs/process/review.md#verification) |
+Read the guide for the requested job. Shared limits apply to all jobs. Advice and checks alone give no permission to edit, publish, queue, merge or change status. For other jobs, use the [area index](#where-everything-else-is). Ask if the scope is unclear.
+
+| Your job | Read first | Give the user |
+|---|---|---|
+| Triage a bug or plan work | [Issues](docs/process/issues.md) and [issue workflow](docs/process/lifecycle.md) | Reproduction steps or a plan, acceptance checks and open questions |
+| Design or assess a screen | [Tideline](docs/design-system/README.md) and [design handoff](docs/process/design-handoff.md) | Proposed states, decisions and gaps |
+| Build or fix a change | [How we work](#how-we-work), then [daily work](docs/process/git-and-release.md#daily-work-a-pull-request-into-development) | Pull request, tests and untested cases |
+| Review a pull request | [Code review](docs/process/review.md#review-a-pull-request) | Findings and gaps for the reviewed commit |
+| Verify a change | [Verification](docs/process/review.md#verification) | Results for one site or commit |
+| Prepare a release review | [Release summary](docs/process/git-and-release.md#prepare-the-release-summary) | Candidate commits, evidence and decisions for a person |
 
 ## How we work
 
@@ -38,9 +43,8 @@ Find your job and read its guide before you start. The rules in this file apply 
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI runs on each pull request. It runs the tests for the parts that the change touches.
-4. **Merge into development through a pull request.** Rebase on `origin/development`, push your task branch and open a pull request into `development`.
-   Add it to the merge queue, or use `gh pr merge --auto`, only after the user says that the work is done. **Release checks** must pass. The queue tests it with the latest `development` and merges it.
-   Do not update it by hand unless it conflicts. Keep unfinished work on its own pull request.
+4. **Merge into development through a pull request.** Follow [daily work](docs/process/git-and-release.md#daily-work-a-pull-request-into-development) for the review, user confirmation, checks and merge queue.
+   Do not update the branch by hand just to catch up with `development` unless it conflicts. Keep unfinished work on its own pull request.
    Put a change to a rule file in its own pull request. If a code change needs it, open both pull requests together and link them.
    Use one pull request only if you cannot split them. The other maintainer must approve a change to a rule file. Do not approve it on your own
    ([rule files](docs/process/git-and-release.md#rule-files)).
@@ -48,16 +52,9 @@ Find your job and read its guide before you start. The rules in this file apply 
 5. **Verify development and stop.** Confirm the remote commit and report the applicable checks and development deployment result.
    See the [release procedure](docs/process/git-and-release.md).
 
-Test a change before you merge it, on the temporary site of its pull request. A draft pull request also gets one.
-The sign-in page there has a button for each role. Test as each role that the change affects. Everyone with the address can sign in,
-so never put real data on a temporary site. If the site cannot show the change, ask the user before you start a local environment
-(`docs/architecture/development.md`). List in the pull request each thing that you did not test. After the merge, check the change on https://dev.pierkeeper.com.
-It can ask for an access code; ask the user to enter it in your browser. People review releases on https://staging.pierkeeper.com,
-which needs an invitation. Check UI changes at 1440 px and 390 px. When architecture, conventions, commands or behavior change, update this file or the
-area's file under `docs/` in the same change. For a [rule file](docs/process/git-and-release.md#rule-files), use a linked pull request.
+Follow [verification](docs/process/review.md#verification) before and after the merge. Anyone with the preview address can sign in. Never put real data there. Ask before starting a [local environment](docs/architecture/development.md). Follow convention 12 when behavior or instructions change.
 
-**Risky changes.** A new agent session reviews each change to database migrations, to payments and finance, or to sign-in, permissions
-and the separation of town data. It does this before the change joins the merge queue ([agent review](docs/process/review.md#agent-review-of-risky-changes)).
+**Risky changes.** Check [when a separate review is required](docs/process/review.md#agent-review-of-risky-changes) before queueing. Link the report for the reviewed commit or explain why the review does not apply.
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
@@ -74,13 +71,12 @@ Detail: `docs/process/git-and-release.md` (checks, promotion, urgent fixes, roll
 ## Issues and the board
 
 Use **Status** in the [PierKeeper GitHub project](https://github.com/orgs/Town-of-Provincetown/projects/3).
-**Backlog → Ready → In progress → In review → Done**. **Done** means that a person approved the work on
-the temporary site, it merged into `development`, and the deployment there is healthy. A risky change also needs a second check on development. Until then the issue stays **In review**.
+**Backlog → Ready → In progress → In review → Done**. Keep merged work **In review** until it meets the [conditions for Done](docs/process/lifecycle.md#when-work-is-done).
 
 - Follow the user’s direction on any issue, regardless of status, missing information, or previous review.
 - For Backlog, add useful detail toward Ready and do the work the user requested.
 - After work and review, recommend the next status, usually one step forward. Confirm the status and any closure with the user before changing either.
-- After a risky change merges, a separate session or a person checks it on development. See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
+- See the [issue workflow](docs/process/lifecycle.md) for GitHub commands. See [issue writing](docs/process/issues.md) for templates and plans.
 
 ## Where the design rules are
 
@@ -150,7 +146,7 @@ The full text of each convention, with its reasons and examples, is in
    (`docs/architecture/observability.md`); do not add a parallel mechanism.
 10. **Branding is data, never code.** Name, colors and logo come from tenant config.
 11. **Audit admin mutations** from the start.
-12. **Keep the instructions current.** A change to architecture, conventions, commands,
+12. **Keep the instructions current.** A change to behavior, architecture, conventions, commands,
     schema/migrations, the API contract, env/config, or the roadmap updates this file or the
     matching file under `docs/` ("Where everything else is") in the *same* change. If the file is a
     rule file, change it in a linked pull request. The work is not Done until both merge. Update the README too when
@@ -199,7 +195,7 @@ Read the file for an area before you change that area.
 | File | What it holds |
 |---|---|
 | `docs/process/lifecycle.md` | GitHub issue statuses, user confirmation, and commands |
-| `docs/process/review.md` | The agent review of risky changes, and how to verify a change |
+| `docs/process/review.md` | Pull request review, private reporting and verification |
 | `docs/process/issues.md` | What an issue holds (feature, bug report, Plan) and how to split work |
 | `docs/process/design-handoff.md` | The design folder: `README.md`, `mockup.html`, `screens/` |
 | `docs/process/git-and-release.md` | Branches, promotion, urgent fixes, rollback, CI, and deployment checks |
@@ -227,5 +223,5 @@ Read the file for an area before you change that area.
 | `docs/design-system/` | How the UI looks, reads and behaves |
 | `docs/designs/<feature>/` | One design brief for each page or feature |
 | `docs/superpowers/` | Specs and plans |
-| `docs/prod-launch-checklist.md` | The checks before a release |
+| `docs/prod-launch-checklist.md` | Finance checks only. Follow the release guide for promotion |
 | `docs/security/` | Security program draft, control assessment and incident procedure; adoption and evidence remain open |

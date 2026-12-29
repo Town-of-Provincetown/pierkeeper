@@ -10,7 +10,7 @@ about ONE issue. Delete the help text in each section.
 ## Issue
 
 <!-- Link the issue with Refs. After review, confirm the project status and any closure with the user. -->
-<!-- Done: a person approved the change on the temporary site, it merged into development, and the deployment there is healthy. A risky change also needs a second check there. -->
+<!-- Use docs/process/lifecycle.md, “When work is Done”, before recommending Done. -->
 
 Refs #
 
@@ -21,10 +21,16 @@ Refs #
 - [ ] List the checks run and results. For a promotion, list the changes that people reviewed on the source site.
 - [ ] Pull request into `production`? The description has a release note on its own line (`docs/process/git-and-release.md`, "Release note").
 - [ ] New or changed behavior has tests (backend: `go test ./...`; web: `pnpm --filter web test`)
-- [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
+- [ ] I checked the preview or, for changes that do not deploy, the proposed files. Evidence:
 - [ ] A person tried this on the temporary site, or decided from the pull request, and said that the work is done. Name:
-- [ ] Risky change (database migration, payments or finance, sign-in, permissions or town data)? A new agent session reviewed it before the merge. Link the findings, or write "not risky". After the merge, a second session or a person checks it on development:
 - [ ] I listed each page, role or behavior that I did not test:
+
+[Independent review](https://github.com/Town-of-Provincetown/pierkeeper/blob/development/docs/process/review.md#agent-review-of-risky-changes) for a pull request into `development`:
+
+- Reviewed commit and public report link, or reason the review does not apply:
+- After merge, link the development or commit check here or on the issue. Include independent verification when required.
+
+<!-- Keep security findings and sensitive evidence private. -->
 
 Review environment:
 

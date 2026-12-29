@@ -24,19 +24,12 @@ Close the pull request if nobody wants the experiment.
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
 3. Rebase the task branch on `origin/development`. Push the task branch and open a pull request into `development`.
-4. If the change is risky, get an [agent review](review.md#agent-review-of-risky-changes) and answer each finding.
-5. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then add the pull request to the merge queue without an approval.
-   An agent does this only after its user says that the work is done. The one exception is the [revert](#if-a-change-breaks-development) of its own change.
-   Auto-merge can do this step: `gh pr merge --auto`.
+4. [Verify the change](review.md#verification) on the preview. For changes that do not deploy, inspect the proposed files instead. Get the [independent review](review.md#agent-review-of-risky-changes) when required. Address its findings.
+5. Wait for **Release checks**. This usually takes 4 to 6 minutes and can take 12. Check that any required review covers the current changes. Follow [Rule files](#rule-files) for approval. An agent queues the pull request only after the user confirms the implementation is done. The one exception to user confirmation is a [revert of its own change](#if-a-change-breaks-development). Auto-merge can queue the change with `gh pr merge --auto`.
 6. The queue runs all the tests with the latest `development` and the pull requests ahead of yours. This usually takes 6 more minutes. Then it merges your pull request.
-   If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and add it again.
-7. Watch the **Release** workflow. **Verify development** waits for Railway and checks the site.
-8. Record the deployment result. [Done](lifecycle.md#when-work-is-done) needs a healthy deployment to development.
-
-**Done** means that a person approved the change on its temporary site, the complete change merged into `development`, and the deployment there is healthy.
-A risky change also needs a second check on development ([conditions for Done](lifecycle.md#when-work-is-done)).
-If the work has two linked pull requests, both must merge.
-After review, confirm the status and any issue closure with the user.
+   If the tests fail, the queue removes your pull request. Bring in the latest `development`, fix the problem and repeat steps 4 and 5.
+7. For deployed changes, watch **Verify development** in the **Release** workflow. Record the result or explain why the deployment does not apply.
+8. [Verify the merged change](review.md#verification). Check the [conditions for Done](lifecycle.md#when-work-is-done) and confirm any status change or closure with the user.
 
 ### Rule files
 
@@ -65,9 +58,21 @@ Development is broken if the tests fail, the site does not start, or something t
 Revert the change first. Then fix it in a new pull request.
 
 - An agent can revert its own change without asking, and then tells its user. For the change of another person, it asks its user first.
-- Use a normal pull request for the revert. Say what broke. Move the issue back to **In progress**.
+- Use a normal pull request for the revert. Say what broke. Recommend a [status](lifecycle.md#after-the-work-and-review) and wait for user confirmation.
 - Do not revert a database migration that ran on development. Fix it with a new migration.
 - A small defect, such as a typo or a layout problem, gets a normal fix.
+
+## Prepare the release summary
+
+Give the release owner advice. Do not open, approve or merge a promotion, start a workflow, deploy or roll back.
+
+1. Read [Promotion](#promotion-people-open-the-pull-requests) and the [Town standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md). Record the source and target commits.
+2. List every change that would move, including linked rule changes. Refresh the summary if either branch moves.
+3. Link the [evidence for Done](lifecycle.md#when-work-is-done) for each change. Flag missing or outdated reviews and failed checks.
+4. Check the source deployment evidence. For migrations, identify incompatible versions and [recovery limits](rollback.md#choose-a-recovery).
+5. For finance, list the [checks a person runs on staging](../prod-launch-checklist.md) before production. Use the promotion route below.
+
+Return the commits, changes, evidence, gaps and next decision. Include a draft [release note](#release-note) for production. Keep sensitive details [private](review.md#private-reporting).
 
 ## Promotion: people open the pull requests
 
@@ -158,9 +163,7 @@ Convention #17 has the detail.
 - **AI review sign-in:** workload identity federation is preferred (repository variables
   `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID`, plus
   `ANTHROPIC_SERVICE_ACCOUNT_ID` / `ANTHROPIC_WORKSPACE_ID` when the rule needs them). The
-  fallback is the secret `ANTHROPIC_API_KEY`. With neither, the job says so and passes. The
-  agent has read-only tools and writes `review.md`, and a plain step posts it. Model:
-  `claude-opus-5-5`.
+  fallback is the secret `ANTHROPIC_API_KEY`. With neither, the job says so and passes. The agent writes a local report. Only the prompt limits writes to that file. A workflow step publishes `review.md`. The model is `claude-opus-5-5`. See [review limits](review.md#agent-review-of-risky-changes).
 - **Smoke tests** (`e2e/`, Playwright, `pnpm --filter @harbor/e2e smoke`) check
   `/api/v1/health`, the harbor map, `/apply`, `/login`, and the platform site. On staging and
   review environments they also sign in with a **staging-only** test account (secrets

@@ -50,18 +50,16 @@ An ordinary change is **Done** when all of these are true:
 
 1. A person tried it on the temporary site of its pull request and said that the work is done. This is the same approval that lets an agent merge it.
    If the site cannot show the change, the person decides from the pull request.
-2. The complete change merged into `development`.
+2. The complete change merged into `development`, including any [linked rule changes](git-and-release.md#rule-files).
 3. The deployment to development is healthy: **Verify development** passed. A change that Railway skips, such as documentation, needs no deployment.
 
-A [risky change](review.md#agent-review-of-risky-changes) needs one more check. After the merge, a second agent session or a person checks it on development against the issue.
-The session that built the change does not do this check.
+A [risky change](review.md#agent-review-of-risky-changes) also needs [independent verification](review.md#verification) on development against the issue. This includes a plain revert of a risky change.
 
 These conditions apply to work that starts after this rule merged. Do not reopen or check older work because of them.
 
 ## Review and verification
 
-The [review guide](review.md) holds the two review jobs: the [agent review of a risky change](review.md#agent-review-of-risky-changes)
-before the merge, and the [verification](review.md#verification) of a change against its issue.
+See [pull request review](review.md#review-a-pull-request) for when a review is required. Use [verification](review.md#verification) to check the result against the request.
 
 ## GitHub commands
 
