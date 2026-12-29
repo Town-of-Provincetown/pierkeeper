@@ -18,13 +18,58 @@ Three kinds of change need an agent review before they join the merge queue:
 - sign-in, permissions and the separation of town data
 
 1. Start a new agent session. The session that wrote the change does not review it.
-2. The new session reads the code and posts its findings on the pull request.
+2. The new session reads the code, answers the [questions](#what-to-look-for) and posts its [findings](#what-to-report) on the pull request.
 3. The author fixes or answers each finding. Then the pull request can join the queue. No person has to approve it.
 
 This repository is public. Do not describe a security problem in live code on the pull request. Tell a maintainer privately.
 A plain revert does not need this review. The [check on development](lifecycle.md#when-work-is-done) after the merge stays.
 The review does not replace the check of the whole release by the person who approves it.
 A person still checks finance changes on staging before production ([checklist](../prod-launch-checklist.md)).
+
+### What to look for
+
+Answer the questions for each kind of change in the pull request. Read the code around the change, not only the diff.
+
+**Database migrations**
+
+1. Does the server that runs now still work after the migration? Railway changes the database before it starts the new server.
+   The old server answers requests until the new server is healthy. If the old server cannot work, split the change into two releases
+   ([expand and contract](rollback.md#expand-and-contract-migrations-for-overlapping-versions)).
+2. Does the migration delete or overwrite data that people entered? If it does, the pull request must say what is lost and name the person who agreed.
+3. Does each new table with town data have `tenant_id`, and row-level security that is enabled and forced?
+
+**Payments and finance**
+
+1. What happens if the same request or Stripe event arrives two times? The second one must not charge, refund or send an email again.
+2. Does the server calculate or check each amount? It must not trust an amount from the browser.
+3. What happens if Stripe fails or does not answer? The system must be able to finish or correct the payment later.
+
+**Sign-in, permissions and town data**
+
+1. Can a person in one town read or change the data of another town? The town must come from the URL path, and each query for town data must run
+   inside `db.Store.WithTenantTx`.
+2. Does the server check the permission on each new or changed route? A hidden button is not a check.
+3. Does a test show that the server refuses a person without the permission, and a person from another town?
+
+### What to report
+
+- Report a problem only if you followed it through the code and can say how it fails. If you cannot confirm it, write it under "Not checked".
+- Do not report style, names, or a problem that **Release checks** already finds.
+- Do not change the code. The author does that.
+- If you find no problem, say so.
+
+```markdown
+## Agent review
+
+Commit: `<sha>` · Reviewed by: <the agent and the person who started it>
+Kind of change: <migration, finance, or sign-in, permissions and town data>
+
+Findings, the most serious first (or "none"):
+
+1. `<file>:<line>`: <what is wrong>. How it fails: <an example>. Correction: <what to do>.
+
+Not checked: <what you could not confirm, and why> (or "nothing")
+```
 
 ## Verification
 
