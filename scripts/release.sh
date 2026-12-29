@@ -71,12 +71,42 @@ wait_for_release() {
   return 1
 }
 
-# Development goes to staging, and staging goes to production. Nothing else can.
+patch_of() { git diff-tree -p "$1" | git patch-id --stable | cut -d' ' -f1; }
+
+# A hotfix is the code of production plus copies of commits that development already has.
+check_hotfix() {
+  local commits commit source
+  if ! git merge-base --is-ancestor origin/production "$HEAD_SHA"; then
+    echo "::error::Start $HEAD_REF from the latest production." >&2
+    return 1
+  fi
+  commits=$(git rev-list "origin/production..$HEAD_SHA") || return 1
+  for commit in $commits; do
+    source=$(git show -s --format=%B "$commit" |
+      sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p' | tail -n 1)
+    if [[ -z $source ]] || ! git merge-base --is-ancestor "$source" origin/development 2>/dev/null; then
+      echo "::error::$commit is not a copy of a commit on development. Merge the fix there first, then use git cherry-pick -x." >&2
+      return 1
+    fi
+    if [[ $(patch_of "$commit") != "$(patch_of "$source")" ]]; then
+      echo "::warning::$commit differs from $source on development. Compare the two before you merge."
+    fi
+  done
+  # The next deploy stops when a migration has a lower number than one that already ran.
+  if [[ -n $(git diff --name-only origin/production "$HEAD_SHA" -- backend/migrations) ]]; then
+    echo "::error::A hotfix cannot change backend/migrations. Promote through staging." >&2
+    return 1
+  fi
+}
+
+# Development goes to staging, and staging goes to production. An urgent fix can also go from a
+# hotfix branch to production. Nothing else can.
 check_promotion() {
-  local from env
-  case "$BASE_REF" in
-    staging) from=development env=dev ;;
-    production) from=staging env=staging ;;
+  local from env sha=$HEAD_SHA
+  case "$BASE_REF:$HEAD_REF" in
+    staging:*) from=development env=dev ;;
+    production:hotfix/?*) from=$HEAD_REF env=dev ;;
+    production:*) from=staging env=staging ;;
     *) echo "::error::$BASE_REF does not take promotions." >&2; return 1 ;;
   esac
   if [[ $HEAD_REPO != "$GITHUB_REPOSITORY" || $HEAD_REF != "$from" ]]; then
@@ -87,7 +117,12 @@ check_promotion() {
     echo "::error::A person must open the pull request into $BASE_REF." >&2
     return 1
   fi
-  wait_for_release "$env" "$HEAD_SHA"
+  if [[ $HEAD_REF == hotfix/* ]]; then
+    check_hotfix || return 1
+    # Railway deployed the original commits on development, not the copies.
+    sha=$(git rev-parse origin/development) || return 1
+  fi
+  wait_for_release "$env" "$sha"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

@@ -8,7 +8,7 @@ people move changes to staging and production. Only a person can approve a chang
 | --- | --- | --- | --- |
 | [Development](https://dev.pierkeeper.com) | `development` | Anyone merges a pull request with finished work. Railway deploys it at once. | Full CI, then Railway build, migration and health check |
 | [Staging](https://staging.pierkeeper.com) | `staging` | A person opens and merges a pull request from `development` | Full CI, and development must serve the change |
-| [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging` | Full CI, and staging must serve the change |
+| [Production](https://pierkeeper.com) | `production` | A person opens and merges a pull request from `staging`. An [urgent fix](#urgent-fixes-to-production) can come from a hotfix branch. | Full CI, and staging must serve the change. For a hotfix, development must serve it. |
 
 Full CI runs the tests for the parts that a change touches. For a file move, [CI checks both the old and new paths](../../scripts/ci-changes.sh). A change to documents only skips the backend and web tests.
 
@@ -112,12 +112,38 @@ No public impact: Only tests and documents changed.
 
 ## Urgent fixes to production
 
-An urgent fix uses the normal route. There is no direct route to production.
+A hotfix takes one fix to production without the other changes on `development` and `staging`.
+Use it only when the fix cannot wait for the next promotion. A person decides this.
+If only the web pages broke and nothing under `backend/` changed, a person can first redeploy the previous version in Railway ([recovery](rollback.md)).
 
-1. If only the web pages broke and nothing under `backend/` changed, a person can first redeploy the previous version in Railway ([recovery](rollback.md)).
-2. Make the fix as a small pull request into `development`. The tests must pass.
-3. A person checks what else is on `development` and `staging`, because it goes live with the fix.
-4. A person opens the promotion to staging, checks the fix there, and then opens the promotion to production.
+1. Merge the fix into `development` with a normal pull request. The usual rules apply, also the review and the second check of a [risky change](lifecycle.md#agent-review-of-risky-changes).
+2. Make a branch from `production` and copy the commits of the fix, the oldest first. Do not copy the merge commit.
+
+   ```bash
+   git fetch origin
+   git worktree add <your-folder> -b hotfix/<topic> origin/production
+   cd <your-folder>
+   git cherry-pick -x <commit>
+   ```
+
+3. A person opens a pull request from `hotfix/<topic>` into `production`, with a [release note](#release-note).
+   An agent can prepare and push the branch. An agent must not open or merge this pull request.
+4. Test the fix on the temporary site of the pull request. It runs the code of production with the fix, on demo data.
+5. Wait for **Release checks** and **production promotion**. A person merges with a merge commit.
+6. Wait for **Verify production**, then check the main pages.
+7. Merge `production` back into `development` at once. Make a task branch from `origin/development`, run `git merge origin/production`, and open a normal pull request.
+   It usually changes no files. Without it, the next promotion can have a merge conflict. An agent can do this step.
+
+Staging gets the fix with the next promotion.
+
+**production promotion** refuses a hotfix in these cases:
+
+- The branch does not start from the latest `production`.
+- A commit is not a copy of a commit on `development`. `git cherry-pick -x` records the original commit.
+- The branch changes `backend/migrations/`. The next deploy stops if an older migration did not run. Use the normal route.
+- Development is not healthy.
+
+The check shows a warning if a copy differs from its original, for example after a conflict. Compare the two before the merge.
 
 ## Failed deployments
 
