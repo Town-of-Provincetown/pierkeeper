@@ -35,7 +35,8 @@ Answer the questions for each kind of change in the pull request. Read the code 
 1. Does the server that runs now still work after the migration? Railway changes the database before it starts the new server.
    The old server answers requests until the new server is healthy. If the old server cannot work, split the change into two releases
    ([expand and contract](rollback.md#expand-and-contract-migrations-for-overlapping-versions)).
-2. Does the migration delete or overwrite data that people entered? If it does, the pull request must say what is lost and name the person who agreed.
+2. Does the migration delete or overwrite data that people entered, or change a record that must stay as it was, such as a filed report?
+   If it does, the pull request must say what is lost or changed and name the person who agreed.
 3. Does each new table with town data have `tenant_id`, and row-level security that is enabled and forced?
 
 **Payments and finance**
