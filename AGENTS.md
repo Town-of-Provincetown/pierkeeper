@@ -20,6 +20,16 @@ platform: sign-in, the town chooser and the console. "The harbormaster" is the s
 Code identifiers keep the old name (`@harbor/core`, `harbor_app`). The Go module path is `github.com/Town-of-Provincetown/pierkeeper/backend`.
 Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 
+## Start with your job
+
+Find your job and read its guide before you start. The rules in this file apply to every job.
+
+| Your job | Read first |
+|---|---|
+| Build a change | "How we work" below, then [daily work](docs/process/git-and-release.md#daily-work-a-pull-request-into-development) |
+| Review a risky change before it merges | [Agent review of risky changes](docs/process/review.md#agent-review-of-risky-changes) |
+| Check a change on its temporary site or on development | [Verification](docs/process/review.md#verification) |
+
 ## How we work
 
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
@@ -47,7 +57,7 @@ which needs an invitation. Check UI changes at 1440 px and 390 px. When architec
 area's file under `docs/` in the same change. For a [rule file](docs/process/git-and-release.md#rule-files), use a linked pull request.
 
 **Risky changes.** A new agent session reviews each change to database migrations, to payments and finance, or to sign-in, permissions
-and the separation of town data. It does this before the change joins the merge queue ([agent review](docs/process/lifecycle.md#agent-review-of-risky-changes)).
+and the separation of town data. It does this before the change joins the merge queue ([agent review](docs/process/review.md#agent-review-of-risky-changes)).
 
 **Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
@@ -188,7 +198,8 @@ Read the file for an area before you change that area.
 
 | File | What it holds |
 |---|---|
-| `docs/process/lifecycle.md` | GitHub issue statuses, user confirmation, independent verification, and commands |
+| `docs/process/lifecycle.md` | GitHub issue statuses, user confirmation, and commands |
+| `docs/process/review.md` | The agent review of risky changes, and how to verify a change |
 | `docs/process/issues.md` | What an issue holds (feature, bug report, Plan) and how to split work |
 | `docs/process/design-handoff.md` | The design folder: `README.md`, `mockup.html`, `screens/` |
 | `docs/process/git-and-release.md` | Branches, promotion, urgent fixes, rollback, CI, and deployment checks |

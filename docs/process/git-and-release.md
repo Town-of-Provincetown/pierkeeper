@@ -24,7 +24,7 @@ Close the pull request if nobody wants the experiment.
 1. Enable the hooks once per clone with `git config core.hooksPath .githooks`.
 2. Use a task worktree. Commit only your files and run focused tests.
 3. Rebase the task branch on `origin/development`. Push the task branch and open a pull request into `development`.
-4. If the change is risky, get an [agent review](lifecycle.md#agent-review-of-risky-changes) and answer each finding.
+4. If the change is risky, get an [agent review](review.md#agent-review-of-risky-changes) and answer each finding.
 5. Wait for **Release checks**. It usually takes 4 to 6 minutes and can take 12. The author can then add the pull request to the merge queue without an approval.
    An agent does this only after its user says that the work is done. The one exception is the [revert](#if-a-change-breaks-development) of its own change.
    Auto-merge can do this step: `gh pr merge --auto`.
