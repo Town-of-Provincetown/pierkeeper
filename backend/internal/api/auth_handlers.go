@@ -157,6 +157,9 @@ func (s *Server) Login(ctx context.Context, req LoginRequestObject) (LoginRespon
 	// Re-resolve the principal for THIS host so the response reflects role-here.
 	id := s.auth.Resolve(ctx, identityID)
 	if id == nil {
+		if err := s.sessions.Destroy(ctx); err != nil {
+			slog.ErrorContext(ctx, "auth: end the session of an account that cannot sign in", "err", err)
+		}
 		return Login401Response{}, nil
 	}
 	s.recordSignIn(ctx, id, "")

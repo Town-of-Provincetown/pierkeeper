@@ -24,3 +24,14 @@ func SuperUsersSignInStrong(s *Server) {
 
 // RealSignInStrength turns off SuperUsersSignInStrong: a password sign-in is never strong.
 func RealSignInStrength(s *Server) { s.testSignInStrength = nil }
+
+// DeactivateDuringPasswordSignIn makes the account of each password sign-in inactive. The
+// tests of inactive accounts use it.
+func DeactivateDuringPasswordSignIn(s *Server) {
+	s.testSignInStrength = func(ctx context.Context, identityID uuid.UUID) auth.Strength {
+		if _, err := s.store.Pool().Exec(ctx, `UPDATE identities SET status = 'deactivated' WHERE id = $1`, identityID); err != nil {
+			panic(err)
+		}
+		return auth.StrengthNone
+	}
+}
