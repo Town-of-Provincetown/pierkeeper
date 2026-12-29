@@ -68,28 +68,25 @@ jobs:
             what would hurt a municipality or a resident if this change reached production.
 
             The change is `git diff ${{ steps.range.outputs.base }}...${{ steps.range.outputs.head }}`.
-            Read AGENTS.md first: it is the contract for how this code is built. Then read the diff
-            and the code around it.
+            Read AGENTS.md and docs/process/review.md first. Then read the diff and the code around it.
 
-            Report ONLY real problems, most serious first, in these groups:
-            1. Security: a tenant read or write outside `WithTenantTx` or without `tenant_id` and
-               forced RLS; the tenant taken from anything but the URL path; a missing
-               authorization guard; unescaped user input in HTML, SQL or a shell command;
-               a secret, token or real personal data in the code, tests or fixtures; a token or
-               password stored in the clear; money decided by the client.
-            2. Tests: new or changed behavior with no test that would fail if it broke
-               (convention #17); a migration without an up/down test; a web page without an
-               integration test.
-            3. Correctness: a bug you can show with a concrete input.
-            4. Contract and conventions: the API changed without openapi.yaml; AGENTS.md no longer
-               matches the code (convention #12).
+            Report ONLY real problems, most serious first:
+            1. A problem that the questions in "What to look for" in docs/process/review.md find.
+               Skip the kinds of change that are not in the diff.
+            2. A broken convention from AGENTS.md. The conventions on tests, the API contract, secrets
+               and current instructions matter most.
+            3. Unescaped user input in HTML, SQL or a shell command, or real personal data in the
+               code, tests or fixtures.
+            4. A bug you can show with a concrete input.
 
-            For each finding give the file and line, what is wrong, a concrete way it fails, and the
-            fix. Do not report style, naming or preferences. If you find nothing serious, say so in
-            one sentence. Write in short, plain sentences: a harbormaster may read it.
+            Follow "What to report" in docs/process/review.md, and use its format. Write in short,
+            plain sentences: a harbormaster may read it.
+
+            Your review is public. If you find a security problem that this diff did not add, do not
+            describe it. Write only that a maintainer must check the code privately.
 
             Write the whole review, in Markdown, to the file review.md in the repository root. Start
-            it with the line "## AI review" and end it with
+            it with the line "## AI review", not "## Agent review", and end it with
             "_Advice from Claude. CI is the gate; a person decides._". Do not change any other file.
       - name: Post the review
         if: env.HAS_KEY == 'true' && steps.range.outputs.lines != '0'
