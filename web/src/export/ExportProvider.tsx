@@ -78,10 +78,34 @@ export function ExportProvider({ children }: { children: ReactNode }) {
   useEffect(() => onSessionEnd(stopAll), [stopAll]);
 
   const run = useCallback(
-    async (job: Running) => {
+    async (job: Running, again = false) => {
       const { signal } = session.current;
-      const fail = (error: string) => change((cur) => cur.map((j) => (j.id === job.id ? { ...j, error } : j)));
+      const update = (patch: Partial<Running>) => change((cur) => cur.map((j) => (j.id === job.id ? { ...j, ...patch } : j)));
+      const fail = (error: string) => update({ error });
+      let starter = job.viewerId;
+      // Another tab can end the session or change the person, and this tab does not hear that.
+      const starterIsSignedIn = async () => {
+        const { data: viewer, response } = await clientFor(job.town).GET("/auth/me", { signal });
+        if (signal.aborted) return false;
+        if (response.status === 401) {
+          signalUnauthorized(job.path);
+          stopAll();
+          return false;
+        }
+        if (!viewer) {
+          fail(FAILED);
+          return false;
+        }
+        if (!starter) {
+          starter = viewer.id;
+          update({ viewerId: starter });
+        }
+        if (viewer.id === starter) return true;
+        stopAll();
+        return false;
+      };
       try {
+        if ((again || !starter) && !(await starterIsSignedIn())) return;
         const res = await fetch(job.url, {
           method: "POST",
           credentials: "include",
@@ -97,18 +121,7 @@ export function ExportProvider({ children }: { children: ReactNode }) {
         }
         // A connection that breaks before the last row rejects here, so no short file is saved.
         const blob = await res.blob();
-        // Another tab can end the session, and this tab does not hear that. Ask before the save.
-        const { data: viewer, response } = await clientFor(job.town).GET("/auth/me", { signal });
-        if (signal.aborted) return;
-        if (response.status === 401 || (viewer && job.viewerId && viewer.id !== job.viewerId)) {
-          if (response.status === 401) signalUnauthorized(job.path);
-          stopAll();
-          return;
-        }
-        if (!viewer) {
-          fail(FAILED);
-          return;
-        }
+        if (!(await starterIsSignedIn())) return;
         save(blob, fileNameOf(res, job.records));
         change((cur) => cur.filter((j) => j.id !== job.id));
         flash.success(`Exported ${job.records}. The file is in your downloads.`);
@@ -137,7 +150,7 @@ export function ExportProvider({ children }: { children: ReactNode }) {
   const retry = (job: Running) => {
     const next: Running = { ...job, error: undefined };
     change((cur) => cur.map((j) => (j.id === job.id ? next : j)));
-    void run(next);
+    void run(next, true);
   };
 
   const working = jobs.some((j) => !j.error);

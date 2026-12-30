@@ -110,7 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyViewer = useCallback(
     (next: Me | null) => {
       if (identityId.current !== next?.id) clearConnectSessions();
-      if (identityId.current !== null && identityId.current !== next?.id) signalSessionEnd();
+      // No viewer can also mean that the server had an error. refresh reports the end of a session.
+      if (next && identityId.current !== null && identityId.current !== next.id) signalSessionEnd();
       identityId.current = next?.id ?? null;
       rememberViewer(slug, next);
       setMe(next);
@@ -121,6 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const { data, response } = await api.GET("/auth/me");
+    // After a change of town, this provider does not know who was signed in before, so applyViewer
+    // cannot see the end of that session. Another error does not prove that the session is gone.
+    if (response.status === 401) signalSessionEnd();
     applyViewer(response.status === 200 && data ? (data as Me) : null);
   }, [applyViewer]);
 
@@ -253,9 +257,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await api.POST("/auth/logout");
-    clearConnectSessions();
+    // Before the request, because the answer can take a while. After it, for work that started
+    // during the wait.
     signalSessionEnd();
+    await api.POST("/auth/logout");
+    signalSessionEnd();
+    clearConnectSessions();
     clearCachedViewers();
     identityId.current = null;
     resetCsrf();
