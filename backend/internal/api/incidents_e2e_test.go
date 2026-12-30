@@ -1215,3 +1215,72 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 		reqFn.Body.Close()
 	}
 }
+
+// A note keeps the label from the day that staff wrote it, and the record can change before the
+// filing. The recipient of the report must not get the old contact or the new one.
+func TestSharedReportAfterARecordChangesE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	ctx := context.Background()
+	admin := e.client(t, "ptown")
+	admin.ensureCSRF()
+	admin.mustPost("login", "/api/v1/auth/login", 200, obj("email", e.adminEmail, "password", e.adminPass))
+	wellfleetID, recipient := createIncidentTestAdmin(t, e, "wellfleet", "Wellfleet", "chief@wellfleet.test", "Chief Brady")
+
+	const rename = `UPDATE identities SET display_name = $2 WHERE id = (SELECT identity_id FROM identity_emails WHERE email = $1)`
+	const newEmail = `UPDATE identity_emails SET email = $2 WHERE email = $1`
+	people := []struct{ displayName, email, label, change, changed, to string }{
+		{"Ann Lee", "ann@x.test", "Ann Lee ann@x.test", rename, "other-ann@x.test", "Ann Roy"}, // the name is unique now
+		{"Bo Kim", "bo@x.test", "Bo Kim bo@x.test", newEmail, "bo@x.test", "bo-new@x.test"},
+		{"", "cy@x.test", "cy@x.test", rename, "cy@x.test", "Cy Orr"},
+		{"Di Fox", "di@x.test", "Di Fox di@x.test", rename, "di@x.test", "Di Orr"},
+	}
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-ann@x.test", "Ann Lee")
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-bo@x.test", "Bo Kim")
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-di@x.test", "Di Fox")
+
+	var entryIDs []string
+	for _, p := range people {
+		createIncidentTestAdmin(t, e, "ptown", "Provincetown", p.email, p.displayName)
+		var userID string
+		if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM users WHERE tenant_id = $1 AND email = $2`, e.tenantID, p.email).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		var entry testLogEntry
+		decode(t, admin.post("/api/v1/admin/log-entries", obj(
+			"note", "Met @"+p.label+". Call dock@town.test.",
+			"subjects", []any{obj("kind", "person", "id", userID)},
+		)), &entry)
+		entryIDs = append(entryIDs, entry.ID)
+	}
+	for _, p := range people {
+		if _, err := e.superPool.Exec(ctx, p.change, p.changed, p.to); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var inc testIncidentDetail
+	decode(t, admin.post("/api/v1/admin/incidents", obj(
+		"title", "Float check", "incidentType", "other", "narrative", "Then @Ed Poe ed@x.test left.", "logEntryIds", entryIDs,
+	)), &inc)
+	decode(t, admin.post("/api/v1/admin/incidents/"+inc.ID+"/reports", obj()), &inc)
+	var share struct{ ID string }
+	decode(t, admin.post("/api/v1/admin/incidents/"+inc.ID+"/reports/"+inc.Reports[0].ID+"/shares",
+		obj("recipientTenantId", wellfleetID.String(), "selectedAttachmentIds", []string{})), &share)
+
+	r := recipient.get("/api/v1/admin/incidents/shared/" + share.ID)
+	raw, err := io.ReadAll(r.Body)
+	r.Body.Close()
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("shared report: %d %v", r.StatusCode, err)
+	}
+	if strings.Contains(string(raw), "@x.test") {
+		t.Errorf("the shared report holds a contact from a record: %s", raw)
+	}
+	for _, want := range []string{
+		"Met @Ann Lee. Call dock@town.test.", "Met @Bo Kim. Call", "Met @No name on file. Call", "Met @Di Fox. Call", "Then @Ed Poe left.",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the shared report does not hold %q: %s", want, raw)
+		}
+	}
+}

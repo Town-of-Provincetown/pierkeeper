@@ -73,3 +73,45 @@ func TestShowPlainNames(t *testing.T) {
 		}
 	}
 }
+
+func TestTextWithoutContacts(t *testing.T) {
+	t.Parallel()
+	plain := textWithoutContacts([]string{"Ann Lee", "Ann Lee Roy", "jo", "Zoë 3"})
+	for text, want := range map[string]string{
+		// The record has another email now.
+		"Met @Ann Lee old@x.test, then left.": "Met @Ann Lee, then left.",
+		"Met @Ann Lee Roy ann@x.test.":        "Met @Ann Lee Roy.",
+		"(@jo jo@x.com) and @jo jo@x.co":      "(@jo) and @jo",
+		"@Zoë 3 +15085550100's skiff":         "@Zoë 3's skiff",
+		// The record has another name now, or the person is only in this text.
+		"@Bo O'Neil-Kim bo@x.test left": "@Bo O'Neil-Kim left",
+		"@cy@x.test and @+15085550100":  "@No name on file and @No name on file",
+		// Staff typed these.
+		"Call @Ann Lee at ann@x.test.":                "Call @Ann Lee at ann@x.test.",
+		"@Ann Lee, ann@x.test":                        "@Ann Lee, ann@x.test",
+		"Office: dock@x.test or 508-555-0100":         "Office: dock@x.test or 508-555-0100",
+		"@Sea Breeze MS1234 owner jo@x.com":           "@Sea Breeze MS1234 owner jo@x.com",
+		"Write to jo@Ann Lee ann@x.test, please":      "Write to jo@Ann Lee ann@x.test, please",
+		"Met @Ann Lee. Email dock@x.test for access.": "Met @Ann Lee. Email dock@x.test for access.",
+		"Met @Ann Lee. Phone +15085550100.":           "Met @Ann Lee. Phone +15085550100.",
+		"Met @Ann Lee. Harbormaster Bo Kim bo@x.test": "Met @Ann Lee. Harbormaster Bo Kim bo@x.test",
+		"Owner @Ann Lee (ann@x.test) agreed.":         "Owner @Ann Lee (ann@x.test) agreed.",
+		"@Ann Lee, Bo Kim bo@x.test":                  "@Ann Lee, Bo Kim bo@x.test",
+		"Towed @Sea Breeze MS. Call dock@x.test":      "Towed @Sea Breeze MS. Call dock@x.test",
+		// Usual forms of a name that is only in this text.
+		"@Maria da Silva m@x.test left":      "@Maria da Silva left",
+		"@Ana de la Cruz +15085550100 left":  "@Ana de la Cruz left",
+		"@J.R. O’Brien jr@x.test left":       "@J.R. O’Brien left",
+		"@Mr. Costa c@x.test left":           "@Mr. Costa left",
+		"@Sgt. Ann Jones a@x.test left":      "@Sgt. Ann Jones left",
+		"@Smith Bros. Fishing f@x.test left": "@Smith Bros. Fishing left",
+		"@Sam Smith JR. sam@x.test left":     "@Sam Smith JR. left",
+		"@Sam Smith, Jr. sam@x.test left":    "@Sam Smith, Jr. left",
+		"@Zoë Núñez-Ortiz z@x.test left":     "@Zoë Núñez-Ortiz left",
+		"@李 小龙 li@x.test left":               "@李 小龙 left",
+	} {
+		if got := plain(text); got != want {
+			t.Errorf("%q = %q, want %q", text, got, want)
+		}
+	}
+}
