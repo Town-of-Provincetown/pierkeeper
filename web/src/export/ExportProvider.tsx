@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { components } from "@harbor/core";
-import { csrfToken_, signalUnauthorized } from "../auth/csrf";
+import { clientFor, csrfToken_, onSessionEnd, signalUnauthorized } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { absoluteUrl, apiPath } from "../lib/appBase";
 import { serverMessage } from "../lib/apiCall";
+import { currentSlug } from "../tenant/context";
+import { cachedViewer } from "../tenant/townCache";
 
 export type ExportBody = components["schemas"]["CsvExportRequest"];
 
@@ -16,7 +18,15 @@ export interface ExportJob {
   body: ExportBody;
 }
 
-type Running = ExportJob & { id: number; key: string; url: string; error?: string };
+type Running = ExportJob & {
+  id: number;
+  key: string;
+  url: string;
+  /** The town of the page that started the export, and the id of the person in that town. */
+  town: string | null;
+  viewerId?: string;
+  error?: string;
+};
 
 const Ctx = createContext<((job: ExportJob) => void) | null>(null);
 
@@ -45,28 +55,63 @@ function save(blob: Blob, name: string) {
 /**
  * ExportProvider runs CSV exports in the background (#26). It is above the router, so a person
  * can open any page or switch town, and the file downloads when it is ready. Closing the tab
- * stops an export, so the browser asks first.
+ * stops an export, so the browser asks first. The end of the session stops each export and
+ * clears each Retry, because the next person at the computer must not get the file.
  */
 export function ExportProvider({ children }: { children: ReactNode }) {
   const flash = useFlash();
   const [jobs, setJobs] = useState<Running[]>([]);
   const jobsRef = useRef<Running[]>([]);
   const nextId = useRef(0);
+  const session = useRef(new AbortController());
 
   const change = useCallback((next: (cur: Running[]) => Running[]) => {
     jobsRef.current = next(jobsRef.current);
     setJobs(jobsRef.current);
   }, []);
 
+  const stopAll = useCallback(() => {
+    session.current.abort();
+    session.current = new AbortController();
+    change(() => []);
+  }, [change]);
+  useEffect(() => onSessionEnd(stopAll), [stopAll]);
+
   const run = useCallback(
-    async (job: Running) => {
-      const fail = (error: string) => change((cur) => cur.map((j) => (j.id === job.id ? { ...j, error } : j)));
+    async (job: Running, again = false) => {
+      const { signal } = session.current;
+      const update = (patch: Partial<Running>) => change((cur) => cur.map((j) => (j.id === job.id ? { ...j, ...patch } : j)));
+      const fail = (error: string) => update({ error });
+      let starter = job.viewerId;
+      // Another tab can end the session or change the person, and this tab does not hear that.
+      const starterIsSignedIn = async () => {
+        const { data: viewer, response } = await clientFor(job.town).GET("/auth/me", { signal });
+        if (signal.aborted) return false;
+        if (response.status === 401) {
+          signalUnauthorized(job.path);
+          stopAll();
+          return false;
+        }
+        if (!viewer) {
+          fail(FAILED);
+          return false;
+        }
+        if (!starter) {
+          starter = viewer.id;
+          update({ viewerId: starter });
+        }
+        if (viewer.id === starter) return true;
+        stopAll();
+        return false;
+      };
       try {
+        if ((again || !starter) && !(await starterIsSignedIn())) return;
         const res = await fetch(job.url, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": await csrfToken_() },
           body: JSON.stringify(job.body),
+          signal,
         });
         if (!res.ok) {
           // The session is one for all towns, so a 401 signs the person out everywhere.
@@ -76,6 +121,7 @@ export function ExportProvider({ children }: { children: ReactNode }) {
         }
         // A connection that breaks before the last row rejects here, so no short file is saved.
         const blob = await res.blob();
+        if (!(await starterIsSignedIn())) return;
         save(blob, fileNameOf(res, job.records));
         change((cur) => cur.filter((j) => j.id !== job.id));
         flash.success(`Exported ${job.records}. The file is in your downloads.`);
@@ -83,7 +129,7 @@ export function ExportProvider({ children }: { children: ReactNode }) {
         fail(FAILED);
       }
     },
-    [change, flash],
+    [change, flash, stopAll],
   );
 
   const start = useCallback(
@@ -93,7 +139,8 @@ export function ExportProvider({ children }: { children: ReactNode }) {
       const key = `${url} ${JSON.stringify(job.body)}`;
       const same = jobsRef.current.find((j) => j.key === key);
       if (same && !same.error) return; // the same file is already on its way
-      const next: Running = { ...job, id: ++nextId.current, key, url };
+      const town = currentSlug();
+      const next: Running = { ...job, id: ++nextId.current, key, url, town, viewerId: cachedViewer(town)?.id };
       change((cur) => [...cur.filter((j) => j.key !== key), next]);
       void run(next);
     },
@@ -103,7 +150,7 @@ export function ExportProvider({ children }: { children: ReactNode }) {
   const retry = (job: Running) => {
     const next: Running = { ...job, error: undefined };
     change((cur) => cur.map((j) => (j.id === job.id ? next : j)));
-    void run(next);
+    void run(next, true);
   };
 
   const working = jobs.some((j) => !j.error);

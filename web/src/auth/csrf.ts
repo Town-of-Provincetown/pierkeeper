@@ -52,6 +52,23 @@ export function signalUnauthorized(path: string) {
   for (const fn of unauthorizedListeners) fn();
 }
 
+// ── End of a session ──────────────────────────────────────────────────────────
+// Work that runs above AuthProvider goes on when the person opens another page or town, such as
+// a CSV export. It must stop when that person's session ends: the next person can use the same
+// computer. AuthProvider reports a sign-out, an expired session and a change of person here.
+const sessionEndListeners = new Set<() => void>();
+
+/** Register a listener for "the session of this person ended". Returns the unsubscribe function. */
+export function onSessionEnd(fn: () => void): () => void {
+  sessionEndListeners.add(fn);
+  return () => sessionEndListeners.delete(fn);
+}
+
+/** Report that the session of the person ended. A change of town is not an end. */
+export function signalSessionEnd() {
+  for (const fn of sessionEndListeners) fn();
+}
+
 // ── Two-factor step needed ────────────────────────────────────────────────────
 // A request in a place whose policy needs a stronger session answers 403 with field
 // "two_factor" (#634). AuthProvider listens, reads /auth/me again, and the layout shows the
