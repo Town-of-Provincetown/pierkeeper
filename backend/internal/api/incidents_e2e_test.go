@@ -209,6 +209,9 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM users WHERE tenant_id = $1 AND email = 'boater@ptown.test'`, e.tenantID).Scan(&custUserID); err != nil {
 		t.Fatal(err)
 	}
+	// A second person has the same name, so the pages of this town add the email to each name.
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "namesake@ptown.test", "Casey Boater")
+	const custLabel = "Casey Boater boater@ptown.test"
 	mailsBefore := len(e.mail.to("boater@ptown.test"))
 
 	for _, denied := range []string{"/api/v1/admin/log-entries", "/api/v1/admin/incidents", "/api/v1/admin/incidents/shared"} {
@@ -345,7 +348,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	r = officer2.post("/api/v1/admin/log-entries", obj(
 		"entryType", "assist",
 		"occurredAt", earlier.Format(time.RFC3339),
-		"note", "Assisted skiff taking on water near Slip 4.",
+		"note", "Assisted the skiff of @"+custLabel+" near Slip 4.",
 		"locationText", "Slip 4",
 		"subjects", []any{obj("kind", "person", "id", custUserID, "roleLabel", "Operator")},
 	))
@@ -403,7 +406,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 		"locationText", "MacMillan Pier & West Breakwater",
 		"weatherText", "NW 15 kt, light chop",
 		"narrative", "Removed drifting piling and assisted disabled skiff back to Slip 4.",
-		"involvedPeople", []any{obj("userId", custUserID, "name", "Casey Boater", "role", "Operator")},
+		"involvedPeople", []any{obj("userId", custUserID, "name", custLabel, "role", "Operator")},
 		"logEntryIds", []string{correctedEntry.ID, officerEntry.ID, photoEntry.ID},
 	))
 	if r.StatusCode != 201 {
@@ -645,6 +648,23 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	// Verify no internal originating links leaked in timeline subjects.
 	rawTimeline, _ := json.Marshal(wfDetail.Timeline)
+	// The recipient gets the plain name in the links, the note and the people involved. The town
+	// that filed the report keeps the email, which tells the two people apart.
+	r = adminB.get("/api/v1/admin/incidents/shared/" + share.ID)
+	rawShared, err := io.ReadAll(r.Body)
+	r.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawShared), "boater@ptown.test") {
+		t.Errorf("the shared report holds an email that staff did not enter: %s", rawShared)
+	}
+	if n := strings.Count(string(rawShared), "Casey Boater"); n != 4 {
+		t.Errorf("the shared report names the person %d times, want 4 (name, label, note, person involved): %s", n, rawShared)
+	}
+	if filed, _ := json.Marshal(inc.Reports[0].Timeline); !strings.Contains(string(filed), custLabel) {
+		t.Errorf("the filed version lost the label: %s", filed)
+	}
 	if strings.Contains(string(rawTimeline), "/console/") {
 		t.Fatalf("shared timeline leaked originating-town link: %s", string(rawTimeline))
 	}

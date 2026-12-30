@@ -351,11 +351,6 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 	if involved == nil {
 		involved = []IncidentPerson{}
 	}
-	// Strip originating-town internal user IDs from recipient view.
-	for i := range involved {
-		involved[i].UserID = nil
-	}
-
 	selectedSet := make(map[uuid.UUID]struct{}, len(row.SelectedAttachmentIDs))
 	for _, id := range row.SelectedAttachmentIDs {
 		selectedSet[id] = struct{}{}
@@ -417,6 +412,12 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 		}
 	}
 
+	narrative := showPlainNames(involved, timeline, custody, row.Narrative)
+	// Strip originating-town internal user IDs from recipient view.
+	for i := range involved {
+		involved[i].UserID = nil
+	}
+
 	return SharedReportDetail{
 		ShareID:               row.ShareID,
 		OriginatingTenantID:   row.OriginatingTenantID,
@@ -435,7 +436,7 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 		WeatherText:           row.WeatherText,
 		ResponsibleName:       row.ResponsibleName,
 		InvolvedPeople:        involved,
-		Narrative:             row.Narrative,
+		Narrative:             narrative,
 		Timeline:              timeline,
 		Evidence:              evidence,
 		Custody:               custody,
