@@ -48,6 +48,7 @@ export function CorrectDialog({ entry, onClose, onConflict, onDone }: {
 }) {
   const flash = useFlash();
   const id = useId();
+  const noteBox = useRef<HTMLTextAreaElement>(null);
   const [base, setBase] = useState(entry);
   const [note, setNote] = useState(entry.note);
   const [type, setType] = useState<LogEntryType>(entry.entryType);
@@ -77,6 +78,8 @@ export function CorrectDialog({ entry, onClose, onConflict, onDone }: {
     if (type === base.entryType) setType(next.entryType);
     setBefore(nextLinks);
     setBase(next);
+    // The button goes away. Keep the focus in the dialog.
+    noteBox.current?.focus();
   }
 
   async function submit(e: FormEvent) {
@@ -114,7 +117,7 @@ export function CorrectDialog({ entry, onClose, onConflict, onDone }: {
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <div>
           <label htmlFor={`${id}-note`} className={LABEL}>Corrected note</label>
-          <MentionTextarea id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
+          <MentionTextarea ref={noteBox} id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
             linked={links.map((l) => l.fromNote ?? l.displayLabel)}
             onValue={(text) => {
               setNote(text);
@@ -335,8 +338,16 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
   );
 }
 
-/** The text of the ticked entries, ready to copy to a message. */
-export function ShareDialog({ entries, onClose }: { entries: PickedEntry[]; onClose: () => void }) {
+/** Tells if the page has read the latest changes to the ticked entries. */
+export type TextCheck = "reading" | "newest" | "failed";
+
+/** The text of the ticked entries, ready to copy to a message. `onCheck` reads the changes again. */
+export function ShareDialog({ entries, check, onCheck, onClose }: {
+  entries: PickedEntry[];
+  check: TextCheck;
+  onCheck: () => void;
+  onClose: () => void;
+}) {
   const flash = useFlash();
   const box = useRef<HTMLTextAreaElement>(null);
   const text = shareText(entries);
@@ -358,8 +369,16 @@ export function ShareDialog({ entries, onClose }: { entries: PickedEntry[]; onCl
     <Dialog name={title} title={title} onClose={onClose}
       description={`Copy this text, then paste it into a message or an email.${photos ? " Files are not in the text." : ""}`}>
       <textarea ref={box} readOnly aria-label="Text to share" rows={Math.min(14, text.split("\n").length + 1)} value={text} className={`${FIELD} border-slate-300`} />
+      {check === "failed" && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-tideline-line bg-tideline-fog px-3 py-1 text-sm text-tideline-abyss">
+          <p>We could not read the latest changes, so this text can be old.</p>
+          <button type="button" className="min-h-11 font-semibold underline" onClick={onCheck}>Try again</button>
+        </div>
+      )}
       <div className="flex justify-end">
-        <button type="button" className={PRIMARY} onClick={() => void copy()}>Copy text</button>
+        <button type="button" className={PRIMARY} disabled={check === "reading"} onClick={() => void copy()}>
+          {check === "reading" ? "Reading the latest changes…" : "Copy text"}
+        </button>
       </div>
     </Dialog>
   );

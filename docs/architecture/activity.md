@@ -113,6 +113,8 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   With a filter, the poll also reads the changes without the filter, because the filtered answer does not name an entry that stopped matching. That
   entry then leaves the page. This second read starts after the page has a staff entry. A ticked entry always has its newest text, also when the
   filter hides it. **Correct**, **Share** and **Add to incident** read the changes again first.
+  A change of filters does not move the start of the read without the filter (`allReadRef`), so a change during a paused view is not lost. If the read
+  fails, **Share** says that the text can be old and offers **Try again**.
   A correction stays on the version that the person read. If another person saves a newer version, the dialog shows it and saves nothing until the
   person chooses **Correct the newer version**. The person's text stays.
   - **The main page:** `LogbookPage` → `LogbookTimeline`. The entry box (`incidents/LogEntryComposer`) is always at the top.

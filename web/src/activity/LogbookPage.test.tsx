@@ -776,4 +776,105 @@ describe("a staff entry that changes while a person works with it", () => {
     expect((screen.getByLabelText("Text to share") as HTMLTextAreaElement).value).not.toContain("zincplate");
     expect(screen.getByText("1 not in view", { exact: false })).toBeInTheDocument();
   });
+
+  /** A server that applies the filters and the read window, as the real one does. */
+  function mockServer(first: LogEntry) {
+    let current = entryRow(5, first);
+    const state: { fail: boolean; hold?: Promise<void> } = { fail: false };
+    mockFeed();
+    server.use(
+      http.get("*/api/v1/admin/activity", async ({ request }) => {
+        if (state.fail) return HttpResponse.json({ message: "Down." }, { status: 500 });
+        const q = new URL(request.url).searchParams;
+        const entry = current.entry!;
+        const linked = (id: string | null) => !id || entry.subjects.some((s) => s.id === id);
+        const from = (name: string, time: string) => !q.get(name) || new Date(time) >= new Date(q.get(name)!);
+        const matches = linked(q.get("vessel")) && linked(q.get("person")) && from("since", current.recordedAt)
+          && from("from", entry.occurredAt) && (!q.get("to") || new Date(entry.occurredAt) <= new Date(q.get("to")!));
+        const answer = { items: matches ? [current] : [], latestRecordedAt: new Date().toISOString() };
+        await state.hold;
+        return HttpResponse.json(answer);
+      }),
+      http.post("*/api/v1/admin/log-entries/:id/correct", () =>
+        HttpResponse.json({ message: "log entry has already been superseded", field: "id" }, { status: 409 })),
+    );
+    return { state, change: (next: LogEntry) => { current = entryRow(5, next, { recordedAt: new Date().toISOString() }); } };
+  }
+  const go = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const shared = () => (screen.getByLabelText("Text to share") as HTMLTextAreaElement).value;
+
+  /** Another person corrects a ticked entry on a paused page. Six minutes later the page shows another range. */
+  async function changeDuringPause(range: string) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const entry = staffEntry({ occurredAt: at(1, 9), recordedAt: at(1, 9), note: "Old note." });
+    const { change } = mockServer(entry);
+    const { user } = renderWithProviders(<LogbookPage />, { route: "/console/activity?range=yesterday", path: "/console/activity" });
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    change({ ...entry, id: E2, note: "Motor", correctsEntryId: entry.id });
+    await go(6 * 60_000);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Dates" }), range);
+    await go(1000);
+    return user;
+  }
+
+  it.each(["today", "all"])("shares the newest text after a paused view, then %s", async (range) => {
+    const user = await changeDuringPause(range);
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(shared()).toContain("Motor"));
+    expect(shared()).not.toContain("Old note.");
+  });
+
+  it("shows the newer version of an entry that changed during a paused view", async () => {
+    const user = await changeDuringPause("today");
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    await user.click(await dialog().findByRole("button", { name: "Correct the newer version" }));
+    expect(dialog().getByLabelText("Corrected note")).toHaveValue("Motor");
+    // The button is gone. The focus stays in the dialog, so the keyboard still works.
+    expect(dialog().getByLabelText("Corrected note")).toHaveFocus();
+  });
+
+  it("warns that the text to share can be old when it cannot read the changes", async () => {
+    const entry = staffEntry({ note: "Old note." });
+    const { state, change } = mockServer(entry);
+    const { user } = page();
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    change({ ...entry, id: E2, note: "Motor", correctsEntryId: entry.id });
+    state.fail = true;
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText("We could not read the latest changes, so this text can be old.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
+    state.fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(shared()).toContain("Motor"));
+    expect(screen.queryByText(/this text can be old/)).not.toBeInTheDocument();
+  });
+
+  it("reads again for Share when an earlier read is not done", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const entry = staffEntry({ note: "Old note." });
+    const { state, change } = mockServer(entry);
+    const { user } = page();
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    let release!: () => void;
+    state.hold = new Promise((resolve) => { release = resolve; });
+    await poll(); // This read has the old note, and it waits.
+    change({ ...entry, id: E2, note: "Motor", correctsEntryId: entry.id });
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(screen.getByRole("button", { name: "Reading the latest changes…" })).toBeDisabled();
+    state.hold = undefined;
+    release();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled());
+    expect(shared()).toContain("Motor");
+  });
+
+  it.each([["vessel", BOAT], ["person", PAT]] as const)("takes an entry off a %s filter when it loses the link", async (kind, id) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const entry = staffEntry({ note: "Old note.", subjects: [{ kind, id, name: "X", label: "X", roleLabel: "" }] });
+    const { change } = mockServer(entry);
+    renderWithProviders(<LogbookPage />, { route: `/console/activity?${kind}=${id}`, path: "/console/activity" });
+    await screen.findByText("Old note.");
+    change({ ...entry, id: E2, note: "Motor", subjects: [], correctsEntryId: entry.id });
+    await poll();
+    await waitFor(() => expect(screen.queryByText("Old note.")).not.toBeInTheDocument());
+  });
 });
