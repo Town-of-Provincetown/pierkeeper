@@ -1,19 +1,25 @@
 import { entryTypeLabel } from "../incidents/labels";
 import type { LogEntry } from "../incidents/types";
 import type { ActivityItem } from "./feedState";
-import { timeOfDay } from "./feedState";
+import { isNewer, timeOfDay } from "./feedState";
 
 /** A ticked entry: the current version, and the name of the person who wrote it first. */
 export type PickedEntry = { rowId: number; entry: LogEntry; author: string };
 
 /**
- * The ticked entries, oldest first. A row on the page gives the newest copy. A row that a
- * search or a filter hides gives the copy from when it was ticked.
+ * The ticked entries, oldest first. Each one is the newest copy that the page has read, also
+ * when a search or a filter hides the row (`newest`). A person must not share a replaced text.
  */
-export function pickedEntries(picked: ReadonlyMap<number, ActivityItem>, items: ActivityItem[]): PickedEntry[] {
+export function pickedEntries(
+  picked: ReadonlyMap<number, ActivityItem>, items: ActivityItem[], newest: ReadonlyMap<number, ActivityItem>,
+): PickedEntry[] {
   const onPage = new Map(items.map((i) => [i.id, i]));
   return [...picked.values()]
-    .map((old) => onPage.get(old.id) ?? old)
+    .map((old) => {
+      const shown = onPage.get(old.id) ?? old;
+      const read = newest.get(old.id);
+      return isNewer(read, shown) ? read : shown;
+    })
     .flatMap((i) => (i.entry ? [{ rowId: i.id, entry: i.entry, author: i.actorName || i.entry.authorName }] : []))
     .sort((a, b) => new Date(a.entry.occurredAt).getTime() - new Date(b.entry.occurredAt).getTime() || a.rowId - b.rowId);
 }

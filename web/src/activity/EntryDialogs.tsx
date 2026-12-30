@@ -26,31 +26,72 @@ const LABEL = "block text-xs font-medium text-tideline-slate";
 const PRIMARY =
   "min-h-11 rounded-lg bg-tideline-magenta px-4 text-sm font-semibold text-white hover:bg-tideline-magenta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta disabled:opacity-60";
 
-/** Writes a corrected version of one entry. The original stays as history. */
-export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onClose: () => void; onDone: () => void }) {
+/** The links of an entry, for a correction. A name that the correction takes out of the note takes its link out too. */
+function linksOf(entry: LogEntry): LinkedRecord[] {
+  return entry.subjects.map((s) => ({
+    kind: s.kind, id: s.id, roleLabel: s.roleLabel, displayLabel: s.label,
+    fromNote: [s.label, s.name].find((n) => mentions(entry.note, n)),
+  }));
+}
+
+/**
+ * Writes a corrected version of one entry. The original stays as history. `entry` is the newest
+ * version that the page knows, and it can change while the dialog is open. The correction stays on
+ * the version that the person read (`base`), until the person chooses the newer one. Without this,
+ * an old text can replace the correction of another person. `onConflict` asks for the newer version.
+ */
+export function CorrectDialog({ entry, onClose, onConflict, onDone }: {
+  entry: LogEntry;
+  onClose: () => void;
+  onConflict: () => void;
+  onDone: () => void;
+}) {
   const flash = useFlash();
   const id = useId();
+  const noteBox = useRef<HTMLTextAreaElement>(null);
+  const [base, setBase] = useState(entry);
   const [note, setNote] = useState(entry.note);
   const [type, setType] = useState<LogEntryType>(entry.entryType);
-  const [before] = useState<LinkedRecord[]>(() => entry.subjects.map((s) => ({
-    kind: s.kind, id: s.id, roleLabel: s.roleLabel, displayLabel: s.label,
-    // A name that the correction takes out of the note takes its link out too.
-    fromNote: [s.label, s.name].find((n) => mentions(entry.note, n)),
-  })));
+  const [before, setBefore] = useState<LinkedRecord[]>(() => linksOf(entry));
   const [links, setLinks] = useState(before);
   const [busy, setBusy] = useState(false);
   const { errors, setErrors, clearAll } = useFormErrors();
+  // A save of this dialog also makes a newer version, just before the dialog closes.
+  const newer = !busy && entry.id !== base.id ? entry : null;
+
+  // What the person changed stays: the text, the type and the links. The rest comes from the newer version.
+  function correctNewer(next: LogEntry) {
+    clearAll();
+    const nextLinks = linksOf(next);
+    const has = (list: LinkedRecord[], l: LinkedRecord) => list.some((x) => x.kind === l.kind && x.id === l.id);
+    if (note === base.note) {
+      setNote(next.note);
+      setLinks(nextLinks);
+    } else {
+      const kept = nextLinks.filter((l) => has(links, l) || !has(before, l));
+      // A name that is still in the text keeps its link, also when the newer version has none.
+      const named = links.filter((l) => l.fromNote && !has(nextLinks, l));
+      const merged = linksInNote([...kept, ...named], note);
+      // With no change to the links, the server keeps the links of the newer version.
+      setLinks(merged.length === nextLinks.length && merged.every((l) => has(nextLinks, l)) ? nextLinks : merged);
+    }
+    if (type === base.entryType) setType(next.entryType);
+    setBefore(nextLinks);
+    setBase(next);
+    // The button goes away. Keep the focus in the dialog.
+    noteBox.current?.focus();
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     clearAll();
     if (!note.trim()) return setErrors({ note: "Enter the corrected note." });
-    if (note.trim() === entry.note.trim() && type === entry.entryType) {
+    if (note.trim() === base.note.trim() && type === base.entryType) {
       return setErrors({ note: "Change the note or the type first." });
     }
     setBusy(true);
-    const { data, error } = await api.POST("/admin/log-entries/{id}/correct", {
-      params: { path: { id: entry.id } },
+    const { data, error, response } = await api.POST("/admin/log-entries/{id}/correct", {
+      params: { path: { id: base.id } },
       body: {
         entryType: type,
         note: note.trim(),
@@ -59,6 +100,10 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
       },
     });
     setBusy(false);
+    if (response.status === 409) {
+      onConflict();
+      return setErrors({ version: "This entry has a newer version. We did not save your text." });
+    }
     if (!data) {
       return setErrors({ [serverField(error) ?? "note"]: serverMessage(error) ?? "We could not save the correction. Try again." });
     }
@@ -72,7 +117,7 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <div>
           <label htmlFor={`${id}-note`} className={LABEL}>Corrected note</label>
-          <MentionTextarea id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
+          <MentionTextarea ref={noteBox} id={`${id}-note`} rows={5} value={note} className={`${FIELD} ${fieldBorder(errors.note)}`}
             linked={links.map((l) => l.fromNote ?? l.displayLabel)}
             onValue={(text) => {
               setNote(text);
@@ -93,8 +138,15 @@ export function CorrectDialog({ entry, onClose, onDone }: { entry: LogEntry; onC
           </select>
           <FieldError msg={errors.entryType} />
         </div>
+        {newer ? (
+          <div role="alert" className="space-y-2 rounded-lg border border-tideline-magenta bg-tideline-fog p-3 text-sm text-tideline-abyss">
+            <p className="font-semibold">This entry has a newer version. We did not save your text.</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-break-word">{newer.note || "The newer version has no note."}</p>
+            <button type="button" className="min-h-11 font-semibold underline" onClick={() => correctNewer(newer)}>Correct the newer version</button>
+          </div>
+        ) : <FieldError msg={errors.version} />}
         <div className="flex justify-end">
-          <button type="submit" className={PRIMARY} disabled={busy}>{busy ? "Saving…" : "Save correction"}</button>
+          <button type="submit" className={PRIMARY} disabled={busy || !!newer}>{busy ? "Saving…" : "Save correction"}</button>
         </div>
       </form>
     </Dialog>
@@ -286,8 +338,16 @@ export function EditEntryDialog({ entry, onClose, onChanged }: { entry: LogEntry
   );
 }
 
-/** The text of the ticked entries, ready to copy to a message. */
-export function ShareDialog({ entries, onClose }: { entries: PickedEntry[]; onClose: () => void }) {
+/** Tells if the page has read the latest changes to the ticked entries. */
+export type TextCheck = "reading" | "newest" | "failed";
+
+/** The text of the ticked entries, ready to copy to a message. `onCheck` reads the changes again. */
+export function ShareDialog({ entries, check, onCheck, onClose }: {
+  entries: PickedEntry[];
+  check: TextCheck;
+  onCheck: () => void;
+  onClose: () => void;
+}) {
   const flash = useFlash();
   const box = useRef<HTMLTextAreaElement>(null);
   const text = shareText(entries);
@@ -309,8 +369,16 @@ export function ShareDialog({ entries, onClose }: { entries: PickedEntry[]; onCl
     <Dialog name={title} title={title} onClose={onClose}
       description={`Copy this text, then paste it into a message or an email.${photos ? " Files are not in the text." : ""}`}>
       <textarea ref={box} readOnly aria-label="Text to share" rows={Math.min(14, text.split("\n").length + 1)} value={text} className={`${FIELD} border-slate-300`} />
+      {check === "failed" && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-tideline-line bg-tideline-fog px-3 py-1 text-sm text-tideline-abyss">
+          <p>We could not read the latest changes, so this text can be old.</p>
+          <button type="button" className="min-h-11 font-semibold underline" onClick={onCheck}>Try again</button>
+        </div>
+      )}
       <div className="flex justify-end">
-        <button type="button" className={PRIMARY} onClick={() => void copy()}>Copy text</button>
+        <button type="button" className={PRIMARY} disabled={check === "reading"} onClick={() => void copy()}>
+          {check === "reading" ? "Reading the latest changes…" : "Copy text"}
+        </button>
       </div>
     </Dialog>
   );

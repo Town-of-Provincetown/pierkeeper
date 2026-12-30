@@ -4,7 +4,7 @@ import { depthUnitOf } from "../lib/depthUnits";
 import { useMapData } from "../map/useMapData";
 import { Button } from "../ui/Button";
 import { ActivityRow } from "./ActivityRow";
-import { AddToIncidentDialog, CorrectDialog, EditEntryDialog, ShareDialog } from "./EntryDialogs";
+import { AddToIncidentDialog, CorrectDialog, EditEntryDialog, ShareDialog, type TextCheck } from "./EntryDialogs";
 import { pickedEntries } from "./entryActions";
 import { FeedStatus } from "./FeedStatus";
 import { byEventTime, foldRoutine, groupByDay, timeOfDay, type ActivityItem, type Filters } from "./feedState";
@@ -25,13 +25,15 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
   const depthUnit = depthUnitOf(mapData?.settings.depthUnit);
   const [picked, setPicked] = useState<ReadonlyMap<number, ActivityItem>>(new Map());
   const [task, setTask] = useState<Task | null>(null);
+  const [textCheck, setTextCheck] = useState<TextCheck>("reading");
+  const checks = useRef(0);
   const [editing, setEditing] = useState<ActivityItem | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [vesselNames, setVesselNames] = useState<Record<string, string>>({});
   const { items } = feed;
 
   const change = (patch: Partial<Filters>) => onFiltersChange({ ...filters, ...patch });
-  const selection = pickedEntries(picked, items);
+  const selection = pickedEntries(picked, items, feed.newest);
   const outOfView = selection.filter((s) => !items.some((i) => i.id === s.rowId)).length;
   const clear = () => setPicked(new Map());
 
@@ -65,6 +67,20 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
       }} />
   );
 
+  // Another person can change a ticked entry, and a paused page does not hear of it. Read the
+  // changes before a person acts on the entry.
+  function start(next: Task) {
+    setTask(next);
+    void checkTicked();
+  }
+
+  async function checkTicked() {
+    const check = ++checks.current;
+    setTextCheck("reading");
+    const read = await feed.refresh().catch(() => false);
+    if (check === checks.current) setTextCheck(read ? "newest" : "failed");
+  }
+
   function finish() {
     setTask(null);
     clear();
@@ -88,10 +104,10 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
             </div>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
               {selection.length === 1 && (
-                <button type="button" className={`${TOOL} border border-white/40`} onClick={() => setTask("correct")}>Correct</button>
+                <button type="button" className={`${TOOL} border border-white/40`} onClick={() => start("correct")}>Correct</button>
               )}
-              <button type="button" className={`${TOOL} border border-white/40`} onClick={() => setTask("share")}>Share</button>
-              <button type="button" className={`${TOOL} bg-tideline-magenta hover:bg-tideline-magenta-hover`} onClick={() => setTask("incident")}>Add to incident</button>
+              <button type="button" className={`${TOOL} border border-white/40`} onClick={() => start("share")}>Share</button>
+              <button type="button" className={`${TOOL} bg-tideline-magenta hover:bg-tideline-magenta-hover`} onClick={() => start("incident")}>Add to incident</button>
             </div>
           </div>
         ) : (
@@ -149,8 +165,12 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
         </div>
       )}
 
-      {task === "correct" && selection.length === 1 && <CorrectDialog entry={selection[0].entry} onClose={() => setTask(null)} onDone={finish} />}
-      {task === "share" && selection.length > 0 && <ShareDialog entries={selection} onClose={() => setTask(null)} />}
+      {task === "correct" && selection.length === 1 && (
+        <CorrectDialog entry={selection[0].entry} onClose={() => setTask(null)} onConflict={() => void feed.refresh()} onDone={finish} />
+      )}
+      {task === "share" && selection.length > 0 && (
+        <ShareDialog entries={selection} check={textCheck} onCheck={() => void checkTicked()} onClose={() => setTask(null)} />
+      )}
       {task === "incident" && selection.length > 0 && <AddToIncidentDialog entries={selection} onClose={() => setTask(null)} onDone={finish} />}
       {editing?.entry && <EditEntryDialog entry={editing.entry} onClose={() => setEditing(null)} onChanged={() => void feed.refresh()} />}
     </div>

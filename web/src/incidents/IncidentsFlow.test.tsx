@@ -1152,10 +1152,10 @@ describe("Harbor logbook and incidents workflow", () => {
     await user.click(screen.getByRole("button", { name: "Save correction" }));
     expect(screen.getByText("Change the note or the type first.")).toBeInTheDocument();
     server.use(http.post(`${API}/admin/log-entries/:id/correct`, () =>
-      HttpResponse.json({ message: "This entry has a newer version.", field: "note" }, { status: 409 }), { once: true }));
+      HttpResponse.json({ message: "log entry has already been superseded", field: "id" }, { status: 409 }), { once: true }));
     await user.type(screen.getByLabelText("Corrected note"), " Sound.");
     await user.click(screen.getByRole("button", { name: "Save correction" }));
-    expect(await screen.findByText("This entry has a newer version.")).toBeInTheDocument();
+    expect(await screen.findByText("This entry has a newer version. We did not save your text.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /close/i }));
 
     // A refused detail holds the dialog open once
