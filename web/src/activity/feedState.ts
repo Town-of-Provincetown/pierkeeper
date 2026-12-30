@@ -225,11 +225,32 @@ export function replaceChanged(items: ActivityItem[], incoming: ActivityItem[]):
   let changed = false;
   const out = items.map((i) => {
     const n = newer.get(i.id);
-    if (!n || new Date(n.recordedAt).getTime() <= new Date(i.recordedAt).getTime()) return i;
+    if (!isNewer(n, i)) return i;
     changed = true;
     return n;
   });
   return changed ? out : items;
+}
+
+// dropUnmatched takes out the rows that no longer match the filters. `changed` holds each recent
+// change without the filters, and `matching` holds the recent rows that match them. A row that
+// changed and does not match shows an old text, so it must not stay.
+export function dropUnmatched(items: ActivityItem[], changed: ActivityItem[], matching: ActivityItem[]): ActivityItem[] {
+  const matches = new Set(matching.map((i) => i.id));
+  const left = new Map(changed.filter((i) => !matches.has(i.id)).map((i) => [i.id, i]));
+  const out = items.filter((i) => !isNewer(left.get(i.id), i));
+  return out.length === items.length ? items : out;
+}
+
+// keepNewest remembers the newest copy of each staff entry, also of one that a filter hides.
+export function keepNewest(known: ReadonlyMap<number, ActivityItem>, rows: ActivityItem[]): ReadonlyMap<number, ActivityItem> {
+  const newer = rows.filter((r) => r.entry && (!known.has(r.id) || isNewer(r, known.get(r.id)!)));
+  return newer.length ? new Map([...known, ...newer.map((r) => [r.id, r] as const)]) : known;
+}
+
+/** True when `copy` is a later copy of the row than `row`. */
+export function isNewer(copy: ActivityItem | undefined, row: ActivityItem): copy is ActivityItem {
+  return !!copy && new Date(copy.recordedAt).getTime() > new Date(row.recordedAt).getTime();
 }
 
 // mergeNew adds the incoming rows that the list does not have yet, and takes the newer copy of

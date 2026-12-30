@@ -630,3 +630,150 @@ describe("Logbook", () => {
     expect(within(row40Pills).getByRole("link", { name: /Mooring.*M-114/ })).toHaveAttribute("href", `/console/moorings/${MOORING}`);
   });
 });
+
+describe("a staff entry that changes while a person works with it", () => {
+  const E2 = "00000000-0000-0000-0000-0000000000e2";
+  const E3 = "00000000-0000-0000-0000-0000000000e3";
+  const dialog = () => within(screen.getByRole("dialog", { name: "Correct this entry" }));
+  const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS + 10); });
+
+  /** The server keeps one row for the entry. A search finds it by its present note. */
+  function mockEntry(first: LogEntry) {
+    let current = entryRow(5, first);
+    const corrections: { id: string; body: { note?: string; entryType?: string; subjects?: { id: string }[] } }[] = [];
+    const change = (next: LogEntry) => { current = entryRow(5, next, { recordedAt: at(0, 3) }); };
+    mockFeed();
+    server.use(
+      http.get("*/api/v1/admin/activity", ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q") ?? "";
+        return HttpResponse.json({ items: current.entry!.note.includes(q) ? [current] : [], latestRecordedAt: new Date().toISOString() });
+      }),
+      http.post("*/api/v1/admin/log-entries/:id/correct", async ({ request, params }) => {
+        const body = (await request.json()) as (typeof corrections)[number]["body"];
+        corrections.push({ id: String(params.id), body });
+        if (params.id !== current.entry!.id) {
+          return HttpResponse.json({ message: "log entry has already been superseded", field: "id" }, { status: 409 });
+        }
+        const next = { ...current.entry!, id: E3, note: body.note!, correctsEntryId: current.entry!.id };
+        change(next);
+        return HttpResponse.json(next, { status: 201 });
+      }),
+    );
+    return { corrections, change };
+  }
+
+  async function openCorrection(user: ReturnType<typeof page>["user"]) {
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+  }
+
+  it("does not replace the correction of another person with an old text", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const entry = staffEntry();
+    const { corrections, change } = mockEntry(entry);
+    const { user } = page();
+    await openCorrection(user);
+    await user.type(dialog().getByLabelText("Corrected note"), " All held.");
+
+    change({ ...entry, id: E2, note: "One line had chafe.", entryType: "maintenance", correctsEntryId: entry.id });
+    await poll();
+    const warning = await dialog().findByRole("alert");
+    expect(warning).toHaveTextContent("This entry has a newer version. We did not save your text.");
+    expect(warning).toHaveTextContent("One line had chafe.");
+    expect(dialog().getByLabelText("Corrected note")).toHaveValue("Checked the float. All held.");
+    expect(dialog().getByRole("button", { name: "Save correction" })).toBeDisabled();
+    expect(corrections).toEqual([]);
+
+    // The person read the newer version. Their text stays, and the type comes from the newer version.
+    await user.click(dialog().getByRole("button", { name: "Correct the newer version" }));
+    expect(dialog().queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(dialog().getByRole("button", { name: "Save correction" }));
+    expect(await screen.findByText("Corrected the entry.")).toBeInTheDocument();
+    expect(corrections).toEqual([{ id: E2, body: { entryType: "maintenance", note: "Checked the float. All held." } }]);
+  });
+
+  it("starts from the newer note when the person did not change the text", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const entry = staffEntry();
+    const { change } = mockEntry(entry);
+    const { user } = page();
+    await openCorrection(user);
+    change({ ...entry, id: E2, note: "One line had chafe.", correctsEntryId: entry.id });
+    await poll();
+    await user.click(await dialog().findByRole("button", { name: "Correct the newer version" }));
+    expect(dialog().getByLabelText("Corrected note")).toHaveValue("One line had chafe.");
+  });
+
+  it("keeps the links of the names in the text on the newer version", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const boat = { kind: "vessel" as const, id: BOAT, name: "Sea Breeze", label: "Sea Breeze", roleLabel: "" };
+    const pat = { kind: "person" as const, id: PAT, name: "Pat Lee", label: "Pat Lee", roleLabel: "" };
+    const jane = { kind: "person" as const, id: JANE, name: "Jane Doe", label: "Jane Doe", roleLabel: "" };
+    const entry = staffEntry({ note: "Towed @Sea Breeze in for @Pat Lee.", subjects: [boat, pat] });
+    const { corrections, change } = mockEntry(entry);
+    const { user } = page();
+    await openCorrection(user);
+    await user.type(dialog().getByLabelText("Corrected note"), "{Backspace>14/}");
+    // The newer version takes out the vessel and adds a link that is not in its note.
+    change({ ...entry, id: E2, note: "Helped @Pat Lee.", subjects: [pat, jane], correctsEntryId: entry.id });
+    await poll();
+    await user.click(await dialog().findByRole("button", { name: "Correct the newer version" }));
+    await user.click(dialog().getByRole("button", { name: "Save correction" }));
+    await waitFor(() => expect(corrections).toHaveLength(1));
+    expect(corrections[0].id).toBe(E2);
+    expect(corrections[0].body.note).toBe("Towed @Sea Breeze in");
+    // The person took out Pat Lee. The vessel is in the text, and Jane Doe comes from the newer version.
+    expect(corrections[0].body.subjects?.map((l) => l.id).sort()).toEqual([JANE, BOAT].sort());
+  });
+
+  it("shows the newer version at once when the server refuses the correction", async () => {
+    const entry = staffEntry();
+    const { corrections, change } = mockEntry(entry);
+    const { user } = page();
+    await openCorrection(user);
+    await user.type(dialog().getByLabelText("Corrected note"), " All held.");
+    change({ ...entry, id: E2, note: "One line had chafe.", correctsEntryId: entry.id });
+    // The page did not read the change yet.
+    await user.click(dialog().getByRole("button", { name: "Save correction" }));
+    expect(await dialog().findByText("One line had chafe.")).toBeInTheDocument();
+    expect(dialog().getByLabelText("Corrected note")).toHaveValue("Checked the float. All held.");
+    expect(corrections.map((c) => c.id)).toEqual([entry.id]);
+  });
+
+  it("tells the person about a refusal also when it cannot read the newer version", async () => {
+    const entry = staffEntry();
+    const { change } = mockEntry(entry);
+    const { user } = page();
+    await openCorrection(user);
+    await user.type(dialog().getByLabelText("Corrected note"), " All held.");
+    change({ ...entry, id: E2, note: "One line had chafe.", correctsEntryId: entry.id });
+    server.use(http.get("*/api/v1/admin/activity", () => HttpResponse.json({ message: "Down." }, { status: 500 })));
+    await user.click(dialog().getByRole("button", { name: "Save correction" }));
+    expect(await dialog().findByText("This entry has a newer version. We did not save your text.")).toBeInTheDocument();
+    expect(dialog().getByLabelText("Corrected note")).toHaveValue("Checked the float. All held.");
+  });
+
+  it("takes an entry off a search when its corrected note no longer matches", async () => {
+    mockEntry(staffEntry({ note: "Old word zincplate" }));
+    const { user } = renderWithProviders(<LogbookPage />, { route: "/console/activity?q=zincplate", path: "/console/activity" });
+    await openCorrection(user);
+    await user.clear(dialog().getByLabelText("Corrected note"));
+    await user.type(dialog().getByLabelText("Corrected note"), "Motor");
+    await user.click(dialog().getByRole("button", { name: "Save correction" }));
+    expect(await screen.findByText("Corrected the entry.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Old word zincplate")).not.toBeInTheDocument());
+  });
+
+  it("shares the newest text of a ticked entry that a search hides", async () => {
+    const entry = staffEntry({ note: "Old word zincplate" });
+    const { change } = mockEntry(entry);
+    const { user } = renderWithProviders(<LogbookPage />, { route: "/console/activity?q=zincplate", path: "/console/activity" });
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    // Another person corrects the entry. This page did not read the change yet.
+    change({ ...entry, id: E2, note: "Motor", correctsEntryId: entry.id });
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect((screen.getByLabelText("Text to share") as HTMLTextAreaElement).value).toContain("Motor"));
+    expect((screen.getByLabelText("Text to share") as HTMLTextAreaElement).value).not.toContain("zincplate");
+    expect(screen.getByText("1 not in view", { exact: false })).toBeInTheDocument();
+  });
+});

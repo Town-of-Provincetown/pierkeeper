@@ -31,7 +31,7 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
   const { items } = feed;
 
   const change = (patch: Partial<Filters>) => onFiltersChange({ ...filters, ...patch });
-  const selection = pickedEntries(picked, items);
+  const selection = pickedEntries(picked, items, feed.newest);
   const outOfView = selection.filter((s) => !items.some((i) => i.id === s.rowId)).length;
   const clear = () => setPicked(new Map());
 
@@ -65,6 +65,13 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
       }} />
   );
 
+  // Another person can change a ticked entry, and a paused page does not hear of it. Read the
+  // changes before a person acts on the entry.
+  function start(next: Task) {
+    setTask(next);
+    void feed.refresh();
+  }
+
   function finish() {
     setTask(null);
     clear();
@@ -88,10 +95,10 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
             </div>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
               {selection.length === 1 && (
-                <button type="button" className={`${TOOL} border border-white/40`} onClick={() => setTask("correct")}>Correct</button>
+                <button type="button" className={`${TOOL} border border-white/40`} onClick={() => start("correct")}>Correct</button>
               )}
-              <button type="button" className={`${TOOL} border border-white/40`} onClick={() => setTask("share")}>Share</button>
-              <button type="button" className={`${TOOL} bg-tideline-magenta hover:bg-tideline-magenta-hover`} onClick={() => setTask("incident")}>Add to incident</button>
+              <button type="button" className={`${TOOL} border border-white/40`} onClick={() => start("share")}>Share</button>
+              <button type="button" className={`${TOOL} bg-tideline-magenta hover:bg-tideline-magenta-hover`} onClick={() => start("incident")}>Add to incident</button>
             </div>
           </div>
         ) : (
@@ -149,7 +156,9 @@ export function LogbookTimeline({ filters, onFiltersChange }: { filters: Filters
         </div>
       )}
 
-      {task === "correct" && selection.length === 1 && <CorrectDialog entry={selection[0].entry} onClose={() => setTask(null)} onDone={finish} />}
+      {task === "correct" && selection.length === 1 && (
+        <CorrectDialog entry={selection[0].entry} onClose={() => setTask(null)} onConflict={() => void feed.refresh()} onDone={finish} />
+      )}
       {task === "share" && selection.length > 0 && <ShareDialog entries={selection} onClose={() => setTask(null)} />}
       {task === "incident" && selection.length > 0 && <AddToIncidentDialog entries={selection} onClose={() => setTask(null)} onDone={finish} />}
       {editing?.entry && <EditEntryDialog entry={editing.entry} onClose={() => setEditing(null)} onChanged={() => void feed.refresh()} />}

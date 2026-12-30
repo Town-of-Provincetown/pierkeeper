@@ -110,6 +110,11 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   (categories, groups, window, URL ↔ filters, ranges, merge, replace, folding, day groups, name linking).
   "● Live" shows while the page polls. New rows wait while the page is scrolled down. A row that changed is replaced in place.
   A hidden tab stops polling. A past range or oldest first is a paused reading view.
+  With a filter, the poll also reads the changes without the filter, because the filtered answer does not name an entry that stopped matching. That
+  entry then leaves the page. This second read starts after the page has a staff entry. A ticked entry always has its newest text, also when the
+  filter hides it. **Correct**, **Share** and **Add to incident** read the changes again first.
+  A correction stays on the version that the person read. If another person saves a newer version, the dialog shows it and saves nothing until the
+  person chooses **Correct the newer version**. The person's text stays.
   - **The main page:** `LogbookPage` → `LogbookTimeline`. The entry box (`incidents/LogEntryComposer`) is always at the top.
     `TimelineFilters` has the search, the dates and one row of groups (`ACTIVITY_GROUPS`). Filters stay in the URL.
     An old address with one category, a person or a vessel still works; the page names the filter and can remove it.

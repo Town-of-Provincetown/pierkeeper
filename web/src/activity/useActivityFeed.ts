@@ -3,8 +3,8 @@ import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { serverMessage } from "../lib/apiCall";
 import {
-  apiQuery, countsQuery, filtersToQuery, isPastRange, mergeNew, queryToFilters, replaceChanged,
-  unseen, windowStart, type ActivityItem, type Filters,
+  apiQuery, countsQuery, dropUnmatched, filtersToQuery, isPastRange, keepNewest, mergeNew, queryToFilters,
+  replaceChanged, unseen, windowStart, type ActivityItem, type FeedQuery, type Filters,
 } from "./feedState";
 
 /** How often the page asks for new rows. */
@@ -28,7 +28,8 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 /**
  * The rows of one feed: the first page, the live poll, older pages and the counts. Every
  * Logbook uses it. While the reader is scrolled down, new rows wait in `pending`. A newer copy
- * of a row on the page takes its place at once. `embedded` is a Logbook inside a record page:
+ * of a row on the page takes its place at once, and a row that no longer matches the filters goes
+ * away. `newest` holds the newest copy of each staff entry that changed. `embedded` is a Logbook inside a record page:
  * its own top decides whether the reader is scrolled down.
  */
 export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
@@ -45,6 +46,7 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<ActivityItem[]>([]);
+  const [newest, setNewest] = useState<ReadonlyMap<number, ActivityItem>>(new Map());
   const [highlight, setHighlight] = useState<Set<number>>(new Set());
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.visibilityState === "hidden");
@@ -56,6 +58,10 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
   pendingRef.current = pending;
   const scrolledRef = useRef(scrolled);
   scrolledRef.current = scrolled;
+  // Only a staff entry changes. After the page has one, the poll also looks for changes that the
+  // filters hide: a ticked entry stays ticked when the filters change.
+  const hasEntryRef = useRef(false);
+  if (items.some((i) => i.entry) || pending.some((i) => i.entry)) hasEntryRef.current = true;
   const latestRef = useRef<string | null>(null);
   // A new filter starts a new generation; answers of an older generation are dropped.
   const genRef = useRef(0);
@@ -111,7 +117,24 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
     }, HIGHLIGHT_MS);
   }, []);
 
-  // poll reads every row recorded since the window start, page by page.
+  // readSince reads every matching row recorded since a time, page by page. It gives null when a
+  // read fails or the filters change.
+  const readSince = useCallback(async (query: FeedQuery, since: string, gen: number) => {
+    const rows: ActivityItem[] = [];
+    let sinceKey: string | undefined;
+    let clock: string | undefined;
+    for (let page = 0; page < MAX_LIVE_PAGES; page++) {
+      const { data } = await api.GET("/admin/activity", { params: { query: { ...query, since, sinceKey } } });
+      if (!data || gen !== genRef.current) return null;
+      clock ??= data.latestRecordedAt;
+      rows.push(...data.items);
+      if (!data.nextSinceKey) break;
+      sinceKey = data.nextSinceKey;
+    }
+    return { rows, clock };
+  }, []);
+
+  // poll reads the rows recorded since the window start.
   const poll = useCallback(async () => {
     const gen = genRef.current;
     const latest = latestRef.current;
@@ -123,24 +146,32 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
     pollingInFlightRef.current = true;
     try {
       const f = queryToFilters(new URLSearchParams(filterKey));
-      const base = { ...apiQuery(f, new Date()), since: windowStart(latest) };
-      delete base.order;
-      const incoming: ActivityItem[] = [];
-      let sinceKey: string | undefined;
-      let clock: string | undefined;
-      for (let page = 0; page < MAX_LIVE_PAGES; page++) {
-        const { data } = await api.GET("/admin/activity", { params: { query: { ...base, sinceKey } } });
-        if (!data || gen !== genRef.current) return;
-        clock ??= data.latestRecordedAt;
-        incoming.push(...data.items);
-        if (!data.nextSinceKey) break;
-        sinceKey = data.nextSinceKey;
-      }
+      const query = apiQuery(f, new Date());
+      delete query.order;
+      const since = windowStart(latest);
+      // The answer to a filtered read does not name a row that stopped matching. So read all the
+      // changes too, and read them first: a row that changes between the two reads and still
+      // matches is then in the second one.
+      const filtered = Object.keys(query).length > 0;
+      const all = filtered && hasEntryRef.current ? await readSince({}, since, gen) : undefined;
+      if (all === null) return;
+      const matching = await readSince(query, since, gen);
+      if (!matching) return;
+      const incoming = matching.rows;
+      const changed = all?.rows ?? incoming;
+      // The next window starts at the earlier read, so it misses no change.
+      const clock = all?.clock ?? matching.clock;
       if (clock) latestRef.current = clock;
-      setItems((cur) => replaceChanged(cur, incoming));
-      setPending((cur) => replaceChanged(cur, incoming));
+      setNewest((cur) => keepNewest(cur, changed));
+      const update = (cur: ActivityItem[]) => replaceChanged(dropUnmatched(cur, changed, incoming), incoming);
+      setItems(update);
+      setPending(update);
+      const left = dropUnmatched(itemsRef.current, changed, incoming).length < itemsRef.current.length;
       const fresh = unseen([...itemsRef.current, ...pendingRef.current], incoming);
-      if (fresh.length === 0) return;
+      if (fresh.length === 0) {
+        if (left) void loadCounts(f, gen);
+        return;
+      }
       if (scrolledRef.current) {
         setPending((p) => {
           const add = unseen([...itemsRef.current, ...p], fresh);
@@ -158,7 +189,7 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
         void poll();
       }
     }
-  }, [filterKey, flashRows, loadCounts]);
+  }, [filterKey, flashRows, loadCounts, readSince]);
 
   const pastRange = isPastRange(filters, new Date());
   useEffect(() => { if (refreshKey !== undefined) void poll(); }, [refreshKey, poll]);
@@ -251,7 +282,7 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
   else if (oldestFirst) pausedReason = "showing the oldest first";
 
   return {
-    items, counts, loading, pending, highlight, loadingOlder, pausedReason, scrolled,
+    items, newest, counts, loading, pending, highlight, loadingOlder, pausedReason, scrolled,
     hasOlder: nextBefore !== undefined,
     paused: !polling || scrolled,
     loadOlder, showNow, refresh: poll,
