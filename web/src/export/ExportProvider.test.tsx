@@ -1,9 +1,11 @@
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
+import { useAuth } from "../auth/AuthProvider";
+import { signalUnauthorized } from "../auth/csrf";
 import { Link } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, waitFor, within } from "../test/renderWithProviders";
-import { server } from "../test/server";
+import { defaultMe, loggedOutMeHandler, server } from "../test/server";
 import { IndexPage, type IndexPageExport } from "../ui/IndexPage";
 
 type Row = { id: string; name: string };
@@ -179,5 +181,102 @@ describe("CSV export of a list", () => {
   it("is off for an empty list", async () => {
     renderPage(<Page total={0} />);
     expect(await screen.findByRole("button", { name: "Export" })).toBeDisabled();
+  });
+});
+
+describe("the end of the session", () => {
+  function SessionControl() {
+    const { logout, refresh, me } = useAuth();
+    return (
+      <>
+        <p>{me ? `Signed in as ${me.email}` : "Signed out"}</p>
+        <button type="button" onClick={() => void logout()}>Sign out</button>
+        <button type="button" onClick={() => void refresh()}>Read the viewer again</button>
+      </>
+    );
+  }
+
+  /** Starts one export that waits for the server. */
+  async function startExport() {
+    server.use(http.post("*/api/v1/auth/logout", () => new HttpResponse(null, { status: 204 })));
+    const held = heldServer();
+    const { user } = renderPage(<><SessionControl /><Page /></>);
+    await screen.findByText(`Signed in as ${defaultMe.email}`);
+    await exportFrom(user);
+    await waitFor(() => expect(held.bodies).toHaveLength(1));
+    return { held, user };
+  }
+
+  const otherPerson = http.get("*/api/v1/auth/me", () =>
+    HttpResponse.json({ ...defaultMe, id: "00000000-0000-0000-0000-0000000000f9", email: "next@example.com" }));
+
+  /** The answer comes after the end of the session. No file is saved and no notice stays. */
+  async function expectNoFile(held: ReturnType<typeof heldServer>) {
+    held.answer();
+    await waitFor(() => expect(screen.queryByText("Exporting moorings…")).not.toBeInTheDocument());
+    // Give a late answer the time to arrive.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(saved).toEqual([]);
+    expect(screen.queryByText("Could not export moorings")).not.toBeInTheDocument();
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(false);
+  }
+
+  it("stops an export when the person signs out", async () => {
+    const { held, user } = await startExport();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByText("Signed out");
+    expect(screen.queryByText("Exporting moorings…")).not.toBeInTheDocument();
+    await expectNoFile(held);
+  });
+
+  it("clears Retry when the person signs out", async () => {
+    const { held, user } = await startExport();
+    held.answer(HttpResponse.json({ message: "Unknown export column." }, { status: 400 }));
+    await screen.findByRole("button", { name: "Retry" });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByText("Signed out");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("stops an export when the session expires", async () => {
+    const { held } = await startExport();
+    server.use(loggedOutMeHandler);
+    signalUnauthorized("/admin/moorings");
+    await screen.findByText("Signed out");
+    await expectNoFile(held);
+  });
+
+  it("stops an export when another person signs in", async () => {
+    const { held, user } = await startExport();
+    server.use(otherPerson);
+    await user.click(screen.getByRole("button", { name: "Read the viewer again" }));
+    await screen.findByText("Signed in as next@example.com");
+    await expectNoFile(held);
+  });
+
+  it("saves no file after a sign-out in another tab", async () => {
+    const { held } = await startExport();
+    server.use(loggedOutMeHandler); // this tab does not know it yet
+    await expectNoFile(held);
+    expect(await screen.findByText("Signed out")).toBeInTheDocument();
+  });
+
+  it("saves no file after another person signs in from another tab", async () => {
+    const { held } = await startExport();
+    server.use(otherPerson);
+    await expectNoFile(held);
+  });
+
+  it.each([
+    ["the connection breaks", () => HttpResponse.error()],
+    ["the server has an error", () => HttpResponse.json({ message: "Down." }, { status: 500 })],
+  ])("offers Retry when it cannot check the session: %s", async (_, answer) => {
+    const { held } = await startExport();
+    server.use(http.get("*/api/v1/auth/me", answer));
+    held.answer();
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 });

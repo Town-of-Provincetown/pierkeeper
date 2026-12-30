@@ -10,7 +10,7 @@ import {
 import type { PreviewRole } from "./PreviewSignIn";
 import type { components } from "@harbor/core";
 import type { StripeConnectInstance } from "@stripe/connect-js/pure";
-import { api, apiFor, onTwoFactorRequired, onUnauthorized, resetCsrf } from "./csrf";
+import { api, apiFor, onTwoFactorRequired, onUnauthorized, resetCsrf, signalSessionEnd } from "./csrf";
 import { needsTwoFactorStep } from "./twoFactorNeed";
 import { secondStepWithPasskey, signInWithPasskey } from "./passkey";
 import { useContextSlug } from "../tenant/context";
@@ -110,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyViewer = useCallback(
     (next: Me | null) => {
       if (identityId.current !== next?.id) clearConnectSessions();
+      if (identityId.current !== null && identityId.current !== next?.id) signalSessionEnd();
       identityId.current = next?.id ?? null;
       rememberViewer(slug, next);
       setMe(next);
@@ -177,6 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             checking.current = false;
           }
           clearConnectSessions();
+          signalSessionEnd();
           identityId.current = null;
           resetCsrf();
           setMe(null);
@@ -253,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await api.POST("/auth/logout");
     clearConnectSessions();
+    signalSessionEnd();
     clearCachedViewers();
     identityId.current = null;
     resetCsrf();
@@ -264,6 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       params: { path: { id } },
     });
     if (response.status === 200) {
+      signalSessionEnd();
       resetCsrf();
       clearCachedViewers();
       const apply = () => {
@@ -288,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (response.status === 401 || response.status === 403) {
       clearConnectSessions();
+      signalSessionEnd();
       clearCachedViewers();
       identityId.current = null;
       resetCsrf();
