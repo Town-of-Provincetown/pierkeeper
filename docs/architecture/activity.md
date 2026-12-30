@@ -187,7 +187,10 @@ Staff record daily harbor patrols, assists, enforcement actions, and photo-only 
     "(mentions Sea Breeze MS1234)". A write site gives the text in `feed.Event.Texts`, and `feed.Record` finds the names
     with `recordname.InTexts` and adds the subjects. An edit of an incident adds only the names that the narrative did not
     have before. It writes a row for them also inside a run of edits. The long fields of a mooring do not do this.
-  - A filed report shows the links on the page, but a shared report shows plain names.
+  - A filed report shows the links on the page, but a shared report shows plain names. The recipient's copy also leaves out the email or
+    the phone that a label adds to the name of a person (`showPlainNames` in `internal/incidents/shared_names.go`). A person with no name shows as
+    "No name on file". A phone or an email that staff enter for a person involved stays. In a text, only a contact directly after an `@` name goes out.
+    Issue [#890](https://github.com/Town-of-Provincetown/pierkeeper/issues/890) holds the open decision about names in the texts of a filed report.
 - **The place on Chart (`web/src/nav/chartPick.tsx`):** The **Place** box of an entry has a pin icon (`web/src/incidents/PlaceInput.tsx`). It moves the
   focus to Chart. The person moves Chart, clicks or drags a pin, then **Use this place**. The Console stays as it is. Only Full covers Chart, so from Full the
   Console moves to Left side with the form in view, and goes back to Full after the choice. On a phone it moves to Half down, because Left side
