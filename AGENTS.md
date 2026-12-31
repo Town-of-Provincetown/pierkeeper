@@ -25,6 +25,9 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
 1. **One task, one branch, one worktree.** Run `git fetch origin`, then
    `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work directly on
    `development`, `staging` or `production`. Never touch another agent's worktree, or files you did not change.
+
+   **Before editing**, trace the change to the places that use the result. Identify what must change, stay fixed or remain private. Fix related defects that prevent the requested behavior. Report unrelated problems separately. Ask before changing a product rule or substantially expanding the task.
+
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
 3. **Alpha.** Run focused tests for your change. Full CI runs on each pull request. It runs the tests for the parts that the change touches.
@@ -46,10 +49,11 @@ It can ask for an access code; ask the user to enter it in your browser. People 
 which needs an invitation. Check UI changes at 1440 px and 390 px. When architecture, conventions, commands or behavior change, update this file or the
 area's file under `docs/` in the same change. For a [rule file](docs/process/git-and-release.md#rule-files), use a linked pull request.
 
-**Risky changes.** A new agent session reviews each change to database migrations, to payments and finance, or to sign-in, permissions
-and the separation of town data. It does this before the change joins the merge queue ([agent review](docs/process/lifecycle.md#agent-review-of-risky-changes)).
+**Risky changes.** Start an [independent review](docs/process/lifecycle.md#agent-review-of-risky-changes) for migrations, finance, payments, sign-in, permissions, privacy, town data separation or record integrity. Include sharing, exports, concurrent edits, background updates and synchronization. Start the review without a reminder. Wait for a separate session to complete the review of the current revision before queueing or enabling auto-merge.
 
-**Tests.** A bug fix gets a test that fails before the fix. Coverage never goes down: never
+**Tests.** For a change to a record, vary one condition between the action and the next use. Test what the next person sees. For a bug, run the failing test before the fix. For other risky behavior, show that the test catches a plausible mistake. Run the same test on the correct code.
+
+Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
 is a defect to fix. Enable the push checks once per clone with
 `git config core.hooksPath .githooks`. Only a person can approve a change of CI/CD level.
@@ -140,18 +144,12 @@ The full text of each convention, with its reasons and examples, is in
    (`docs/architecture/observability.md`); do not add a parallel mechanism.
 10. **Branding is data, never code.** Name, colors and logo come from tenant config.
 11. **Audit admin mutations** from the start.
-12. **Keep the instructions current.** A change to architecture, conventions, commands,
-    schema/migrations, the API contract, env/config, or the roadmap updates this file or the
-    matching file under `docs/` ("Where everything else is") in the *same* change. If the file is a
-    rule file, change it in a linked pull request. The work is not Done until both merge. Update the README too when
-    user-facing setup or commands change.
+12. **Keep the instructions current.** Correct stale guidance when you can verify the intended behavior. Preserve historical records. Follow [convention 12](docs/architecture/conventions.md#non-negotiable-conventions) for updates to the [README](README.md). If a rule change needs a linked pull request, both must merge before the work is Done.
 13. **Every page sets a title** with `usePageTitle("…")` as its first hook. When routes
     change, update `routeTable` in `internal/webui`.
 14. **Transient feedback uses the flash system; persistent states stay inline.** Forms show
     field-level errors with `web/src/lib/formErrors.tsx`.
-15. **DRY — build for reuse from the start.** Use the shared shell, `web/src/ui` controls (`SaveStatus`), and
-    `web/src/lib` helpers (`useAutosave`). Consume the generated `@harbor/core` types. List → detail pages use
-    `useListDetail` and `RowLink`. One view per kind of data (`web/src/people/`).
+15. **Reuse existing rules.** Find the code that decides the result. You may refactor it to share the same rule. Keep local improvements small and verify with tests that behavior stays the same. Use the shared shell, `web/src/ui` controls (`SaveStatus`) and `web/src/lib` helpers (`useAutosave`). Consume the generated `@harbor/core` types. List → detail pages use `useListDetail` and `RowLink`. One view per kind of data (`web/src/people/`).
 16. **Sensitive data is never stored in the clear.** Passwords are argon2id. Tokens are
     stored as hashes. Secrets live only in env/Railway vars, never in git.
 17. **All code ships with tests.** Go tests against a real PostGIS, a down test for each
