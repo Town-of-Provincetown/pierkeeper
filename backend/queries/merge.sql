@@ -834,7 +834,11 @@ SET approved_by_user_id = CASE WHEN approved_by_user_id = $1 THEN $2 ELSE approv
 WHERE approved_by_user_id = $1 OR revoked_by_user_id = $1;
 
 -- name: MergeMoveIncidentReportsUsers :exec
-UPDATE incident_reports SET filed_by_user_id = $2 WHERE filed_by_user_id = $1;
+-- Move both links together so that the report always names one person.
+UPDATE incident_reports r
+SET filed_by_user_id = $2, filed_by_identity_id = u.identity_id
+FROM users u
+WHERE r.filed_by_user_id = $1 AND u.id = $2 AND u.tenant_id = r.tenant_id;
 
 -- name: MergeMovePermitVesselsUsers :exec
 UPDATE permit_vessels
@@ -907,4 +911,5 @@ SET requested_by_identity_id = CASE WHEN requested_by_identity_id = $1 THEN $2 E
 WHERE requested_by_identity_id = $1 OR reviewed_by_identity_id = $1;
 
 -- name: MergeMoveTenantIdentityRefsIncidentReports :exec
+-- The filer has no town record, or the same town record now belongs to the surviving account.
 UPDATE incident_reports SET filed_by_identity_id = $2 WHERE filed_by_identity_id = $1;

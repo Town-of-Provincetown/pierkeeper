@@ -29,21 +29,7 @@ func TestMigration0186MovesOnlyTheAccountOfAFiledReport(t *testing.T) {
 	must(err)
 	defer pool.Close()
 
-	var tenant, incident uuid.UUID
-	must(pool.QueryRow(ctx, `INSERT INTO tenants (slug, name) VALUES ('t0186', 'Town') RETURNING id`).Scan(&tenant))
-	var identities, users [2]uuid.UUID
-	for i := range identities {
-		must(pool.QueryRow(ctx, `INSERT INTO identities (display_name, status) VALUES ('Ash Lee', 'active') RETURNING id`).Scan(&identities[i]))
-		must(pool.QueryRow(ctx, `INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`,
-			tenant, identities[i]).Scan(&users[i]))
-	}
-	must(pool.QueryRow(ctx, `INSERT INTO incidents (tenant_id, incident_number, title, status)
-		VALUES ($1, 'INC-1', 'Loose float', 'filed') RETURNING id`, tenant).Scan(&incident))
-	_, err = pool.Exec(ctx, `INSERT INTO incident_reports (tenant_id, incident_id, version_number, report_kind, title, incident_number,
-		incident_type, status_at_filing, occurred_at, narrative, filed_by_user_id, filed_by_identity_id, filed_by_name)
-		VALUES ($1, $2, 1, 'initial', 'Loose float', 'INC-1', 'other', 'filed', now(), 'The float broke loose.', $3, $4, 'A. Lee')`,
-		tenant, incident, users[0], identities[0])
-	must(err)
+	identities, users := seedFiledReport(t, pool)
 
 	const move = `UPDATE incident_reports SET filed_by_user_id = $1, filed_by_identity_id = $2`
 	_, err = pool.Exec(ctx, move, users[1], identities[1])
@@ -70,4 +56,32 @@ func TestMigration0186MovesOnlyTheAccountOfAFiledReport(t *testing.T) {
 	if _, err := pool.Exec(ctx, move, users[0], identities[0]); err == nil {
 		t.Error("the down migration does not block a move of the account")
 	}
+}
+
+func seedFiledReport(t *testing.T, pool *pgxpool.Pool) (identities, users [2]uuid.UUID) {
+	t.Helper()
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var tenant, incident uuid.UUID
+	must(pool.QueryRow(ctx, `INSERT INTO tenants (slug, name) VALUES ('t0186', 'Town') RETURNING id`).Scan(&tenant))
+
+	for i := range identities {
+		must(pool.QueryRow(ctx, `INSERT INTO identities (display_name, status) VALUES ('Ash Lee', 'active') RETURNING id`).Scan(&identities[i]))
+		must(pool.QueryRow(ctx, `INSERT INTO users (tenant_id, identity_id, role, status) VALUES ($1, $2, 'user', 'active') RETURNING id`,
+			tenant, identities[i]).Scan(&users[i]))
+	}
+	must(pool.QueryRow(ctx, `INSERT INTO incidents (tenant_id, incident_number, title, status)
+		VALUES ($1, 'INC-1', 'Loose float', 'filed') RETURNING id`, tenant).Scan(&incident))
+	_, err := pool.Exec(ctx, `INSERT INTO incident_reports (tenant_id, incident_id, version_number, report_kind, title, incident_number,
+		incident_type, status_at_filing, occurred_at, narrative, filed_by_user_id, filed_by_identity_id, filed_by_name)
+		VALUES ($1, $2, 1, 'initial', 'Loose float', 'INC-1', 'other', 'filed', now(), 'The float broke loose.', $3, $4, 'A. Lee')`,
+		tenant, incident, users[0], identities[0])
+	must(err)
+
+	return identities, users
 }

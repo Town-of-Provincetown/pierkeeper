@@ -176,6 +176,29 @@ func TestMerge_KeepsWhoHeldAndRecordedEachRecord(t *testing.T) {
 	}
 }
 
+// A Superuser can file a report in a town without a town record. Keep that link empty.
+func TestMerge_FilerWithoutTownRecord(t *testing.T) {
+	t.Parallel()
+	p := newMergedPeople(t)
+	town := p.insert(t, `INSERT INTO tenants (slug, name) VALUES ('neighbor', 'Neighbor') RETURNING id`)
+	incident := p.insert(t, `INSERT INTO incidents (tenant_id, incident_number, title, status)
+		VALUES ($1, 'INC-1', 'Loose float', 'filed') RETURNING id`, town)
+	report := p.insert(t, `INSERT INTO incident_reports (tenant_id, incident_id, version_number, report_kind, title,
+		incident_number, incident_type, status_at_filing, occurred_at, narrative, filed_by_identity_id, filed_by_name)
+		VALUES ($1, $2, 1, 'initial', 'Loose float', 'INC-1', 'other', 'filed', now(), 'Loose float.', $3, 'A. Lee') RETURNING id`,
+		town, incident, p.secondary)
+	p.merge(t)
+
+	var user *uuid.UUID
+	var identity uuid.UUID
+	if err := p.superPool.QueryRow(t.Context(), `SELECT filed_by_user_id, filed_by_identity_id FROM incident_reports WHERE id=$1`, report).Scan(&user, &identity); err != nil {
+		t.Fatal(err)
+	}
+	if user != nil || identity != p.primary {
+		t.Errorf("filer = %v, %v, want no town user and identity %s", user, identity, p.primary)
+	}
+}
+
 // A linked name has no foreign key, so nothing in the database reports a link to a closed account.
 func TestMerge_LinkedNamesOpenTheSurvivingPerson(t *testing.T) {
 	t.Parallel()

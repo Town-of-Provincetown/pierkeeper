@@ -1385,7 +1385,10 @@ func (q *Queries) MergeMoveIncidentReportSharesUsers(ctx context.Context, arg Me
 }
 
 const mergeMoveIncidentReportsUsers = `-- name: MergeMoveIncidentReportsUsers :exec
-UPDATE incident_reports SET filed_by_user_id = $2 WHERE filed_by_user_id = $1
+UPDATE incident_reports r
+SET filed_by_user_id = $2, filed_by_identity_id = u.identity_id
+FROM users u
+WHERE r.filed_by_user_id = $1 AND u.id = $2 AND u.tenant_id = r.tenant_id
 `
 
 type MergeMoveIncidentReportsUsersParams struct {
@@ -1393,6 +1396,7 @@ type MergeMoveIncidentReportsUsersParams struct {
 	FiledByUserID_2 pgtype.UUID `json:"filed_by_user_id_2"`
 }
 
+// Move both links together so that the report always names one person.
 func (q *Queries) MergeMoveIncidentReportsUsers(ctx context.Context, arg MergeMoveIncidentReportsUsersParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveIncidentReportsUsers, arg.FiledByUserID, arg.FiledByUserID_2)
 	return err
@@ -2186,6 +2190,7 @@ type MergeMoveTenantIdentityRefsIncidentReportsParams struct {
 	FiledByIdentityID_2 pgtype.UUID `json:"filed_by_identity_id_2"`
 }
 
+// The filer has no town record, or the same town record now belongs to the surviving account.
 func (q *Queries) MergeMoveTenantIdentityRefsIncidentReports(ctx context.Context, arg MergeMoveTenantIdentityRefsIncidentReportsParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsIncidentReports, arg.FiledByIdentityID, arg.FiledByIdentityID_2)
 	return err
