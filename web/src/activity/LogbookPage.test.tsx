@@ -187,6 +187,39 @@ describe("Logbook", () => {
     expect(screen.getByTestId("activity-4")).not.toHaveAttribute("data-highlight");
   });
 
+  it.each(["the connection drops", "the browser comes online", "a request stalls"])("resumes live updates when %s", async (scenario) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { polls } = mockFeed({ live: () => [entryRow(4, staffEntry({ note: "Checked the east dock." }))] });
+    page();
+    await screen.findByText(/applied for a Kayak rack permit/);
+
+    let interrupted!: Request;
+    server.use(http.get("*/api/v1/admin/activity", async ({ request }) => {
+      interrupted = request;
+      if (scenario === "a request stalls") {
+        await new Promise<void>((resolve) => request.signal.addEventListener("abort", () => resolve(), { once: true }));
+      }
+      return HttpResponse.error();
+    }, { once: true }));
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    await waitFor(() => expect(interrupted).toBeDefined());
+    const since = new URL(interrupted.url).searchParams.get("since");
+    expect(since).toBeTruthy();
+
+    const retryStart = Date.now();
+    if (scenario === "the browser comes online") {
+      fireEvent(window, new Event("online"));
+    } else {
+      const wait = scenario === "a request stalls" ? 30_000 : POLL_MS;
+      await act(async () => { await vi.advanceTimersByTimeAsync(wait + 100); });
+    }
+    expect(await screen.findByText("Checked the east dock.")).toBeInTheDocument();
+    if (scenario === "the browser comes online") expect(Date.now() - retryStart).toBeLessThan(POLL_MS);
+    expect(polls[0].get("since")).toBe(since);
+    if (scenario === "a request stalls") expect(interrupted.signal.aborted).toBe(true);
+  });
+
   it("pages through nextSinceKey in one poll", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const keys: (string | null)[] = [];
@@ -376,14 +409,16 @@ describe("Logbook", () => {
     expect(screen.queryByRole("button", { name: /routine events/ })).not.toBeInTheDocument();
   });
 
-  it("is paused on a past range and sends its bounds", async () => {
-    const { pages } = mockFeed();
+  it("stays paused on a past range when the browser comes online", async () => {
+    const { pages, polls } = mockFeed();
     const { user } = page();
     await screen.findByText(/applied for a Kayak rack permit/);
     await user.selectOptions(screen.getByRole("combobox", { name: "Dates" }), "yesterday");
     await waitFor(() => expect(pages.at(-1)!.get("to")).toBeTruthy());
     expect(new Date(pages.at(-1)!.get("from")!).getTime()).toBeLessThan(new Date(pages.at(-1)!.get("to")!).getTime());
     expect(await screen.findByRole("status", { name: "Feed status" })).toHaveTextContent("Paused — viewing a past range");
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(polls).toHaveLength(0);
   });
 
   it("loads older rows with before", async () => {
