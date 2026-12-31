@@ -125,7 +125,8 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
     Rows sort by event time. Two or more routine rows in sequence fold into one line. A search or a filter shows each row.
   - **Ticks:** each staff entry has a checkbox. One ticked entry offers Correct, Share and Add to incident. More than one
     offers Share and Add to incident. Ticks stay through a search or a filter (`entryActions.ts`, `EntryDialogs.tsx`).
-    Share gives plain text to copy. It sends nothing.
+    Share gives plain text to copy. It sends nothing. The note and the list of links use the plain name of each linked person. If only an email or phone is on file, both show "No name on file".
+    Share uses the same `@` links as the staff view. It keeps text outside those links, including contacts that staff type. If a record changes, an old label can stay in the note as plain text. Check the text before you copy it.
   - **Record pages:** `Logbook` is the reusable admin feed with a fixed `person`, `vessel`, `mooring` or `permit` scope and
     `ActivityFilters`. Scope applies to initial reads, counts, polling and paging. The locked picker is hidden.
     With a `person` scope, the vessel picker offers only the vessels linked to that person. It is blank when there are none.

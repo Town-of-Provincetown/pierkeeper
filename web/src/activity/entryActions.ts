@@ -1,5 +1,6 @@
 import { entryTypeLabel } from "../incidents/labels";
-import type { LogEntry } from "../incidents/types";
+import type { LogEntry, LogEntrySubject } from "../incidents/types";
+import { splitMentions } from "../lib/mentions";
 import type { ActivityItem } from "./feedState";
 import { isNewer, timeOfDay } from "./feedState";
 
@@ -24,16 +25,31 @@ export function pickedEntries(
     .sort((a, b) => new Date(a.entry.occurredAt).getTime() - new Date(b.entry.occurredAt).getTime() || a.rowId - b.rowId);
 }
 
+/** The note, split at the names that it links with "@". */
+export function noteParts(entry: LogEntry) {
+  return splitMentions(entry.note, entry.subjects.filter((s) => s.kind === "person" || s.kind === "vessel"));
+}
+
+function sharedName(subject: LogEntrySubject): string {
+  if (subject.kind !== "person") return subject.label;
+  // ListLogEntrySubjectsByEntryIDs uses the email or phone as the name when the person has no display name.
+  const name = subject.name.trim();
+  return !name || /^[^\s@]+@[^\s@]+$|^\+[1-9]\d{7,14}$/.test(name) ? "No name on file" : name;
+}
+
 /** Plain text for a message: the day, the time, the person, the note and the links. */
 export function shareText(entries: PickedEntry[]): string {
   return entries
     .map(({ entry, author }) => {
       const day = new Date(entry.occurredAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
       const type = entryTypeLabel(entry.entryType);
-      const place = [entry.locationText, ...entry.subjects.map((s) => s.label)].filter(Boolean).join(", ");
+      const place = [entry.locationText, ...entry.subjects.map(sharedName)].filter(Boolean).join(", ");
+      const note = noteParts(entry)
+        .map(({ text, record }) => record?.kind === "person" ? `@${sharedName(record)}` : text)
+        .join("");
       return [
         `${day}, ${timeOfDay(entry.occurredAt)}, ${author}${type ? ` (${type})` : ""}`,
-        entry.note || (entry.attachments.some((a) => a.kind === "photo") ? "Photo" : "File"),
+        note || (entry.attachments.some((a) => a.kind === "photo") ? "Photo" : "File"),
         place,
       ].filter(Boolean).join("\n");
     })

@@ -4,9 +4,9 @@ import { EntryPlace } from "../incidents/PlaceInput";
 import { api } from "../auth/csrf";
 import { serverMessage } from "../lib/apiCall";
 import { entryTypeLabel, formatDateTime } from "../incidents/labels";
-import { splitMentions } from "../lib/mentions";
 import { MentionParts } from "../ui/MentionText";
 import type { LogEntry } from "../incidents/types";
+import { noteParts } from "./entryActions";
 import { timeOfDay } from "./feedState";
 import { SubjectPills, type SubjectPill, type SubjectScope } from "./SubjectPills";
 
@@ -19,11 +19,6 @@ const TEXT_BUTTON =
 /** The records an entry names, as links. */
 export function entrySubjects(entry: LogEntry): (SubjectPill & { name: string })[] {
   return entry.subjects.map((s) => ({ kind: s.kind, id: s.id, name: s.name, label: s.label, link: s.link ?? undefined }));
-}
-
-/** The note, split at the names that it links with "@". */
-function noteParts(entry: LogEntry) {
-  return splitMentions(entry.note, entrySubjects(entry).filter((s) => s.kind === "person" || s.kind === "vessel"));
 }
 
 /** The note, the earlier versions, the files and the links of one entry. */

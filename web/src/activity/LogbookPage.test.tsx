@@ -394,6 +394,48 @@ describe("Logbook", () => {
     expect((screen.getByLabelText("Text to share") as HTMLTextAreaElement).value).toMatch(/Second\.[\s\S]*First\./);
   });
 
+  it("shares plain names for two people with the same name and keeps contacts that staff typed", async () => {
+    const entry = staffEntry({
+      note: "Met @Pat Lee pat@example.com and @Pat Lee +15085550100. Call +15085550100 or email pat@example.com.",
+      subjects: [
+        { kind: "person", id: PAT, name: "Pat Lee", label: "Pat Lee pat@example.com", roleLabel: "" },
+        { kind: "person", id: JANE, name: "Pat Lee", label: "Pat Lee +15085550100", roleLabel: "" },
+        { kind: "vessel", id: BOAT, name: "Sea Breeze", label: "Sea Breeze MS1234", roleLabel: "" },
+      ],
+    });
+    mockFeed({ first: [entryRow(4, entry)] });
+    const { user } = page();
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const text = (screen.getByLabelText("Text to share") as HTMLTextAreaElement).value;
+    expect(text.split("\n").slice(1)).toEqual([
+      "Met @Pat Lee and @Pat Lee. Call +15085550100 or email pat@example.com.",
+      "Visitor float, Pat Lee, Pat Lee, Sea Breeze MS1234",
+    ]);
+    await user.click(await screen.findByRole("button", { name: "Copy text" }));
+    expect(await navigator.clipboard.readText()).toBe(text);
+    expect(await screen.findByRole("link", { name: "@Pat Lee pat@example.com" })).toBeInTheDocument();
+  });
+
+  it.each(["+15085550101", "pat@example.com"])("keeps a contact out of Share when it stands in for a name (%s)", async (contact) => {
+    const entry = staffEntry({
+      note: `Helped @${contact}. Met @Jane Doe dock@example.com.`,
+      subjects: [
+        { kind: "person", id: PAT, name: contact, label: contact, roleLabel: "" },
+        { kind: "person", id: JANE, name: "Jane Doe", label: "Jane Doe", roleLabel: "" },
+      ],
+    });
+    mockFeed({ first: [entryRow(4, entry)] });
+    const { user } = page();
+    await user.click(await screen.findByRole("checkbox", { name: /entry by/ }));
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const text = (screen.getByLabelText("Text to share") as HTMLTextAreaElement).value;
+    expect(text.split("\n").slice(1)).toEqual([
+      "Helped @No name on file. Met @Jane Doe dock@example.com.",
+      "Visitor float, No name on file, Jane Doe",
+    ]);
+  });
+
   it("folds routine rows on the open page and shows them in a search", async () => {
     const minor = (id: number, summary: string) => row(id, { occurredAt: at(0, 3), prominence: "minor", category: "email", kind: "email.sent", summary, subjectName: "", actorName: "" });
     mockFeed({ first: [minor(9, "Sent the first email"), minor(8, "Sent the second email"), ...FIRST] });
