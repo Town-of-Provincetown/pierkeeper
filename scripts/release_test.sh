@@ -97,4 +97,59 @@ HEAD_REF=claude/topic BASE_REF=staging reject "from development" check_promotion
 HEAD_REF=development BASE_REF=staging HEAD_REPO=fork/pierkeeper reject "from development" check_promotion
 HEAD_REF=development BASE_REF=staging AUTHOR_TYPE=Bot reject "A person must open" check_promotion
 HEAD_REF=development BASE_REF=development reject "does not take promotions" check_promotion
+
+# A hotfix takes only copies of commits on development to production.
+git checkout -q -B production "$app"
+printf '%s\n' 1 2 3 4 5 >lines
+git add lines && git commit -qm lines
+git update-ref refs/remotes/origin/production HEAD
+git checkout -q -B development
+unreleased=$(commit web/unreleased.ts)
+sed -i.bak 's/^3$/fixed/' lines && rm lines.bak
+git commit -qam fix
+fix=$(git rev-parse HEAD)
+migration=$(commit backend/migrations/0999_x.up.sql)
+git update-ref refs/remotes/origin/development HEAD
+app=$migration
+
+hotfix() { # <branch> <base> [commit...]
+  git checkout -q -B "$1" "$2"
+  shift 2
+  for source in "$@"; do git cherry-pick -x "$source" >/dev/null; done
+  HEAD_REF=$(git symbolic-ref --short HEAD) HEAD_SHA=$(git rev-parse HEAD) BASE_REF=production
+}
+hotfix hotfix/fix origin/production "$fix"
+: >"$tmp/environments"
+check_promotion >"$tmp/out"
+test "$(cat "$tmp/environments")" = dev
+if grep -Fq warning "$tmp/out"; then echo "Warned about an exact copy" >&2; exit 1; fi
+test ! -e web/unreleased.ts
+AUTHOR_TYPE=Bot reject "A person must open" check_promotion
+HEAD_REPO=fork/pierkeeper reject "Open the pull request into production" check_promotion
+BASE_REF=staging reject "from development" check_promotion
+railway=failure
+reject "on dev: failure" check_promotion
+railway=success
+
+echo more >>lines && git add lines && git commit -q --amend --no-edit
+HEAD_SHA=$(git rev-parse HEAD)
+check_promotion >"$tmp/out"
+grep -Fq "differs from $fix" "$tmp/out"
+
+commit web/only-here.ts >/dev/null
+HEAD_SHA=$(git rev-parse HEAD)
+reject "not a copy of a commit on development" check_promotion
+git commit -q --amend -m "x" -m "(cherry picked from commit $HEAD_SHA)"
+HEAD_SHA=$(git rev-parse HEAD)
+reject "not a copy of a commit on development" check_promotion
+hotfix hotfix/old "origin/production~1" "$unreleased"
+reject "from the latest production" check_promotion
+hotfix hotfix/migration origin/production "$migration"
+reject "cannot change backend/migrations" check_promotion
+hotfix claude/fix origin/production "$fix"
+reject "from staging" check_promotion
+hotfix hotfix/all origin/production
+git merge -q --no-ff -m "Merge development" origin/development
+HEAD_SHA=$(git rev-parse HEAD)
+reject "not a copy of a commit on development" check_promotion
 echo "Release checks and promotion route passed."

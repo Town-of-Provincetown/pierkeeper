@@ -4,7 +4,7 @@ Before choosing a branch or editing, read the [Town CI/CD standard](https://gith
 
 **When the user says that the work is done, agents merge it into `development` through a pull request, verify the result there, and stop.**
 Humans alone decide when to promote from `development` to `staging` and from `staging` to `production`.
-Agents must never push to either target, open, approve or merge promotion PRs, or trigger deployments to either environment.
+Agents must never push to either target, open, approve or merge promotion or hotfix PRs, or trigger deployments to either environment.
 
 The one instructions file for every agent (Antigravity, Claude Code, Codex, Grok Build) and
 every person. `CLAUDE.md` only imports it. Edit this file, never `CLAUDE.md`. Keep it short:

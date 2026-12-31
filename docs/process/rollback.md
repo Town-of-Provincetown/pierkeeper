@@ -22,6 +22,8 @@ In that case the site still works. Fix the cause on `development` and promote it
 | A failed migration (`schema_migrations.dirty` is `true`) | Inspect the partial migration. Repair or restore the database, then deploy |
 | Lost or damaged records | Restore the database and the matching object storage from backup |
 
+If the fix cannot wait for a full promotion, use a [hotfix](git-and-release.md#urgent-fixes-to-production). It cannot contain a migration.
+
 Never reverse database migrations automatically. Older code does not restore lost rows.
 A Railway redeploy does not move the `production` branch. The next promotion replaces it, so
 revert the defect on `development` first.
