@@ -232,6 +232,8 @@ export function useChartSelection(identity: string, towns?: GeoJSON.FeatureColle
 
   const selectTownFromMap = useCallback(
     (feature: GeoJSON.Feature) => {
+      // A double-click sends two clicks before the map zooms in.
+      if (selectedTownId && featureTownId(feature) === selectedTownId) return;
       setSelectedFeature(feature);
       const box = bboxOf(feature.geometry);
       if (box && (box[0] !== box[2] || box[1] !== box[3])) {
@@ -245,7 +247,7 @@ export function useChartSelection(identity: string, towns?: GeoJSON.FeatureColle
         flyToLocation(center, TOWN_SEARCH_ZOOM);
       }
     },
-    [flyToBounds, flyToLocation],
+    [selectedTownId, flyToBounds, flyToLocation],
   );
 
   const selectTownFromSearch = useCallback(
