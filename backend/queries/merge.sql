@@ -550,6 +550,32 @@ SET actor_user_id = CASE WHEN actor_user_id = $1 THEN $2 ELSE actor_user_id END,
     target_user_id = CASE WHEN target_user_id = $1 THEN $2 ELSE target_user_id END
 WHERE actor_user_id = $1 OR target_user_id = $1;
 
+-- name: MergeLogEntrySubjects :exec
+WITH moved AS (
+    DELETE FROM log_entry_subjects
+    WHERE subject_kind = 'person' AND subject_id = sqlc.arg(secondary_user_id)::uuid
+    RETURNING id, tenant_id, log_entry_id, role_label, created_at
+)
+INSERT INTO log_entry_subjects (id, tenant_id, log_entry_id, subject_kind, subject_id, role_label, created_at)
+SELECT id, tenant_id, log_entry_id, 'person', sqlc.arg(primary_user_id)::uuid, role_label, created_at
+FROM moved
+ON CONFLICT (log_entry_id, subject_kind, subject_id) DO UPDATE
+SET role_label = COALESCE(NULLIF(log_entry_subjects.role_label, ''), EXCLUDED.role_label);
+
+-- name: MergeActivitySubjects :exec
+WITH moved AS (
+    DELETE FROM activity_subject_tags
+    WHERE subject_kind = 'person' AND subject_id = sqlc.arg(secondary_user_id)::uuid
+    RETURNING id, tenant_id, activity_id, created_at
+), linked AS (
+    INSERT INTO activity_subject_tags (id, tenant_id, activity_id, subject_kind, subject_id, created_at)
+    SELECT id, tenant_id, activity_id, 'person', sqlc.arg(primary_user_id)::uuid, created_at
+    FROM moved
+    ON CONFLICT (activity_id, subject_kind, subject_id) DO NOTHING
+)
+UPDATE activity_feed SET recorded_at = clock_timestamp()
+WHERE id IN (SELECT activity_id FROM moved) AND log_entry_id IS NOT NULL;
+
 -- name: MergeMoveActivityFeedUsers :exec
 UPDATE activity_feed
 SET actor_user_id = CASE WHEN actor_user_id = $1 THEN $2 ELSE actor_user_id END,

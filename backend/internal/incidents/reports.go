@@ -46,22 +46,21 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 			return invalidField("narrative", "Enter a narrative before filing the report.")
 		}
 
-		entryRows, err := q.ListIncidentEntriesByIncidentID(ctx, incidentID)
+		entryIDs, err := q.ListIncidentEntryIDs(ctx, incidentID)
 		if err != nil {
 			return err
 		}
-		raws := make([]rawLogEntry, 0, len(entryRows))
-		for _, r := range entryRows {
-			raws = append(raws, incidentEntryRowToRaw(r))
-		}
-		entries, err := s.hydrateEntriesTx(ctx, q, raws)
+		_, entries, err := s.lockCurrentEntriesTx(ctx, q, entryIDs)
 		if err != nil {
 			return err
 		}
-
-		availMap, err := s.availableIncidentAttachmentsTx(ctx, q, incidentID)
+		files, err := incidentAttachmentsTx(ctx, q, incidentID, entries)
 		if err != nil {
 			return err
+		}
+		availMap := make(map[uuid.UUID]attachments.Attachment, len(files))
+		for _, file := range files {
+			availMap[file.ID] = file
 		}
 
 		var chosenIDs []uuid.UUID

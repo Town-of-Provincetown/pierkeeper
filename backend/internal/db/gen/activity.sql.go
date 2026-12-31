@@ -1756,6 +1756,64 @@ func (q *Queries) ListActivityVesselsForPerson(ctx context.Context, person uuid.
 	return items, nil
 }
 
+const listPendingLogEntryCorrections = `-- name: ListPendingLogEntryCorrections :many
+WITH RECURSIVE versions AS (
+    SELECT le.tenant_id, le.id AS entry_id
+    FROM log_entries le
+    JOIN activity_feed af ON af.tenant_id = le.tenant_id AND af.log_entry_id = le.corrects_entry_id
+    WHERE le.corrects_entry_id IS NOT NULL
+    UNION
+    SELECT le.tenant_id, le.id
+    FROM versions v
+    JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.corrects_entry_id = v.entry_id
+)
+SELECT le.tenant_id, le.id, le.entry_type, le.note, le.occurred_at,
+       (SELECT count(*) FROM attachments a
+        WHERE a.tenant_id = le.tenant_id AND a.entity_type = 'log_entry'
+          AND a.entity_id = le.id AND a.removed_at IS NULL)::int AS evidence_count
+FROM versions v
+JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.id = v.entry_id
+WHERE le.superseded_by_id IS NULL
+ORDER BY le.id
+FOR SHARE OF le
+`
+
+type ListPendingLogEntryCorrectionsRow struct {
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	ID            uuid.UUID          `json:"id"`
+	EntryType     string             `json:"entry_type"`
+	Note          string             `json:"note"`
+	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
+	EvidenceCount int32              `json:"evidence_count"`
+}
+
+func (q *Queries) ListPendingLogEntryCorrections(ctx context.Context) ([]ListPendingLogEntryCorrectionsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingLogEntryCorrections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPendingLogEntryCorrectionsRow
+	for rows.Next() {
+		var i ListPendingLogEntryCorrectionsRow
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.ID,
+			&i.EntryType,
+			&i.Note,
+			&i.OccurredAt,
+			&i.EvidenceCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setFeedTenant = `-- name: SetFeedTenant :exec
 SELECT set_config('app.current_tenant_id', $1::text, true)
 `
@@ -1779,13 +1837,20 @@ func (q *Queries) TouchLogEntryActivity(ctx context.Context, entryIds []uuid.UUI
 }
 
 const updateLogEntryActivity = `-- name: UpdateLogEntryActivity :one
+WITH RECURSIVE versions AS (
+    SELECT $1::uuid AS entry_id
+    UNION
+    SELECT le.corrects_entry_id
+    FROM versions v JOIN log_entries le ON le.id = v.entry_id
+    WHERE le.corrects_entry_id IS NOT NULL
+)
 UPDATE activity_feed
 SET log_entry_id = $1::uuid,
     occurred_at = $2,
     recorded_at = clock_timestamp(),
     summary = actor_name || ' ' || $3::text,
     detail = detail || $4::jsonb
-WHERE log_entry_id = $5::uuid
+WHERE log_entry_id IN (SELECT entry_id FROM versions)
 RETURNING id
 `
 
@@ -1794,7 +1859,6 @@ type UpdateLogEntryActivityParams struct {
 	OccurredAt  pgtype.Timestamptz `json:"occurred_at"`
 	SummaryTail string             `json:"summary_tail"`
 	Detail      []byte             `json:"detail"`
-	FromEntryID uuid.UUID          `json:"from_entry_id"`
 }
 
 // Points the one feed row of a staff log entry to the current version of the entry. The new
@@ -1806,7 +1870,6 @@ func (q *Queries) UpdateLogEntryActivity(ctx context.Context, arg UpdateLogEntry
 		arg.OccurredAt,
 		arg.SummaryTail,
 		arg.Detail,
-		arg.FromEntryID,
 	)
 	var id int64
 	err := row.Scan(&id)

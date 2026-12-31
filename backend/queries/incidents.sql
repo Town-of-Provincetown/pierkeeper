@@ -180,6 +180,9 @@ SELECT
     END, '')::text AS subject_label
 FROM log_entry_subjects s
 WHERE s.log_entry_id = ANY(sqlc.arg(entry_ids)::uuid[])
+  AND (s.subject_kind <> 'person' OR EXISTS (
+      SELECT 1 FROM users u WHERE u.tenant_id = s.tenant_id AND u.id = s.subject_id
+  ))
 ORDER BY s.log_entry_id, s.created_at ASC, s.id ASC;
 
 -- name: NextIncidentCounter :one
@@ -293,6 +296,9 @@ WHERE log_entry_id = sqlc.arg(from_entry_id);
 -- name: DeleteIncidentEntry :execrows
 DELETE FROM incident_entries
 WHERE incident_id = $1 AND log_entry_id = $2;
+
+-- name: ListIncidentEntryIDs :many
+SELECT log_entry_id FROM incident_entries WHERE incident_id = $1;
 
 -- name: ListIncidentEntriesByIncidentID :many
 SELECT le.id, le.tenant_id, le.entry_type, le.occurred_at, le.recorded_at, le.note, le.location_text,
