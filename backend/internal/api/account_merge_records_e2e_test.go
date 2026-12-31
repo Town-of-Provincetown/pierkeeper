@@ -13,7 +13,10 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/incidents"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/messaging"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/sales"
 )
 
 // A staff member can save an incident after a person in it merges two accounts. The page sends the
@@ -251,11 +254,12 @@ func TestEntryLinkedDuringAccountMerge(t *testing.T) {
 	}
 }
 
-// Staff approve an application, or record a payment, at the moment that the customer merges two
-// accounts. The merge and the staff action lock the same records, so one waits for the other. The
-// merge must not lose the permit or the payment.
-func TestStaffActionDuringAccountMerge(t *testing.T) {
-	for _, action := range []string{"approve", "pay"} {
+// Staff or a payment provider change the money records of a customer, or staff approve an
+// application, at the moment that the customer merges two accounts. The merge locks the same records
+// in the same order, so one waits for the other. The merge must not lose a permit or a payment.
+func TestMoneyAndApprovalDuringAccountMerge(t *testing.T) {
+	const stripeAccount, intent = "acct_merge", "pi_merge"
+	for _, action := range []string{"approve", "pay an invoice", "pay a charge", "bill purchases", "settle a card payment", "refund"} {
 		t.Run(action, func(t *testing.T) {
 			e := setupMapAPISerial(t)
 			primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
@@ -269,27 +273,75 @@ func TestStaffActionDuringAccountMerge(t *testing.T) {
 				}
 				return id
 			}
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			account := one(`SELECT id FROM gl_codes WHERE tenant_id = $1 LIMIT 1`, e.tenantID)
-			permitType := one(`INSERT INTO permit_types (tenant_id, name, slug, price_cents, gl_code_id) VALUES ($1, 'Slip', 'slip', 5000, $2) RETURNING id`, e.tenantID, account)
 			money := billing.NewService(e.store)
+			cards := finance.NewService(e.store, e.fakeStripe)
+			invoice := func() uuid.UUID {
+				t.Helper()
+				inv, err := money.CreateManualInvoice(t.Context(), e.tenantID, secondary, []billing.ManualLine{{Description: "Dues", AmountCents: 4000, GLCodeID: account}}, "", officer.MembershipID)
+				must(err)
+				return inv.ID
+			}
+			payInvoice := func(id uuid.UUID) error {
+				return money.RecordInvoicePayment(t.Context(), e.tenantID, id, "check", "#1", officer.MembershipID, 0)
+			}
+			purchase := func() uuid.UUID {
+				t.Helper()
+				product := one(`INSERT INTO products (tenant_id, name, unit, price_cents, gl_code_id) VALUES ($1, 'Ice', 'bag', 500, $2) RETURNING id`, e.tenantID, account)
+				return one(`INSERT INTO charges (tenant_id, holder_user_id, gl_code, kind, amount_cents, description, status, product_id, quantity, unit_price_cents, on_account)
+					SELECT $1, $2, code, 'product', 500, 'Ice', 'owed', $3, 1, 500, true FROM gl_codes WHERE id = $4 RETURNING id`, e.tenantID, secondary, product, account)
+			}
 
 			var run func() error
-			saved := `SELECT holder_user_id FROM payments`
-			if action == "approve" {
+			saved := `SELECT holder_user_id FROM payments WHERE status = 'succeeded'`
+			switch action {
+			case "approve":
 				saved = `SELECT holder_user_id FROM permits`
+				permitType := one(`INSERT INTO permit_types (tenant_id, name, slug, price_cents, gl_code_id) VALUES ($1, 'Slip', 'slip', 5000, $2) RETURNING id`, e.tenantID, account)
 				application := one(`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, status)
 					VALUES ($1, $2, $3, 7001, 'under_review') RETURNING id`, e.tenantID, secondary, permitType)
 				run = func() error {
 					return applications.NewService(e.store, e.mail, func(string) string { return "http://harbor.app/ptown" }, money).
 						Assign(t.Context(), e.tenantID, application, officer.MembershipID, "http://harbor.app/ptown", "", applications.AssignOpts{Conditional: true, PermitNumber: "S-1"})
 				}
-			} else {
-				invoice, err := money.CreateManualInvoice(t.Context(), e.tenantID, secondary, []billing.ManualLine{{Description: "Dues", AmountCents: 4000, GLCodeID: account}}, "", officer.MembershipID)
-				if err != nil {
-					t.Fatal(err)
-				}
+			case "pay an invoice":
+				id := invoice()
+				run = func() error { return payInvoice(id) }
+			case "pay a charge":
+				id := purchase()
 				run = func() error {
-					return money.RecordInvoicePayment(t.Context(), e.tenantID, invoice.ID, "check", "#1", officer.MembershipID, 0)
+					return money.RecordPayment(t.Context(), e.tenantID, id, "check", "#1", officer.MembershipID)
+				}
+			case "bill purchases":
+				saved = `SELECT holder_user_id FROM invoices`
+				purchase()
+				run = func() error {
+					_, err := sales.NewService(e.store).BillAccounts(t.Context(), e.tenantID, sales.Actor{UserID: &officer.MembershipID, IdentityID: &officer.IdentityID, Email: "officer@x.test"},
+						sales.BillAccountsInput{ThroughDay: time.Now().AddDate(0, 0, 1), Location: time.UTC})
+					return err
+				}
+			case "settle a card payment":
+				_, err := e.superPool.Exec(t.Context(), `INSERT INTO tenant_stripe_accounts (tenant_id, stripe_account_id, card_payments_status, payouts_status)
+					VALUES ($1, $2, 'active', 'active')`, e.tenantID, stripeAccount)
+				must(err)
+				id := invoice()
+				start, err := cards.StartInvoiceCheckout(t.Context(), e.tenantID, id, secondary, "second@x.test", "http://harbor.app/ptown", finance.MethodCard, 0)
+				must(err)
+				run = func() error {
+					return cards.SettleCheckout(t.Context(), e.tenantID, stripeAccount, start.SessionID, intent, uuid.Nil, id, 4000, "usd", "paid")
+				}
+			case "refund":
+				saved = `SELECT holder_user_id FROM payments WHERE status = 'refunded'`
+				must(payInvoice(invoice()))
+				payment := one(`SELECT id FROM payments`)
+				run = func() error {
+					return cards.RefundPayment(t.Context(), e.tenantID, payment, officer.MembershipID)
 				}
 			}
 
@@ -375,5 +427,85 @@ func TestOwnIncidentWorkDuringAccountMerge(t *testing.T) {
 	}
 	if err := <-filed; err != nil {
 		t.Errorf("file the report: %v", err)
+	}
+}
+
+// A person replies to the office from one account while the merge of the two accounts runs. The reply
+// holds the thread and waits for the person. The merge holds the person and needs the thread, so it
+// must give way. No ordered lock protects this action: the test is for the retry.
+func TestReplyDuringAccountMerge(t *testing.T) {
+	e := setupMapAPISerial(t)
+	primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+	secondary, secondIdentity := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+	messages := messaging.NewService(e.store, nil, nil)
+	reply := func(body string) error {
+		_, err := messages.ReplyPersonMessageFromPerson(t.Context(), e.tenantID, secondary, &secondIdentity, body)
+		return err
+	}
+	if err := reply("Is the float ready?"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	merge := mergeWithPause(t, e, identity, "MergeLockTownUsers", func(pid uint32) {
+		go func() { done <- reply("I can come today.") }()
+		waitUntilBlocked(t, e, pid)
+	})
+	if err := merge(); err != nil {
+		t.Errorf("merge: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Errorf("reply: %v", err)
+	}
+	var kept int
+	if err := e.superPool.QueryRow(t.Context(), `SELECT count(*) FROM person_messages m JOIN person_threads p ON p.id = m.thread_id
+		WHERE p.user_id = $1 AND m.author_user_id = $1`, primary).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if kept != 2 {
+		t.Errorf("the surviving person has %d messages, want 2", kept)
+	}
+}
+
+// Another request holds a record for longer than the merge waits. The person gets a clear message,
+// nothing changes, and the same confirmation works later.
+func TestAccountMergeGivesUpAndCanRunAgain(t *testing.T) {
+	for _, held := range []string{"identity_merge_challenges", "users"} {
+		t.Run(held, func(t *testing.T) {
+			e := setupMapAPISerial(t)
+			_, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+			secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+			merge := prepareLogbookMerge(t, t.Context(), e, identity)
+			other, err := e.superPool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer other.Rollback(t.Context()) //nolint:errcheck
+			if _, err := other.Exec(t.Context(), "SELECT FROM "+held+" FOR UPDATE"); err != nil {
+				t.Fatal(err)
+			}
+			var refused *auth.MergeError
+			if err := merge(); !errors.As(err, &refused) || refused.Status != 409 || refused.Message != "Your records are in use. Try again in a moment." {
+				t.Fatalf("merge while a record is held: %v", err)
+			}
+			if err := other.Rollback(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			remains := func() (exists bool) {
+				t.Helper()
+				if err := e.superPool.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM users WHERE id = $1)`, secondary).Scan(&exists); err != nil {
+					t.Fatal(err)
+				}
+				return exists
+			}
+			if !remains() {
+				t.Error("the refused merge removed the second account")
+			}
+			if err := merge(); err != nil {
+				t.Fatalf("merge again: %v", err)
+			}
+			if remains() {
+				t.Error("the second account is still there after the merge")
+			}
+		})
 	}
 }

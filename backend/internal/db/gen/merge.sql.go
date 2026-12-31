@@ -809,10 +809,23 @@ const mergeLockApplications = `-- name: MergeLockApplications :exec
 SELECT id FROM permit_applications WHERE user_id = $1 ORDER BY id FOR UPDATE
 `
 
-// Staff lock an application or an invoice, and then save a permit or a payment that links to the
-// person. The merge locks in the same order, before MergeLockTownUsers, which prevents a deadlock.
+// Other requests lock an application, a payment, an invoice or a charge, and then save a permit, a
+// payment or a charge that links to the person. A refund and a card payment lock the payment before
+// the invoice. The merge locks in the same order, before MergeLockTownUsers, which prevents a
+// deadlock.
 func (q *Queries) MergeLockApplications(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, mergeLockApplications, userID)
+	return err
+}
+
+const mergeLockCharges = `-- name: MergeLockCharges :exec
+SELECT id FROM charges WHERE holder_user_id = $1 ORDER BY created_at, id FOR UPDATE
+`
+
+// A charge can have no invoice. The order of the rows is the same as in the billing run for account
+// purchases (ListUnbilledAccountLinesThrough).
+func (q *Queries) MergeLockCharges(ctx context.Context, holderUserID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, mergeLockCharges, holderUserID)
 	return err
 }
 
@@ -822,6 +835,15 @@ SELECT id FROM invoices WHERE holder_user_id = $1 ORDER BY id FOR UPDATE
 
 func (q *Queries) MergeLockInvoices(ctx context.Context, holderUserID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, mergeLockInvoices, holderUserID)
+	return err
+}
+
+const mergeLockPayments = `-- name: MergeLockPayments :exec
+SELECT id FROM payments WHERE holder_user_id = $1 ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) MergeLockPayments(ctx context.Context, holderUserID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, mergeLockPayments, holderUserID)
 	return err
 }
 

@@ -239,14 +239,24 @@ DELETE FROM identities WHERE id = $1;
 -- name: MergeMoveTownUserToIdentity :exec
 UPDATE users SET identity_id = $2 WHERE id = $1;
 
--- Staff lock an application or an invoice, and then save a permit or a payment that links to the
--- person. The merge locks in the same order, before MergeLockTownUsers, which prevents a deadlock.
+-- Other requests lock an application, a payment, an invoice or a charge, and then save a permit, a
+-- payment or a charge that links to the person. A refund and a card payment lock the payment before
+-- the invoice. The merge locks in the same order, before MergeLockTownUsers, which prevents a
+-- deadlock.
 
 -- name: MergeLockApplications :exec
 SELECT id FROM permit_applications WHERE user_id = $1 ORDER BY id FOR UPDATE;
 
+-- name: MergeLockPayments :exec
+SELECT id FROM payments WHERE holder_user_id = $1 ORDER BY id FOR UPDATE;
+
 -- name: MergeLockInvoices :exec
 SELECT id FROM invoices WHERE holder_user_id = $1 ORDER BY id FOR UPDATE;
+
+-- name: MergeLockCharges :exec
+-- A charge can have no invoice. The order of the rows is the same as in the billing run for account
+-- purchases (ListUnbilledAccountLinesThrough).
+SELECT id FROM charges WHERE holder_user_id = $1 ORDER BY created_at, id FOR UPDATE;
 
 -- name: MergeLockTownUsers :exec
 -- A new record that links to one of these people waits for the merge. The deletion of the second

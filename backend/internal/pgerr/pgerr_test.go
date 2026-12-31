@@ -2,6 +2,7 @@ package pgerr
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -53,6 +54,17 @@ func TestIsForeignKeyViolation(t *testing.T) {
 	}
 	if IsForeignKeyViolation(errors.New("x")) || IsForeignKeyViolation(nil) {
 		t.Error("plain/nil errors are not FK violations")
+	}
+}
+
+func TestIsLockConflict(t *testing.T) {
+	for code, want := range map[string]bool{"40P01": true, "55P03": true, "23505": false} {
+		if got := IsLockConflict(fmt.Errorf("move records: %w", &pgconn.PgError{Code: code})); got != want {
+			t.Errorf("IsLockConflict(%s) = %v, want %v", code, got, want)
+		}
+	}
+	if IsLockConflict(errors.New("x")) || IsLockConflict(nil) {
+		t.Error("plain/nil errors are not lock conflicts")
 	}
 }
 
