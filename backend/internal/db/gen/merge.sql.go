@@ -862,6 +862,25 @@ func (q *Queries) MergeLockRelationshipsForUsers(ctx context.Context, arg MergeL
 	return items, nil
 }
 
+const mergeLockTownUsers = `-- name: MergeLockTownUsers :exec
+SELECT id FROM users
+WHERE id IN ($1::uuid, $2::uuid)
+ORDER BY id
+FOR UPDATE
+`
+
+type MergeLockTownUsersParams struct {
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+}
+
+// A new record that links to one of these people waits for the merge. The deletion of the second
+// town user would delete a record that another request saved after its table was moved.
+func (q *Queries) MergeLockTownUsers(ctx context.Context, arg MergeLockTownUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeLockTownUsers, arg.PrimaryUserID, arg.SecondaryUserID)
+	return err
+}
+
 const mergeLogEntrySubjects = `-- name: MergeLogEntrySubjects :exec
 WITH moved AS (
     DELETE FROM log_entry_subjects
@@ -1175,6 +1194,21 @@ type MergeMoveEvidenceCustodyTransfersUsersParams struct {
 
 func (q *Queries) MergeMoveEvidenceCustodyTransfersUsers(ctx context.Context, arg MergeMoveEvidenceCustodyTransfersUsersParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveEvidenceCustodyTransfersUsers, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
+const mergeMoveEvidenceRecordsPerson = `-- name: MergeMoveEvidenceRecordsPerson :exec
+UPDATE evidence_records SET subject_id = $1::uuid
+WHERE subject_kind = 'person' AND subject_id = $2::uuid
+`
+
+type MergeMoveEvidenceRecordsPersonParams struct {
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+}
+
+func (q *Queries) MergeMoveEvidenceRecordsPerson(ctx context.Context, arg MergeMoveEvidenceRecordsPersonParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveEvidenceRecordsPerson, arg.PrimaryUserID, arg.SecondaryUserID)
 	return err
 }
 

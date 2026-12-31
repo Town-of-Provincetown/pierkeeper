@@ -256,7 +256,7 @@ func TestMerge_MovesEveryLinkToAPerson(t *testing.T) {
 	// a column, such as a count of permits, does not count.
 	moved := map[string]bool{}
 	update := regexp.MustCompile(`(?is)\bUPDATE\s+(\w+)(?:\s+\w+)?\s+SET\s+(.*?)(?:\sFROM\s|\sWHERE\s|;)`)
-	assigned := regexp.MustCompile(`(\w+)\s*=\s*(?:\$2|CASE\b|sqlc\.arg\(primary)`)
+	assigned := regexp.MustCompile(`(\w+)\s*=\s*(?:\$2|CASE\b|sqlc\.arg\((?:primary|subject_id))`)
 	comment := regexp.MustCompile(`(?m)--.*$`)
 	for _, q := range strings.Split(queries, "-- name: ")[1:] {
 		name, body, _ := strings.Cut(q, " ")
@@ -290,9 +290,11 @@ func TestMerge_MovesEveryLinkToAPerson(t *testing.T) {
 		}
 	}
 	slices.Sort(missing)
-	// These columns hold a person or another record, so they have no foreign key.
+	// These columns hold a person or another record, so they have no foreign key. The merge assigns
+	// subject_id, or it deletes the row and inserts it again with another one.
 	for _, m := range regexp.MustCompile(`(?m)^table (\w+) column subject_id uuid`).FindAllStringSubmatch(schema, -1) {
-		if !regexp.MustCompile(`(?:UPDATE|DELETE FROM) ` + m[1] + `\b`).MatchString(queries) {
+		inserted := regexp.MustCompile(`INSERT INTO ` + m[1] + ` \([^)]*\bsubject_id\b`).MatchString(queries)
+		if !inserted && !moved[m[1]+".subject_id"] {
 			missing = append(missing, m[1]+".subject_id")
 		}
 	}

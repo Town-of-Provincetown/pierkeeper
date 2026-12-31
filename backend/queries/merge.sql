@@ -239,6 +239,14 @@ DELETE FROM identities WHERE id = $1;
 -- name: MergeMoveTownUserToIdentity :exec
 UPDATE users SET identity_id = $2 WHERE id = $1;
 
+-- name: MergeLockTownUsers :exec
+-- A new record that links to one of these people waits for the merge. The deletion of the second
+-- town user would delete a record that another request saved after its table was moved.
+SELECT id FROM users
+WHERE id IN (sqlc.arg(primary_user_id)::uuid, sqlc.arg(secondary_user_id)::uuid)
+ORDER BY id
+FOR UPDATE;
+
 -- name: MergeUpdateTownUserFlags :exec
 UPDATE users
 SET role = $2,
@@ -537,6 +545,10 @@ UPDATE evidence_records
 SET checked_by_user_id = CASE WHEN checked_by_user_id = $1 THEN $2 ELSE checked_by_user_id END,
     submitted_by_user_id = CASE WHEN submitted_by_user_id = $1 THEN $2 ELSE submitted_by_user_id END
 WHERE checked_by_user_id = $1 OR submitted_by_user_id = $1;
+
+-- name: MergeMoveEvidenceRecordsPerson :exec
+UPDATE evidence_records SET subject_id = sqlc.arg(primary_user_id)::uuid
+WHERE subject_kind = 'person' AND subject_id = sqlc.arg(secondary_user_id)::uuid;
 
 -- name: MergeMovePatonsCreatedByUser :exec
 UPDATE patons SET created_by_user_id = $2 WHERE created_by_user_id = $1;

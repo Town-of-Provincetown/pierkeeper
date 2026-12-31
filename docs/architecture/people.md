@@ -231,6 +231,7 @@ The domain service lives in [`backend/internal/relationships/service.go`](../../
   - `TestMerge_MovesEveryLinkToAPerson` compares `schema.sql` with `merge.sql` and names each link that the merge loses. A link that ends with the account on purpose goes in `personLinksThatEndWithTheAccount` with its reason.
   - The test cannot see a person in a JSON column. Search for these by hand. The merge moves `incidents.involved_people`, because an incident with a deleted person cannot be saved.
   - The saved names, such as `author_name`, stay as they were on the day.
+  - The merge locks both people first, so a new record for one of them waits. It then locks an incident, its entries and the Logbook row in the same order as the staff pages. Keep this order when you add a step.
 - **Scope boundary:** HTTP read and write endpoints stay in `#206` and `#224`.
 
 ## Paged People directory (issues #180 and #199)

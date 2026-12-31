@@ -849,6 +849,9 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 
 		case hasP && hasS:
 			// Case B: Symmetric last-active-admin check, flag merge, dedupe, reassign FKs, delete secondary user.
+			if err := q.MergeLockTownUsers(ctx, gen.MergeLockTownUsersParams{PrimaryUserID: pRec.UserID, SecondaryUserID: sRec.UserID}); err != nil {
+				return MergeExecuteResult{}, err
+			}
 			pBlockedAdmin := sRec.Status == "deactivated" && pRec.Status == "active" && pRec.Role == RoleAdmin
 			sBlockedAdmin := pRec.Status == "deactivated" && sRec.Status == "active" && sRec.Role == RoleAdmin
 			if pBlockedAdmin || sBlockedAdmin {
@@ -1786,6 +1789,9 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMoveEvidenceRecordsUsers(ctx, gen.MergeMoveEvidenceRecordsUsersParams{CheckedByUserID: sPG, CheckedByUserID_2: pPG})
 		},
 		func() error {
+			return q.MergeMoveEvidenceRecordsPerson(ctx, gen.MergeMoveEvidenceRecordsPersonParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
 			return q.MergeMovePatonsCreatedByUser(ctx, gen.MergeMovePatonsCreatedByUserParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
 		},
 		func() error {
@@ -1796,6 +1802,16 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		},
 		func() error {
 			return q.MergeMoveAdminAuditLogUsers(ctx, gen.MergeMoveAdminAuditLogUsersParams{ActorUserID: sPG, ActorUserID_2: pPG})
+		},
+		// Staff lock an incident, then its entries, then the Logbook row. The same order here prevents a deadlock.
+		func() error {
+			return q.MergeMoveIncidentsUsers(ctx, gen.MergeMoveIncidentsUsersParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentPeople(ctx, gen.MergeMoveIncidentPeopleParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
+			return q.MergeMoveLogEntriesUsers(ctx, gen.MergeMoveLogEntriesUsersParams{AuthorUserID: sPG, AuthorUserID_2: pPG})
 		},
 		func() error {
 			return q.MergeLogEntrySubjects(ctx, gen.MergeLogEntrySubjectsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
@@ -1833,13 +1849,7 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMoveMooringTenureHistoryUsers(ctx, gen.MergeMoveMooringTenureHistoryUsersParams{HolderUserID: secondaryUserID, HolderUserID_2: primaryUserID})
 		},
 		func() error {
-			return q.MergeMoveLogEntriesUsers(ctx, gen.MergeMoveLogEntriesUsersParams{AuthorUserID: sPG, AuthorUserID_2: pPG})
-		},
-		func() error {
 			return q.MergeMoveCollectedAttachmentsUsers(ctx, gen.MergeMoveCollectedAttachmentsUsersParams{CollectedByUserID: sPG, CollectedByUserID_2: pPG})
-		},
-		func() error {
-			return q.MergeMoveIncidentsUsers(ctx, gen.MergeMoveIncidentsUsersParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
 		},
 		func() error {
 			return q.MergeMoveIncidentEntriesUsers(ctx, gen.MergeMoveIncidentEntriesUsersParams{AddedByUserID: sPG, AddedByUserID_2: pPG})
@@ -1857,9 +1867,6 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMovePermitVesselsUsers(ctx, gen.MergeMovePermitVesselsUsersParams{RequestedByUserID: sPG, RequestedByUserID_2: pPG})
 		},
 		func() error {
-			return q.MergeMoveIncidentPeople(ctx, gen.MergeMoveIncidentPeopleParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
-		},
-		func() error {
 			return q.MergeRecordMentions(ctx, gen.MergeRecordMentionsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
 		},
 	)
@@ -1870,6 +1877,13 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 	return runMergeSteps(
 		func() error {
 			return q.MergeMoveTenantIdentityRefsVesselPhotoDrafts(ctx, gen.MergeMoveTenantIdentityRefsVesselPhotoDraftsParams{UploaderIdentityID: secondaryID, UploaderIdentityID_2: primaryID})
+		},
+		// Incidents, then entries, then the Logbook row, as in mergeTownUserData.
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidents(ctx, gen.MergeMoveTenantIdentityRefsIncidentsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsLogEntries(ctx, gen.MergeMoveTenantIdentityRefsLogEntriesParams{AuthorIdentityID: sPG, AuthorIdentityID_2: pPG})
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsActivityFeed(ctx, gen.MergeMoveTenantIdentityRefsActivityFeedParams{ActorIdentityID: sPG, ActorIdentityID_2: pPG})
@@ -1962,13 +1976,7 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 			return q.MergeMoveTenantIdentityRefsMooringTenureHistory(ctx, gen.MergeMoveTenantIdentityRefsMooringTenureHistoryParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
 		},
 		func() error {
-			return q.MergeMoveTenantIdentityRefsLogEntries(ctx, gen.MergeMoveTenantIdentityRefsLogEntriesParams{AuthorIdentityID: sPG, AuthorIdentityID_2: pPG})
-		},
-		func() error {
 			return q.MergeMoveTenantIdentityRefsCollectedAttachments(ctx, gen.MergeMoveTenantIdentityRefsCollectedAttachmentsParams{CollectedByIdentityID: sPG, CollectedByIdentityID_2: pPG})
-		},
-		func() error {
-			return q.MergeMoveTenantIdentityRefsIncidents(ctx, gen.MergeMoveTenantIdentityRefsIncidentsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsIncidentEntries(ctx, gen.MergeMoveTenantIdentityRefsIncidentEntriesParams{AddedByIdentityID: sPG, AddedByIdentityID_2: pPG})
