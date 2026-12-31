@@ -779,7 +779,8 @@ describe("a staff entry that changes while a person works with it", () => {
 
   /** A server that applies the filters and the read window, as the real one does. */
   function mockServer(first: LogEntry) {
-    let current = entryRow(5, first);
+    // Yesterday, because 2:15 of today can still be in the future. Then each change looks older.
+    let current = entryRow(5, first, { recordedAt: at(1, 1) });
     const state: { fail: boolean; hold?: Promise<void> } = { fail: false };
     mockFeed();
     server.use(
