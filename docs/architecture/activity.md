@@ -110,6 +110,7 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   `activity/useActivityFeed.ts` (first page, polling, held rows, paging). `activity/feedState.ts` is pure and tested
   (categories, groups, window, URL ↔ filters, ranges, merge, replace, folding, day groups, name linking).
   "● Live" shows while the page polls. New rows wait while the page is scrolled down. A row that changed is replaced in place.
+  A live read stops after 15 seconds. If the connection breaks or the read times out, the next poll starts from the last successful read. The live view also checks for changes when the browser comes online.
   A hidden tab stops polling. A past range or oldest first is a paused reading view.
   With a filter, the poll also reads the changes without the filter, because the filtered answer does not name an entry that stopped matching. That
   entry then leaves the page. This second read starts after the page has a staff entry. A ticked entry always has its newest text, also when the
