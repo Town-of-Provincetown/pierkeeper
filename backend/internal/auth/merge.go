@@ -24,6 +24,7 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/email"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/feed"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/fields"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/pgerr"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/phone"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/profile"
 )
@@ -628,13 +629,52 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 		}
 	}
 
-	var result MergeExecuteResult
+	delay := mergeRetryDelay
+	for attempt := 1; ; attempt++ {
+		result, err := s.executeMergeOnce(ctx, primaryID, secondaryID, ch.ID, resolutions)
+		if !pgerr.IsLockConflict(err) {
+			return result, err
+		}
+		slog.WarnContext(ctx, "auth: account merge gave way to another request", "attempt", attempt, "err", err)
+		if attempt == mergeAttempts {
+			return MergeExecuteResult{}, &MergeError{
+				Status:  409,
+				Message: "Your records are in use. Try again in a moment.",
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return MergeExecuteResult{}, ctx.Err()
+		case <-time.After(delay):
+		}
+		delay *= 2
+	}
+}
 
+// A merge locks the person first and then changes almost every type of record. Most other requests
+// lock a record first and then link it to a person, so the two can wait for each other. The merge
+// gives way: it stops when it waits longer than mergeLockTimeout, rolls back and starts again. The
+// timeout is shorter than the deadlock_timeout of PostgreSQL (1 second by default), because the
+// request that waits that long first is the one that fails.
+const (
+	mergeLockTimeout = "300ms"
+	mergeAttempts    = 5
+	mergeRetryDelay  = 100 * time.Millisecond
+)
+
+// executeMergeOnce does the whole merge in one transaction. It can run again after a lock conflict,
+// so it must not send an email or call another service before the commit.
+func (s *Service) executeMergeOnce(ctx context.Context, primaryID, secondaryID, challengeID uuid.UUID, resolutions map[string]string) (MergeExecuteResult, error) {
+	ctx = feed.WithLockConflictsReturned(ctx)
 	tx, err := s.store.Pool().Begin(ctx)
 	if err != nil {
 		return MergeExecuteResult{}, fmt.Errorf("begin merge tx: %w", err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '"+mergeLockTimeout+"'"); err != nil {
+		return MergeExecuteResult{}, fmt.Errorf("set merge lock timeout: %w", err)
+	}
 
 	// 2. Defer checkout holder FK so invoices and payments update together cleanly.
 	if _, err := tx.Exec(ctx, "SET CONSTRAINTS payments_tenant_checkout_holder_key DEFERRED"); err != nil {
@@ -676,18 +716,18 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 	}
 
 	// 4. Lock the merge challenge row FOR UPDATE and mark executed.
-	lockedCh, err := q.LockMergeChallengeForExecute(ctx, ch.ID)
-	if errors.Is(err, pgx.ErrNoRows) || !lockedCh.VerifiedAt.Valid || lockedCh.ExecutedAt.Valid || s.now().After(lockedCh.ExpiresAt.Time) {
+	lockedCh, err := q.LockMergeChallengeForExecute(ctx, challengeID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return MergeExecuteResult{}, err
+	}
+	if err != nil || !lockedCh.VerifiedAt.Valid || lockedCh.ExecutedAt.Valid || s.now().After(lockedCh.ExpiresAt.Time) {
 		return MergeExecuteResult{}, &MergeError{
 			Status:  400,
 			Field:   "mergeToken",
 			Message: "Invalid or expired merge token.",
 		}
 	}
-	if err != nil {
-		return MergeExecuteResult{}, err
-	}
-	if err := q.MarkMergeChallengeExecuted(ctx, ch.ID); err != nil {
+	if err := q.MarkMergeChallengeExecuted(ctx, challengeID); err != nil {
 		return MergeExecuteResult{}, err
 	}
 
@@ -849,6 +889,36 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 
 		case hasP && hasS:
 			// Case B: Symmetric last-active-admin check, flag merge, dedupe, reassign FKs, delete secondary user.
+			if err := q.MergeLockApplications(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
+			if err := q.MergeLockPayments(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
+			if err := q.MergeLockInvoices(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
+			if err := q.MergeLockCharges(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
+			members, err := q.MergeLockTownUsers(ctx, gen.MergeLockTownUsersParams{
+				PrimaryUserID: pRec.UserID, PrimaryIdentityID: primaryID,
+				SecondaryUserID: sRec.UserID, SecondaryIdentityID: secondaryID,
+			})
+			if err != nil {
+				return MergeExecuteResult{}, err
+			}
+			if len(members) != 2 {
+				return MergeExecuteResult{}, &MergeError{Status: 409, Message: "The accounts changed. Start the merge again."}
+			}
+			for _, member := range members {
+				rec := &pRec
+				if member.ID == sRec.UserID {
+					rec = &sRec
+				}
+				rec.Role, rec.Status, rec.Permissions = member.Role, member.Status, member.Permissions
+				rec.AccountAllowed, rec.AccountLimitCents = member.AccountAllowed, member.AccountLimitCents
+			}
 			pBlockedAdmin := sRec.Status == "deactivated" && pRec.Status == "active" && pRec.Role == RoleAdmin
 			sBlockedAdmin := pRec.Status == "deactivated" && sRec.Status == "active" && sRec.Role == RoleAdmin
 			if pBlockedAdmin || sBlockedAdmin {
@@ -1024,13 +1094,12 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 		slog.ErrorContext(ctx, "auth: invalidate merged secondary sessions", "err", err)
 	}
 
-	result = MergeExecuteResult{
+	return MergeExecuteResult{
 		SurvivingIdentityID: primaryID,
 		Emails:              toIdentityEmailRecords(survivingEmails),
 		MergedTownCount:     mergedTownCount,
 		MovedVesselCount:    int(movedVessels),
-	}
-	return result, nil
+	}, nil
 }
 
 func (s *Service) newMergeChallengeSecrets() (challengeToken, code string, expiresAt pgtype.Timestamptz, err error) {
@@ -1621,6 +1690,9 @@ func mergeGlobalIdentityOwnedData(ctx context.Context, q *gen.Queries, primaryID
 		func() error {
 			return q.MergeMoveOrganizationsCreatedByIdentity(ctx, gen.MergeMoveOrganizationsCreatedByIdentityParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
 		},
+		func() error {
+			return q.MergeMovePlatformAuditLog(ctx, gen.MergeMovePlatformAuditLogParams{ActorAdminID: sPG, ActorAdminID_2: pPG})
+		},
 		func() error { return q.MergeDeleteIdentityAuthTokens(ctx, secondaryID) },
 	)
 }
@@ -1783,6 +1855,9 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMoveEvidenceRecordsUsers(ctx, gen.MergeMoveEvidenceRecordsUsersParams{CheckedByUserID: sPG, CheckedByUserID_2: pPG})
 		},
 		func() error {
+			return q.MergeMoveEvidenceRecordsPerson(ctx, gen.MergeMoveEvidenceRecordsPersonParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
 			return q.MergeMovePatonsCreatedByUser(ctx, gen.MergeMovePatonsCreatedByUserParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
 		},
 		func() error {
@@ -1793,6 +1868,16 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		},
 		func() error {
 			return q.MergeMoveAdminAuditLogUsers(ctx, gen.MergeMoveAdminAuditLogUsersParams{ActorUserID: sPG, ActorUserID_2: pPG})
+		},
+		// Staff lock an incident, then its entries, then the Logbook row. The same order here prevents a deadlock.
+		func() error {
+			return q.MergeMoveIncidentsUsers(ctx, gen.MergeMoveIncidentsUsersParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentPeople(ctx, gen.MergeMoveIncidentPeopleParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
+			return q.MergeMoveLogEntriesUsers(ctx, gen.MergeMoveLogEntriesUsersParams{AuthorUserID: sPG, AuthorUserID_2: pPG})
 		},
 		func() error {
 			return q.MergeLogEntrySubjects(ctx, gen.MergeLogEntrySubjectsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
@@ -1826,6 +1911,30 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		func() error {
 			return q.MergeMoveMooringTackleOwnershipsUsers(ctx, gen.MergeMoveMooringTackleOwnershipsUsersParams{OwnerUserID: sPG, OwnerUserID_2: pPG})
 		},
+		func() error {
+			return q.MergeMoveMooringTenureHistoryUsers(ctx, gen.MergeMoveMooringTenureHistoryUsersParams{HolderUserID: secondaryUserID, HolderUserID_2: primaryUserID})
+		},
+		func() error {
+			return q.MergeMoveCollectedAttachmentsUsers(ctx, gen.MergeMoveCollectedAttachmentsUsersParams{CollectedByUserID: sPG, CollectedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentEntriesUsers(ctx, gen.MergeMoveIncidentEntriesUsersParams{AddedByUserID: sPG, AddedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveEvidenceCustodyTransfersUsers(ctx, gen.MergeMoveEvidenceCustodyTransfersUsersParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentReportSharesUsers(ctx, gen.MergeMoveIncidentReportSharesUsersParams{ApprovedByUserID: sPG, ApprovedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentReportsUsers(ctx, gen.MergeMoveIncidentReportsUsersParams{FiledByUserID: sPG, FiledByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMovePermitVesselsUsers(ctx, gen.MergeMovePermitVesselsUsersParams{RequestedByUserID: sPG, RequestedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeRecordMentions(ctx, gen.MergeRecordMentionsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
 	)
 }
 
@@ -1834,6 +1943,13 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 	return runMergeSteps(
 		func() error {
 			return q.MergeMoveTenantIdentityRefsVesselPhotoDrafts(ctx, gen.MergeMoveTenantIdentityRefsVesselPhotoDraftsParams{UploaderIdentityID: secondaryID, UploaderIdentityID_2: primaryID})
+		},
+		// Incidents, then entries, then the Logbook row, as in mergeTownUserData.
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidents(ctx, gen.MergeMoveTenantIdentityRefsIncidentsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsLogEntries(ctx, gen.MergeMoveTenantIdentityRefsLogEntriesParams{AuthorIdentityID: sPG, AuthorIdentityID_2: pPG})
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsActivityFeed(ctx, gen.MergeMoveTenantIdentityRefsActivityFeedParams{ActorIdentityID: sPG, ActorIdentityID_2: pPG})
@@ -1921,6 +2037,27 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsMooringTackleOwnerships(ctx, gen.MergeMoveTenantIdentityRefsMooringTackleOwnershipsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTenureHistory(ctx, gen.MergeMoveTenantIdentityRefsMooringTenureHistoryParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsCollectedAttachments(ctx, gen.MergeMoveTenantIdentityRefsCollectedAttachmentsParams{CollectedByIdentityID: sPG, CollectedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentEntries(ctx, gen.MergeMoveTenantIdentityRefsIncidentEntriesParams{AddedByIdentityID: sPG, AddedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsEvidenceCustodyTransfers(ctx, gen.MergeMoveTenantIdentityRefsEvidenceCustodyTransfersParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentReportShares(ctx, gen.MergeMoveTenantIdentityRefsIncidentReportSharesParams{ApprovedByIdentityID: sPG, ApprovedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentReports(ctx, gen.MergeMoveTenantIdentityRefsIncidentReportsParams{FiledByIdentityID: sPG, FiledByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsPermitVessels(ctx, gen.MergeMoveTenantIdentityRefsPermitVesselsParams{RequestedByIdentityID: sPG, RequestedByIdentityID_2: pPG})
 		},
 	)
 }
@@ -2042,12 +2179,12 @@ func mergeTownUserRelationships(ctx context.Context, q *gen.Queries, primaryUser
 			keep := pickSurvivingRelationship(cluster, key.direction, primaryUserID)
 			mergedStart := cluster[0].StartAt
 			var (
-				hasOpen        bool
-				maxEnd         pgtype.Timestamptz
-				maxEndRow      gen.Relationship
-				maxEndSet      bool
-				contextKind    = keep.ContextKind
-				notes          = keep.Notes
+				hasOpen     bool
+				maxEnd      pgtype.Timestamptz
+				maxEndRow   gen.Relationship
+				maxEndSet   bool
+				contextKind = keep.ContextKind
+				notes       = keep.Notes
 			)
 			for _, r := range cluster {
 				if r.ID != keep.ID {

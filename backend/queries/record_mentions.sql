@@ -1,3 +1,7 @@
+-- name: LockMentionedPerson :exec
+-- A mention has no foreign key to the person. Hold the person until the name and link are saved.
+SELECT id FROM users WHERE id = $1 FOR KEY SHARE;
+
 -- name: SaveRecordMention :exec
 INSERT INTO record_mentions (tenant_id, name, subject_kind, subject_id)
 VALUES (sqlc.arg(tenant_id), sqlc.arg(name), sqlc.arg(subject_kind), sqlc.arg(subject_id))

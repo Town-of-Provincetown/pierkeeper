@@ -167,6 +167,9 @@ DELETE FROM tracker_email_opt_outs WHERE identity_id = $1;
 -- name: MergeMoveGlobalIdentityRefs :exec
 UPDATE tracker_api_keys SET created_by_identity_id = $2 WHERE created_by_identity_id = $1;
 
+-- name: MergeMovePlatformAuditLog :exec
+UPDATE platform_audit_log SET actor_admin_id = $2 WHERE actor_admin_id = $1;
+
 -- name: MergeMoveTrackerAttachments :exec
 UPDATE tracker_attachments SET uploader_identity_id = $2 WHERE uploader_identity_id = $1;
 
@@ -235,6 +238,36 @@ DELETE FROM identities WHERE id = $1;
 
 -- name: MergeMoveTownUserToIdentity :exec
 UPDATE users SET identity_id = $2 WHERE id = $1;
+
+-- Other requests lock an application, a payment, an invoice or a charge, and then save a permit, a
+-- payment or a charge that links to the person. A refund and a card payment lock the payment before
+-- the invoice. The merge locks in the same order, before MergeLockTownUsers, which prevents a
+-- deadlock.
+
+-- name: MergeLockApplications :exec
+SELECT id FROM permit_applications WHERE user_id = $1 ORDER BY id FOR UPDATE;
+
+-- name: MergeLockPayments :exec
+SELECT id FROM payments WHERE holder_user_id = $1 ORDER BY id FOR UPDATE;
+
+-- name: MergeLockInvoices :exec
+SELECT id FROM invoices WHERE holder_user_id = $1 ORDER BY id FOR UPDATE;
+
+-- name: MergeLockCharges :exec
+-- A charge can have no invoice. The order of the rows is the same as in the billing run for account
+-- purchases (ListUnbilledAccountLinesThrough).
+SELECT id FROM charges WHERE holder_user_id = $1 ORDER BY created_at, id FOR UPDATE;
+
+-- name: MergeLockTownUsers :many
+-- A new record that links to one of these people waits for the merge. The deletion of the second
+-- town user would delete a record that another request saved after its table was moved.
+-- Staff can change the settings before this lock. Use the values that the lock returns.
+SELECT id, role, status, permissions, account_allowed, account_limit_cents
+FROM users
+WHERE (id = sqlc.arg(primary_user_id)::uuid AND identity_id = sqlc.arg(primary_identity_id)::uuid)
+   OR (id = sqlc.arg(secondary_user_id)::uuid AND identity_id = sqlc.arg(secondary_identity_id)::uuid)
+ORDER BY id
+FOR UPDATE;
 
 -- name: MergeUpdateTownUserFlags :exec
 UPDATE users
@@ -535,6 +568,10 @@ SET checked_by_user_id = CASE WHEN checked_by_user_id = $1 THEN $2 ELSE checked_
     submitted_by_user_id = CASE WHEN submitted_by_user_id = $1 THEN $2 ELSE submitted_by_user_id END
 WHERE checked_by_user_id = $1 OR submitted_by_user_id = $1;
 
+-- name: MergeMoveEvidenceRecordsPerson :exec
+UPDATE evidence_records SET subject_id = sqlc.arg(primary_user_id)::uuid
+WHERE subject_kind = 'person' AND subject_id = sqlc.arg(secondary_user_id)::uuid;
+
 -- name: MergeMovePatonsCreatedByUser :exec
 UPDATE patons SET created_by_user_id = $2 WHERE created_by_user_id = $1;
 
@@ -762,3 +799,117 @@ UPDATE mooring_tackle_ownerships
 SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
     ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
 WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1;
+
+-- Mooring tenure, Logbook entries, incidents and vessel requests: reassign users(id) FKs before deleting the secondary town user.
+
+-- name: MergeMoveMooringTenureHistoryUsers :exec
+UPDATE mooring_tenure_history
+SET holder_user_id = CASE WHEN holder_user_id = $1 THEN $2 ELSE holder_user_id END,
+    recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE holder_user_id = $1 OR recorded_by_user_id = $1 OR ended_by_user_id = $1;
+
+-- name: MergeMoveLogEntriesUsers :exec
+UPDATE log_entries SET author_user_id = $2 WHERE author_user_id = $1;
+
+-- name: MergeMoveCollectedAttachmentsUsers :exec
+UPDATE attachments SET collected_by_user_id = $2 WHERE collected_by_user_id = $1;
+
+-- name: MergeMoveIncidentsUsers :exec
+UPDATE incidents
+SET created_by_user_id = CASE WHEN created_by_user_id = $1 THEN $2 ELSE created_by_user_id END,
+    responsible_user_id = CASE WHEN responsible_user_id = $1 THEN $2 ELSE responsible_user_id END
+WHERE created_by_user_id = $1 OR responsible_user_id = $1;
+
+-- name: MergeMoveIncidentEntriesUsers :exec
+UPDATE incident_entries SET added_by_user_id = $2 WHERE added_by_user_id = $1;
+
+-- name: MergeMoveEvidenceCustodyTransfersUsers :exec
+UPDATE evidence_custody_transfers SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1;
+
+-- name: MergeMoveIncidentReportSharesUsers :exec
+UPDATE incident_report_shares
+SET approved_by_user_id = CASE WHEN approved_by_user_id = $1 THEN $2 ELSE approved_by_user_id END,
+    revoked_by_user_id = CASE WHEN revoked_by_user_id = $1 THEN $2 ELSE revoked_by_user_id END
+WHERE approved_by_user_id = $1 OR revoked_by_user_id = $1;
+
+-- name: MergeMoveIncidentReportsUsers :exec
+-- Move both links together so that the report always names one person.
+UPDATE incident_reports r
+SET filed_by_user_id = $2, filed_by_identity_id = u.identity_id
+FROM users u
+WHERE r.filed_by_user_id = $1 AND u.id = $2 AND u.tenant_id = r.tenant_id;
+
+-- name: MergeMovePermitVesselsUsers :exec
+UPDATE permit_vessels
+SET requested_by_user_id = CASE WHEN requested_by_user_id = $1 THEN $2 ELSE requested_by_user_id END,
+    reviewed_by_user_id = CASE WHEN reviewed_by_user_id = $1 THEN $2 ELSE reviewed_by_user_id END
+WHERE requested_by_user_id = $1 OR reviewed_by_user_id = $1;
+
+-- The people involved in an incident are JSON, so no foreign key protects them. An incident with a
+-- link to a deleted person cannot be saved again. A filed report keeps its own copy.
+
+-- name: MergeMoveIncidentPeople :exec
+UPDATE incidents
+SET involved_people = (
+    SELECT jsonb_agg(
+        CASE WHEN person ->> 'userId' = sqlc.arg(secondary_user_id)::uuid::text
+             THEN jsonb_set(person, '{userId}', to_jsonb(sqlc.arg(primary_user_id)::uuid::text))
+             ELSE person
+        END ORDER BY position)
+    FROM jsonb_array_elements(involved_people) WITH ORDINALITY AS involved (person, position)
+)
+WHERE involved_people @> jsonb_build_array(jsonb_build_object('userId', sqlc.arg(secondary_user_id)::uuid::text));
+
+-- name: MergeRecordMentions :exec
+WITH moved AS (
+    DELETE FROM record_mentions
+    WHERE subject_kind = 'person' AND subject_id = sqlc.arg(secondary_user_id)::uuid
+    RETURNING tenant_id, name, created_at
+)
+INSERT INTO record_mentions (tenant_id, name, subject_kind, subject_id, created_at)
+SELECT tenant_id, name, 'person', sqlc.arg(primary_user_id)::uuid, created_at
+FROM moved
+ON CONFLICT DO NOTHING;
+
+-- Mooring tenure, Logbook entries, incidents and vessel requests: reassign RLS-forced *_identity_id columns in town T.
+
+-- name: MergeMoveTenantIdentityRefsMooringTenureHistory :exec
+UPDATE mooring_tenure_history
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsLogEntries :exec
+UPDATE log_entries SET author_identity_id = $2 WHERE author_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsCollectedAttachments :exec
+UPDATE attachments SET collected_by_identity_id = $2 WHERE collected_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsIncidents :exec
+UPDATE incidents
+SET created_by_identity_id = CASE WHEN created_by_identity_id = $1 THEN $2 ELSE created_by_identity_id END,
+    responsible_identity_id = CASE WHEN responsible_identity_id = $1 THEN $2 ELSE responsible_identity_id END
+WHERE created_by_identity_id = $1 OR responsible_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsIncidentEntries :exec
+UPDATE incident_entries SET added_by_identity_id = $2 WHERE added_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsEvidenceCustodyTransfers :exec
+UPDATE evidence_custody_transfers SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsIncidentReportShares :exec
+UPDATE incident_report_shares
+SET approved_by_identity_id = CASE WHEN approved_by_identity_id = $1 THEN $2 ELSE approved_by_identity_id END,
+    revoked_by_identity_id = CASE WHEN revoked_by_identity_id = $1 THEN $2 ELSE revoked_by_identity_id END
+WHERE approved_by_identity_id = $1 OR revoked_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsPermitVessels :exec
+UPDATE permit_vessels
+SET requested_by_identity_id = CASE WHEN requested_by_identity_id = $1 THEN $2 ELSE requested_by_identity_id END,
+    reviewed_by_identity_id = CASE WHEN reviewed_by_identity_id = $1 THEN $2 ELSE reviewed_by_identity_id END
+WHERE requested_by_identity_id = $1 OR reviewed_by_identity_id = $1;
+
+-- name: MergeMoveTenantIdentityRefsIncidentReports :exec
+-- The filer has no town record, or the same town record now belongs to the surviving account.
+UPDATE incident_reports SET filed_by_identity_id = $2 WHERE filed_by_identity_id = $1;

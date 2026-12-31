@@ -473,7 +473,7 @@ paths:
         "400": { description: invalid merge token or missing conflict resolution, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "401": { description: not authenticated }
         "403": { description: stop impersonating before merging accounts, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
-        "409": { description: account state conflict or last active admin conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: "account state conflict, last active admin conflict, or records in use by another request (try again)", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /towns:
     get:
       operationId: listTowns

@@ -32,6 +32,22 @@ func normalizeIncidentType(raw string) (string, error) {
 	return it, nil
 }
 
+// lockIncidentPeople makes an account merge of these people, or of the person who acts, wait until
+// the action is saved. Call it before the lock on the incident or its entries, because the merge
+// locks the accounts first.
+func lockIncidentPeople(ctx context.Context, q *gen.Queries, actor *auth.Identity, responsible *uuid.UUID, people []IncidentPerson) error {
+	ids := []uuid.UUID{}
+	if responsible != nil {
+		ids = append(ids, *responsible)
+	}
+	for _, p := range people {
+		if p.UserID != nil {
+			ids = append(ids, *p.UserID)
+		}
+	}
+	return q.LockLogEntryPeople(ctx, gen.LockLogEntryPeopleParams{AuthorID: actor.RealIdentityID(), PersonIds: ids})
+}
+
 func validateInvolvedPeople(ctx context.Context, q *gen.Queries, tid uuid.UUID, people []IncidentPerson) ([]IncidentPerson, error) {
 	if len(people) == 0 {
 		return []IncidentPerson{}, nil
@@ -181,6 +197,9 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			return err
 		}
 
+		if err := lockIncidentPeople(ctx, q, actor, in.ResponsibleUserID, in.InvolvedPeople); err != nil {
+			return err
+		}
 		entryIDs, entries, err := s.lockCurrentEntriesTx(ctx, q, entryIDs)
 		if err != nil {
 			return err
@@ -648,6 +667,13 @@ func (s *Service) UpdateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 		if err != nil {
 			return err
 		}
+		var people []IncidentPerson
+		if in.InvolvedPeople != nil {
+			people = *in.InvolvedPeople
+		}
+		if err := lockIncidentPeople(ctx, q, actor, in.ResponsibleUserID, people); err != nil {
+			return err
+		}
 		inc, err := q.GetIncidentForUpdate(ctx, incidentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -827,6 +853,9 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		if err != nil {
 			return err
 		}
+		if err := lockIncidentPeople(ctx, q, actor, nil, nil); err != nil {
+			return err
+		}
 		inc, err := q.GetIncidentForUpdate(ctx, incidentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -922,6 +951,9 @@ func (s *Service) UnlinkEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
+			return err
+		}
+		if err := lockIncidentPeople(ctx, q, actor, nil, nil); err != nil {
 			return err
 		}
 		inc, err := q.GetIncidentForUpdate(ctx, incidentID)
@@ -1049,6 +1081,9 @@ func (s *Service) AttachIncidentEvidence(ctx context.Context, tid uuid.UUID, act
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
+			return err
+		}
+		if err := lockIncidentPeople(ctx, q, actor, nil, nil); err != nil {
 			return err
 		}
 		inc, err := q.GetIncidentForUpdate(ctx, incidentID)

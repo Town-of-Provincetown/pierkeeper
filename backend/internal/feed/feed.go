@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/pgerr"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
@@ -177,11 +178,20 @@ func validTexts(texts []string) []string {
 	return out
 }
 
+type lockConflictsKey struct{}
+
+// WithLockConflictsReturned returns ctx for a transaction that starts again after a lock conflict.
+// Guard then returns the conflict. If it dropped the feed write, the transaction would commit
+// without it and not start again.
+func WithLockConflictsReturned(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lockConflictsKey{}, true)
+}
+
 // Guard runs fn (the reads and the insert of a feed row) inside a savepoint of the caller's
 // transaction. When fn fails, Guard rolls back to the savepoint, so the transaction stays
 // usable, logs the failure, reports it to the drop hook and returns nil. So a feed write can
 // never block or roll back the action it records. Guards can nest. kind names the row in the
-// log.
+// log. The one exception is a lock conflict in a context from WithLockConflictsReturned.
 func Guard(ctx context.Context, q *gen.Queries, kind string, fn func() error) error {
 	if err := q.FeedSavepoint(ctx); err != nil {
 		drop(kind, fmt.Errorf("feed: savepoint: %w", err))
@@ -190,6 +200,9 @@ func Guard(ctx context.Context, q *gen.Queries, kind string, fn func() error) er
 	if err := fn(); err != nil {
 		if rerr := q.FeedRollbackToSavepoint(ctx); rerr != nil {
 			err = fmt.Errorf("%w (and the rollback to the savepoint failed: %v)", err, rerr)
+		}
+		if ctx.Value(lockConflictsKey{}) != nil && pgerr.IsLockConflict(err) {
+			return err
 		}
 		drop(kind, err)
 		return nil

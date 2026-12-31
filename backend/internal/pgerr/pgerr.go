@@ -26,6 +26,13 @@ func IsConstraint(err error, name string) bool {
 	return errors.As(err, &pgErr) && pgErr.ConstraintName == name
 }
 
+// IsLockConflict reports whether PostgreSQL stopped a transaction because of a lock that another
+// transaction holds: a deadlock (40P01) or the end of lock_timeout (55P03).
+func IsLockConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "40P01" || pgErr.Code == "55P03")
+}
+
 // IsPgError reports whether err came from the PostgreSQL server (any SQLSTATE), as opposed
 // to a network or context error.
 func IsPgError(err error) bool {

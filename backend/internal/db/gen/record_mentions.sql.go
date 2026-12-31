@@ -50,6 +50,16 @@ func (q *Queries) FindRecordMentions(ctx context.Context, texts []string) ([]Fin
 	return items, nil
 }
 
+const lockMentionedPerson = `-- name: LockMentionedPerson :exec
+SELECT id FROM users WHERE id = $1 FOR KEY SHARE
+`
+
+// A mention has no foreign key to the person. Hold the person until the name and link are saved.
+func (q *Queries) LockMentionedPerson(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockMentionedPerson, id)
+	return err
+}
+
 const saveRecordMention = `-- name: SaveRecordMention :exec
 INSERT INTO record_mentions (tenant_id, name, subject_kind, subject_id)
 VALUES ($1, $2, $3, $4)
