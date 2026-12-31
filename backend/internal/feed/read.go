@@ -152,6 +152,15 @@ func (f Filter) check() (filterArgs, error) {
 // likeEscaper makes the search text literal in ILIKE (the default escape is a backslash).
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
+func (s *Service) readActivity(ctx context.Context, tid uuid.UUID, read func(*gen.Queries) error) error {
+	return s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		if err := refreshLogEntries(ctx, q); err != nil {
+			return err
+		}
+		return read(q)
+	})
+}
+
 // List reads one page of the feed: the live window when Since is set, else a page by id.
 func (s *Service) List(ctx context.Context, tid uuid.UUID, f Filter) (Page, error) {
 	a, err := f.check()
@@ -193,7 +202,7 @@ func (s *Service) List(ctx context.Context, tid uuid.UUID, f Filter) (Page, erro
 	}
 
 	var p Page
-	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+	err = s.readActivity(ctx, tid, func(q *gen.Queries) error {
 		clock, err := q.ActivityClock(ctx)
 		if err != nil {
 			return err
@@ -266,7 +275,7 @@ func (s *Service) Counts(ctx context.Context, tid uuid.UUID, f Filter) (map[stri
 	for _, c := range Categories {
 		out[c] = 0
 	}
-	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+	err = s.readActivity(ctx, tid, func(q *gen.Queries) error {
 		rows, err := q.CountActivityByCategory(ctx, gen.CountActivityByCategoryParams{
 			FromAt: a.from, ToAt: a.to, Person: a.person, Vessel: a.vessel, Mooring: a.mooring, Permit: a.permit, Q: a.q, IncludeMinor: f.IncludeMinor,
 		})
@@ -286,7 +295,7 @@ func (s *Service) Counts(ctx context.Context, tid uuid.UUID, f Filter) (map[stri
 // appears once. A person of another municipality has no choices.
 func (s *Service) VesselsForPerson(ctx context.Context, tid, person uuid.UUID) ([]gen.ListActivityVesselsForPersonRow, error) {
 	var rows []gen.ListActivityVesselsForPersonRow
-	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+	err := s.readActivity(ctx, tid, func(q *gen.Queries) error {
 		var err error
 		rows, err = q.ListActivityVesselsForPerson(ctx, person)
 		return err

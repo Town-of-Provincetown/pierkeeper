@@ -27,36 +27,32 @@ func normalizeEntryType(raw string) (string, error) {
 	return et, nil
 }
 
-// entrySummaryTail is the sentence of an entry's feed row, without the name of the person.
-func entrySummaryTail(e LogEntry) string {
-	tail := "added a log entry"
-	if e.EntryType != EntryTypeObservation {
-		tail = "logged a harbor " + e.EntryType
+func lockEntryPeople(ctx context.Context, q *gen.Queries, actor *auth.Identity, entryID uuid.UUID, subjects []SubjectInput) error {
+	var people []uuid.UUID
+	for _, subject := range subjects {
+		if strings.EqualFold(strings.TrimSpace(subject.Kind), "person") {
+			people = append(people, subject.ID)
+		}
 	}
-	if e.Note != "" {
-		return tail + ": " + feed.Excerpt(e.Note, 90)
+	if entryID == uuid.Nil && len(people) == 0 {
+		return nil
 	}
-	if len(e.Attachments) > 0 {
-		return tail + " with evidence"
-	}
-	return tail
+	return q.LockLogEntryPeople(ctx, gen.LockLogEntryPeopleParams{
+		AuthorID: actor.RealIdentityID(), EntryID: entryID, PersonIds: people,
+	})
 }
 
-func entryFeedDetail(e LogEntry) map[string]any {
-	return map[string]any{
-		"entryId":       e.ID.String(),
-		"entryType":     e.EntryType,
-		"evidenceCount": len(e.Attachments),
+func entryActivity(e LogEntry, tags []feed.SubjectTag) feed.LogEntryUpdate {
+	return feed.LogEntryUpdate{
+		ID: e.ID, OccurredAt: e.OccurredAt, EntryType: e.EntryType, Note: e.Note,
+		EvidenceCount: len(e.Attachments), Subjects: tags,
 	}
 }
 
 // updateEntryRow brings the feed row of an entry to the entry's current form. An edit or a
 // correction never adds a second row.
-func updateEntryRow(ctx context.Context, q *gen.Queries, tid, from uuid.UUID, e LogEntry) error {
-	return feed.UpdateLogEntry(ctx, q, tid, feed.LogEntryUpdate{
-		FromID: from, ToID: e.ID, OccurredAt: e.OccurredAt,
-		SummaryTail: entrySummaryTail(e), Subjects: subjectsToFeedTags(e.Subjects), Detail: entryFeedDetail(e),
-	})
+func updateEntryRow(ctx context.Context, q *gen.Queries, tid uuid.UUID, e LogEntry) error {
+	return feed.UpdateLogEntry(ctx, q, tid, entryActivity(e, subjectsToFeedTags(e.Subjects)))
 }
 
 func validateEvidenceFields(ev EvidenceMetadata) error {
@@ -164,6 +160,9 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 
 	var out LogEntry
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		if err := lockEntryPeople(ctx, q, actor, uuid.Nil, in.Subjects); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err
@@ -217,7 +216,7 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 		}
 		out = entries[0]
 
-		occ := out.OccurredAt
+		activity := entryActivity(out, subjectInputsToFeedTags(subjects))
 		if err := recordAudit(ctx, q, tid, act, "log_entry.create", pgtype.UUID{}, map[string]any{
 			"entryId":       entryID.String(),
 			"entryType":     entryType,
@@ -233,11 +232,11 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 			ActorIdentityID: pgUUIDToPtr(act.identityID),
 			ActorName:       act.name,
 			LogEntryID:      &entryID,
-			Subjects:        subjectInputsToFeedTags(subjects),
-			Summary:         act.name + " " + entrySummaryTail(out),
+			Subjects:        activity.Subjects,
+			Summary:         act.name + " " + activity.SummaryTail(),
 			Link:            "/console/activity",
-			Detail:          entryFeedDetail(out),
-			OccurredAt:      &occ,
+			Detail:          activity.Detail(),
+			OccurredAt:      &activity.OccurredAt,
 		})
 	})
 	if err != nil {
@@ -387,6 +386,13 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 
 	var out LogEntry
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		var links []SubjectInput
+		if in.Subjects != nil {
+			links = *in.Subjects
+		}
+		if err := lockEntryPeople(ctx, q, actor, entryID, links); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err
@@ -408,7 +414,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		}
 
 		if in.Subjects != nil {
-			subjects, err := dedupeAndValidateSubjects(ctx, q, tid, *in.Subjects)
+			subjects, err := dedupeAndValidateSubjects(ctx, q, tid, links)
 			if err != nil {
 				return err
 			}
@@ -440,7 +446,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		}); err != nil {
 			return err
 		}
-		return updateEntryRow(ctx, q, tid, entryID, out)
+		return updateEntryRow(ctx, q, tid, out)
 	})
 	return out, err
 }
@@ -473,6 +479,9 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 
 	var out LogEntry
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		if err := lockEntryPeople(ctx, q, actor, targetEntryID, in.Subjects); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err
@@ -580,7 +589,7 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 		}); err != nil {
 			return err
 		}
-		return updateEntryRow(ctx, q, tid, targetEntryID, out)
+		return updateEntryRow(ctx, q, tid, out)
 	})
 	return out, err
 }

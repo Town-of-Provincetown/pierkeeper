@@ -12,17 +12,55 @@ VALUES (sqlc.arg(tenant_id), COALESCE(sqlc.narg(occurred_at)::timestamptz, now()
     sqlc.arg(summary), sqlc.arg(link), sqlc.arg(detail))
 RETURNING id;
 
+-- name: ListPendingLogEntryUpdates :many
+WITH RECURSIVE versions AS (
+    SELECT le.tenant_id, le.id AS entry_id
+    FROM log_entries le
+    JOIN activity_feed af ON af.tenant_id = le.tenant_id AND af.log_entry_id = le.corrects_entry_id
+    WHERE le.corrects_entry_id IS NOT NULL
+    UNION
+    SELECT le.tenant_id, le.id
+    FROM versions v
+    JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.corrects_entry_id = v.entry_id
+), pending AS (
+    SELECT tenant_id, entry_id FROM versions
+    UNION
+    SELECT af.tenant_id, af.log_entry_id
+    FROM activity_feed af
+    JOIN activity_subject_tags tag ON tag.tenant_id = af.tenant_id AND tag.activity_id = af.id
+    WHERE af.log_entry_id IS NOT NULL AND tag.subject_kind = 'person'
+      AND NOT EXISTS (
+          SELECT 1 FROM users u WHERE u.tenant_id = tag.tenant_id AND u.id = tag.subject_id
+      )
+)
+SELECT le.tenant_id, le.id, le.entry_type, le.note, le.occurred_at,
+       (SELECT count(*) FROM attachments a
+        WHERE a.tenant_id = le.tenant_id AND a.entity_type = 'log_entry'
+          AND a.entity_id = le.id AND a.removed_at IS NULL)::int AS evidence_count
+FROM pending v
+JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.id = v.entry_id
+WHERE le.superseded_by_id IS NULL
+ORDER BY le.id
+FOR SHARE OF le;
+
 -- name: UpdateLogEntryActivity :one
 -- Points the one feed row of a staff log entry to the current version of the entry. The new
 -- recorded_at brings the row into the live window of every open Logbook. The row keeps the
 -- person who wrote the entry first.
+WITH RECURSIVE versions AS (
+    SELECT sqlc.arg(to_entry_id)::uuid AS entry_id
+    UNION
+    SELECT le.corrects_entry_id
+    FROM versions v JOIN log_entries le ON le.id = v.entry_id
+    WHERE le.corrects_entry_id IS NOT NULL
+)
 UPDATE activity_feed
 SET log_entry_id = sqlc.arg(to_entry_id)::uuid,
     occurred_at = sqlc.arg(occurred_at),
     recorded_at = clock_timestamp(),
     summary = actor_name || ' ' || sqlc.arg(summary_tail)::text,
     detail = detail || sqlc.arg(detail)::jsonb
-WHERE log_entry_id = sqlc.arg(from_entry_id)::uuid
+WHERE log_entry_id IN (SELECT entry_id FROM versions)
 RETURNING id;
 
 -- name: DeleteActivitySubjectTags :exec

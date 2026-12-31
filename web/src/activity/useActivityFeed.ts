@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { serverMessage } from "../lib/apiCall";
+import { reportError } from "../lib/errorReporter";
 import {
   apiQuery, countsQuery, dropUnmatched, filtersToQuery, isPastRange, keepNewest, mergeNew, queryToFilters,
   replaceChanged, unseen, windowStart, type ActivityItem, type FeedQuery, type Filters,
@@ -9,12 +10,28 @@ import {
 
 /** How often the page asks for new rows. */
 export const POLL_MS = 5000;
+const LIVE_READ_TIMEOUT_MS = 15_000;
 /** A new row stays highlighted this long. */
 const HIGHLIGHT_MS = 2000;
 /** Scrolled further than this from the top, the page holds new rows back. */
 const SCROLL_PAUSE_PX = 80;
 /** At most this many live pages in one poll (500 rows each). */
 const MAX_LIVE_PAGES = 20;
+
+// A pending request blocks the timer and any refresh that is waiting for its turn.
+async function readLivePage(query: FeedQuery & { since: string; sinceKey?: string }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), LIVE_READ_TIMEOUT_MS);
+  try {
+    const { data } = await api.GET("/admin/activity", { params: { query }, signal: controller.signal });
+    return data;
+  } catch (error) {
+    reportError(error);
+    return undefined;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 /** The element that scrolls around el. Null when the window scrolls. */
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
@@ -130,7 +147,7 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
     let sinceKey: string | undefined;
     let clock: string | undefined;
     for (let page = 0; page < MAX_LIVE_PAGES; page++) {
-      const { data } = await api.GET("/admin/activity", { params: { query: { ...query, since, sinceKey } } });
+      const data = await readLivePage({ ...query, since, sinceKey });
       if (!data || gen !== genRef.current) return null;
       clock ??= data.latestRecordedAt;
       rows.push(...data.items);
@@ -222,8 +239,11 @@ export function useActivityFeed({ filters, embedded, refreshKey, rootRef }: {
       await poll();
       if (!stopped) timer = setTimeout(tick, POLL_MS);
     };
+    const onOnline = () => { void poll(); };
+    window.addEventListener("online", onOnline);
     timer = setTimeout(tick, POLL_MS);
     return () => {
+      window.removeEventListener("online", onOnline);
       stopped = true;
       clearTimeout(timer);
     };

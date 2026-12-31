@@ -1795,6 +1795,14 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 			return q.MergeMoveAdminAuditLogUsers(ctx, gen.MergeMoveAdminAuditLogUsersParams{ActorUserID: sPG, ActorUserID_2: pPG})
 		},
 		func() error {
+			return q.MergeLogEntrySubjects(ctx, gen.MergeLogEntrySubjectsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
+			return feed.Guard(ctx, q, "person.accounts_merged", func() error {
+				return q.MergeActivitySubjects(ctx, gen.MergeActivitySubjectsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+			})
+		},
+		func() error {
 			return q.MergeMoveActivityFeedUsers(ctx, gen.MergeMoveActivityFeedUsersParams{ActorUserID: sPG, ActorUserID_2: pPG})
 		},
 		func() error {

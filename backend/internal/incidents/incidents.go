@@ -181,24 +181,9 @@ func (s *Service) CreateIncident(ctx context.Context, tid uuid.UUID, actor *auth
 			return err
 		}
 
-		var entries []LogEntry
-		if len(entryIDs) > 0 {
-			entryIDs, err = lockCurrentEntryIDs(ctx, q, entryIDs)
-			if err != nil {
-				return err
-			}
-			rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
-			if err != nil {
-				return err
-			}
-			raws := make([]rawLogEntry, 0, len(rows))
-			for _, r := range rows {
-				raws = append(raws, byIDsRowToRaw(r))
-			}
-			entries, err = s.hydrateEntriesTx(ctx, q, raws)
-			if err != nil {
-				return err
-			}
+		entryIDs, entries, err := s.lockCurrentEntriesTx(ctx, q, entryIDs)
+		if err != nil {
+			return err
 		}
 
 		people, err := validateInvolvedPeople(ctx, q, tid, in.InvolvedPeople)
@@ -475,29 +460,9 @@ func (s *Service) loadIncidentDetailTx(ctx context.Context, q *gen.Queries, inci
 		return IncidentDetail{}, err
 	}
 
-	directAttRows, err := q.ListEvidenceAttachmentsForEntities(ctx, gen.ListEvidenceAttachmentsForEntitiesParams{
-		EntityType: attachments.EntityIncident,
-		EntityIds:  []uuid.UUID{incidentID},
-	})
+	allAtts, err := incidentAttachmentsTx(ctx, q, incidentID, entries)
 	if err != nil {
 		return IncidentDetail{}, err
-	}
-	allAtts := make([]attachments.Attachment, 0, len(directAttRows))
-	seenAtt := make(map[uuid.UUID]struct{})
-	for _, e := range entries {
-		for _, a := range e.Attachments {
-			if _, ok := seenAtt[a.ID]; !ok {
-				seenAtt[a.ID] = struct{}{}
-				allAtts = append(allAtts, a)
-			}
-		}
-	}
-	for _, ar := range directAttRows {
-		a := genAttachmentToModel(ar)
-		if _, ok := seenAtt[a.ID]; !ok {
-			seenAtt[a.ID] = struct{}{}
-			allAtts = append(allAtts, a)
-		}
 	}
 
 	custodyRows, err := q.ListEvidenceCustodyTransfersByIncidentID(ctx, incidentID)
@@ -590,14 +555,58 @@ func (s *Service) loadIncidentDetailTx(ctx context.Context, q *gen.Queries, inci
 	}, nil
 }
 
-func (s *Service) availableIncidentAttachmentsTx(ctx context.Context, q *gen.Queries, incidentID uuid.UUID) (map[uuid.UUID]attachments.Attachment, error) {
-	entryRows, err := q.ListIncidentEntriesByIncidentID(ctx, incidentID)
+func (s *Service) lockCurrentEntriesTx(ctx context.Context, q *gen.Queries, ids []uuid.UUID) ([]uuid.UUID, []LogEntry, error) {
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	current, err := lockCurrentEntryIDs(ctx, q, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := q.ListLogEntriesByIDs(ctx, current)
+	if err != nil {
+		return nil, nil, err
+	}
+	raws := make([]rawLogEntry, 0, len(rows))
+	for _, r := range rows {
+		raws = append(raws, byIDsRowToRaw(r))
+	}
+	entries, err := s.hydrateEntriesTx(ctx, q, raws)
+	return current, entries, err
+}
+
+func incidentAttachmentsTx(ctx context.Context, q *gen.Queries, incidentID uuid.UUID, entries []LogEntry) ([]attachments.Attachment, error) {
+	directAttRows, err := q.ListEvidenceAttachmentsForEntities(ctx, gen.ListEvidenceAttachmentsForEntitiesParams{
+		EntityType: attachments.EntityIncident,
+		EntityIds:  []uuid.UUID{incidentID},
+	})
 	if err != nil {
 		return nil, err
 	}
-	entryIDs := make([]uuid.UUID, 0, len(entryRows))
-	for _, r := range entryRows {
-		entryIDs = append(entryIDs, r.ID)
+	allAtts := make([]attachments.Attachment, 0, len(directAttRows))
+	seenAtt := make(map[uuid.UUID]struct{})
+	for _, e := range entries {
+		for _, a := range e.Attachments {
+			if _, ok := seenAtt[a.ID]; !ok {
+				seenAtt[a.ID] = struct{}{}
+				allAtts = append(allAtts, a)
+			}
+		}
+	}
+	for _, ar := range directAttRows {
+		a := genAttachmentToModel(ar)
+		if _, ok := seenAtt[a.ID]; !ok {
+			seenAtt[a.ID] = struct{}{}
+			allAtts = append(allAtts, a)
+		}
+	}
+	return allAtts, nil
+}
+
+func (s *Service) availableIncidentAttachmentsTx(ctx context.Context, q *gen.Queries, incidentID uuid.UUID) (map[uuid.UUID]attachments.Attachment, error) {
+	entryIDs, err := q.ListIncidentEntryIDs(ctx, incidentID)
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[uuid.UUID]attachments.Attachment)
 	if len(entryIDs) > 0 {
@@ -825,19 +834,7 @@ func (s *Service) LinkEntries(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		if err != nil {
 			return err
 		}
-		entryIDs, err = lockCurrentEntryIDs(ctx, q, entryIDs)
-		if err != nil {
-			return err
-		}
-		rows, err := q.ListLogEntriesByIDs(ctx, entryIDs)
-		if err != nil {
-			return err
-		}
-		raws := make([]rawLogEntry, 0, len(rows))
-		for _, r := range rows {
-			raws = append(raws, byIDsRowToRaw(r))
-		}
-		hydrated, err := s.hydrateEntriesTx(ctx, q, raws)
+		entryIDs, hydrated, err := s.lockCurrentEntriesTx(ctx, q, entryIDs)
 		if err != nil {
 			return err
 		}

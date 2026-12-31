@@ -511,6 +511,31 @@ func (q *Queries) MarkMergeChallengeVerified(ctx context.Context, arg MarkMergeC
 	return result.RowsAffected(), nil
 }
 
+const mergeActivitySubjects = `-- name: MergeActivitySubjects :exec
+WITH moved AS (
+    DELETE FROM activity_subject_tags
+    WHERE subject_kind = 'person' AND subject_id = $1::uuid
+    RETURNING id, tenant_id, activity_id, created_at
+), linked AS (
+    INSERT INTO activity_subject_tags (id, tenant_id, activity_id, subject_kind, subject_id, created_at)
+    SELECT id, tenant_id, activity_id, 'person', $2::uuid, created_at
+    FROM moved
+    ON CONFLICT (activity_id, subject_kind, subject_id) DO NOTHING
+)
+UPDATE activity_feed SET recorded_at = clock_timestamp()
+WHERE id IN (SELECT activity_id FROM moved) AND log_entry_id IS NOT NULL
+`
+
+type MergeActivitySubjectsParams struct {
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+}
+
+func (q *Queries) MergeActivitySubjects(ctx context.Context, arg MergeActivitySubjectsParams) error {
+	_, err := q.db.Exec(ctx, mergeActivitySubjects, arg.SecondaryUserID, arg.PrimaryUserID)
+	return err
+}
+
 const mergeDedupeAppMessageReadsDelete = `-- name: MergeDedupeAppMessageReadsDelete :exec
 DELETE FROM application_message_reads s
 USING application_message_reads p
@@ -835,6 +860,29 @@ func (q *Queries) MergeLockRelationshipsForUsers(ctx context.Context, arg MergeL
 		return nil, err
 	}
 	return items, nil
+}
+
+const mergeLogEntrySubjects = `-- name: MergeLogEntrySubjects :exec
+WITH moved AS (
+    DELETE FROM log_entry_subjects
+    WHERE subject_kind = 'person' AND subject_id = $2::uuid
+    RETURNING id, tenant_id, log_entry_id, role_label, created_at
+)
+INSERT INTO log_entry_subjects (id, tenant_id, log_entry_id, subject_kind, subject_id, role_label, created_at)
+SELECT id, tenant_id, log_entry_id, 'person', $1::uuid, role_label, created_at
+FROM moved
+ON CONFLICT (log_entry_id, subject_kind, subject_id) DO UPDATE
+SET role_label = COALESCE(NULLIF(log_entry_subjects.role_label, ''), EXCLUDED.role_label)
+`
+
+type MergeLogEntrySubjectsParams struct {
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+}
+
+func (q *Queries) MergeLogEntrySubjects(ctx context.Context, arg MergeLogEntrySubjectsParams) error {
+	_, err := q.db.Exec(ctx, mergeLogEntrySubjects, arg.PrimaryUserID, arg.SecondaryUserID)
+	return err
 }
 
 const mergeMoveActivityFeedUsers = `-- name: MergeMoveActivityFeedUsers :exec
