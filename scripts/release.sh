@@ -8,18 +8,35 @@ set -euo pipefail
 
 # Probe the Railway deployment with the site's Host and TLS certificate.
 # Public DNS and CDN routing are checked separately during release verification.
-check_health() {
-  local host origin
+check_health() (
+  local host origin expected=$2 output metadata status
   case "$1" in
     dev) host=dev.pierkeeper.com origin=v1l5ay0d.up.railway.app ;;
     staging) host=staging.pierkeeper.com origin=giklpa2s.up.railway.app ;;
     production) host=pierkeeper.com origin=mwium3gc.up.railway.app ;;
     *) return 1 ;;
   esac
-  curl --retry 3 --retry-all-errors --max-time 15 -fsS \
-    --connect-to "$host:443:$origin:443" "https://$host/api/v1/health" |
-    jq -e '.status == "ok" and .database == true and .postgis == true' >/dev/null
-}
+  # Curl can rewind a file between retries. A pipe can mix the bodies of different attempts.
+  output=$(mktemp) || return 1
+  trap 'rm -f "$output"' EXIT
+  metadata=$(curl --output "$output" --retry 3 --retry-all-errors --max-time 15 -fsS \
+    --write-out '%{http_code}\n%{header_json}' \
+    --connect-to "$host:443:$origin:443" "https://$host/api/v1/health") || return 1
+  status=${metadata%%$'\n'*}
+  if [[ $status != 200 ]]; then
+    echo "Unexpected health response from $host (HTTP $status)." >&2
+    return 1
+  fi
+  if ! jq -e --arg expected "$expected" '.["x-pierkeeper-revision"] == [$expected]' \
+      <<<"${metadata#*$'\n'}" >/dev/null; then
+    echo "Cannot confirm the serving revision $expected on $host." >&2
+    return 1
+  fi
+  jq -se 'length == 1 and (.[0] | .status == "ok" and .database == true and .postgis == true)' "$output" >/dev/null || {
+    echo "Invalid or degraded health response from $host." >&2
+    return 1
+  }
+)
 
 deployment_state() {
   gh api "repos/$GITHUB_REPOSITORY/deployments/$1/statuses?per_page=1" \
@@ -57,7 +74,14 @@ wait_for_release() {
     if [[ -n ${id:-} ]] && same_application "$deployed" "$sha"; then
       case "$state" in
         success)
-          check_health "$env" || { echo "::error::$env is deployed but not healthy." >&2; return 1; }
+          check_health "$env" "$deployed" || {
+            echo "::error::Cannot verify $env deployment $id at $deployed." >&2
+            return 1
+          }
+          if [[ $(latest_deployment "$env") != "$id $deployed success" ]]; then
+            echo "::error::$env deployment changed or could not be confirmed after the health check." >&2
+            return 1
+          fi
           echo "$env serves $deployed (Railway deployment $id) and is healthy."
           return 0 ;;
         error | failure)

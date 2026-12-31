@@ -88,8 +88,13 @@ GitHub refuses direct pushes on all three branches. It also refuses squash merge
 Those merges would make the branches drift apart. Fix a problem on `development` and promote it the same way.
 GitHub cannot tell a person from an agent that uses that person's account, so agents must follow this rule.
 
-`scripts/release.sh` makes the deployment checks. It calls each canonical hostname at its Railway origin.
-If a domain is recreated, update its Railway target there and in `scripts/release_test.sh`.
+[The release script](../../scripts/release.sh) calls each canonical hostname at its Railway origin. It requires one healthy HTTP 200 response with working database and PostGIS checks. The same response must have one `X-PierKeeper-Revision` header. Its value must match the full commit ID of the successful Railway deployment. The script checks the deployment ID, commit and status again after the probe. A replacement deployment stops verification even if it uses the same commit.
+
+Railway can skip a commit. The earlier deployment must match the application files. Its commit must be an ancestor of the candidate. Compare the header with the deployed commit in that case. A missing header, timeout or mismatch leaves the release unverified. Pause promotion and follow the [recovery procedure](rollback.md#first-steps).
+
+The verifier requires curl with `%{header_json}` support. Before enabling this check, confirm that each site reports its build revision.
+
+If a domain is recreated, update its Railway target in the script and in [its tests](../../scripts/release_test.sh).
 Separately verify public DNS and Cloudflare routing with `curl -fsS https://<host>/api/v1/health` for each site.
 Railway skips changes confined to Markdown, `docs/` or `.github/`, so they need no deployment.
 

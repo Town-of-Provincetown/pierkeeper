@@ -5,12 +5,13 @@ A person decides how to recover production. No workflow rolls production back.
 
 ## First steps
 
-1. Check `https://pierkeeper.com/api/v1/health` and the failed **Verify production** run.
-2. Find which commit production serves: `scripts/release.sh verify production <sha>`.
-3. Tell the other maintainers. Do not merge another promotion until production is healthy.
+1. Pause promotions and tell the other maintainers. Preserve the failed run.
+2. Read the public response with `curl -sS --max-time 15 -i https://pierkeeper.com/api/v1/health`. Record the status, the `X-PierKeeper-Revision` header and the dependency results. HTTP 503 can also identify the build.
+3. Compare the revision with the intended release, the previous verified release and the Railway deployment serving production. Record the deployment ID. A failed deployment can leave the previous version online. A timeout alone does not prove a failure.
+4. Check the expected commit at the Railway origin with `scripts/release.sh verify production <sha>`. Use the full commit ID. This command verifies a known candidate. It can fail when a newer deployment failed and an older build still serves traffic.
+5. If the evidence conflicts or remains incomplete, keep the release on hold and alert the maintainer. Check for a newer deployment before any repair.
 
-Railway keeps the previous version online when a build, `/migrate` or the health check fails.
-In that case the site still works. Fix the cause on `development` and promote it.
+Follow the [Town recovery procedure](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md#verification-and-recovery). If the authorized candidate is healthy, confirm the artifact, data versions, staging results and approvals. Complete missing records without redeploying it. If the previous version is healthy, verify it in place and record the unsuccessful promotion. Check schema compatibility after any migration. A person decides how to recover an unhealthy version. Record the resolution separately. Resume promotion only when live production and the release records agree.
 
 ## Choose a recovery
 
