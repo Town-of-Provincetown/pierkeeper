@@ -1669,6 +1669,32 @@ func (q *Queries) LockLogEntriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 	return items, nil
 }
 
+const lockLogEntryPeople = `-- name: LockLogEntryPeople :exec
+SELECT i.id FROM identities i
+WHERE i.id IN (
+    SELECT $1::uuid
+    UNION ALL
+    SELECT u.identity_id FROM users u WHERE u.id = ANY($2::uuid[])
+    UNION ALL
+    SELECT u.identity_id FROM log_entry_subjects s
+    JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.subject_id
+    WHERE s.log_entry_id = $3::uuid AND s.subject_kind = 'person'
+)
+ORDER BY i.id
+FOR KEY SHARE OF i
+`
+
+type LockLogEntryPeopleParams struct {
+	AuthorID  uuid.UUID   `json:"author_id"`
+	PersonIds []uuid.UUID `json:"person_ids"`
+	EntryID   uuid.UUID   `json:"entry_id"`
+}
+
+func (q *Queries) LockLogEntryPeople(ctx context.Context, arg LockLogEntryPeopleParams) error {
+	_, err := q.db.Exec(ctx, lockLogEntryPeople, arg.AuthorID, arg.PersonIds, arg.EntryID)
+	return err
+}
+
 const markLogEntrySuperseded = `-- name: MarkLogEntrySuperseded :exec
 UPDATE log_entries
 SET superseded_at = now(),

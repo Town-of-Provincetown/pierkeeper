@@ -154,7 +154,7 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (s *Service) readActivity(ctx context.Context, tid uuid.UUID, read func(*gen.Queries) error) error {
 	return s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
-		if err := refreshCorrectedEntries(ctx, q); err != nil {
+		if err := refreshLogEntries(ctx, q); err != nil {
 			return err
 		}
 		return read(q)

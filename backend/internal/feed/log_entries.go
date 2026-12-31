@@ -76,8 +76,8 @@ func (u LogEntryUpdate) apply(ctx context.Context, q *gen.Queries, tid uuid.UUID
 	return WriteSubjectTags(ctx, q, tid, id, u.Subjects)
 }
 
-func refreshCorrectedEntries(ctx context.Context, q *gen.Queries) error {
-	rows, err := q.ListPendingLogEntryCorrections(ctx)
+func refreshLogEntries(ctx context.Context, q *gen.Queries) error {
+	rows, err := q.ListPendingLogEntryUpdates(ctx)
 	if err != nil || len(rows) == 0 {
 		return err
 	}

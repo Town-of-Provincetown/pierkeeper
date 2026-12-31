@@ -105,7 +105,7 @@ emails delivered and opened, staff setup changes, and system actions. Rule: conv
   rises, so the live window sends it again. The audit log still has a row for each action. `ActivityItem.entry` holds the
   full entry: the note, the place, the links, the files and the incidents. `actorName` is the person who wrote the entry
   first. `entry.authorName` is the person who wrote the current version. The text search reads the full note and place.
-- **Current entries.** A correction follows the versions back to the same feed row. Before filtering or exporting, the server checks for rows that still point to an earlier version. It updates those rows and their tags. If the update fails, the read returns an error. The saved correction stays in the Logbook.
+- **Current entries.** A correction follows the versions back to the same feed row. Before filtering or exporting, the server checks each entry for an earlier version or a tag for a closed account. It refreshes those rows and their tags from the current entries. If the update fails, the read returns an error. The saved correction stays in the Logbook.
 - **Web (`/console/activity`, "Logbook", first in Helm Station).** One hook reads the feed for each view:
   `activity/useActivityFeed.ts` (first page, polling, held rows, paging). `activity/feedState.ts` is pure and tested
   (categories, groups, window, URL ↔ filters, ranges, merge, replace, folding, day groups, name linking).

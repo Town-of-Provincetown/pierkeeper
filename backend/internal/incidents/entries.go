@@ -27,6 +27,21 @@ func normalizeEntryType(raw string) (string, error) {
 	return et, nil
 }
 
+func lockEntryPeople(ctx context.Context, q *gen.Queries, actor *auth.Identity, entryID uuid.UUID, subjects []SubjectInput) error {
+	var people []uuid.UUID
+	for _, subject := range subjects {
+		if strings.EqualFold(strings.TrimSpace(subject.Kind), "person") {
+			people = append(people, subject.ID)
+		}
+	}
+	if entryID == uuid.Nil && len(people) == 0 {
+		return nil
+	}
+	return q.LockLogEntryPeople(ctx, gen.LockLogEntryPeopleParams{
+		AuthorID: actor.RealIdentityID(), EntryID: entryID, PersonIds: people,
+	})
+}
+
 func entryActivity(e LogEntry, tags []feed.SubjectTag) feed.LogEntryUpdate {
 	return feed.LogEntryUpdate{
 		ID: e.ID, OccurredAt: e.OccurredAt, EntryType: e.EntryType, Note: e.Note,
@@ -145,6 +160,9 @@ func (s *Service) createEntryInternal(ctx context.Context, tid uuid.UUID, actor 
 
 	var out LogEntry
 	err = s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		if err := lockEntryPeople(ctx, q, actor, uuid.Nil, in.Subjects); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err
@@ -368,6 +386,13 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 
 	var out LogEntry
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		var links []SubjectInput
+		if in.Subjects != nil {
+			links = *in.Subjects
+		}
+		if err := lockEntryPeople(ctx, q, actor, entryID, links); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err
@@ -389,7 +414,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tid uuid.UUID, actor *auth.Id
 		}
 
 		if in.Subjects != nil {
-			subjects, err := dedupeAndValidateSubjects(ctx, q, tid, *in.Subjects)
+			subjects, err := dedupeAndValidateSubjects(ctx, q, tid, links)
 			if err != nil {
 				return err
 			}
@@ -454,6 +479,9 @@ func (s *Service) CorrectEntry(ctx context.Context, tid uuid.UUID, actor *auth.I
 
 	var out LogEntry
 	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		if err := lockEntryPeople(ctx, q, actor, targetEntryID, in.Subjects); err != nil {
+			return err
+		}
 		act, err := resolveActor(ctx, q, actor, tid)
 		if err != nil {
 			return err

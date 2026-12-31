@@ -12,7 +12,7 @@ VALUES (sqlc.arg(tenant_id), COALESCE(sqlc.narg(occurred_at)::timestamptz, now()
     sqlc.arg(summary), sqlc.arg(link), sqlc.arg(detail))
 RETURNING id;
 
--- name: ListPendingLogEntryCorrections :many
+-- name: ListPendingLogEntryUpdates :many
 WITH RECURSIVE versions AS (
     SELECT le.tenant_id, le.id AS entry_id
     FROM log_entries le
@@ -22,12 +22,22 @@ WITH RECURSIVE versions AS (
     SELECT le.tenant_id, le.id
     FROM versions v
     JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.corrects_entry_id = v.entry_id
+), pending AS (
+    SELECT tenant_id, entry_id FROM versions
+    UNION
+    SELECT af.tenant_id, af.log_entry_id
+    FROM activity_feed af
+    JOIN activity_subject_tags tag ON tag.tenant_id = af.tenant_id AND tag.activity_id = af.id
+    WHERE af.log_entry_id IS NOT NULL AND tag.subject_kind = 'person'
+      AND NOT EXISTS (
+          SELECT 1 FROM users u WHERE u.tenant_id = tag.tenant_id AND u.id = tag.subject_id
+      )
 )
 SELECT le.tenant_id, le.id, le.entry_type, le.note, le.occurred_at,
        (SELECT count(*) FROM attachments a
         WHERE a.tenant_id = le.tenant_id AND a.entity_type = 'log_entry'
           AND a.entity_id = le.id AND a.removed_at IS NULL)::int AS evidence_count
-FROM versions v
+FROM pending v
 JOIN log_entries le ON le.tenant_id = v.tenant_id AND le.id = v.entry_id
 WHERE le.superseded_by_id IS NULL
 ORDER BY le.id
