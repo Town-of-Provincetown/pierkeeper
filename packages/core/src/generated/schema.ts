@@ -16738,7 +16738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description account state conflict */
+            /** @description account state conflict, last active admin conflict, or records in use by another request (try again) */
             409: {
                 headers: {
                     [name: string]: unknown;

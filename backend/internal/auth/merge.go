@@ -665,6 +665,7 @@ const (
 // executeMergeOnce does the whole merge in one transaction. It can run again after a lock conflict,
 // so it must not send an email or call another service before the commit.
 func (s *Service) executeMergeOnce(ctx context.Context, primaryID, secondaryID, challengeID uuid.UUID, resolutions map[string]string) (MergeExecuteResult, error) {
+	ctx = feed.WithLockConflictsReturned(ctx)
 	tx, err := s.store.Pool().Begin(ctx)
 	if err != nil {
 		return MergeExecuteResult{}, fmt.Errorf("begin merge tx: %w", err)

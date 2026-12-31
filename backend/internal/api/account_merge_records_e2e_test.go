@@ -509,3 +509,71 @@ func TestAccountMergeGivesUpAndCanRunAgain(t *testing.T) {
 		})
 	}
 }
+
+// Another request holds a record that the merge needs only for the Logbook. A failed Logbook write is
+// usually dropped, but the merge must start again, or the row is lost or names the deleted person.
+func TestLogbookKeepsRowsWhenAccountMergeWaits(t *testing.T) {
+	for _, held := range []string{"activity_feed", "moorings"} {
+		t.Run(held, func(t *testing.T) {
+			e := setupMapAPISerial(t)
+			primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+			secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+			if _, err := incidents.NewService(e.store, nil).CreateEntry(t.Context(), e.tenantID, seedOfficer(t, e), incidents.CreateEntryInput{
+				Note: "East dock.", Subjects: []incidents.SubjectInput{{Kind: "person", ID: secondary}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			// With no required profile field, the profile is complete. Then the merge writes "no longer
+			// conditional" for this permit, and the row links to the mooring.
+			if _, err := e.superPool.Exec(t.Context(), `DELETE FROM profile_fields WHERE tenant_id = $1`, e.tenantID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.superPool.Exec(t.Context(), `WITH kind AS (
+					INSERT INTO permit_types (tenant_id, name, slug, price_cents, gl_code_id)
+					SELECT $1, 'Mooring', 'mooring-merge', 5000, id FROM gl_codes WHERE tenant_id = $1 LIMIT 1 RETURNING id
+				), place AS (
+					INSERT INTO moorings (tenant_id, geom, status, label)
+					VALUES ($1, ST_SetSRID(ST_MakePoint(-70.18, 42.05), 4326), 'available', 'M-1') RETURNING id
+				)
+				INSERT INTO permits (tenant_id, permit_type_id, holder_user_id, mooring_id, permit_number, status, conditional)
+				SELECT $1, kind.id, $2, place.id, 'M-1', 'active', true FROM kind, place`, e.tenantID, primary); err != nil {
+				t.Fatal(err)
+			}
+
+			merge := prepareLogbookMerge(t, t.Context(), e, identity)
+			other, err := e.superPool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer other.Rollback(t.Context()) //nolint:errcheck
+			pid := other.Conn().PgConn().PID()
+			if _, err := other.Exec(t.Context(), "SELECT FROM "+held+" FOR UPDATE"); err != nil {
+				t.Fatal(err)
+			}
+			merged := make(chan error, 1)
+			go func() { merged <- merge() }()
+			waitUntilBlocked(t, e, pid)
+			time.Sleep(400 * time.Millisecond) // longer than one wait of the merge, shorter than all its attempts
+			if err := other.Rollback(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-merged; err != nil {
+				t.Fatalf("merge: %v", err)
+			}
+
+			var moved, left, cleared int
+			if err := e.superPool.QueryRow(t.Context(), `SELECT
+				(SELECT count(*) FROM activity_subject_tags WHERE subject_id = $1),
+				(SELECT count(*) FROM activity_subject_tags WHERE subject_id = $2),
+				(SELECT count(*) FROM activity_feed WHERE kind = 'permit.conditional_cleared')`, primary, secondary).Scan(&moved, &left, &cleared); err != nil {
+				t.Fatal(err)
+			}
+			if moved == 0 || left != 0 {
+				t.Errorf("Logbook links: %d to the surviving person, %d to the deleted person", moved, left)
+			}
+			if cleared != 1 {
+				t.Errorf("got %d Logbook rows for the permit, want 1", cleared)
+			}
+		})
+	}
+}

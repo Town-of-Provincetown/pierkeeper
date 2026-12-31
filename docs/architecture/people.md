@@ -232,7 +232,7 @@ The domain service lives in [`backend/internal/relationships/service.go`](../../
   - The test cannot see a person in a JSON column. Search for these by hand. The merge moves `incidents.involved_people`, because an incident with a deleted person cannot be saved.
   - The saved names, such as `author_name`, stay as they were on the day.
   - A new record for one of these people waits for the merge, because the merge locks the town records of both people.
-  - The merge gives way to other requests. When it waits too long for a lock, it rolls back and starts again. After five attempts, it answers `409` and changes nothing, and the person can try again. For this reason, `executeMergeOnce` must not send an email or call another service before the commit.
+  - The merge gives way to other requests. When it waits too long for a lock, it rolls back and starts again. After five attempts, it answers `409` and changes nothing, and the person can try again. For this reason, `executeMergeOnce` must not send an email or call another service before the commit. A Logbook write in the merge reports a lock conflict (`feed.WithLockConflictsReturned`). Usually, a failed Logbook write is dropped, and then the merge would not start again.
   - The merge also takes its first locks in the same order as the usual staff actions: the accounts, the applications, the payments, the invoices, the charges, then the town records of both people. An incident action locks its people and the person who acts with `lockIncidentPeople` before it locks the incident. This order only prevents some retries. The retry is the protection, so a new feature does not need a new lock here.
 - **Scope boundary:** HTTP read and write endpoints stay in `#206` and `#224`.
 
