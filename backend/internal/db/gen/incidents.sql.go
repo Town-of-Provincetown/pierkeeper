@@ -1055,6 +1055,30 @@ func (q *Queries) ListIncidentEntriesByIncidentID(ctx context.Context, incidentI
 	return items, nil
 }
 
+const listIncidentEntryIDs = `-- name: ListIncidentEntryIDs :many
+SELECT log_entry_id FROM incident_entries WHERE incident_id = $1
+`
+
+func (q *Queries) ListIncidentEntryIDs(ctx context.Context, incidentID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listIncidentEntryIDs, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var log_entry_id uuid.UUID
+		if err := rows.Scan(&log_entry_id); err != nil {
+			return nil, err
+		}
+		items = append(items, log_entry_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIncidentReportSharesByIncidentID = `-- name: ListIncidentReportSharesByIncidentID :many
 SELECT s.id, s.tenant_id, s.incident_id, s.report_id, s.recipient_tenant_id,
     t.slug AS recipient_tenant_slug, t.name AS recipient_tenant_name,
@@ -1533,6 +1557,9 @@ SELECT
     END, '')::text AS subject_label
 FROM log_entry_subjects s
 WHERE s.log_entry_id = ANY($1::uuid[])
+  AND (s.subject_kind <> 'person' OR EXISTS (
+      SELECT 1 FROM users u WHERE u.tenant_id = s.tenant_id AND u.id = s.subject_id
+  ))
 ORDER BY s.log_entry_id, s.created_at ASC, s.id ASC
 `
 
@@ -1640,6 +1667,32 @@ func (q *Queries) LockLogEntriesByIDs(ctx context.Context, ids []uuid.UUID) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLogEntryPeople = `-- name: LockLogEntryPeople :exec
+SELECT i.id FROM identities i
+WHERE i.id IN (
+    SELECT $1::uuid
+    UNION ALL
+    SELECT u.identity_id FROM users u WHERE u.id = ANY($2::uuid[])
+    UNION ALL
+    SELECT u.identity_id FROM log_entry_subjects s
+    JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.subject_id
+    WHERE s.log_entry_id = $3::uuid AND s.subject_kind = 'person'
+)
+ORDER BY i.id
+FOR KEY SHARE OF i
+`
+
+type LockLogEntryPeopleParams struct {
+	AuthorID  uuid.UUID   `json:"author_id"`
+	PersonIds []uuid.UUID `json:"person_ids"`
+	EntryID   uuid.UUID   `json:"entry_id"`
+}
+
+func (q *Queries) LockLogEntryPeople(ctx context.Context, arg LockLogEntryPeopleParams) error {
+	_, err := q.db.Exec(ctx, lockLogEntryPeople, arg.AuthorID, arg.PersonIds, arg.EntryID)
+	return err
 }
 
 const markLogEntrySuperseded = `-- name: MarkLogEntrySuperseded :exec

@@ -17,6 +17,9 @@ func Export(ctx context.Context, q *gen.Queries, f Filter, emit func([]gen.Activ
 	if err != nil {
 		return err
 	}
+	if err := refreshLogEntries(ctx, q); err != nil {
+		return err
+	}
 	var cursor *int64
 	for {
 		var rows []gen.ActivityFeed
