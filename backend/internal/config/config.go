@@ -8,8 +8,12 @@ import (
 
 type Config struct {
 	SiteAccess     map[string][]byte
+	DevAccessCode  string // the shared code of the dev site; empty leaves dev open
 	SharedDevAdmin bool
 	TestLogin      TestLogin
+	// PreviewSignIn lets a visitor sign in as a demo person with no password. No variable sets
+	// it: only applyPreview (cmd/server) turns it on, in a pull request preview.
+	PreviewSignIn  bool
 	Port           string
 	AppDatabaseURL string
 	PlatformHost   string
@@ -118,6 +122,8 @@ type Config struct {
 	GitHubWebhookSecret     string
 	GitHubRepo              string
 	GitHubSyncDisabled      bool
+	// GitHubPublicRead reads the public repository without a key. Only the dev site sets it.
+	GitHubPublicRead bool
 
 	// SourceCheckerDisabled turns off the daily research source freshness worker (#426).
 	// Set by SOURCE_CHECKER_DISABLED=true or DISABLE_SOURCE_CHECKER=true, and in previews.

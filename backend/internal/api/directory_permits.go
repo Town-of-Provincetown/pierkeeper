@@ -329,6 +329,8 @@ func (s *Server) ListPermitsDirectory(ctx context.Context, req ListPermitsDirect
 				PeriodStart:       periodStart,
 				PeriodEnd:         periodEnd,
 				SpotLabel:         optStringPtr(r.SpotLabel),
+				MooringId:         hasUUIDPtr(r.HasMooringID, r.MooringID),
+				MooringFieldId:    hasUUIDPtr(r.HasMooringFieldID, r.MooringFieldID),
 				VesselId:          hasUUIDPtr(r.HasVesselID, r.VesselID),
 				VesselName:        optStringPtr(r.VesselName),
 				VesselLengthFt:    hasFloatPtr(r.HasVesselLengthFt, r.VesselLengthFt),

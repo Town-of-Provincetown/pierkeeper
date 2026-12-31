@@ -351,11 +351,6 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 	if involved == nil {
 		involved = []IncidentPerson{}
 	}
-	// Strip originating-town internal user IDs from recipient view.
-	for i := range involved {
-		involved[i].UserID = nil
-	}
-
 	selectedSet := make(map[uuid.UUID]struct{}, len(row.SelectedAttachmentIDs))
 	for _, id := range row.SelectedAttachmentIDs {
 		selectedSet[id] = struct{}{}
@@ -417,6 +412,12 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 		}
 	}
 
+	narrative := showPlainNames(involved, timeline, custody, row.Narrative)
+	// Strip originating-town internal user IDs from recipient view.
+	for i := range involved {
+		involved[i].UserID = nil
+	}
+
 	return SharedReportDetail{
 		ShareID:               row.ShareID,
 		OriginatingTenantID:   row.OriginatingTenantID,
@@ -435,11 +436,7 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 		WeatherText:           row.WeatherText,
 		ResponsibleName:       row.ResponsibleName,
 		InvolvedPeople:        involved,
-		Narrative:             row.Narrative,
-		Findings:              row.Findings,
-		ActionsTaken:          row.ActionsTaken,
-		Outcome:               row.Outcome,
-		FollowUp:              row.FollowUp,
+		Narrative:             narrative,
 		Timeline:              timeline,
 		Evidence:              evidence,
 		Custody:               custody,
@@ -453,7 +450,7 @@ func (s *Service) GetSharedReport(ctx context.Context, recipientTID uuid.UUID, a
 
 // OpenSharedAttachment streams one selected evidence item from an active share to the recipient Authority
 // and records access in the recipient's audit log and Logbook (201 CMR 17.04(4)).
-func (s *Service) OpenSharedAttachment(ctx context.Context, recipientTID uuid.UUID, actor *auth.Identity, shareID, attachmentID uuid.UUID, thumb bool) ([]byte, string, string, error) {
+func (s *Service) OpenSharedAttachment(ctx context.Context, recipientTID uuid.UUID, actor *auth.Identity, shareID, attachmentID uuid.UUID, thumb bool) (*attachments.Content, string, string, error) {
 	if !isAdminForTenant(actor, recipientTID) {
 		return nil, "", "", ErrForbidden
 	}

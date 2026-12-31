@@ -139,6 +139,15 @@ func trackerItemOut(it tracker.Item) TrackerItem {
 	if r.TenantID.Valid && r.MunicipalitySlug != nil && r.MunicipalityName != nil {
 		out.Municipality = &TrackerMunicipality{Id: uuid.UUID(r.TenantID.Bytes), Slug: *r.MunicipalitySlug, Name: *r.MunicipalityName}
 	}
+	if r.Source == "feedback" && r.SenderKnown {
+		role := TrackerSenderRoleCustomer
+		if r.SenderIsSuperuser {
+			role = TrackerSenderRoleSuperuser
+		} else if r.SenderIsTownAdmin {
+			role = TrackerSenderRoleAdmin
+		}
+		out.Sender = &TrackerSender{Name: r.SenderName, Email: r.SenderEmail, Role: role}
+	}
 	for _, l := range it.Links {
 		out.Links = append(out.Links, TrackerLink{Id: l.ID, Kind: TrackerLinkKind(l.Kind), Url: l.Url, CreatedAt: l.CreatedAt.Time})
 	}

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTenant } from "../tenant/TenantThemeProvider";
 import { ChartBackdrop } from "../tideline/ChartBackdrop";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { TaskBrand } from "../tideline/PierKeeperMark";
 
 /**
  * Primary button classes for Tideline auth actions.
@@ -29,7 +29,6 @@ export function useBrand(): string {
 
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   const tenant = useTenant();
-  const brandLabel = tenant?.name ?? "PierKeeper";
 
   return (
     <main className="tideline-surface tideline-type relative isolate grid min-h-[calc(100vh-var(--env-banner-h,0px)-3.5rem)] place-items-center overflow-hidden px-4 py-8 sm:py-12">
@@ -37,7 +36,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
       <div aria-hidden="true" className="tideline-veil-task pointer-events-none absolute inset-0 -z-10" />
       <div className="tideline-glass-task relative w-full max-w-sm rounded-xl border border-tideline-line p-6 sm:p-8">
         <div className="mb-5 flex items-center gap-2.5">
-          <PierKeeperMark label={brandLabel} markClassName="h-8 w-8 shrink-0" />
+          <TaskBrand town={tenant?.name} />
         </div>
         <h1 className="mb-6 text-2xl font-semibold tracking-tight text-tideline-abyss">
           {title}

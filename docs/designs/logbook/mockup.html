@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Logbook site log mockup</title>
+<meta name="claude:search" content="Clickable mockup of the PierKeeper Logbook as one site log. Staff entries and system activity share a single timeline with a quick entry box, one row of filters, corrections and incidents. Tick one or more entries and the actions above the list change to match. Incidents have their own list and page, with filed versions, people, vessels, vehicles and corrections. Light nautical-chart look with magenta primary buttons. Sample data only.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#0D1B1E,#EFF6F5);--slate:light-dark(#3F5157,#BACACC);--muted:light-dark(#5F7075,#9FB1B4);--paper:light-dark(#FBFCFB,#142326);--fog:light-dark(#EDF0EF,#0D1B1E);--line:light-dark(#D9E0E0,#384D51);--shoal:light-dark(#D2E4EB,#274851);--act:light-dark(#C8197C,#C8197C);--acth:#A8146A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--shoal);color:var(--ink);font:15px/1.45 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+[hidden]{display:none!important}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bar{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;max-width:900px;margin:auto;padding:8px 16px;font-size:13px;color:var(--slate)}
+.bar button{min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.frame{container-type:inline-size;max-width:900px;margin:0 auto 32px;background:var(--fog);border:1px solid var(--line);border-radius:18px}
+.frame.phone{max-width:390px}
+.app{display:flex;flex-direction:column}
+.top{padding:20px 24px 6px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:650}
+.tabs{display:flex;gap:4px}.tabs button{min-height:44px;padding:0 12px;border-radius:10px;font-weight:500;color:var(--slate)}
+.tabs [aria-current]{background:var(--ink);color:var(--paper)}
+/* entry box */
+.say{position:sticky;top:0;z-index:5;padding:8px 24px;background:var(--fog)}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px #0d1b1e14}
+.line{display:flex;align-items:flex-end;gap:4px;padding:6px}
+textarea{flex:1;resize:none;scrollbar-width:thin;overflow-y:auto;border:0;background:none;padding:11px 10px;font-size:16px;line-height:1.35;height:44px;outline-offset:-2px;border-radius:9px}
+.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--slate);flex:none}.ico:hover{background:var(--fog)}
+.go{background:var(--act);color:#fff;font-weight:600;border-radius:10px;min-height:44px;padding:0 18px;flex:none}.go:hover{background:var(--acth)}.go:disabled{opacity:.45;cursor:default}
+.more{padding:2px 12px 12px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;font-weight:500;color:var(--slate);display:inline-flex;gap:6px;align-items:center;background:var(--paper);white-space:nowrap}
+.pill:hover{border-color:var(--slate)}.pill[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.pill svg{width:15px;height:15px}
+.fuof{padding:10px 14px 0;font-size:13px;color:var(--slate);display:flex;justify-content:space-between;gap:8px}
+.fuof button{text-decoration:underline}
+.pre{width:72px;height:54px;object-fit:cover;border-radius:8px}
+input[type=text],input[type=search],input[type=datetime-local]{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;width:100%}
+/* filters */
+.filters{padding:8px 24px 4px;display:grid;gap:8px}
+.find{display:flex;gap:8px}.find select{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:0 8px;font-size:16px;flex:none}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:3px;margin:-3px;scrollbar-width:none}.scroll .pill{flex:none}
+.pill i{font-style:normal;opacity:.7}
+.vw{display:flex;flex-direction:column}
+.pad{padding:8px 24px 28px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ic{display:block;width:100%;text-align:start;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}.ic:hover{border-color:var(--slate)}
+.ic strong{display:block;font-size:17px;font-weight:600;margin:5px 0 2px}.ic>span{font-size:14px;color:var(--slate)}
+.st{font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center}.st::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid currentColor}.st.filed::before{background:currentColor}.st.void{color:var(--muted)}.st.void::before{border-radius:0;height:0;border-width:1px}.st.chg{color:light-dark(#A8146A,#F08CC2)}.st.chg::before{border-radius:2px;transform:rotate(45deg)}
+.ttl[type=text]{font-size:24px;font-weight:650;letter-spacing:-.01em;border-color:transparent;background:none;padding:0 8px;margin:4px -8px 10px;width:calc(100% + 16px)}.ttl:hover,.ttl:focus{border-color:var(--line);background:var(--paper)}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:start}.cols>div{display:grid;gap:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3,.card summary{font-size:16px;font-weight:600;margin:0}.card summary{cursor:pointer;min-height:28px}.card details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.card summary i{font-style:normal;font-weight:400;font-size:14px;color:var(--muted)}
+.card label{display:block;font-size:13px;font-weight:500;color:var(--slate);margin-top:12px}
+.card textarea,dialog textarea{display:block;width:100%;height:auto;min-height:72px;field-sizing:content;border:1px solid var(--line);margin-top:4px;padding:10px 12px;resize:vertical}
+.card textarea.big{min-height:150px;margin-top:10px}
+.card select,.card input,dialog select{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:0 10px;font-size:16px;width:100%;margin-top:4px}
+.tl{list-style:none;margin:10px 0 0;padding:0}.tl li{padding:12px 0;border-top:1px solid var(--line)}.tl .note{font-size:15px}
+.tl .photo{width:150px}
+.mini{font-size:14px;font-weight:500;color:var(--slate);min-height:44px;margin-right:16px}.mini:hover{color:var(--ink);text-decoration:underline}
+.cft{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.cft .ref{margin:0;font-size:16px;font-weight:600}.cft small{display:block;font-size:13px;color:var(--slate)}.cft .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px}.cft .mini{margin-right:14px}
+.hitl{display:grid;margin-top:4px}.hitl button{min-height:48px;text-align:start;padding:6px 10px;border-radius:9px;line-height:1.3}.hitl button:hover{background:var(--fog)}.hitl small{display:block;font-size:13px;color:var(--slate)}.hitl .nw{font-weight:600}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sug .pill{white-space:normal;text-align:start;min-height:44px;border-radius:12px}
+.gf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.gf label,dialog .lb{display:block;font-size:13px;font-weight:500;color:var(--slate);margin-top:10px}.gf input,.gf select{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:0 10px;font-size:16px;width:100%;margin-top:4px;color:var(--ink)}.gf .wd{grid-column:1/-1}dialog details{margin-top:12px}dialog summary{cursor:pointer;min-height:36px;font-weight:500}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:15px;margin:0 0 12px}.dl dt{color:var(--slate)}.dl dd{margin:0}
+.add{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:12px}.add input{margin:0}
+.it{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;padding:6px 0;border-top:1px solid var(--line);margin-top:6px}.it small{display:block;color:var(--slate);font-size:13px}
+.ck{display:flex!important;gap:10px;align-items:center;min-height:44px;color:var(--ink)!important;font-size:15px!important;margin:0!important}.ck input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--act);flex:none}
+.ck .photo{width:60px;margin:0;border-radius:6px}
+.tell{background:var(--shoal);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px}
+.foot{position:sticky;bottom:0;z-index:5;background:var(--fog);border-top:1px solid var(--line);padding:10px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:0 0 18px 18px}.foot small{font-size:13px;color:var(--slate)}
+.sub{font-size:14px;color:var(--slate);margin:8px 0 0}
+dialog .rep{white-space:pre-wrap;margin:2px 0 12px;font-size:15px}dialog h4{margin:0;font-size:13px;color:var(--slate);font-weight:500}
+@container(max-width:600px){.pad{padding:8px 14px 20px}.cols{grid-template-columns:minmax(0,1fr)}.foot{padding:10px 14px}.ttl[type=text]{font-size:21px}}
+/* actions for ticked entries */
+.act{position:sticky;top:73px;z-index:4;margin:6px 24px 0;min-height:54px;padding:4px 6px 4px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px;font-size:14px;color:var(--slate);border:1px solid transparent;border-radius:12px}
+.act.has{background:var(--ink);color:var(--paper)}.act:not(.has){position:static;padding-left:2px}
+.act b{font-weight:600}.act>div{display:flex;align-items:center;gap:4px}
+.act button{min-height:44px;padding:0 12px;border-radius:9px;font-weight:600;white-space:nowrap}.act button:hover{background:color-mix(in srgb,var(--paper) 16%,transparent)}
+.act .clr{font-weight:500;text-decoration:underline;text-underline-offset:3px}.act .go{color:#fff}.act .go:hover{background:var(--acth)}
+.act :focus-visible{outline-color:currentColor}
+.ent.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pk{display:grid;place-items:center;width:44px;height:44px;margin:0 0 -8px -12px;cursor:pointer}.pk input{width:20px;height:20px;margin:0;accent-color:var(--act);cursor:pointer}
+@container(max-width:600px){.act{top:0;margin:6px 8px 0;padding-left:10px}.act:not(.has){padding-left:6px}.act button{padding:0 10px}.act .w{display:none}}
+/* timeline */
+.feed{padding:4px 24px 28px}
+h2{font-size:14px;font-weight:600;color:var(--slate);margin:20px 0 8px}
+.new{position:sticky;top:136px;z-index:4;display:block;margin:0 auto;background:var(--ink);color:var(--paper);border-radius:99px;min-height:40px;padding:0 18px;font-weight:600;font-size:14px}
+.sys{display:grid;grid-template-columns:70px 18px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 14px;font-size:14px;color:var(--slate);width:100%;text-align:start;border-radius:10px}
+.sys svg{width:16px;height:16px;align-self:start;margin-top:2px}
+button.sys:hover{background:var(--paper)}
+.sys time{color:var(--muted);font-size:13px}.sys em{font-style:normal;color:var(--muted);font-size:13px}
+.ent{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;margin:6px 0;display:grid;grid-template-columns:70px minmax(0,1fr);gap:0 10px;scroll-margin:150px}
+.tm{font-size:13px;font-weight:600;padding-top:1px}
+.who{font-size:13px;color:var(--slate);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}.who b{color:var(--ink);font-weight:600}
+.note{font-size:16px;margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ref{font-size:13px;color:var(--slate);text-decoration:underline;text-underline-offset:3px;text-align:start;margin-top:3px}
+.photo{display:block;width:min(100%,320px);border-radius:10px;margin-top:10px;aspect-ratio:3/2;object-fit:cover}
+svg.photo{height:auto;stroke:none}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tag{font-size:13px;padding:3px 9px;border-radius:7px;background:var(--shoal);font-weight:500}.tag.m{font-family:"Geist Mono",monospace}.tag.inc{background:none;border:1px solid var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:0 18px;margin:6px 0 -8px;font-size:14px;color:var(--slate);font-weight:500}.acts button{min-height:44px}.acts button:hover{color:var(--ink);text-decoration:underline}
+.was{font-size:14px;color:var(--muted);margin:6px 0 0;text-decoration:line-through}
+.hit{animation:h 2s}@keyframes h{0%,60%{background:var(--shoal)}}
+.none{padding:36px 0;text-align:center;color:var(--slate)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 32px));max-height:80vh}dialog::backdrop{background:#0d1b1e80}
+dialog h3{margin:0 0 12px;font-size:19px}
+.opts{margin:10px 0;display:grid;max-height:290px;overflow:auto}.opts button{min-height:46px;text-align:start;padding:6px 10px;border-radius:9px;display:flex;justify-content:space-between;gap:10px;align-items:center}.opts button:hover{background:var(--fog)}.opts em{font-style:normal;font-size:13px;color:var(--muted)}
+.end{display:flex;justify-content:flex-end;gap:14px;margin-top:14px}.end button{min-height:44px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:12px;font-size:14px;font-weight:500;z-index:9;width:max-content;max-width:calc(100vw - 32px)}
+@container(max-width:600px){
+.top{padding:16px 14px 4px}h1{font-size:24px}.tabs button{padding:0 9px;font-size:14px}
+.filters{padding:8px 14px 4px}.feed{padding:4px 14px 20px}
+.say{order:9;top:auto;bottom:0;padding:8px 10px 10px;border-top:1px solid var(--line);border-radius:0 0 18px 18px}
+.new{top:62px}
+.ent{grid-template-columns:minmax(0,1fr);padding:13px}.tm{font-weight:500;color:var(--slate);display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;margin:-12px 0 -6px}.pk{margin:0 0 0 -12px}
+.sys{grid-template-columns:18px minmax(0,1fr) auto;padding:8px 6px;gap:2px 10px}.sys time{grid-column:2;grid-row:2}.sys svg{grid-column:1;grid-row:1}.sys .o{display:none}
+}
+@media(max-width:600px){.frame{border-radius:0;border-inline:0;margin-bottom:0}#wide{display:none}}
+@media(prefers-reduced-motion:reduce){.hit{animation:none;background:var(--shoal)}}
+</style></head><body>
+<div class="bar"><span>Mockup with made-up sample data. Nothing here is saved to PierKeeper.</span><button id="wide">Show phone size</button></div>
+<div class="frame" id="frame"><div class="app">
+<div class="top"><h1>Logbook</h1><nav class="tabs" aria-label="Logbook pages"><button data-g="log" aria-current="page">Log</button><button data-g="incidents">Incidents</button><button data-no="Shared with us">Shared with us</button></nav></div>
+<div class="vw" id="vlog"><form class="say" id="say"><div class="box">
+<div class="line"><textarea id="note" rows="1" aria-label="What happened?" placeholder="What happened?"></textarea>
+<button type="button" class="ico" id="cam" aria-label="Add a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input type="file" id="file" accept="image/*" hidden>
+<button class="go" id="go" disabled>Log it</button></div>
+<div class="more" id="more" hidden>
+<div class="row" id="att"></div>
+<div class="row"><button type="button" class="pill" id="link"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Vessel, vehicle, mooring or person</button><button type="button" class="pill" id="inb">Incident</button><button type="button" class="pill" id="when">Time: now</button></div>
+<input type="datetime-local" id="at" aria-label="When it happened" hidden>
+<div class="row" id="types" role="group" aria-label="Type, optional"></div></div>
+</div></form>
+<div class="filters"><div class="find"><input type="search" id="q" aria-label="Search the log" placeholder="Search notes, names, vessels"><select id="range" aria-label="Dates"><option value="all">All dates</option><option value="0">Today</option><option value="1">Yesterday</option></select></div><div class="scroll" id="chips" role="group" aria-label="Show"></div></div>
+<div class="act" id="act" role="group" aria-label="Actions for ticked entries"></div><div class="feed"><button class="new" id="new" hidden></button><div id="list"></div></div></div>
+<div id="vinc" hidden></div>
+</div></div>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=Date.now(),base=new Date(2026,11,22,13,10).getTime(),now=()=>base+Date.now()-load,at=(d,h,m)=>new Date(2026,11,22-d,h,m).getTime();
+const TYPES=['Patrol','Assist','Enforcement','Maintenance','Customer'];
+const G={staff:'Staff entries',permits:'Permits',money:'Money',incidents:'Incidents',messages:'Messages',records:'Vessels and people',system:'System'};
+const I={incidents:'<path d="M12 4 3 20h18zM12 10v5M12 17.5v.1"/>',permits:'<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 .5S15 12 15 14.5 10 17 9 15M12 6v12"/>',messages:'<path d="M3 6h18v12H3zM3 7l9 7 9-7"/>',records:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14c1 9 15 9 16 0"/>',system:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>'};
+const REC=[['M-114','Mooring'],['M-087','Mooring'],['M-203','Mooring'],['Sam Lee','Person'],['Dana Costa','Person'],['Robin Hale','Person']];
+const seed=[
+{id:1,g:'staff',t:at(0,12,48),by:'J. Silva',type:'Assist',note:'Helped Grey Gull tie up on the east side of the pier. Two extra spring lines on for tonight.',links:['Grey Gull']},
+{id:2,g:'money',t:at(0,12,31),text:'Dana Costa paid $420.00 for a winter storage invoice',o:'invoice'},
+{id:3,g:'staff',t:at(0,11,20),by:'A. Reed',type:'',note:'Brought the panel to the harbor office. It is tagged and in the back room.',links:['M-114']},
+{id:4,g:'messages',t:at(0,10,52),text:'Email delivered to Sam Lee',min:1},{id:5,g:'messages',t:at(0,10,52),text:'Email delivered to Dana Costa',min:1},{id:6,g:'messages',t:at(0,10,51),text:'Email opened by Robin Hale',min:1},{id:7,g:'system',t:at(0,10,40),text:'J. Silva signed in',min:1},
+{id:9,g:'permits',t:at(0,9,45),text:'A. Reed approved the mooring permit for Robin Hale',o:'permit'},
+{id:8,g:'staff',t:at(0,8,12),by:'A. Reed',type:'Patrol',note:'Blue fiberglass panel floating beside M-114. No name on it. Checked the boats nearby and none show damage.',links:['M-114'],photo:'sample'},
+{id:10,g:'staff',t:at(0,7,40),by:'A. Reed',type:'',note:'Small craft advisory from 6 PM. Wind northeast 20 to 25 knots overnight.',links:[]},
+{id:11,g:'messages',t:at(1,16,25),text:'Sam Lee sent a message about Tern',o:'message'},
+{id:17,g:'incidents',t:at(0,11,42),text:'A. Reed edited INC-2026-015, Blue fiberglass panel near M-114',o:'incident',n:'INC-2026-015',c:5},
+{id:12,g:'staff',t:at(1,15,10),by:'M. Ortiz',type:'Maintenance',note:'Ladder on the north float has a loose top bolt. Taped off. Needs a new bolt before the weekend.',links:[]},
+{id:18,g:'staff',t:at(1,11,20),by:'J. Silva',type:'',note:'Pickup backed into a bollard at the loading area. Tailgate is dented and the bollard is leaning. Nobody hurt.',links:['Gray Ford F-150']},
+{id:13,g:'records',t:at(1,13,5),text:'Robin Hale added a vessel, Second Wind',o:'vessel'},
+{id:14,g:'system',t:at(1,9,2),text:'M. Ortiz signed in',min:1},{id:15,g:'system',t:at(1,9,0),text:'Reminder emails were sent for 3 invoices',min:1},
+{id:16,g:'staff',t:at(1,8,30),by:'M. Ortiz',type:'Enforcement',note:'Verbal warning to a skiff for speed inside the breakwater. Operator slowed down right away.',links:[]}];
+let sel=new Set,S={rows:seed,next:100,seq:16,cr:[
+{id:201,k:'Vessel',ty:'Sailboat',n:'Tern',reg:'MS 0412 TX',len:28,year:1986,make:'Pearson',model:'28',color:'White',hull:'',draft:4.5,own:'Sam Lee',moor:'M-114'},
+{id:202,k:'Vessel',ty:'Commercial / working vessel',n:'Grey Gull',reg:'MS 0771 TX',len:42,year:1998,make:'Novi',model:'',color:'Gray',hull:'',draft:5,own:'Dana Costa'},
+{id:203,k:'Vessel',ty:'Sailboat',n:'Second Wind',reg:'MS 0935 TX',len:31,year:2004,make:'Hunter',model:'31',color:'Blue',hull:'',draft:5.5,own:'Robin Hale',moor:'M-087'},
+{id:204,k:'Vessel',ty:'Powerboat',n:'Marguerite',reg:'MS 0268 TX',len:22,year:2015,make:'Parker',model:'2120',color:'White',hull:'',own:'Dana Costa',moor:'M-203'},
+{id:205,k:'Vessel',ty:'Powerboat',n:'White skiff',reg:'',len:14,make:'',model:'',color:'White',hull:'',own:''},
+{id:206,k:'Vehicle',ty:'Pickup or SUV',n:'',reg:'TEST 118',st:'MA',year:2019,make:'Ford',model:'F-150',color:'Gray',hull:'',own:''}],incs:[
+{n:'INC-2026-013',t:'Pickup hit a bollard at the loading area',ty:'Property damage',at:at(1,11,20),loc:'Pier loading area',wx:'Clear, light wind',resp:'J. Silva',by:'J. Silva',st:'',why:'',cr:[{id:206,role:'Striking',dmg:'Tailgate dented'}],e:[18],ppl:[],nar:'',noev:[],cus:[],reps:[],sh:[],ed:at(1,11,30)},
+{n:'INC-2026-015',t:'Blue fiberglass panel near M-114',ty:'Salvage or debris',at:at(0,8,12),loc:'M-114',wx:'Overcast, northeast 10 knots',resp:'A. Reed',by:'A. Reed',st:'',why:'',cr:[],e:[8,3],ppl:[{n:'Sam Lee',role:'Caller',rec:true}],nar:'A. Reed found a blue fiberglass panel floating beside M-114 on the morning patrol and brought it to the harbor office. We have not found the vessel it came from.',noev:[],cus:[{item:'Blue fiberglass panel',a:'A. Reed',b:'Harbor office',t:at(0,11,20)}],reps:[],sh:[],ed:at(0,11,42)},
+{n:'INC-2026-014',t:'Speed inside the breakwater',ty:'Violation or enforcement',at:at(1,8,30),loc:'Inside the breakwater',wx:'Clear, light wind',resp:'M. Ortiz',by:'M. Ortiz',st:'',why:'',cr:[{id:205,role:'Involved',dmg:''}],e:[16],ppl:[],nar:'M. Ortiz saw a skiff moving too fast inside the breakwater and gave the operator a verbal warning. The operator slowed down right away. No ticket was issued.',noev:[],cus:[],reps:[],sh:[],ed:at(1,9,10)}],d:{links:[],type:'',photo:''}},wait=[],f='all',open=new Set,was=new Set;
+const sample='<svg class="photo" viewBox="0 0 300 200" role="img" aria-label="Sample photo: a blue panel floating beside a mooring ball"><path fill="#9db7bf" d="M0 0h300v80H0z"/><path fill="#5d7a80" d="M0 72q60-14 130-4t170-2v20H0z"/><path fill="#33606c" d="M0 82h300v118H0z"/><path fill="#477684" d="M0 104q40-8 80 0t80 0 80 0 60 0v7q-30 6-60 0t-80 0-80 0-80 0zM0 156q40-8 80 0t80 0 80 0 60 0v8q-30 6-60 0t-80 0-80 0-80 0z"/><path fill="#2f7fd0" d="m82 128 92-16 24 22-96 20z"/><path fill="#6aa9e6" d="m82 128 92-16 5 5-90 17z"/><circle cx="232" cy="118" r="19" fill="#f4f6f4"/><path fill="#2458a0" d="M213 115h38v7h-38z"/></svg>';
+const T=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),day=t=>Math.round((at(0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+const dn=n=>n<=0?'Today, Tuesday, December 22':n==1?'Yesterday, Monday, December 21':new Date(at(n,12,0)).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+const short=s=>s.length>48?s.slice(0,46).trim()+'…':s,by=id=>S.rows.find(r=>r.id==id);
+const icon=g=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[g]}</svg>`;
+function ent(r){
+return `<article class="ent ${sel.has(r.id)?'on':''}" id="e${r.id}"><div class="tm"><time>${T(r.t)}</time><label class="pk"><input type="checkbox" data-s="${r.id}" aria-label="Select the ${T(r.t)} entry by ${esc(r.by)}" ${sel.has(r.id)?'checked':''}></label></div><div><div class="who"><b>${esc(r.by)}</b>${r.type?`<span>${esc(r.type)}</span>`:''}${r.old?`<button class="ref" style="margin:0" data-a="was" data-id="${r.id}">Corrected</button>`:''}</div>
+${r.note?`<p class="note">${esc(r.note)}</p>`:''}${r.old&&was.has(r.id)?`<p class="was">${esc(r.old)}</p>`:''}
+${r.photo=='sample'?sample:r.photo?`<img class="photo" alt="Photo with this entry" src="${esc(r.photo)}">`:''}
+${r.links.length||S.incs.some(i=>i.e.includes(r.id))?`<div class="links">${r.links.map(l=>`<button class="tag ${/^M-/.test(l)?'m':''}" data-a="find" data-v="${esc(l)}">${esc(l)}</button>`).join('')}${S.incs.filter(i=>i.e.includes(r.id)).map(i=>`<button class="tag m inc" data-g="${i.n.toLowerCase()}">${i.n}</button>`).join('')}</div>`:''}</div></article>`}
+const sys=r=>`<${r.o?'button':'div'} class="sys" ${r.o?`${r.n?`data-g="${r.n.toLowerCase()}"`:`data-a="open" data-v="${r.o}"`}`:''}><time>${T(r.t)}</time>${icon(r.g)}<span>${esc(r.text)}${r.c>1?` <em>(${r.c} edits)</em>`:''}</span>${r.o?'<em class="o">Open</em>':''}</${r.o?'button':'div'}>`;
+function hits(){const q=$('q').value.trim().toLowerCase(),d=$('range').value;return S.rows.filter(r=>(d=='all'||day(r.t)==d)&&(!q||[r.note,r.text,r.by,r.type,...S.incs.filter(i=>i.e.includes(r.id)).map(i=>i.n),...(r.links||[])].join(' ').toLowerCase().includes(q)))}
+/* what you can do depends on how many entries are ticked */
+function tools(){const n=sel.size,a=$('act'),off=[...sel].filter(x=>!$('e'+x)).length;a.classList.toggle('has',!!n);
+a.innerHTML=n?`<div><span role="status"><b>${n}</b> <span class="${n>1?'':'w'}">selected</span>${off?`, ${off} not in view`:''}</span><button class="clr" data-do="clear">Clear</button></div><div>${n==1?'<button data-do="fix">Correct</button>':''}<button data-do="share">Share</button><button class="go" data-do="add">Add to incident</button></div>`:'<span>Tick an entry to correct it, share it or add it to an incident.</span>'}
+function unpick(){sel.clear();cur?show():draw()}
+function shareLog(R){const x=R.map(r=>`${new Date(r.t).toLocaleDateString([],{month:'short',day:'numeric'})}, ${T(r.t)}, ${r.by}${r.type?' ('+r.type+')':''}\n${r.note||'Photo'}${r.links.length?'\n'+r.links.join(', '):''}`).join('\n\n'),p=R.filter(r=>r.photo).length;
+box(`<h3>Share ${R.length>1?R.length+' entries':'this entry'}</h3><textarea id="shx" aria-label="Text to share" readonly style="max-height:260px">${esc(x)}</textarea><p class="sub">Copy this, then paste it into WhatsApp or an email.${p?` ${p==1?'The photo is':p+' photos are'} not included.`:''}</p>${end}<button class="go" id="sv">Copy text</button></div>`,d=>d.querySelector('#sv').onclick=async()=>{try{await navigator.clipboard.writeText(x);d.close();unpick();toast('Copied')}catch{d.querySelector('#shx').select();d.querySelector('.sub').textContent='Copying was blocked here. The text is selected, so you can copy it yourself.'}})}
+function draw(){const h=hits(),rows=h.filter(r=>f=='all'||r.g==f).sort((a,b)=>b.t-a.t||b.id-a.id);
+$('chips').innerHTML=[['all','Everything'],...Object.entries(G)].map(([k,n])=>`<button class="pill" data-f="${k}" aria-pressed="${f==k}">${n} <i>${k=='all'?h.length:h.filter(r=>r.g==k).length}</i></button>`).join('');
+let out='',last=null;for(let i=0;i<rows.length;i++){const r=rows[i],d=day(r.t);if(d!==last){out+=`<h2>${dn(d)}</h2>`;last=d}
+if(r.g=='staff'){out+=ent(r);continue}
+if(r.min&&f=='all'&&!$('q').value){let j=i;while(rows[j+1]?.min&&day(rows[j+1].t)==d)j++;const n=j-i+1;if(n>1){const key='r'+rows[j].id,on=open.has(key);out+=`<button class="sys" aria-expanded="${on}" data-a="roll" data-v="${key}"><time>${T(r.t)}</time>${icon(r.g)}<span>${n} routine events</span><em>${on?'Hide':'Show'}</em></button>`+(on?rows.slice(i,j+1).map(sys).join(''):'');i=j;continue}}
+out+=sys(r)}
+$('list').innerHTML=out||'<p class="none">Nothing in the log matches. Try a different search or choose Everything.</p>';tools()}
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.x);toast.x=setTimeout(()=>t.hidden=true,3200)}
+function jump(id){let e=$('e'+id);if(!e){f='all';$('q').value='';$('range').value='all';draw();e=$('e'+id)}e.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')}
+function form(){const d=S.d,n=$('note');n.style.height='44px';n.style.height=Math.min(n.scrollHeight,160)+'px';n.style.overflowY=n.scrollHeight>160?'auto':'hidden';$('go').disabled=!n.value.trim()&&!d.photo;
+$('types').innerHTML=TYPES.map(t=>`<button type="button" class="pill" data-t="${t}" aria-pressed="${d.type==t}">${t}</button>`).join('');
+$('att').innerHTML=(d.photo?`<img class="pre" alt="Your photo" src="${esc(d.photo)}"><button type="button" class="pill" data-x="photo">Remove photo</button>`:'')+(d.inc?`<button type="button" class="pill" data-x="inc" aria-label="Remove incident">${d.inc=='new'?'New incident':d.inc} ×</button>`:'')+d.links.map((l,i)=>`<button type="button" class="pill" data-x="${i}" aria-label="Remove ${esc(l)}">${esc(l)} ×</button>`).join('');$('att').hidden=!d.photo&&!d.links.length&&!d.inc;$('inb').hidden=!!d.inc;
+$('when').textContent=$('at').value?'Time: '+new Date($('at').value).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Time: now'}
+const clear=()=>{S.d={links:[],type:'',photo:''};$('note').value='';$('at').value='';$('at').hidden=true;$('more').hidden=true;form()};
+function box(html,go){const d=$('dlg');d.innerHTML=html;d.showModal();go?.(d);d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())}
+const end='<div class="end"><button type="button" data-close>Cancel</button>';
+$('note').onfocus=()=>{$('more').hidden=false};$('note').oninput=form;$('cam').onclick=()=>$('file').click();
+$('file').onchange=e=>{const x=e.target.files[0];if(!x)return;const r=new FileReader;r.onload=()=>{S.d.photo=r.result;$('more').hidden=false;form()};r.readAsDataURL(x);e.target.value=''};
+$('inb').onclick=()=>{const op=S.incs.filter(i=>!i.st);box(`<h3>Add to an incident</h3><p class="sub">The entry goes in the log and in the incident.</p><div class="opts">${op.map(i=>`<button type="button" data-i="${i.n}">${esc(i.t)}<em>${i.n}</em></button>`).join('')}<button type="button" data-i="new">Start a new incident</button></div><div class="end"><button type="button" data-close>Cancel</button></div>`,d=>d.querySelector('.opts').onclick=e=>{const b=e.target.closest('[data-i]');if(b){S.d.inc=b.dataset.i;d.close();form()}})};
+$('when').onclick=()=>{$('at').hidden=!$('at').hidden;if(!$('at').hidden)$('at').focus()};$('at').oninput=form;
+$('types').onclick=e=>{const t=e.target.dataset.t;if(t){S.d.type=S.d.type==t?'':t;form()}};
+$('att').onclick=e=>{const x=e.target.dataset.x;if(x==null)return;x=='photo'?S.d.photo='':x=='inc'?S.d.inc='':S.d.links.splice(x,1);form()};
+$('link').onclick=()=>box('<h3>Link a record</h3><input type="search" id="rq" aria-label="Find a record" placeholder="Name, number or plate"><div class="opts"></div><div class="end"><button type="button" data-close>Cancel</button></div>',d=>{const q=d.querySelector('input'),o=d.querySelector('.opts'),go=()=>o.innerHTML=recs().filter(r=>norm(r.join('')).includes(norm(q.value))&&!S.d.links.includes(r[0])).map(r=>`<button type="button" data-v="${esc(r[0])}">${esc(r[0])}<em>${r[1]}</em></button>`).join('')||'<p>No sample record has that name.</p>';q.oninput=go;go();o.onclick=e=>{const b=e.target.closest('button');if(b){S.d.links.push(b.dataset.v);d.close();form()}}});
+$('say').onsubmit=e=>{e.preventDefault();const d=S.d,n=$('note').value.trim();if(!n&&!d.photo)return;const id=S.next++;S.rows.push({id,g:'staff',t:$('at').value?+new Date($('at').value):now(),by:'You',type:d.type,note:n,links:d.links,photo:d.photo});const w=d.inc,r=by(id);let ni;if(w=='new')ni=make({t:short(n||'Harbor incident'),ty:GUESS[r.type]||ITY[0],e:[id],at:r.t});else if(w){inc(w).e.push(id);touch(inc(w))}clear();$('note').blur();f='all';$('q').value='';$('range').value='all';if(ni){draw();return go(ni.n.toLowerCase())}draw();jump(id);toast(w?'Added to the log and '+w:'Added to the log')};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#say,dialog')&&!$('note').value&&!S.d.photo&&!S.d.links.length&&!S.d.inc)$('more').hidden=true});
+$('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){const x=$('chips').scrollLeft;f=b.dataset.f;draw();$('chips').scrollLeft=x;$('chips').querySelector('[aria-pressed=true]').focus()}};$('q').oninput=draw;$('range').onchange=draw;
+$('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,v}=b.dataset,id=+b.dataset.id,r=by(id);
+if(a=='roll'){open.has(v)?open.delete(v):open.add(v);draw()}if(a=='was'){was.has(id)?was.delete(id):was.add(id);draw()}
+if(a=='find'){$('q').value=v;f='all';draw();toast('Showing everything about '+v)}if(a=='open')toast('In PierKeeper, this opens the '+v);
+};
+$('list').onchange=e=>{const x=+e.target.dataset.s;if(!x)return;e.target.checked?sel.add(x):sel.delete(x);$('e'+x).classList.toggle('on',e.target.checked);tools()};
+$('act').onclick=e=>{const k=e.target.closest('[data-do]')?.dataset.do;if(!k)return;const R=[...sel].map(by).sort((a,b)=>a.t-b.t);if(k=='clear')unpick();if(k=='fix')fix(R[0]);if(k=='share')shareLog(R);if(k=='add')addTo(R)};
+/* incidents */
+const ITY=['Choose a type','Navigation hazard','Grounding','Collision or allision','Mooring or gear failure','Salvage or debris','Boater assist or tow','Violation or enforcement','Medical or rescue','Environmental or fuel spill','Storm or weather','Property damage','Theft or vandalism','Other'];
+const STAFF=['A. Reed','J. Silva','M. Ortiz','You'],ROLES=['Operator','Owner','Witness','Caller','Injured person','Other'];
+let cur=null;
+/* vessels and vehicles: one kind of record. Vessel types and fields are PierKeeper's built-in ones; vehicle types are proposed */
+const KT={Vessel:['Powerboat','Sailboat','Kayak / Canoe / Paddleboard','Dinghy / Tender','Personal watercraft','Commercial / working vessel','Other'],Vehicle:['Car','Pickup or SUV','Truck','Trailer','Motorcycle','Other vehicle']};
+const CROLE=['Involved','Striking','Struck','Adrift or aground','Assisted or towed','Responding','Witness'];
+const cr=id=>S.cr.find(c=>c.id==id),mk=c=>[c.year,c.make,c.model].filter(Boolean).join(' '),cl=c=>c.n||[c.color,c.make,c.model].filter(Boolean).join(' ')||c.reg||c.ty;
+const rg=c=>c.reg?(c.k=='Vehicle'?'Plate '+c.reg+(c.st?' ('+c.st+')':''):c.reg):'',cdsc=c=>[c.ty,mk(c),rg(c),c.len?c.len+' ft':''].filter(Boolean).join(', '),norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const recs=()=>[...S.cr.map(c=>[cl(c),c.k,c.reg]),...REC];
+const cfind=(i,q)=>S.cr.filter(c=>!i.cr.some(x=>x.id==c.id)&&norm([c.n,c.color,c.year,c.make,c.model,c.reg,c.hull,c.own,c.ty].join('')).includes(norm(q)));
+function csug(i){const l=new Set(ents(i).flatMap(r=>r.links));return S.cr.filter(c=>!i.cr.some(x=>x.id==c.id)).map(c=>l.has(cl(c))?[c,'in a logbook entry']:l.has(c.moor)?[c,'assigned to '+c.moor]:0).filter(Boolean)}
+function craftV(i,off){const g=csug(i);return `<section class="card"><h3>Vessels and vehicles</h3>${i.cr.map((x,n)=>{const c=cr(x.id);return `<div class="cft"><button class="ref" data-b="cpeek" data-id="${c.id}">${esc(cl(c))}</button><small>${esc(cdsc(c))}</small><small>${c.own?'Owner: '+esc(c.own):'Owner not known'}</small><div class="two"><label>Part in this<select data-c="${n}" data-f="role" id="cr-${n}" ${off}>${opt(CROLE,x.role)}</select></label><label>Damage<input type="text" data-c="${n}" data-f="dmg" id="cd-${n}" value="${esc(x.dmg)}" placeholder="None noted" ${off}></label></div>${i.st?'':`<div>${c.own&&!i.ppl.some(p=>p.n==c.own)?`<button class="mini" data-b="cown" data-id="${c.id}">Add owner to people</button>`:''}<button class="mini" data-b="cun" data-id="${n}">Remove</button></div>`}</div>`}).join('')}
+${i.st?(i.cr.length?'':'<p class="sub">None linked.</p>'):`<input type="search" id="cq" aria-label="Find a vessel or vehicle" placeholder="Name, registration or plate" autocomplete="off" style="margin-top:12px"><div class="hitl" id="ch"></div>${g.length?`<div class="sug">${g.map(([c,w])=>`<button class="pill" data-b="cadd" data-id="${c.id}">+ ${esc(cl(c))}, ${esc(w)}</button>`).join('')}</div>`:''}`}</section>`}
+function drawC(){const q=$('cq').value.trim(),a=q?cfind(cur,q).slice(0,5):[];$('ch').innerHTML=a.map(c=>`<button data-b="cadd" data-id="${c.id}">${esc(cl(c))}<small>${esc(cdsc(c))}</small></button>`).join('')+(q?['Vessel','Vehicle'].map(k=>`<button class="nw" data-b="cnew" data-v="${k}">New ${k.toLowerCase()}: "${esc(q)}"</button>`).join(''):'')}
+function link(i,c,m){i.cr.push({id:c.id,role:'Involved',dmg:''});touch(i);show();$('cq')?.focus({preventScroll:true});toast(m||cl(c)+' added')}
+function craftForm(i,q,k){const num=/\d/.test(q)&&norm(q).length<11,v={k,ty:KT[k][0],n:num?'':q,reg:num?q.toUpperCase():'',st:'MA'};
+box('<form id="cf"></form>',d=>{const F=d.querySelector('form'),inp=(f,l,o='')=>`<label ${o.includes('wd')?'class="wd"':''}>${l}<input id="n-${f}" data-f="${f}" value="${esc(v[f])}" ${o.includes('num')?'inputmode="decimal"':''} ${f=='own'?'list="pl"':''}></label>`;
+const dr=()=>{const ve=v.k=='Vessel',ky=v.ty.startsWith('Kayak'),big=ve&&!ky&&v.ty!='Personal watercraft';F.innerHTML=`<h3>New ${v.k.toLowerCase()}</h3><div class="row" role="group" aria-label="Kind">${Object.keys(KT).map(x=>`<button type="button" class="pill" data-k="${x}" aria-pressed="${v.k==x}">${x}</button>`).join('')}</div>
+<div class="gf"><label class="wd">Type<select id="n-ty" data-f="ty">${opt(KT[v.k],v.ty)}</select></label>${ve?inp('n','Name','wd'):''}${ky?'':ve?inp('reg','Registration #','wd'):inp('reg','Plate')+inp('st','State')}${ky?'':inp('year','Year','num')+inp('make','Make')+inp('model','Model')}${inp('color','Color')}</div>
+<details><summary>More details</summary><div class="gf">${ve?inp('len','Length (ft)','num'):''}${ky?'':inp('hull',ve?'Hull ID (HIN)':'VIN',ve?'':'wd')}${big?inp('beam','Beam (ft)','num')+inp('draft','Draft (ft)','num'):''}${inp('own','Owner, if known','wd')}</div></details><datalist id="pl">${REC.filter(r=>r[1]=='Person').map(r=>`<option value="${r[0]}">`).join('')}</datalist>
+<p class="sub" id="cm">Fill in what you know. This makes a PierKeeper record you can finish later.</p>${end}<button class="go">Add to incident</button></div>`;F.querySelector('[data-close]').onclick=()=>d.close()};dr();
+F.oninput=e=>{const f=e.target.dataset.f;if(!f)return;v[f]=e.target.value;if(f=='ty'){dr();$('n-ty').focus()}};
+F.onclick=e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!=v.k){v.k=b.dataset.k;v.ty=KT[v.k][0];dr();F.querySelector('[aria-pressed=true]').focus()}};
+F.onsubmit=e=>{e.preventDefault();const T=x=>String(x||'').trim(),ve=v.k=='Vessel',same=T(v.reg)&&S.cr.find(c=>c.k==v.k&&norm(c.reg)==norm(v.reg)&&(ve||norm(c.st)==norm(v.st)));if(same){d.close();return i.cr.some(x=>x.id==same.id)?toast(cl(same)+' is already on this incident'):link(i,same,'That number is already in PierKeeper, so '+cl(same)+' was added')}
+if(![ve&&v.n,v.reg,v.make,v.model,v.color].some(T)){$('cm').textContent='Add at least a name, number, make or color.';return}
+const c={id:S.next++,k:v.k,ty:v.ty};for(const f of ['reg','year','make','model','color','hull','own'].concat(ve?['n','len','beam','draft']:['st']))c[f]=T(v[f]);S.cr.push(c);d.close();link(i,c,cl(c)+' is now a record and on this incident')}})}
+function peek(c){const f=[['Type',c.ty],['Year, make, model',mk(c)],['Color',c.color],[c.k=='Vehicle'?'Plate':'Registration',c.reg&&(c.reg+(c.st?', '+c.st:''))],[c.k=='Vehicle'?'VIN':'Hull ID (HIN)',c.hull],['Length',c.len&&c.len+' ft'],['Beam',c.beam&&c.beam+' ft'],['Draft',c.draft&&c.draft+' ft'],['Mooring',c.moor],['Owner',c.own||'Not known']].filter(x=>x[1]),o=S.incs.filter(i=>i!=cur&&i.cr.some(x=>x.id==c.id)),n=S.rows.filter(r=>r.links?.includes(cl(c))).length;
+box(`<h3>${esc(cl(c))}</h3><dl class="dl">${f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p class="sub">${o.length?'Also in '+o.map(i=>i.n+', '+esc(i.t)).join('; ')+'. ':'Not in any other incident. '}${n} ${n==1?'log entry names':'log entries name'} it.</p><div class="end"><button data-close>Close</button><button class="go" id="sv">Open full record</button></div>`,d=>d.querySelector('#sv').onclick=()=>{d.close();toast('In PierKeeper, this opens the '+c.k.toLowerCase()+' page')})}
+const inc=n=>S.incs.find(i=>i.n==n),ents=i=>i.e.map(by).filter(Boolean).sort((a,b)=>a.t-b.t),last=i=>i.reps[i.reps.length-1];
+const fixes=i=>last(i)?ents(i).filter(r=>r.fixed>last(i).at):[],chg=i=>!!last(i)&&(i.ed>last(i).at||fixes(i).length>0);
+const stat=i=>i.st=='void'?['void','Voided']:i.st=='closed'?['filed','Closed']:last(i)?chg(i)?['chg','Changed since version '+last(i).v]:['filed','Filed, version '+last(i).v]:['','Draft'];
+const badge=i=>{const [c,t]=stat(i);return `<span class="st ${c}">${t}</span>`};
+const W=t=>(day(t)==0?'Today':day(t)==1?'Yesterday':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}))+', '+T(t),iso=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const opt=(a,v)=>a.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join(''),pic=r=>r.photo=='sample'?sample:r.photo?`<img class="photo" alt="Photo with this entry" src="${esc(r.photo)}">`:'';
+const line=(i,text)=>S.rows.push({id:S.next++,g:'incidents',t:now(),text:text+' '+i.n+', '+i.t,o:'incident',n:i.n});
+/* one line in the log for a run of edits, not one for each save */
+function touch(i){i.ed=now();const k=S.rows.find(r=>r.edit==i.n&&now()-r.t<36e5);if(k){k.t=now();k.c++}else S.rows.push({id:S.next++,g:'incidents',t:now(),text:'You edited '+i.n+', '+i.t,o:'incident',n:i.n,edit:i.n,c:1});bar(i)}
+function make(p){const n='INC-2026-0'+(S.seq++),i={n,t:'Harbor incident',ty:ITY[0],at:now(),loc:'',wx:'',resp:'You',by:'You',st:'',why:'',cr:[],e:[],ppl:[],nar:'',noev:[],cus:[],reps:[],sh:[],ed:now(),...p};S.incs.push(i);line(i,'You started');return i}
+const go=h=>{if(location.hash.slice(1)==h)route();else location.hash=h};
+function route(){$('toast').hidden=true;const h=location.hash.slice(1).toLowerCase();cur=h=='incidents'?'list':S.incs.find(i=>i.n.toLowerCase()==h)||null;$('vlog').hidden=!!cur;$('vinc').hidden=!cur;document.querySelectorAll('.tabs [data-g]').forEach(b=>b.dataset.g==(cur?'incidents':'log')?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));cur?show():draw();scrollTo(0,0)}
+function show(){if(!cur)return draw();$('vinc').innerHTML=cur=='list'?listV():oneV(cur);if(cur!='list')bar(cur)}
+let IF='open';
+function listV(){const t={open:'Working on',filed:'Filed',done:'Closed and voided'},kind=i=>i.st?'done':last(i)&&!chg(i)?'filed':'open',a=S.incs.filter(i=>kind(i)==IF).sort((x,y)=>y.ed-x.ed);
+return `<div class="pad"><div class="head"><div class="scroll">${Object.entries(t).map(([k,v])=>`<button class="pill" data-b="if" data-v="${k}" aria-pressed="${IF==k}">${v} <i>${S.incs.filter(i=>kind(i)==k).length}</i></button>`).join('')}</div><button class="go" data-b="new">New incident</button></div>${a.map(i=>`<button class="ic" data-g="${i.n.toLowerCase()}"><span class="row"><span class="tag m">${i.n}</span>${badge(i)}</span><strong>${esc(i.t)}</strong><span>${i.ty==ITY[0]?'No type yet':esc(i.ty)}. ${ents(i).length} ${ents(i).length==1?'entry':'entries'}. ${i.cr.length?esc(i.cr.map(x=>cl(cr(x.id))).join(', '))+'. ':''}${esc(i.resp)} is responsible.</span></button>`).join('')||'<p class="none">Nothing here right now.</p>'}</div>`}
+function oneV(i){const E=ents(i),ph=E.filter(r=>r.photo),off=i.st?'disabled':'',fx=fixes(i),f=(k,l,h)=>`<label>${l}${h||`<input type="text" data-k="${k}" id="k-${k}" value="${esc(i[k])}" ${off}>`}</label>`;
+return `<div class="pad"><button class="mini" data-g="incidents">Back to all incidents</button><div class="row"><span class="tag m">${i.n}</span><span id="ist">${badge(i)}</span></div>
+<input type="text" class="ttl" id="k-t" data-k="t" aria-label="Incident title" value="${esc(i.t)}" ${off}>
+${i.st=='void'?`<p class="tell">Voided: ${esc(i.why)}. The log entries are still in the Logbook.</p>`:''}${fx.length&&!i.st?`<p class="tell">${fx.length==1?'An entry was':fx.length+' entries were'} corrected after version ${last(i).v} was filed. This page shows the corrected text. Version ${last(i).v} keeps what was filed.</p>`:''}
+<div class="cols"><div>
+<section class="card"><h3><label for="k-nar" style="font:inherit;color:inherit;margin:0">Narrative</label></h3><textarea class="big" id="k-nar" data-k="nar" placeholder="Tell the story in your own words" ${off}>${esc(i.nar)}</textarea></section>
+<section class="card"><h3>Associated logbook entries</h3><ol class="tl">${E.map(r=>`<li><div class="who"><b>${W(r.t)}</b><span>${esc(r.by)}</span>${r.type?`<span>${esc(r.type)}</span>`:''}${r.old?`<button class="ref" style="margin:0" data-b="was" data-id="${r.id}">Corrected</button>`:''}</div>${r.note?`<p class="note">${esc(r.note)}</p>`:''}${r.old&&was.has(r.id)?`<p class="was">${esc(r.old)}</p>`:''}${pic(r)}${i.st?'':`<div><button class="mini" data-b="fix" data-id="${r.id}">Correct</button><button class="mini" data-b="un" data-id="${r.id}">Remove</button></div>`}</li>`).join('')||'<li>No entries yet. Add one below, or pick from the log.</li>'}</ol>
+${i.st?'':`<form class="add" id="qa"><input type="text" id="qn" aria-label="New entry" placeholder="Add a new entry"><button class="go">Add</button></form><button class="mini" data-b="pick">Pick from the log</button>`}</section></div>
+<div><section class="card"><h3>Facts</h3>${f('ty','Type',`<select id="k-ty" data-k="ty" ${off}>${opt(ITY,i.ty)}</select>`)}${f('resp','Responsible staff',`<select id="k-resp" data-k="resp" ${off}>${opt(STAFF,i.resp)}</select>`)}${f('at','When',`<input type="datetime-local" id="k-at" data-k="at" value="${iso(i.at)}" ${off}>`)}${f('loc','Where')}${f('wx','Weather and sea')}</section>
+${craftV(i,off)}
+<section class="card"><h3>People</h3>${i.ppl.map((p,x)=>`<div class="it"><span>${p.rec?`<button class="ref" style="margin:0;font-size:15px" data-b="rec" data-v="${esc(p.n)}">${esc(p.n)}</button>`:esc(p.n)}<small>${esc(p.role)}${p.rec?'':', no PierKeeper record'}</small></span>${i.st?'':`<button class="mini" style="margin:0" data-b="unp" data-id="${x}">Remove</button>`}</div>`).join('')||'<p class="sub">Nobody added yet.</p>'}${i.st?'':'<button class="mini" data-b="per">Add a person</button>'}<p class="sub">Adding someone here never notifies them.</p></section>
+<section class="card"><details style="border:0;margin:0;padding:0" ${ph.length?'open':''}><summary>Photos in the report <i>${ph.filter(r=>!i.noev.includes(r.id)).length} of ${ph.length}</i></summary>${ph.map(r=>`<label class="ck"><input type="checkbox" data-b="ev" data-id="${r.id}" ${i.noev.includes(r.id)?'':'checked'} ${off}>${pic(r)}${T(r.t)}, ${esc(r.by)}</label>`).join('')||'<p class="sub">Photos on linked entries show up here.</p>'}</details>
+<details ${i.cus.length?'open':''}><summary>Items held <i>${i.cus.length}</i></summary>${i.cus.map(c=>`<div class="it"><span>${esc(c.item)}<small>${esc(c.a)} to ${esc(c.b)}, ${W(c.t)}</small></span></div>`).join('')}${i.st?'':'<button class="mini" data-b="cus">Record a handoff</button>'}</details>
+<details ${i.reps.length?'open':''}><summary>Filed versions <i>${i.reps.length}</i></summary>${i.reps.map(r=>`<div class="it"><span>Version ${r.v}<small>${esc(r.by)}, ${W(r.at)}</small></span><button class="mini" style="margin:0" data-b="see" data-id="${r.v}">View</button></div>`).join('')||'<p class="sub">Filing locks a copy here.</p>'}</details>
+${last(i)?`<details ${i.sh.length?'open':''}><summary>Shared with other towns <i>${i.sh.filter(s=>s.on).length}</i></summary>${i.sh.map((s,x)=>`<div class="it"><span>${esc(s.to)}<small>Version ${s.v}, ${s.on?'can view':'access ended'}</small></span>${s.on?`<button class="mini" style="margin:0" data-b="rev" data-id="${x}">End access</button>`:''}</div>`).join('')}<button class="mini" data-b="share">Share a version</button></details>`:''}</section>
+<div>${i.st?`<button class="mini" data-b="reopen">${i.st=='void'?'Restore this incident':'Reopen'}</button>`:last(i)?'<button class="mini" data-b="close">Close incident</button>':'<button class="mini" data-b="void">Void this incident</button>'}</div></div></div></div>
+<div class="foot" id="foot"></div>`}
+function bar(i){if(cur!=i||!$('foot'))return;$('ist').innerHTML=badge(i);const c=chg(i),r=last(i);$('foot').innerHTML=i.st?`<small>${stat(i)[1]}. Nothing can be changed.</small>`:`<small>Saved ${T(i.ed)}</small>`+(r&&!c?'<small>No changes to file</small>':`<button class="go" data-b="file">${r?'File version '+(r.v+1):'File report'}</button>`)}
+function fix(r){box(`<h3>Correct this entry</h3><textarea id="fx" aria-label="Corrected note">${esc(r.note)}</textarea><p class="sub">The original stays on record. Photos, links and incidents carry over to the corrected entry.</p>${end}<button class="go" id="sv">Save correction</button></div>`,d=>d.querySelector('#sv').onclick=()=>{const n=d.querySelector('#fx').value.trim();if(n&&n!=r.note){r.old=r.old||r.note||'(photo only)';r.note=n;r.fixed=now();if(!cur)sel.clear();show();toast(S.incs.some(i=>i.e.includes(r.id))?'Corrected here and in the incident':'Correction saved')}d.close()})}
+const GUESS={Assist:ITY[6],Enforcement:ITY[7]};
+const ck=(r,on)=>`<label class="ck"><input type="checkbox" value="${r.id}" ${on?'checked':''}><span>${T(r.t)}, ${esc(r.by)}: ${esc(short(r.note||'Photo'))}</span></label>`,ids=d=>[...d.querySelectorAll('.ck input:checked')].map(x=>+x.value);
+function addTo(R){const r=R[0],e=R.map(x=>x.id),op=S.incs.filter(i=>!i.st&&!e.every(x=>i.e.includes(x))),done=unpick;
+box(`<h3>Add ${R.length>1?R.length+' entries':'this entry'} to an incident</h3>${op.length?`<div class="opts">${op.map(i=>`<button data-i="${i.n}">${esc(i.t)}<em>${i.n}</em></button>`).join('')}</div>`:''}<p class="sub">Or start a new one</p><input type="text" id="it" aria-label="New incident title" value="${esc(short(r.note||'Harbor incident'))}" style="margin:4px 0 8px"><select id="ity" aria-label="Type">${opt(ITY,GUESS[r.type]||ITY[0])}</select>${end}<button class="go" id="sv">Start incident</button></div>`,d=>{
+const o=d.querySelector('.opts');if(o)o.onclick=x=>{const b=x.target.closest('[data-i]');if(!b)return;const i=inc(b.dataset.i);i.e=[...new Set([...i.e,...e])];touch(i);d.close();done();toast('Added to '+i.n)};
+d.querySelector('#sv').onclick=()=>{const i=make({t:d.querySelector('#it').value.trim()||'Harbor incident',ty:d.querySelector('#ity').value,e,at:r.t});d.close();done();go(i.n.toLowerCase())}})}
+const snap=i=>JSON.parse(JSON.stringify({...i,reps:0,sh:0,cr:i.cr.map(x=>{const c=cr(x.id);return cl(c)+': '+cdsc(c)+'. '+(c.own?'Owner '+c.own:'Owner not known')+'. '+x.role+(x.dmg?', damage: '+x.dmg:'')+'.'}),e:ents(i).map(r=>({t:r.t,by:r.by,note:r.note})),pic:ents(i).filter(r=>r.photo&&!i.noev.includes(r.id)).map(r=>({photo:r.photo}))}));
+function see(i,v){const r=i.reps.find(x=>x.v==v),s=r.s,p=(h,t)=>t?`<h4>${h}</h4><p class="rep">${esc(t)}</p>`:'';box(`<h3>${i.n}, version ${r.v}</h3><p class="sub" style="margin:-6px 0 12px">Filed by ${esc(r.by)}, ${W(r.at)}. This copy is locked.</p>${p('Title',s.t)}${p('Type',s.ty)}${p('When and where',W(s.at)+(s.loc?', '+s.loc:''))}${p('Responsible staff',s.resp)}${p('Vessels and vehicles',s.cr.join('\n'))}${p('People',s.ppl.map(x=>x.n+', '+x.role).join('\n'))}${p('Narrative',s.nar)}${p('Associated logbook entries',s.e.map(x=>T(x.t)+'  '+x.by+': '+(x.note||'Photo')).join('\n'))}${s.pic.map(pic).join('')}<div class="end"><button data-close>Close</button></div>`)}
+const B={
+cadd(i,id){link(i,cr(id))},cun(i,x){i.cr.splice(x,1);touch(i);show();toast('Removed from the incident. The record is unchanged')},cnew(i,_,k){craftForm(i,$('cq').value.trim(),k)},cpeek(i,id){peek(cr(id))},
+cown(i,id){const n=cr(id).own;i.ppl.push({n,role:'Owner',rec:REC.some(r=>r[0]==n)});touch(i);show();toast(n+' added to people')},
+new(){const i=make({});go(i.n.toLowerCase());setTimeout(()=>{$('k-t')?.focus();$('k-t')?.select()},60)},
+if(i,id,v){IF=v;show()},was(i,id){was.has(id)?was.delete(id):was.add(id);show()},fix(i,id){fix(by(id))},
+un(i,id){i.e=i.e.filter(x=>x!=id);touch(i);show();toast('Removed from the incident. It is still in the log')},
+unp(i,x){i.ppl.splice(x,1);touch(i);show()},rec(i,id,v){toast('In PierKeeper, this opens '+v)},
+pick(i){const a=S.rows.filter(r=>r.g=='staff'&&!i.e.includes(r.id)).sort((a,b)=>b.t-a.t);box(`<h3>Pick from the log</h3><div style="max-height:320px;overflow:auto">${a.map(r=>ck(r)).join('')||'Every entry is already here.'}</div>${end}<button class="go" id="sv">Add to incident</button></div>`,d=>d.querySelector('#sv').onclick=()=>{const l=ids(d);if(l.length){i.e.push(...l);touch(i)}d.close();show()})},
+per(i){box(`<h3>Add a person</h3><select id="ro" aria-label="Role">${opt(ROLES)}</select><input type="text" id="pq" aria-label="Name" placeholder="Search by name" style="margin-top:8px"><div class="opts"></div><div class="end"><button data-close>Cancel</button></div>`,d=>{const q=d.querySelector('#pq'),o=d.querySelector('.opts'),dr=()=>{const v=q.value.trim(),m=REC.filter(r=>r[1]=='Person'&&r[0].toLowerCase().includes(v.toLowerCase()));o.innerHTML=m.map(r=>`<button data-v="${r[0]}" data-r="1">${r[0]}<em>PierKeeper record</em></button>`).join('')+(v?`<button data-v="${esc(v)}">Add "${esc(v)}"<em>No record</em></button>`:'')};q.oninput=dr;dr();q.focus();o.onclick=e=>{const b=e.target.closest('button');if(!b)return;i.ppl.push({n:b.dataset.v,role:d.querySelector('#ro').value,rec:!!b.dataset.r});touch(i);d.close();show()}})},
+cus(i){box(`<h3>Record a handoff</h3><input type="text" id="ci" aria-label="Item" placeholder="Item, such as blue panel"><input type="text" id="ca" aria-label="From" placeholder="From" style="margin:8px 0"><input type="text" id="cb" aria-label="To" placeholder="To">${end}<button class="go" id="sv">Save handoff</button></div>`,d=>d.querySelector('#sv').onclick=()=>{const [item,a,b]=['#ci','#ca','#cb'].map(x=>d.querySelector(x).value.trim());if(!item||!a||!b)return toast('Fill in the item, from and to');i.cus.push({item,a,b,t:now()});touch(i);d.close();show()})},
+file(i){const m=[!i.t.trim()&&['t','a title'],i.ty==ITY[0]&&['ty','a type'],!i.nar.trim()&&['nar','a narrative']].filter(Boolean);if(m.length){$('k-'+m[0][0]).focus();return toast('Before filing, add '+m.map(x=>x[1]).join(' and '))}const v=(last(i)?.v||0)+1,s=snap(i);box(`<h3>File version ${v}?</h3><p>This locks a copy with ${s.e.length} log ${s.e.length==1?'entry':'entries'}, ${s.pic.length} ${s.pic.length==1?'photo':'photos'}, ${s.cr.length} ${s.cr.length==1?'vessel or vehicle':'vessels or vehicles'} and ${s.ppl.length} ${s.ppl.length==1?'person':'people'}. The copy can't be changed. You can keep working on the incident and file another version later.</p>${end}<button class="go" id="sv">File version ${v}</button></div>`,d=>d.querySelector('#sv').onclick=()=>{i.reps.push({v,at:now(),by:'You',s});line(i,'You filed version '+v+' of');i.ed=Math.min(i.ed,last(i).at);d.close();show();toast('Version '+v+' is filed')})},
+see(i,v){see(i,v)},
+share(i){box(`<h3>Share a version</h3><select id="to" aria-label="Town">${opt(['Truro','Wellfleet','Chatham'])}</select><select id="ve" aria-label="Version" style="margin-top:8px">${i.reps.map(r=>`<option value="${r.v}">Version ${r.v}</option>`).reverse().join('')}</select><p class="sub">Their Admins see only this filed version. They never see your log or later changes.</p>${end}<button class="go" id="sv">Share</button></div>`,d=>d.querySelector('#sv').onclick=()=>{const to=d.querySelector('#to').value;i.sh.push({to,v:+d.querySelector('#ve').value,on:1});line(i,'You shared with '+to+':');d.close();show()})},
+rev(i,x){i.sh[x].on=0;line(i,'You ended access for '+i.sh[x].to+' to');show()},
+close(i){i.st='closed';line(i,'You closed');show()},reopen(i){line(i,i.st=='void'?'You restored':'You reopened');i.st='';i.why='';show()},
+void(i){box(`<h3>Void ${i.n}?</h3><p>Use this for an incident started by mistake. The number stays used, and its log entries stay in the Logbook. You can restore it later.</p><input type="text" id="wy" aria-label="Reason" placeholder="Reason, such as started twice">${end}<button class="go" id="sv">Void incident</button></div>`,d=>d.querySelector('#sv').onclick=()=>{const w=d.querySelector('#wy').value.trim();if(!w)return toast('Add a reason first');i.st='void';i.why=w;line(i,'You voided');d.close();show()})}};
+{const i=inc('INC-2026-014');i.reps.push({v:1,at:at(1,9,12),by:'M. Ortiz',s:snap(i)})}
+$('vinc').onclick=e=>{const b=e.target.closest('[data-b]');if(b&&b.dataset.b!='ev')B[b.dataset.b](cur,+b.dataset.id,b.dataset.v)};
+$('vinc').onkeydown=e=>{if(e.target.id=='cq'&&e.key=='Enter'){e.preventDefault();$('ch').querySelector('button')?.click()}};
+$('vinc').oninput=e=>{const k=e.target.dataset.k,i=cur,x=e.target.dataset;if(e.target.id=='cq')return drawC();if(x.c!=null){i.cr[x.c][x.f]=e.target.value;touch(i)}if(k){i[k]=k=='at'?(+new Date(e.target.value)||i.at):e.target.value;touch(i)}};
+$('vinc').onchange=e=>{if(e.target.dataset.b!='ev')return;const id=+e.target.dataset.id;cur.noev=e.target.checked?cur.noev.filter(x=>x!=id):[...cur.noev,id];touch(cur);show()};
+$('vinc').onsubmit=e=>{e.preventDefault();const n=$('qn').value.trim();if(!n)return;const id=S.next++;S.rows.push({id,g:'staff',t:now(),by:'You',type:'',note:n,links:[]});cur.e.push(id);touch(cur);show();$('qn').focus({preventScroll:true});toast('Added to the log and this incident')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)go(b.dataset.g)});addEventListener('hashchange',route);
+document.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>toast(b.dataset.no+' is not part of this mockup'));
+$('wide').onclick=()=>{const p=$('frame').classList.toggle('phone');$('wide').textContent=p?'Show full width':'Show phone size'};
+const flush=()=>{if(!wait.length)return;S.rows.push(...wait);wait=[];$('new').hidden=true;draw()};
+function arrive(r){if(by(r.id))return;r.t=now();wait.push(r);if(cur||scrollY<120)flush();else{$('new').textContent=wait.length+' new, show';$('new').hidden=false}}
+$('new').onclick=()=>{const id=wait[wait.length-1].id;flush();by(id).g=='staff'?jump(id):scrollTo(0,0)};
+function start(d){if(d?.S?.cr){S=d.S;sel=new Set(d.sel);f=d.f;$('note').value=d.n;$('at').value=d.at;$('more').hidden=!d.n}form();route();
+setTimeout(()=>arrive({id:50,g:'staff',by:'J. Silva',type:'Patrol',note:'Second Wind is riding low at M-087. Bilge pump is running. Calling the owner now.',links:['Second Wind','M-087']}),20000)}
+const H=window.claude?.hot;H?.snapshot?.(()=>({S,f,sel:[...sel],n:$('note').value,at:$('at').value}));H?.ready?H.ready(start):start(H?.data);
+}</script></body></html>

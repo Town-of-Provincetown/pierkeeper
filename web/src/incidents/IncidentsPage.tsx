@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { FieldError, fieldBorder, useFormErrors } from "../lib/formErrors";
+import { useIndexUrlState, type IndexUrlConfig } from "../lib/indexUrlState";
+import { localDirectory, type LocalDirectorySpec } from "../lib/localDirectory";
 import { StateGlyph } from "../tideline/StateGlyph";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { PageShell } from "../ui/PageShell";
-import { usePageTitle } from "../usePageTitle";
+import { DisplayModeSwitch } from "../ui/DisplayModeSwitch";
+import { FilterSelect } from "../ui/FilterSelect";
+import { IndexPage, type IndexPageView } from "../ui/IndexPage";
+import { KanbanBoard } from "../ui/KanbanBoard";
+import type { SortableTableColumn } from "../ui/SortableTable";
 import {
   INCIDENT_STATUSES,
   INCIDENT_TYPES,
@@ -24,6 +29,152 @@ import type {
   IncidentType,
   SharedIncidentReportSummary,
 } from "./types";
+
+type IncidentView = "all" | IncidentStatus;
+type IncidentSort = "incidentNumber" | "title" | "status" | "type" | "location" | "occurredAt" | "entries" | "reports";
+type SharedSort = "title" | "from" | "report" | "type" | "occurredAt" | "approvedAt" | "evidence";
+
+/** The most incidents that the server returns in one answer. */
+const INCIDENT_LIMIT = 200;
+
+const INCIDENT_VIEWS: readonly IndexPageView<IncidentView>[] = [
+  { key: "all", label: "All" },
+  ...INCIDENT_STATUSES.map((s) => ({ key: s.value, label: s.label })),
+];
+
+const TYPE_FILTER = { type: { values: INCIDENT_TYPES.map((t) => t.value) } };
+
+const INCIDENT_URL: IndexUrlConfig<IncidentView, IncidentSort, "type"> = {
+  views: INCIDENT_VIEWS.map((v) => v.key),
+  sorts: {
+    incidentNumber: { defaultDir: "desc" },
+    title: {},
+    status: {},
+    type: {},
+    location: {},
+    occurredAt: { defaultDir: "desc" },
+    entries: { defaultDir: "desc" },
+    reports: { defaultDir: "desc" },
+  },
+  defaultSort: "occurredAt",
+  filters: TYPE_FILTER,
+  scopeParam: "mode",
+  scopes: ["list", "kanban"],
+  // The server refuses a longer search.
+  maxQueryLength: 100,
+};
+
+const INCIDENT_DIRECTORY: LocalDirectorySpec<IncidentSummary, IncidentView, IncidentSort, "type"> = {
+  views: {
+    all: () => true,
+    draft: (inc) => inc.status === "draft",
+    filed: (inc) => inc.status === "filed",
+  },
+  sorts: {
+    incidentNumber: (inc) => inc.incidentNumber,
+    title: (inc) => inc.title,
+    status: (inc) => INCIDENT_STATUSES.findIndex((s) => s.value === inc.status),
+    type: (inc) => incidentTypeLabel(inc.incidentType),
+    location: (inc) => inc.locationText,
+    occurredAt: (inc) => new Date(inc.occurredAt),
+    entries: (inc) => inc.entryCount,
+    reports: (inc) => inc.reportCount,
+  },
+};
+
+const INCIDENT_COLUMNS: readonly SortableTableColumn<IncidentSummary>[] = [
+  { key: "title", label: "Incident", sortable: true, locked: true, render: (inc) => inc.title },
+  {
+    key: "incidentNumber",
+    label: "Number",
+    sortable: true,
+    render: (inc) => <span className="tideline-mono">{inc.incidentNumber}</span>,
+  },
+  { key: "status", label: "Status", sortable: true, render: (inc) => <IncidentStatusGlyph incident={inc} /> },
+  { key: "type", label: "Type", sortable: true, render: (inc) => incidentTypeLabel(inc.incidentType) },
+  { key: "location", label: "Location", sortable: true, render: (inc) => inc.locationText || "—" },
+  {
+    key: "occurredAt",
+    label: "Occurred",
+    sortable: true,
+    tabular: true,
+    render: (inc) => formatDateTime(inc.occurredAt),
+  },
+  { key: "entries", label: "Entries", sortable: true, tabular: true, align: "right", render: (inc) => inc.entryCount },
+  {
+    key: "reports",
+    label: "Reports",
+    sortable: true,
+    tabular: true,
+    align: "right",
+    render: (inc) => `${inc.reportCount}${inc.activeShareCount > 0 ? ` (${inc.activeShareCount} shared)` : ""}`,
+  },
+];
+
+const SHARED_URL: IndexUrlConfig<"all", SharedSort, "type"> = {
+  views: ["all"],
+  sorts: {
+    title: {},
+    from: {},
+    report: {},
+    type: {},
+    occurredAt: { defaultDir: "desc" },
+    approvedAt: { defaultDir: "desc" },
+    evidence: { defaultDir: "desc" },
+  },
+  defaultSort: "approvedAt",
+  filters: TYPE_FILTER,
+};
+
+const SHARED_DIRECTORY: LocalDirectorySpec<SharedIncidentReportSummary, "all", SharedSort, "type"> = {
+  views: { all: () => true },
+  filters: { type: (sh, value) => sh.incidentType === value },
+  searchText: (sh) => [sh.title, sh.incidentNumber, sh.originatingTenantName, sh.locationText, sh.note],
+  sorts: {
+    title: (sh) => sh.title,
+    from: (sh) => sh.originatingTenantName,
+    report: (sh) => sh.incidentNumber,
+    type: (sh) => incidentTypeLabel(sh.incidentType),
+    occurredAt: (sh) => new Date(sh.occurredAt),
+    approvedAt: (sh) => new Date(sh.approvedAt),
+    evidence: (sh) => sh.selectedAttachmentCount,
+  },
+};
+
+const SHARED_COLUMNS: readonly SortableTableColumn<SharedIncidentReportSummary>[] = [
+  { key: "title", label: "Incident", sortable: true, locked: true, render: (sh) => sh.title },
+  { key: "from", label: "Shared by", sortable: true, render: (sh) => sh.originatingTenantName },
+  {
+    key: "report",
+    label: "Report",
+    sortable: true,
+    render: (sh) => <span className="tideline-mono">{`${sh.incidentNumber} · v${sh.versionNumber}`}</span>,
+  },
+  { key: "type", label: "Type", sortable: true, render: (sh) => incidentTypeLabel(sh.incidentType) },
+  {
+    key: "occurredAt",
+    label: "Occurred",
+    sortable: true,
+    tabular: true,
+    render: (sh) => formatDateTime(sh.occurredAt),
+  },
+  {
+    key: "approvedAt",
+    label: "Approved",
+    sortable: true,
+    tabular: true,
+    render: (sh) => formatDateTime(sh.approvedAt),
+  },
+  {
+    key: "evidence",
+    label: "Evidence",
+    sortable: true,
+    tabular: true,
+    align: "right",
+    render: (sh) => sh.selectedAttachmentCount,
+  },
+  { key: "note", label: "Note", render: (sh) => sh.note || "—" },
+];
 
 export function HarborLogSubnav({ active }: { active: "logbook" | "incidents" | "shared" }) {
   const pillClass = (isOn: boolean) =>
@@ -47,20 +198,67 @@ export function HarborLogSubnav({ active }: { active: "logbook" | "incidents" | 
   );
 }
 
+function IncidentStatusGlyph({ incident }: { incident: IncidentSummary }) {
+  return (
+    <StateGlyph
+      state={incidentTidelineState(incident.status)}
+      label={incidentStatusLabel(incident.status)}
+      size="sm"
+    />
+  );
+}
+
+/** One incident on a phone and on the Kanban board. */
+function IncidentCard({ incident }: { incident: IncidentSummary }) {
+  return (
+    <Link
+      to={`/console/incidents/${incident.id}`}
+      className="block rounded-xl border border-tideline-line bg-tideline-paper p-3 hover:border-tideline-abyss"
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="tideline-mono text-xs font-semibold text-tideline-abyss">{incident.incidentNumber}</span>
+        <IncidentStatusGlyph incident={incident} />
+      </span>
+      <span className="mt-1 block font-medium text-tideline-abyss">{incident.title}</span>
+      <span className="mt-1 block text-xs text-tideline-slate">
+        {incidentTypeLabel(incident.incidentType)} · {formatDateTime(incident.occurredAt)}
+      </span>
+      {incident.locationText && (
+        <span className="mt-0.5 block text-xs text-tideline-muted">{incident.locationText}</span>
+      )}
+    </Link>
+  );
+}
+
+function IncidentTypeFilter({ value, onChange }: { value: unknown; onChange: (value: string | null) => void }) {
+  return (
+    <FilterSelect
+      label="Filter incident type"
+      allLabel="All types"
+      value={typeof value === "string" ? value : ""}
+      onChange={onChange}
+      options={INCIDENT_TYPES}
+    />
+  );
+}
+
 export default function IncidentsPage() {
-  usePageTitle("Incidents");
+  const [params] = useSearchParams();
+  return params.get("tab") === "shared" ? <SharedReportList /> : <IncidentList />;
+}
+
+function IncidentList() {
   const navigate = useNavigate();
   const flash = useFlash();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "shared" ? "shared" : "incidents";
+  const url = useIndexUrlState(INCIDENT_URL);
+  const kanban = url.state.scope === "kanban";
+  const q = url.state.q.trim();
+  const type = typeof url.state.filters.type === "string" ? url.state.filters.type : "";
 
   const [incidents, setIncidents] = useState<IncidentSummary[]>([]);
-  const [sharedReports, setSharedReports] = useState<SharedIncidentReportSummary[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [statusFilter, setStatusFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [searchQ, setSearchQ] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const [showNew, setShowNew] = useState(false);
   const [title, setTitle] = useState("");
@@ -70,40 +268,31 @@ export default function IncidentsPage() {
   const [creating, setCreating] = useState(false);
   const { errors, setErrors, clearField, clearAll } = useFormErrors();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (tab === "shared") {
-        const { data, error } = await api.GET("/admin/incidents/shared");
-        if (!data) {
-          flash.error(serverMessage(error) ?? "Could not load shared reports.");
-          return;
-        }
-        setSharedReports(data);
-        return;
-      }
-      const { data, error } = await api.GET("/admin/incidents", {
+  // The server does the search and the type filter. The page does the status, so that each
+  // View Tab can show its count.
+  useEffect(() => {
+    let stale = false;
+    setLoadError(null);
+    void api
+      .GET("/admin/incidents", {
         params: {
           query: {
-            ...(statusFilter ? { status: statusFilter as IncidentStatus } : {}),
-            ...(typeFilter ? { incidentType: typeFilter as IncidentType } : {}),
-            ...(searchQ.trim() ? { q: searchQ.trim() } : {}),
+            limit: INCIDENT_LIMIT,
+            ...(type ? { incidentType: type as IncidentType } : {}),
+            ...(q ? { q } : {}),
           },
         },
+      })
+      .then(({ data, error }) => {
+        if (stale) return;
+        setLoading(false);
+        if (!data) setLoadError(serverMessage(error) ?? "Could not load incidents.");
+        else setIncidents(data);
       });
-      if (!data) {
-        flash.error(serverMessage(error) ?? "Could not load incidents.");
-        return;
-      }
-      setIncidents(data);
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, statusFilter, typeFilter, searchQ, flash]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    return () => {
+      stale = true;
+    };
+  }, [q, type, attempt]);
 
   async function createIncident(e: FormEvent) {
     e.preventDefault();
@@ -148,298 +337,220 @@ export default function IncidentsPage() {
     }
   }
 
+  // The board shows each status as a column, so the View Tabs do not apply to it.
+  const directory = localDirectory(incidents, kanban ? { ...url.state, view: "all" } : url.state, INCIDENT_DIRECTORY);
+
+  let firstIncidentHint: ReactNode = null;
+  if (!loading && !loadError && incidents.length === 0 && !q && !type) {
+    firstIncidentHint = (
+      <p className="text-[13.5px] text-tideline-slate">
+        Select entries in the{" "}
+        <Link to="/console/activity" className="font-medium text-tideline-abyss underline">
+          Logbook
+        </Link>{" "}
+        to start an incident from them, or use New incident.
+      </p>
+    );
+  }
+
   return (
-    <PageShell
+    <IndexPage<IncidentSummary, IncidentView>
       title="Incidents"
       subtitle="Assemble harbor log entries, evidence, custody transfers, filed reports, and mutual-aid shares."
-      maxWidth="max-w-5xl"
-      actions={
-        tab === "incidents" ? (
-          <Button onClick={() => setShowNew((v) => !v)}>
-            {showNew ? "Close form" : "New incident"}
-          </Button>
-        ) : undefined
-      }
-    >
-      <HarborLogSubnav active={tab === "shared" ? "shared" : "incidents"} />
-
-      {showNew && tab === "incidents" && (
-        <Card className="mb-4 border border-tideline-line bg-tideline-paper p-4">
-          <form onSubmit={(e) => void createIncident(e)} className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-tideline-abyss">Start a harbor incident</h2>
-              <button
-                type="button"
-                onClick={() => setShowNew(false)}
-                className="text-xs text-tideline-slate hover:underline"
-              >
-                Cancel
-              </button>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="new-incident-title" className="block text-xs font-medium text-tideline-slate">
-                  Title
-                </label>
-                <input
-                  id="new-incident-title"
-                  type="text"
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    clearField("title");
-                  }}
-                  placeholder="Short incident summary"
-                  className={`mt-1 w-full rounded-lg border px-3 py-1.5 text-sm ${fieldBorder(errors.title)}`}
-                />
-                <FieldError msg={errors.title} />
-              </div>
-              <div>
-                <label htmlFor="new-incident-type" className="block text-xs font-medium text-tideline-slate">
-                  Incident type
-                </label>
-                <select
-                  id="new-incident-type"
-                  value={incidentType}
-                  onChange={(e) => setIncidentType(e.target.value as IncidentType)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+      primaryAction={{ label: showNew ? "Close form" : "New incident", onClick: () => setShowNew((v) => !v) }}
+      aboveTable={
+        <>
+          <HarborLogSubnav active="incidents" />
+          {showNew && (
+            <Card className="border border-tideline-line bg-tideline-paper p-4">
+            <form onSubmit={(e) => void createIncident(e)} className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-tideline-abyss">Start a harbor incident</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowNew(false)}
+                  className="text-xs text-tideline-slate hover:underline"
                 >
-                  {INCIDENT_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+                  Cancel
+                </button>
               </div>
-              <div>
-                <label htmlFor="new-incident-occurred" className="block text-xs font-medium text-tideline-slate">
-                  Event time
-                </label>
-                <input
-                  id="new-incident-occurred"
-                  type="datetime-local"
-                  value={occurredLocal}
-                  onChange={(e) => {
-                    setOccurredLocal(e.target.value);
-                    clearField("occurredAt");
-                  }}
-                  className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 text-sm ${fieldBorder(errors.occurredAt)}`}
-                />
-                <FieldError msg={errors.occurredAt} />
-              </div>
-              <div>
-                <label htmlFor="new-incident-location" className="block text-xs font-medium text-tideline-slate">
-                  Location
-                </label>
-                <input
-                  id="new-incident-location"
-                  type="text"
-                  value={locationText}
-                  onChange={(e) => setLocationText(e.target.value)}
-                  placeholder="Harbor area, float, slip, or mooring"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <Button type="submit" disabled={creating}>
-                {creating ? "Creating…" : "Create incident"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      {tab === "incidents" ? (
-        <Card className="border border-tideline-line bg-tideline-paper p-4">
-          <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-tideline-line pb-3">
-            <input
-              type="search"
-              aria-label="Search incidents"
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              placeholder="Search number, title, or location…"
-              className="min-w-48 flex-1 rounded-lg border border-tideline-line bg-white px-3 py-1.5 text-sm"
-            />
-            <select
-              aria-label="Filter incident status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-tideline-line bg-white px-2.5 py-1.5 text-sm"
-            >
-              <option value="">All statuses</option>
-              {INCIDENT_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter incident type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="rounded-lg border border-tideline-line bg-white px-2.5 py-1.5 text-sm"
-            >
-              <option value="">All types</option>
-              {INCIDENT_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {loading ? (
-            <p className="text-sm text-tideline-muted">Loading incidents…</p>
-          ) : incidents.length === 0 ? (
-            <div className="space-y-2 py-4 text-sm text-tideline-muted">
-              <p>No harbor incidents match these filters.</p>
-              <p>
-                Select observations in the{" "}
-                <Link to="/console/activity" className="font-medium text-tideline-abyss underline">
-                  Logbook
-                </Link>{" "}
-                or start a blank incident above.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-tideline-line text-xs uppercase text-tideline-muted">
-                    <tr>
-                      <th className="py-2 pr-3">Number</th>
-                      <th className="py-2 pr-3">Title</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2 pr-3">Type</th>
-                      <th className="py-2 pr-3">Occurred</th>
-                      <th className="py-2 pr-3">Entries</th>
-                      <th className="py-2">Reports</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-tideline-line">
-                    {incidents.map((inc) => (
-                      <tr key={inc.id} className="hover:bg-tideline-deep">
-                        <td className="py-2.5 pr-3 tideline-mono font-medium">
-                          <Link to={`/console/incidents/${inc.id}`} className="text-tideline-abyss hover:underline">
-                            {inc.incidentNumber}
-                          </Link>
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <Link to={`/console/incidents/${inc.id}`} className="font-medium text-tideline-abyss hover:underline">
-                            {inc.title}
-                          </Link>
-                          {inc.locationText && (
-                            <div className="text-xs text-tideline-muted">{inc.locationText}</div>
-                          )}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <StateGlyph
-                            state={incidentTidelineState(inc.status)}
-                            label={incidentStatusLabel(inc.status)}
-                            size="sm"
-                          />
-                        </td>
-                        <td className="py-2.5 pr-3 text-tideline-slate">{incidentTypeLabel(inc.incidentType)}</td>
-                        <td className="py-2.5 pr-3 tideline-tabular text-xs text-tideline-slate">
-                          {formatDateTime(inc.occurredAt)}
-                        </td>
-                        <td className="py-2.5 pr-3 tideline-tabular">{inc.entryCount}</td>
-                        <td className="py-2.5 tideline-tabular">
-                          {inc.reportCount}
-                          {inc.activeShareCount > 0 ? ` (${inc.activeShareCount} shared)` : ""}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="space-y-3 md:hidden">
-                {incidents.map((inc) => (
-                  <Link
-                    key={inc.id}
-                    to={`/console/incidents/${inc.id}`}
-                    className="block rounded-xl border border-tideline-line bg-white p-3 hover:border-tideline-abyss"
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="new-incident-title" className="block text-xs font-medium text-tideline-slate">
+                    Title
+                  </label>
+                  <input
+                    id="new-incident-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      clearField("title");
+                    }}
+                    placeholder="Short incident summary"
+                    className={`mt-1 w-full rounded-lg border px-3 py-1.5 text-sm ${fieldBorder(errors.title)}`}
+                  />
+                  <FieldError msg={errors.title} />
+                </div>
+                <div>
+                  <label htmlFor="new-incident-type" className="block text-xs font-medium text-tideline-slate">
+                    Incident type
+                  </label>
+                  <select
+                    id="new-incident-type"
+                    value={incidentType}
+                    onChange={(e) => setIncidentType(e.target.value as IncidentType)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="tideline-mono text-xs font-semibold text-tideline-abyss">
-                        {inc.incidentNumber}
-                      </span>
-                      <StateGlyph
-                        state={incidentTidelineState(inc.status)}
-                        label={incidentStatusLabel(inc.status)}
-                        size="sm"
-                      />
-                    </div>
-                    <div className="mt-1 font-medium text-tideline-abyss">{inc.title}</div>
-                    <div className="mt-1 text-xs text-tideline-slate">
-                      {incidentTypeLabel(inc.incidentType)} · {formatDateTime(inc.occurredAt)}
-                    </div>
-                  </Link>
-                ))}
+                    {INCIDENT_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="new-incident-occurred" className="block text-xs font-medium text-tideline-slate">
+                    Event time
+                  </label>
+                  <input
+                    id="new-incident-occurred"
+                    type="datetime-local"
+                    value={occurredLocal}
+                    onChange={(e) => {
+                      setOccurredLocal(e.target.value);
+                      clearField("occurredAt");
+                    }}
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 text-sm ${fieldBorder(errors.occurredAt)}`}
+                  />
+                  <FieldError msg={errors.occurredAt} />
+                </div>
+                <div>
+                  <label htmlFor="new-incident-location" className="block text-xs font-medium text-tideline-slate">
+                    Location
+                  </label>
+                  <input
+                    id="new-incident-location"
+                    type="text"
+                    value={locationText}
+                    onChange={(e) => setLocationText(e.target.value)}
+                    placeholder="Harbor area, float, slip, or mooring"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                  />
+                </div>
               </div>
-            </>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={creating}>
+                  {creating ? "Creating…" : "Create incident"}
+                </Button>
+              </div>
+            </form>
+          </Card>
           )}
-        </Card>
-      ) : (
-        <Card className="border border-tideline-line bg-tideline-paper p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-tideline-abyss">Shared incident reports</h2>
-              <p className="text-xs text-tideline-slate">
-                Approved filed report versions shared with this municipality by another Authority.
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setParams({}, { replace: true })}
-            >
-              View our incidents
-            </Button>
-          </div>
-          {loading ? (
-            <p className="text-sm text-tideline-muted">Loading shared reports…</p>
-          ) : sharedReports.length === 0 ? (
-            <p className="py-4 text-sm text-tideline-muted">
-              No active incident report shares from other municipalities.
+          {incidents.length === INCIDENT_LIMIT && (
+            <p role="status" className="text-[13.5px] text-tideline-slate">
+              {`This list shows the ${INCIDENT_LIMIT} newest incidents that match. Search or filter to find an older one.`}
             </p>
-          ) : (
-            <div className="space-y-3">
-              {sharedReports.map((sh) => (
-                <Link
-                  key={sh.shareId}
-                  to={`/console/incidents/shared/${sh.shareId}`}
-                  className="block rounded-xl border border-tideline-line bg-white p-3.5 hover:border-tideline-abyss"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-tideline-shoal px-2.5 py-0.5 text-xs font-medium text-tideline-abyss">
-                        {sh.originatingTenantName}
-                      </span>
-                      <span className="tideline-mono text-xs font-semibold text-tideline-abyss">
-                        {sh.incidentNumber} · v{sh.versionNumber}
-                      </span>
-                    </div>
-                    <span className="tideline-tabular text-xs text-tideline-muted">
-                      Approved {formatDateTime(sh.approvedAt)}
-                    </span>
-                  </div>
-                  <div className="mt-1 font-medium text-tideline-abyss">{sh.title}</div>
-                  <div className="mt-1 text-xs text-tideline-slate">
-                    {incidentTypeLabel(sh.incidentType)} · {formatDateTime(sh.occurredAt)}
-                    {sh.selectedAttachmentCount > 0
-                      ? ` · ${sh.selectedAttachmentCount} evidence item${sh.selectedAttachmentCount === 1 ? "" : "s"}`
-                      : ""}
-                  </div>
-                  {sh.note && <p className="mt-1 text-xs text-tideline-muted">{sh.note}</p>}
-                </Link>
-              ))}
-            </div>
           )}
-        </Card>
+        </>
+      }
+      items={directory.items}
+      meta={directory.meta}
+      columns={INCIDENT_COLUMNS}
+      getRowId={(inc) => inc.id}
+      getRowLabel={(inc) => inc.incidentNumber}
+      getRowHref={(inc) => `/console/incidents/${inc.id}`}
+      renderPhoneCard={(inc) => <IncidentCard incident={inc} />}
+      views={kanban ? undefined : INCIDENT_VIEWS}
+      viewsLabel="Incident views"
+      onViewChange={(view) => url.setView(view)}
+      searchValue={url.state.q}
+      onSearchChange={(next) => url.setQuery(next)}
+      searchLabel="Search incidents"
+      searchPlaceholder="Search number, title, or location"
+      filters={<IncidentTypeFilter value={type} onChange={(value) => url.setFilter("type", value)} />}
+      toolbarExtras={
+        <DisplayModeSwitch
+          mode={kanban ? "kanban" : "list"}
+          onChange={(mode) => url.setScope(mode)}
+          options={[
+            { value: "list", label: "List" },
+            { value: "kanban", label: "Kanban" },
+          ]}
+        />
+      }
+      onSortChange={(sort) => url.setSort(sort)}
+      onPageChange={(page) => url.setPage(page)}
+      loading={loading}
+      error={loadError}
+      onRetry={() => setAttempt((n) => n + 1)}
+      emptyMessage={incidents.length > 0 || q || type ? "No harbor incidents match these filters." : "No incidents yet."}
+      hideTable={kanban && !loading}
+      storageKey="incidents"
+    >
+      {kanban && !loading && !loadError && (
+        <KanbanBoard
+          label="Incidents by status"
+          columns={INCIDENT_STATUSES}
+          items={directory.matches}
+          getColumn={(inc) => inc.status}
+          getRowId={(inc) => inc.id}
+          renderCard={(inc) => <IncidentCard incident={inc} />}
+        />
       )}
-    </PageShell>
+      {firstIncidentHint}
+    </IndexPage>
+  );
+}
+
+function SharedReportList() {
+  const url = useIndexUrlState(SHARED_URL);
+  const [reports, setReports] = useState<SharedIncidentReportSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    const { data, error } = await api.GET("/admin/incidents/shared");
+    setLoading(false);
+    if (!data) setLoadError(serverMessage(error) ?? "Could not load shared reports.");
+    else setReports(data);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const directory = localDirectory(reports, url.state, SHARED_DIRECTORY);
+
+  return (
+    <IndexPage<SharedIncidentReportSummary>
+      title="Shared incident reports"
+      subtitle="Approved filed report versions that another Authority shared with this one."
+      aboveTable={<HarborLogSubnav active="shared" />}
+      items={directory.items}
+      meta={directory.meta}
+      columns={SHARED_COLUMNS}
+      getRowId={(sh) => sh.shareId}
+      getRowLabel={(sh) => sh.incidentNumber}
+      getRowHref={(sh) => `/console/incidents/shared/${sh.shareId}`}
+      searchValue={url.state.q}
+      onSearchChange={(q) => url.setQuery(q)}
+      searchLabel="Search shared reports"
+      searchPlaceholder="Search title, number, or Authority"
+      filters={
+        <IncidentTypeFilter value={url.state.filters.type} onChange={(value) => url.setFilter("type", value)} />
+      }
+      onSortChange={(sort) => url.setSort(sort)}
+      onPageChange={(page) => url.setPage(page)}
+      loading={loading}
+      error={loadError}
+      onRetry={() => void load()}
+      emptyMessage={
+        reports.length > 0
+          ? "No shared reports match these filters."
+          : "No active incident report shares from other municipalities."
+      }
+      storageKey="incidents-shared"
+    />
   );
 }

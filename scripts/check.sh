@@ -65,7 +65,13 @@ classify_staging() {
           */package.json) need_pnpm_install=true ;;
         esac
         ;;
-      backend/migrations/* | backend/internal/db/schema.sql)
+      backend/internal/db/schema.sql)
+        need_backend=true
+        need_db_tests=true
+        # The Schema page draws this file (web/schema-map/schemaMap.ts).
+        need_web=true
+        ;;
+      backend/migrations/*)
         need_backend=true
         need_db_tests=true
         ;;
@@ -123,7 +129,7 @@ ensure_generators() {
   for tool in oapi-codegen sqlc; do
     if ! command -v "$tool" >/dev/null; then
       echo "check: $tool is missing. Install the pinned versions:" >&2
-      echo "  go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2" >&2
+      echo "  go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0" >&2
       echo "  go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1" >&2
       exit 1
     fi
@@ -165,7 +171,7 @@ if [ "$mode" = "staging" ]; then
   if [ "$docs_only" = "true" ]; then
     step "Only documentation files changed; staging check passes"
     record_pass ".staging"
-    printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
+    printf '\ncheck: staging check passed on %s. You may open a pull request into development.\n' "${sha:0:7}"
     exit 0
   fi
 
@@ -273,7 +279,7 @@ if [ "$mode" = "staging" ]; then
   fi
 
   record_pass ".staging"
-  printf '\ncheck: staging check passed on %s. You may push this commit to development.\n' "${sha:0:7}"
+  printf '\ncheck: staging check passed on %s. You may open a pull request into development.\n' "${sha:0:7}"
   exit 0
 fi
 

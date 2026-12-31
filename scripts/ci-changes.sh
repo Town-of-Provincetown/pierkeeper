@@ -10,7 +10,7 @@
 #   ci-changes.sh                       writes base, backend and web to $GITHUB_OUTPUT
 #
 # Environment for the second form: EVENT (github.event_name), PR_BASE (the pull request's base
-# commit), GH_TOKEN + GH_REPO (to list the earlier CI runs). Test: scripts/ci-changes_test.sh.
+# commit), QUEUE_BASE (the commit that the merge queue adds a change to), GH_TOKEN + GH_REPO (to list the earlier CI runs). Test: scripts/ci-changes_test.sh.
 set -euo pipefail
 
 # classify reads changed paths, one per line, and says which halves of the suite they need.
@@ -21,6 +21,8 @@ classify() {
     case "$f" in
       # Words only: no test, build or image reads them.
       docs/* | *.md | LICENSE | .github/dependabot.yml) ;;
+      # The Schema page draws this file (web/schema-map/schemaMap.ts), so a web test checks it.
+      backend/internal/db/schema.sql) backend=true web=true ;;
       backend/*) backend=true ;;
       web/* | e2e/*) web=true ;;
       # The contract, the shared packages, the lockfiles, the workflows and anything new.
@@ -49,6 +51,7 @@ main() {
   case "${EVENT:-}" in
     pull_request) base=$(git merge-base "${PR_BASE:?}" HEAD) ;;
     push) base=$(last_green || true) ;;
+    merge_group) base=${QUEUE_BASE:?} ;;
     # A manual run, or an event this script does not know, tests everything.
     *) base="" ;;
   esac
@@ -59,9 +62,18 @@ main() {
     return
   fi
 
-  echo "Changes since $base (the newest ancestor that passed CI):"
-  git diff --name-only "$base" HEAD | sed 's/^/  /'
-  { echo "base=$base"; git diff --name-only "$base" HEAD | classify; } >>"$out"
+  # Rename detection hides the old path. Removing code can require tests even when the new path is documentation.
+  local paths parts
+  paths=$(git diff --no-renames --name-only "$base" HEAD)
+  echo "Changes since $base:"
+  sed 's/^/  /' <<<"$paths"
+  parts=$(classify <<<"$paths")
+  # Some tests compare the two halves (tenancy/reserved_test.go reads web/src/App.tsx). A pull
+  # request runs only its own half, so the queue runs both for each change to code.
+  if [[ ${EVENT:-} == merge_group && $parts == *true* ]]; then
+    parts=$'backend=true\nweb=true'
+  fi
+  { echo "base=$base"; echo "$parts"; } >>"$out"
 }
 
 if [ "${1:-}" = "classify" ]; then

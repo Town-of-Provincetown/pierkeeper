@@ -10,9 +10,21 @@
    (`make generate`). The contract never drifts. Go: oapi-codegen → `internal/api/gen.go`.
    TS: openapi-typescript → `packages/core/src/generated/schema.ts`, run from `tools/codegen`
    (it needs the TypeScript 6 compiler API; see "Toolchain versions").
-   Go generation pins oapi-codegen v2.8.1 (the `go:generate` line in `internal/api/doc.go` and CI) to match the runtime dependency (`github.com/oapi-codegen/runtime` v1.8.0); move them together.
+   The `go:generate` line in `internal/api/doc.go` and CI pin the version of oapi-codegen. It must match the runtime dependency (`github.com/oapi-codegen/runtime` in `go.mod`); move them together. See "Toolchain versions" in [development.md](development.md#toolchain-versions).
 2. **sqlc is the DB boundary.** Write raw SQL in `queries/`, run `sqlc generate`. No
    ad-hoc stringly-typed SQL in handlers.
+   `make schema` also redraws the Schema page (`/console/schema`, Engine Room). The script
+   `web/schema-map/schemaMap.ts` reads `backend/internal/db/schema.sql` and
+   `web/schema-map/words.json`, and writes `web/src/schema/diagram.json`. The words say which box
+   each table is in, and the verb of each line. A new table, or a new link between two boxes,
+   stops the script until it has words: give it a box, or put it in `notShown` with a reason.
+   Put a table in a box only when people can use it on a screen. A line without `main` shows in
+   the words of a box and not in the diagram. `web/src/schema/schemaMap.test.ts` checks this.
+   The `counts` of a box name the numbers from `GET /admin/schema/counts`
+   (`backend/queries/schema_counts.sql`). Each number follows the rule of its list page, for the
+   authority in the address only. When a list page changes what it counts, change that query too.
+   The script also writes `platformDiagram.json` for Superusers (`/console/platform/schema`). In
+   `words.json`, `platform`, `platformBoxes` and `platformLines` hold what is different there.
 3. **Every tenant-scoped table carries `tenant_id`** and has RLS enabled + forced.
    Treat any unscoped tenant access as a defect.
 4. **The tenant comes from the resolved URL path only.** Never from a client-supplied id,
@@ -29,8 +41,9 @@
    **A request never needs a town record.** A person is signed in or out. The internal
    per-town record (`users`) is created when the person first acts in a town. A missing record
    gives an empty answer or creates the record; it is never a 401. 401 means no session. A
-   super user has no town admin power without a grant. Guard test:
-   `auth/no_record_refusal_test.go`. A query that shows or sends an email reads
+   Superuser has standing town-admin access inside any town without a `users` row, and each change
+   records `*_identity_id` for the audit and activity trails (`IsAdminHere`, test
+   `auth/identity_test.go`). Guard test: `auth/no_record_refusal_test.go`. A query that shows or sends an email reads
    `identities.email`, never `users.email` (guard test `db/users_email_guard_test.go`).
 6. **Server is the source of truth** for spatial validation, authorization, and money.
    The client may preview/optimize UX but never decides these.
@@ -61,8 +74,9 @@
    `postgis_version()` — and returns **503** `{status, database, postgis, detail}` (plus a
    server log) when either fails. It used to return a hardcoded `"ok"`, which let a total
    PostGIS outage look green for hours while every map/permit/application read 500'd. A
-   check that touches nothing verifies nothing. No `healthcheckPath` is configured on the
-   Railway `web` service, so a 503 cannot deadlock deploys. Optimize for compile-time and
+   check that touches nothing verifies nothing. Railway checks this path before a new version
+   gets traffic (`healthcheckPath` in `.railway/railway.ts`). A 503 stops the deployment, and the
+   previous version stays online. Optimize for compile-time and
    query-time verification (strict Go, type-safe SQL, typed contract).
 10. **Branding is data, never code.** Per-tenant name/colors/logo come from tenant
     config; no tenant identity is hardcoded in a component.
@@ -71,7 +85,9 @@
     are the source of truth for how we build. Any change to architecture, conventions,
     commands, schema/migrations, the API contract, env/config, or the roadmap MUST update
     AGENTS.md or the matching file under `docs/` in the *same* change — never as a
-    follow-up. If you finish a task and these files no longer match reality, the
+    follow-up. If the file is a [rule file](../process/git-and-release.md#rule-files), change it
+    in a linked pull request that you open together with the code. The work is not Done until
+    both pull requests merge. If you finish a task and these files no longer match reality, the
     task isn't done. Update the README too when user-facing setup or commands change.
 13. **Every page sets a title.** New web pages MUST call `usePageTitle("…")`
     (`web/src/usePageTitle.ts`) as their first hook — it sets `document.title`,
@@ -199,13 +215,13 @@
     a **balance button** (what the person owes here, → `/account/payments`; see "Payments page"), and an account menu (**My account · Payments · Messages · My profile · My vessels · My insurance · Sign out**). A visitor
     sees **Sign in · Create account**. An admin also sees a dark **Manage harbor** button
     with the open-applications count; it is the only door into the admin area. The **admin
-    area** (every `/admin/*` path) has an ocean blue bar (`AdminBar`, "{municipality} · Management Panel",
+    area** (every `/console/*` path) has an ocean blue bar (`AdminBar`, "{municipality} · Management Panel",
     **← Exit admin** back to the map, or to the chooser at `/towns` in the platform console, Sign out) and a side menu (`AdminSidebar`, a drawer on
     a phone) grouped **Helm Station** (Logbook first, Issue a permit, Sell a Product [requires `sales.record`],
     Review Applications [the combined queue/waitlist/permit destination], Send Messages [every admin reads conversations;
     sending to groups requires `messages.send`]), **Manifest** (one named record index per inventory tree,
     Accounting, People, Vessels), and **Engine Room** (Harbor settings, Finances, Permits,
-    Manage Products, Set up Vessels, Edit Applications), plus **Platform**
+    Manage Products, Set up Vessels, Edit Applications, Schema), plus **Platform**
     (Municipalities) for a platform super-admin at the root. The Management Panel chip and side menu identify the admin area.
     `OceanBar` shares decorative waves between both bars, with styles in `AdminNav.css`.
     The resident bar uses a sea-green gradient. The Management Panel keeps its ocean blue gradient.
@@ -219,17 +235,17 @@
     **The URL decides the context, never who the viewer is.** If you are in the admin area
     you get admin data; if you are in your personal area you get your own data; a click
     never moves you between them by surprise. `navAreaForPath` picks the area from the path
-    (`/admin/*` = admin), and the only override is **`useNavArea("none")`** (`Landing`, which
+    (`/console/*`, and the old `/admin/*`, = admin), and the only override is **`useNavArea("none")`** (`Landing`, which
     has its own header; the layout keeps the page at one position in the tree, so hiding the
     bar never remounts it — a test asserts this). A record reachable from both sides has TWO
-    URLs: `/permits/:key` + `/invoices/:id` (personal) and **`/admin/permits/:key`** +
-    **`/admin/invoices/:id`** (admin; `<PermitRecord mode="admin">` / `<InvoicePage mode="admin">`). Admin
+    URLs: `/permits/:key` + `/invoices/:id` (personal) and **`/console/permits/:key`** +
+    **`/console/invoices/:id`** (admin; `<PermitRecord mode="admin">` / `<InvoicePage mode="admin">`). Admin
     pages link to admin URLs, personal pages to personal URLs. At a personal URL, an admin who
     is not the holder gets a notice ("This record belongs to …") and an explicit **"Open it in
     the admin view →"** link, never the admin data. The admin invoice view has no payment
     controls; it shows the shared harbormaster actions (`InvoiceAdminActions`). **Mail follows the same rule:**
     a harbormaster's email links to an admin URL (e.g. the failed-bank-payment notice →
-    `/admin/invoices/{id}` via `adminInvoiceLink`), the holder's to the personal one. Pages do not render "Back to map" or "Home" links any more;
+    `/admin/invoices/{id}` via `adminInvoiceLink`, which redirects to `/console/invoices/{id}`), the holder's to the personal one. Pages do not render "Back to map" or "Home" links any more;
     `PageShell.backLink` is only for a real parent (a detail page back to its list). The
     map page (`Harbor.tsx`) fills the space under the bar (`absolute inset-0` inside the
     layout's `relative flex-1` content box); its floating panel keeps only the map actions.
@@ -262,8 +278,8 @@
     Apex changes write the platform audit log. The API requires an admin session and CSRF.
     **One page per kind of record, with a `mode`.** The permit record is ONE page,
     **`web/src/record/PermitRecord.tsx`** (`mode="personal" | "admin"`), not a boater page
-    plus an admin page: routes `/permits/:key` (personal), `/admin/permits/:key` and
-    `/admin/applications/:id` (admin). It reads `GET /permits/view/{key}` in both modes; the
+    plus an admin page: routes `/permits/:key` (personal), `/console/permits/:key` and
+    `/console/applications/:id` (admin). It reads `GET /permits/view/{key}` in both modes; the
     admin mode also reads `/admin/applications/{id}`, `/admin/permit-types`,
     `/admin/profile-fields` (and `/map` for a mooring). Shared sections render once
     (`RecordHeader`, `RecordDetails`, `OutstandingRequirements` — editable only for the holder,
@@ -289,13 +305,13 @@
     `record/PermitRecord.personal.test.tsx`, `record/PermitRecord.admin.test.tsx`.
     **A person follows the same pattern:** ONE page, **`web/src/people/PersonPage.tsx`**
     (`mode="personal" | "admin"`): **`/account`** ("My account", first in the account menu) and
-    **`/admin/users/:id`** (it replaced `AdminUserDetail`). Both render a header
+    **`/console/users/:id`** (it replaced `AdminUserDetail`). Both render a header
     (`PersonHeader`: name, email, and three figures — active permits, in progress, balance due),
     **Permits & applications** (the shared `RecordCard`, type-first), **Invoices**, **Profile**,
     **Vessels**, **Insurance**. Admin adds ONLY admin detail: role / account status /
     verification badges, Deactivate/Reactivate, the profile edited in place (`ProfileForm`
     with `userId`), the invoice rows WITH their actions (`InvoiceRow`), and admin links on
-    every card (`buildRecords` → `/admin/permits/…`). Personal links to the person's own pages
+    every card (`buildRecords` → `/console/permits/…`). Personal links to the person's own pages
     (`/permits/…`, `/invoices/…`, `/account/profile`, `/account/vessels`, `/account/insurance`;
     paying and replying stay on My permits). The admin mode reads ONE customer through optional
     filters: `GET /admin/applications?userId=`, `GET /admin/permits?holderUserId=`,
@@ -318,15 +334,15 @@
     charge each line is. Tests: `people/PersonPage.{admin,personal}.test.tsx`,
     `internal/api/person_filters_e2e_test.go`.
     **The invoice follows the same pattern** in **`web/src/invoice/`**: ONE page,
-    `InvoicePage` (`mode="personal" | "admin"`; `/invoices/:id` and `/admin/invoices/:id`) —
+    `InvoicePage` (`mode="personal" | "admin"`; `/invoices/:id` and `/console/invoices/:id`) —
     personal pays (card or bank, whole or part), admin shows `InvoiceAdminActions` (record a
     payment, void, resend, refund) and no payment controls. `InvoiceRow` (the Payments tab and
-    the permit record's invoices) links to `/admin/invoices/:id` and renders the SAME
+    the permit record's invoices) links to `/console/invoices/:id` and renders the SAME
     `InvoiceAdminActions`, so an invoice is managed one way everywhere. `InvoiceStatusBadge`
     lives there too. The old `pages/InvoiceShow.tsx` was renamed to `invoice/InvoicePage.tsx`.
 
 21. **Every interaction goes in the live feed.** The harbormaster's Logbook page
-    (`/admin/activity`) shows everything that happens in the municipality as it happens. A
+    (`/console/activity`) shows everything that happens in the municipality as it happens. A
     change that adds a NEW kind of interaction (a new action by a resident, a staff member or
     the system: for example, a deputy uploading photos of vessels before a storm) MUST, in the
     same change: add the kind to `feed.Kinds` (`internal/feed/kinds.go`, with its category and
@@ -386,4 +402,21 @@
     Unknown columns return `400` `ErrorResponse { message, field }`. The writer streams rows
     without a hard row cap. It writes a UTF-8 BOM, applies RFC 4180 quoting, and prefixes
     leading `=`, `+`, `-`, `@`, `\t`, and `\r` cells. Error logs and Sentry events never include
-    customer records.
+    customer records. An error after the first row breaks the connection, so the browser never
+    saves a short file.
+    - **Record.** Before the first row, `csv.Serve` writes one `admin_audit_log` row
+      (`records.exported`: the export, the columns, the view, the filter names and the number of
+      requested rows) and one minor Logbook row. It never stores the search text. When the
+      record fails, the server exports nothing. Set `Records` in `csv.Config` to name the
+      records in the Logbook sentence.
+    - **Time zone.** The request can hold `timeZone` (an IANA name). A new export formats its
+      dates with `Request.Location()`. The web always sends it.
+    - **Web.** Give `IndexPage` the `exportCsv` prop. It shows the Export button, **Export
+      selected** and the column chooser (`web/src/export/ExportDialog.tsx`). The column keys of the
+      list are the keys of the server. Give `filters` (`directoryExportFilters`) when the server
+      filters the list, or `matchingIds` when `localDirectory` does.
+    - **Background.** `ExportProvider` is above the router (`tenant/ContextShell.tsx`), so an
+      export goes on when the person opens another page or town. Closing the tab stops it, so
+      the browser asks first. There is no queue on the server.
+    - **Full archive.** Harbor settings has a "Full data archive" section. Its button has no
+      action yet: a person asks PierKeeper administration (#26).

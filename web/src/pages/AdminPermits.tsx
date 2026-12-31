@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChartRecords } from "../nav/chartRecords";
 import { Link, useNavigate } from "react-router";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
@@ -8,6 +9,7 @@ import { apiCall, serverMessage } from "../lib/apiCall";
 import { createBulkSelectionHandoff, useBulkDirectorySelection } from "../lib/bulkSelection";
 import { formatPeriod, money } from "../lib/format";
 import {
+  directoryExportFilters,
   DirectoryRequestError,
   useAbortableDirectoryFetch,
   useIndexUrlState,
@@ -524,6 +526,29 @@ export function RecordsRegistry({
     queryParams,
   );
 
+  // The chart shows the permits on this page of the list, at their mooring or mooring field.
+  useChartRecords(
+    data
+      ? {
+          kind: "permit",
+          noun: { one: "permit", many: "permits" },
+          indexRoute: "/console/permits",
+          matching: data.meta.total,
+          records: data.items.map((item) => ({
+            id: item.key,
+            label: item.spotLabel || recordHeadline(item),
+            route: item.href,
+            places: item.mooringId
+              ? [{ mooringId: item.mooringId }]
+              : item.mooringFieldId
+                ? [{ areaId: item.mooringFieldId }]
+                : [],
+            detail: [item.holderName || item.holderEmail, item.vesselName, item.permitNumber].filter(Boolean).join(" · ") || undefined,
+          })),
+        }
+      : null,
+  );
+
   useEffect(() => {
     const items = data?.items;
     if (!items || items.length === 0) return;
@@ -833,6 +858,14 @@ export function RecordsRegistry({
       pageTitle={false}
       subtitle="Applications and granted permits across every status."
       storageKey={PERMITS_LIST_KEY}
+      exportCsv={{
+        path: "/admin/permits/directory/export",
+        noun: { one: "permit record", many: "permit records" },
+        filters: directoryExportFilters(urlState.state),
+        // A row key is an application id, or "permit-" and the id of a permit without one.
+        recordIds: (keys) => keys.map((key) => key.replace(/^permit-/, "")),
+      }}
+      onChart
       className="p-0 sm:p-0 min-h-0"
       items={data?.items ?? []}
       meta={data?.meta ?? null}

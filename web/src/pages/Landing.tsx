@@ -1,3 +1,4 @@
+import { PierKeeperMark, PierKeeperWordmark } from "../tideline/PierKeeperMark";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { usePageTitle } from "../usePageTitle";
@@ -32,28 +33,6 @@ type View = (typeof VIEWS)[number];
 function Arrow() {
   return <span aria-hidden="true">↗</span>;
 }
-function Mark() {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path
-        d="M16 5v20M10 12h12M5 19c0 7 11 9 11 9s11-2 11-9M5 19l-2 4m24-4 2 4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="16" cy="5" r="3" fill="currentColor" />
-    </svg>
-  );
-}
-function Brand() {
-  return (
-    <span className="landing-brand">
-      <Mark />
-      PierKeeper<span className="brand-dot">.</span>
-    </span>
-  );
-}
-
 // Landing is the public page for a visitor who is not signed in. It shows at "/" over the one map of the
 // towns (map/MapFrame.tsx), and at "/explore" (`explore`) the content slides away and the same
 // map is the page. One component serves both paths, so the navigation between them keeps the
@@ -161,24 +140,26 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
       <a className="landing-skip" href="#main">
         Skip to content
       </a>
-      <header className="landing-nav landing-container">
-        <a href="#" aria-label="PierKeeper home">
-          <Brand />
-        </a>
-        <nav aria-label="Main navigation">
-          <a className="landing-nav-section" href="#product">
-            The harbor
+      <header className="landing-container landing-header">
+        <div className="landing-nav landing-glass">
+          <a href="#" aria-label="PierKeeper home">
+            <PierKeeperWordmark className="landing-brand" />
           </a>
-          <a className="landing-nav-section" href="#office">
-            The office
-          </a>
-          <Link to="/explore">Map</Link>
-          <Link to="/login">Sign in</Link>
-        </nav>
+          <nav aria-label="Main navigation">
+            <a className="landing-nav-section" href="#product">
+              The harbor
+            </a>
+            <a className="landing-nav-section" href="#office">
+              The office
+            </a>
+            <Link to="/explore">Map</Link>
+            <Link to="/login">Sign in</Link>
+          </nav>
+        </div>
       </header>
       <main id="main">
         <section className="landing-hero landing-container">
-          <div className="hero-copy">
+          <div className="hero-copy landing-glass">
             <p className="landing-eyebrow">
               <span className="status-dot" /> TOWN OF PROVINCETOWN
             </p>
@@ -203,7 +184,7 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
               Owned by the Town of Provincetown.
             </p>
           </div>
-          <div className="hero-coordinate" aria-hidden="true">
+          <div className="hero-coordinate landing-glass" aria-hidden="true">
             <span>OFFICE ↔ WATERFRONT</span>
             <span>ONE SHARED VIEW</span>
           </div>
@@ -212,10 +193,10 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
             <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
           </p>
         </section>
-        <div className="landing-solid">
         <section className="landing-container landing-preview">
           <ProductPreview />
         </section>
+        <div className="landing-solid">
         <section
           className="landing-scope"
           aria-label="Supported waterfront services"
@@ -313,7 +294,7 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
                   <span>A simpler path for residents.</span>
                 </h2>
               </div>
-              <Mark />
+              <PierKeeperMark className="office-mark" />
             </div>
             <div className="audience-grid">
               <article>
@@ -430,7 +411,7 @@ export default function Landing({ explore = false }: { explore?: boolean }) {
       </main>
       <footer className="landing-solid landing-footer-wrap">
         <div className="landing-container landing-footer">
-          <Brand />
+          <PierKeeperWordmark className="landing-brand" />
           <p>Harbor software for the Town of Provincetown.</p>
           <Link to="/login">
             Sign in <Arrow />

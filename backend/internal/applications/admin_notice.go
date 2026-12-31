@@ -14,11 +14,13 @@ import (
 )
 
 type adminVesselFacts struct {
-	Name         string
-	Type         string
-	LoaFt        float64
-	Registration string
-	HullID       string
+	Name          string
+	Type          string
+	LoaFt         float64
+	Registration  string
+	HullID        string
+	Documentation string
+	Serial        string
 }
 
 type adminFieldAnswer struct {
@@ -113,11 +115,13 @@ func (s *Service) loadAdminAppNotice(ctx context.Context, tenantID, appID uuid.U
 			ApplicantEmail:    strings.TrimSpace(row.ApplicantEmail),
 			ApplicantPhone:    strings.TrimSpace(row.ApplicantPhone),
 			Vessel: adminVesselFacts{
-				Name:         strings.TrimSpace(row.VesselName),
-				Type:         strings.TrimSpace(row.VesselType),
-				LoaFt:        row.VesselLoaFt,
-				Registration: stringMapField(vesselFV, "registration_number"),
-				HullID:       firstNonEmpty(stringMapField(vesselFV, "hull_id"), strings.TrimSpace(row.InsuranceHullID)),
+				Name:          strings.TrimSpace(row.VesselName),
+				Type:          strings.TrimSpace(row.VesselType),
+				LoaFt:         row.VesselLoaFt,
+				Registration:  stringMapField(vesselFV, "registration_number"),
+				HullID:        firstNonEmpty(stringMapField(vesselFV, "hull_id"), strings.TrimSpace(row.InsuranceHullID)),
+				Documentation: stringMapField(vesselFV, "documentation_number"),
+				Serial:        stringMapField(vesselFV, "serial_number"),
 			},
 			PermitAnswers: permitAnswers,
 			ProfileFacts:  profileFacts,
@@ -268,11 +272,17 @@ func appendVesselFactLines(out []string, v adminVesselFacts) []string {
 	if len(parts) > 0 {
 		out = append(out, "Vessel: "+strings.Join(parts, " · "))
 	}
+	if s := strings.TrimSpace(v.Documentation); s != "" {
+		out = append(out, "USCG documentation #: "+s)
+	}
 	if s := strings.TrimSpace(v.Registration); s != "" {
-		out = append(out, "Registration #: "+s)
+		out = append(out, "State registration #: "+s)
 	}
 	if s := strings.TrimSpace(v.HullID); s != "" {
 		out = append(out, "Hull ID: "+s)
+	}
+	if s := strings.TrimSpace(v.Serial); s != "" {
+		out = append(out, "Manufacturer serial #: "+s)
 	}
 	return out
 }

@@ -128,3 +128,8 @@ FROM attachments
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
   AND removed_at IS NULL
 ORDER BY created_at ASC, id ASC;
+
+-- name: MoveAttachmentsToEntity :exec
+UPDATE attachments
+SET entity_id = sqlc.arg(to_entity_id)
+WHERE entity_type = sqlc.arg(entity_type) AND entity_id = sqlc.arg(from_entity_id);

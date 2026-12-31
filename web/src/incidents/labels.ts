@@ -1,13 +1,13 @@
 import type { TidelineState } from "../tideline/StateGlyph";
 import type { IncidentStatus, IncidentType, LogEntryType } from "./types";
 
+/** The types that staff can choose. "observation" is the stored value for no type. */
 export const ENTRY_TYPES: readonly { value: LogEntryType; label: string }[] = [
-  { value: "observation", label: "Observation" },
   { value: "patrol", label: "Patrol" },
   { value: "assist", label: "Assist" },
   { value: "enforcement", label: "Enforcement" },
   { value: "maintenance", label: "Maintenance" },
-  { value: "other", label: "Other" },
+  { value: "customer", label: "Customer" },
 ];
 
 export const INCIDENT_TYPES: readonly { value: IncidentType; label: string }[] = [
@@ -29,12 +29,12 @@ export const INCIDENT_TYPES: readonly { value: IncidentType; label: string }[] =
 
 export const INCIDENT_STATUSES: readonly { value: IncidentStatus; label: string }[] = [
   { value: "draft", label: "Draft" },
-  { value: "open", label: "Open" },
   { value: "filed", label: "Filed" },
-  { value: "closed", label: "Closed" },
 ];
 
+/** The name of an entry type. An entry with no type has an empty name. */
 export function entryTypeLabel(value: string): string {
+  if (value === "observation") return "";
   return ENTRY_TYPES.find((item) => item.value === value)?.label ?? value;
 }
 
@@ -47,16 +47,7 @@ export function incidentStatusLabel(value: string): string {
 }
 
 export function incidentTidelineState(status: string): TidelineState {
-  switch (status) {
-    case "filed":
-      return "held";
-    case "open":
-      return "asked_for";
-    case "closed":
-      return "in_grace";
-    default:
-      return "open";
-  }
+  return status === "filed" ? "held" : "open";
 }
 
 export function formatDateTime(iso?: string | null): string {

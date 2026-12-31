@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_FILTERS, apiQuery, applyScope, countsQuery, dayHeading, filtersToQuery, groupByDay, isPastRange,
-  mergeNew, queryToFilters, rangeBounds, sentenceParts, unseen, windowStart, type ActivityItem, type Filters,
+  ACTIVITY_GROUPS, CATEGORIES, DEFAULT_FILTERS, apiQuery, applyScope, byEventTime, countsQuery, dayHeading, filtersToQuery,
+  foldRoutine, groupByDay, groupCount, isPastRange, mergeNew, queryToFilters, rangeBounds, sentenceParts, unseen, windowStart, type ActivityItem, type Filters,
 } from "./feedState";
 
 function item(id: number, occurredAt = "2026-10-09T15:00:00Z"): ActivityItem {
@@ -30,6 +30,25 @@ describe("windowStart", () => {
   });
 });
 
+describe("the timeline", () => {
+  it("sorts by the time of the event, in either order", () => {
+    const rows = [item(3, "2026-10-09T10:00:00Z"), item(2, "2026-10-09T12:00:00Z"), item(1, "2026-10-09T11:00:00Z")];
+    expect(byEventTime(rows, "newest").map((i) => i.id)).toEqual([2, 1, 3]);
+    expect(byEventTime(rows, "oldest").map((i) => i.id)).toEqual([3, 1, 2]);
+  });
+  it("folds two or more routine rows in a row, and leaves one alone", () => {
+    const minor = (id: number): ActivityItem => ({ ...item(id), prominence: "minor" });
+    const blocks = foldRoutine([minor(6), minor(5), item(4), minor(3), item(2)]);
+    expect(blocks.map((b) => (b.kind === "routine" ? b.items.map((i) => i.id) : b.item.id))).toEqual([[6, 5], 4, 3, 2]);
+  });
+  it("puts each category in one group and adds the counts", () => {
+    const grouped = ACTIVITY_GROUPS.flatMap((g) => g.categories);
+    expect([...grouped].sort()).toEqual(CATEGORIES.map((c) => c.key).sort());
+    expect(groupCount(["payments", "sales"], { payments: 3, sales: 2, people: 9 })).toBe(5);
+    expect(groupCount([], { payments: 3, people: 9 })).toBe(12);
+  });
+});
+
 describe("mergeNew", () => {
   it("adds only new ids and keeps newest first", () => {
     const { items, added } = mergeNew([item(5), item(3)], [item(3), item(4), item(7)]);
@@ -43,6 +62,12 @@ describe("mergeNew", () => {
   it("returns the same list when nothing is new", () => {
     const list = [item(2)];
     expect(mergeNew(list, [item(2)]).items).toBe(list);
+  });
+  it("replaces a row that changed and does not call it new", () => {
+    const changed = { ...item(2), recordedAt: "2026-10-09T16:00:00Z", summary: "Changed" };
+    const { items, added } = mergeNew([item(3), item(2)], [changed]);
+    expect(items.map((i) => i.summary)).toEqual(["Row 3", "Changed"]);
+    expect(added).toEqual([]);
   });
   it("unseen drops ids already shown and repeated ids", () => {
     expect(unseen([item(1)], [item(1), item(2), item(2)]).map((i) => i.id)).toEqual([2]);

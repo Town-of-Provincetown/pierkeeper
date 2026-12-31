@@ -48,7 +48,7 @@ export function VesselHeader({
     .filter((value) => value != null && value !== "")
     .map(formatValue)
     .join(" · ");
-  const identifiers = ["registration_number", "hull_id"].filter(
+  const identifiers = ["documentation_number", "registration_number", "hull_id", "serial_number"].filter(
     (key) => values[key] != null && values[key] !== "",
   );
   const facts: FactsBoxFact[] = identifiers.map((key) => ({

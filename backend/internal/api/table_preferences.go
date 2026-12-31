@@ -74,6 +74,8 @@ var (
 				"location",
 				"insurance",
 				"hullId",
+				"documentation",
+				"serial",
 				"draft",
 				"makeModel",
 			},

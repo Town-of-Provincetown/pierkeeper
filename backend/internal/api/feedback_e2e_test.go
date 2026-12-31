@@ -97,6 +97,9 @@ func TestFeedbackE2E(t *testing.T) {
 	if bug.Municipality == nil || bug.Municipality.Slug != "ptown" {
 		t.Fatalf("municipality: %+v, want ptown (from the path)", bug.Municipality)
 	}
+	if bug.Sender == nil || bug.Sender.Email != "fb@x.test" || bug.Sender.Role != "customer" {
+		t.Fatalf("sender: %+v, want the resident", bug.Sender)
+	}
 	for _, want := range []string{"The map is blank on my phone.\nI tried twice.", "Sent with the feedback button.", "Browser: Mozilla/5.0 (iPhone)", "Window: 390 × 844 pixels"} {
 		if !strings.Contains(bug.WhatHappened, want) {
 			t.Fatalf("text %q does not hold %q", bug.WhatHappened, want)
@@ -121,6 +124,19 @@ func TestFeedbackE2E(t *testing.T) {
 	decodeStatus(t, ops.get("/api/v1/admin/tracker/items?q=tide"), 200, &rows)
 	var idea trackerItemJSON
 	decodeStatus(t, ops.get("/api/v1/admin/tracker/items/"+strconv.Itoa(rows[0].Number)), 200, &idea)
+	if idea.Sender == nil || idea.Sender.Name != "Olive Ops" || idea.Sender.Email != "ops@harbor.app" || idea.Sender.Role != "superuser" {
+		t.Fatalf("sender: %+v, want the super user", idea.Sender)
+	}
+	// The same resident as an admin of the town of the item.
+	if _, err := e.superPool.Exec(ctx, `INSERT INTO users (tenant_id, identity_id, email, role)
+		SELECT t.id, ie.identity_id, ie.email, 'admin' FROM tenants t, identity_emails ie
+		WHERE t.slug = 'ptown' AND ie.email = 'fb@x.test'`); err != nil {
+		t.Fatal(err)
+	}
+	decodeStatus(t, ops.get("/api/v1/admin/tracker/items/"+strconv.Itoa(bug.Number)), 200, &bug)
+	if bug.Sender == nil || bug.Sender.Role != "admin" {
+		t.Fatalf("sender: %+v, want a town admin", bug.Sender)
+	}
 	if idea.Kind != "feature" || idea.Municipality != nil || !strings.HasPrefix(idea.WhatItDoes, "Show the tide on the chart.") {
 		t.Fatalf("idea: %+v", idea)
 	}

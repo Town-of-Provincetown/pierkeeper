@@ -184,18 +184,18 @@ const createIncident = `-- name: CreateIncident :one
 INSERT INTO incidents (
     id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12,
-    $13, $14, $15, $16, $17, $18, $19,
-    $20, $21, $22
+    $13, $14, $15,
+    $16, $17, $18
 )
 RETURNING id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 `
 
@@ -215,10 +215,6 @@ type CreateIncidentParams struct {
 	InvolvedPeople        []byte             `json:"involved_people"`
 	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
 	Narrative             string             `json:"narrative"`
-	Findings              string             `json:"findings"`
-	ActionsTaken          string             `json:"actions_taken"`
-	Outcome               string             `json:"outcome"`
-	FollowUp              string             `json:"follow_up"`
 	CreatedByUserID       pgtype.UUID        `json:"created_by_user_id"`
 	CreatedByIdentityID   pgtype.UUID        `json:"created_by_identity_id"`
 	CreatedByName         string             `json:"created_by_name"`
@@ -241,10 +237,6 @@ func (q *Queries) CreateIncident(ctx context.Context, arg CreateIncidentParams) 
 		arg.InvolvedPeople,
 		arg.SelectedAttachmentIds,
 		arg.Narrative,
-		arg.Findings,
-		arg.ActionsTaken,
-		arg.Outcome,
-		arg.FollowUp,
 		arg.CreatedByUserID,
 		arg.CreatedByIdentityID,
 		arg.CreatedByName,
@@ -266,10 +258,6 @@ func (q *Queries) CreateIncident(ctx context.Context, arg CreateIncidentParams) 
 		&i.InvolvedPeople,
 		&i.SelectedAttachmentIds,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.CreatedByUserID,
 		&i.CreatedByIdentityID,
 		&i.CreatedByName,
@@ -283,20 +271,20 @@ const createIncidentReport = `-- name: CreateIncidentReport :one
 INSERT INTO incident_reports (
     id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13,
-    $14, $15, $16, $17, $18, $19,
-    $20, $21, $22,
-    $23, $24, $25
+    $14, $15,
+    $16, $17, $18,
+    $19, $20, $21
 )
 RETURNING id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at
 `
@@ -317,10 +305,6 @@ type CreateIncidentReportParams struct {
 	ResponsibleName   string             `json:"responsible_name"`
 	InvolvedPeople    []byte             `json:"involved_people"`
 	Narrative         string             `json:"narrative"`
-	Findings          string             `json:"findings"`
-	ActionsTaken      string             `json:"actions_taken"`
-	Outcome           string             `json:"outcome"`
-	FollowUp          string             `json:"follow_up"`
 	TimelineSnapshot  []byte             `json:"timeline_snapshot"`
 	EvidenceSnapshot  []byte             `json:"evidence_snapshot"`
 	CustodySnapshot   []byte             `json:"custody_snapshot"`
@@ -346,10 +330,6 @@ func (q *Queries) CreateIncidentReport(ctx context.Context, arg CreateIncidentRe
 		arg.ResponsibleName,
 		arg.InvolvedPeople,
 		arg.Narrative,
-		arg.Findings,
-		arg.ActionsTaken,
-		arg.Outcome,
-		arg.FollowUp,
 		arg.TimelineSnapshot,
 		arg.EvidenceSnapshot,
 		arg.CustodySnapshot,
@@ -374,10 +354,6 @@ func (q *Queries) CreateIncidentReport(ctx context.Context, arg CreateIncidentRe
 		&i.ResponsibleName,
 		&i.InvolvedPeople,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.TimelineSnapshot,
 		&i.EvidenceSnapshot,
 		&i.CustodySnapshot,
@@ -586,7 +562,7 @@ func (q *Queries) DeleteLogEntrySubjects(ctx context.Context, logEntryID uuid.UU
 const getIncident = `-- name: GetIncident :one
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE id = $1
@@ -611,10 +587,6 @@ func (q *Queries) GetIncident(ctx context.Context, id uuid.UUID) (Incident, erro
 		&i.InvolvedPeople,
 		&i.SelectedAttachmentIds,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.CreatedByUserID,
 		&i.CreatedByIdentityID,
 		&i.CreatedByName,
@@ -627,7 +599,7 @@ func (q *Queries) GetIncident(ctx context.Context, id uuid.UUID) (Incident, erro
 const getIncidentForUpdate = `-- name: GetIncidentForUpdate :one
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE id = $1
@@ -653,10 +625,6 @@ func (q *Queries) GetIncidentForUpdate(ctx context.Context, id uuid.UUID) (Incid
 		&i.InvolvedPeople,
 		&i.SelectedAttachmentIds,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.CreatedByUserID,
 		&i.CreatedByIdentityID,
 		&i.CreatedByName,
@@ -669,7 +637,7 @@ func (q *Queries) GetIncidentForUpdate(ctx context.Context, id uuid.UUID) (Incid
 const getIncidentReport = `-- name: GetIncidentReport :one
 SELECT id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at
 FROM incident_reports
@@ -700,10 +668,6 @@ func (q *Queries) GetIncidentReport(ctx context.Context, arg GetIncidentReportPa
 		&i.ResponsibleName,
 		&i.InvolvedPeople,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.TimelineSnapshot,
 		&i.EvidenceSnapshot,
 		&i.CustodySnapshot,
@@ -888,6 +852,44 @@ func (q *Queries) GetTenantBasicByID(ctx context.Context, id uuid.UUID) (GetTena
 	var i GetTenantBasicByIDRow
 	err := row.Scan(&i.ID, &i.Slug, &i.Name)
 	return i, err
+}
+
+const incidentEditRunOpen = `-- name: IncidentEditRunOpen :one
+SELECT EXISTS (
+    SELECT 1 FROM admin_audit_log a
+    WHERE a.tenant_id = $1
+      AND a.action = 'incident.update'
+      AND a.created_at > now() - interval '30 minutes'
+      AND a.actor_identity_id IS NOT DISTINCT FROM $2::uuid
+      AND a.actor_user_id IS NOT DISTINCT FROM $3::uuid
+      AND a.detail->>'incidentId' = $4::text
+      AND NOT EXISTS (
+          SELECT 1 FROM incident_reports r
+          WHERE r.tenant_id = a.tenant_id AND r.incident_id::text = a.detail->>'incidentId'
+            AND r.filed_at >= a.created_at
+      )
+) AS open
+`
+
+type IncidentEditRunOpenParams struct {
+	TenantID        uuid.UUID   `json:"tenant_id"`
+	ActorIdentityID pgtype.UUID `json:"actor_identity_id"`
+	ActorUserID     pgtype.UUID `json:"actor_user_id"`
+	IncidentID      string      `json:"incident_id"`
+}
+
+// True while this person's run of edits to the incident continues: an edit by the same person in
+// the last 30 minutes, and no report filed since that edit. Call it before the audit insert.
+func (q *Queries) IncidentEditRunOpen(ctx context.Context, arg IncidentEditRunOpenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, incidentEditRunOpen,
+		arg.TenantID,
+		arg.ActorIdentityID,
+		arg.ActorUserID,
+		arg.IncidentID,
+	)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
 }
 
 const insertIncidentEntry = `-- name: InsertIncidentEntry :exec
@@ -1136,7 +1138,7 @@ func (q *Queries) ListIncidentReportSharesByIncidentID(ctx context.Context, inci
 const listIncidentReportsByIncidentID = `-- name: ListIncidentReportsByIncidentID :many
 SELECT id, tenant_id, incident_id, version_number, report_kind, title, incident_number,
     incident_type, status_at_filing, occurred_at, location_text, weather_text, responsible_name,
-    involved_people, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, narrative,
     timeline_snapshot, evidence_snapshot, custody_snapshot,
     filed_by_user_id, filed_by_identity_id, filed_by_name, filed_at
 FROM incident_reports
@@ -1169,10 +1171,6 @@ func (q *Queries) ListIncidentReportsByIncidentID(ctx context.Context, incidentI
 			&i.ResponsibleName,
 			&i.InvolvedPeople,
 			&i.Narrative,
-			&i.Findings,
-			&i.ActionsTaken,
-			&i.Outcome,
-			&i.FollowUp,
 			&i.TimelineSnapshot,
 			&i.EvidenceSnapshot,
 			&i.CustodySnapshot,
@@ -1236,7 +1234,7 @@ func (q *Queries) ListIncidentSummariesByEntryIDs(ctx context.Context, entryIds 
 const listIncidents = `-- name: ListIncidents :many
 SELECT id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 FROM incidents
 WHERE ($1::text IS NULL OR status = $1::text)
@@ -1287,10 +1285,6 @@ func (q *Queries) ListIncidents(ctx context.Context, arg ListIncidentsParams) ([
 			&i.InvolvedPeople,
 			&i.SelectedAttachmentIds,
 			&i.Narrative,
-			&i.Findings,
-			&i.ActionsTaken,
-			&i.Outcome,
-			&i.FollowUp,
 			&i.CreatedByUserID,
 			&i.CreatedByIdentityID,
 			&i.CreatedByName,
@@ -1615,6 +1609,39 @@ func (q *Queries) ListOtherTenantsForSharing(ctx context.Context, id uuid.UUID) 
 	return items, nil
 }
 
+const lockLogEntriesByIDs = `-- name: LockLogEntriesByIDs :many
+SELECT id, superseded_by_id
+FROM log_entries
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR SHARE
+`
+
+type LockLogEntriesByIDsRow struct {
+	ID             uuid.UUID   `json:"id"`
+	SupersededByID pgtype.UUID `json:"superseded_by_id"`
+}
+
+func (q *Queries) LockLogEntriesByIDs(ctx context.Context, ids []uuid.UUID) ([]LockLogEntriesByIDsRow, error) {
+	rows, err := q.db.Query(ctx, lockLogEntriesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockLogEntriesByIDsRow
+	for rows.Next() {
+		var i LockLogEntriesByIDsRow
+		if err := rows.Scan(&i.ID, &i.SupersededByID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markLogEntrySuperseded = `-- name: MarkLogEntrySuperseded :exec
 UPDATE log_entries
 SET superseded_at = now(),
@@ -1630,6 +1657,23 @@ type MarkLogEntrySupersededParams struct {
 
 func (q *Queries) MarkLogEntrySuperseded(ctx context.Context, arg MarkLogEntrySupersededParams) error {
 	_, err := q.db.Exec(ctx, markLogEntrySuperseded, arg.SupersededByID, arg.ID)
+	return err
+}
+
+const moveIncidentEntryLinks = `-- name: MoveIncidentEntryLinks :exec
+UPDATE incident_entries
+SET log_entry_id = $1
+WHERE log_entry_id = $2
+`
+
+type MoveIncidentEntryLinksParams struct {
+	ToEntryID   uuid.UUID `json:"to_entry_id"`
+	FromEntryID uuid.UUID `json:"from_entry_id"`
+}
+
+// A correction takes the place of the original entry in every incident.
+func (q *Queries) MoveIncidentEntryLinks(ctx context.Context, arg MoveIncidentEntryLinksParams) error {
+	_, err := q.db.Exec(ctx, moveIncidentEntryLinks, arg.ToEntryID, arg.FromEntryID)
 	return err
 }
 
@@ -1722,15 +1766,11 @@ SET title = $1,
     involved_people = $10,
     selected_attachment_ids = $11::uuid[],
     narrative = $12,
-    findings = $13,
-    actions_taken = $14,
-    outcome = $15,
-    follow_up = $16,
     updated_at = now()
-WHERE id = $17
+WHERE id = $13
 RETURNING id, tenant_id, incident_number, title, incident_type, status, occurred_at,
     location_text, weather_text, responsible_user_id, responsible_identity_id, responsible_name,
-    involved_people, selected_attachment_ids, narrative, findings, actions_taken, outcome, follow_up,
+    involved_people, selected_attachment_ids, narrative,
     created_by_user_id, created_by_identity_id, created_by_name, created_at, updated_at
 `
 
@@ -1747,10 +1787,6 @@ type UpdateIncidentParams struct {
 	InvolvedPeople        []byte             `json:"involved_people"`
 	SelectedAttachmentIds []uuid.UUID        `json:"selected_attachment_ids"`
 	Narrative             string             `json:"narrative"`
-	Findings              string             `json:"findings"`
-	ActionsTaken          string             `json:"actions_taken"`
-	Outcome               string             `json:"outcome"`
-	FollowUp              string             `json:"follow_up"`
 	ID                    uuid.UUID          `json:"id"`
 }
 
@@ -1768,10 +1804,6 @@ func (q *Queries) UpdateIncident(ctx context.Context, arg UpdateIncidentParams) 
 		arg.InvolvedPeople,
 		arg.SelectedAttachmentIds,
 		arg.Narrative,
-		arg.Findings,
-		arg.ActionsTaken,
-		arg.Outcome,
-		arg.FollowUp,
 		arg.ID,
 	)
 	var i Incident
@@ -1791,10 +1823,6 @@ func (q *Queries) UpdateIncident(ctx context.Context, arg UpdateIncidentParams) 
 		&i.InvolvedPeople,
 		&i.SelectedAttachmentIds,
 		&i.Narrative,
-		&i.Findings,
-		&i.ActionsTaken,
-		&i.Outcome,
-		&i.FollowUp,
 		&i.CreatedByUserID,
 		&i.CreatedByIdentityID,
 		&i.CreatedByName,

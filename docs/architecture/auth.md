@@ -398,6 +398,23 @@ and evidence for staff and device controls.
 Public-record disclosure policy is a separate review. This program does not select public
 waitlist fields or change their publication policy.
 
+## Preview sign-in (pull request previews only)
+
+The sign-in page of a pull request preview shows four choices: **Visitor**, **Customer**, **Admin** and **Superuser**.
+No choice needs a password. **Visitor** signs out. The other choices call `POST /auth/preview-sign-in` with a role.
+The server signs in as the demo person of that role (`previewdb/people.go`). A request cannot name another account.
+The preview banner has a **Switch user** link to the sign-in page. **Use email and password** keeps the normal form.
+
+Everyone who has the address of a preview can sign in to it, also as Superuser. Never put real data in a preview.
+A preview has its own database with demo data. It has no GitHub write access, and `EMAIL_ALLOWLIST` limits its email.
+
+No environment variable turns this on. `applyPreview` (`cmd/server`) turns it on when both checks pass (`previewdb.OpenSignIn`):
+
+- The Railway environment name is the name of a pull request preview.
+- The platform host ends with `.up.railway.app`.
+
+Development, staging and production fail both checks. There the endpoint answers 404, and no demo person exists.
+
 ## Test sign-in (issue #262; disabled by default)
 
 An operator can enable a user picker at `/login` on an approved nonproduction Railway deployment.

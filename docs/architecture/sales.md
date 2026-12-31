@@ -146,9 +146,11 @@ reader, no stock count and no sales tax.
   run zero, audit rows), `db/migrate_products_sales_test.go`, `sales/sales_test.go`,
   `finance/gl_code_usage_test.go`.
 - **Web (`web/src/sales/`).**
-  - **Setup → Products** (`/admin/products`, "Products", `AdminProducts.tsx`): the list
-    (price per unit, GL code, "sold N times", Inactive / "Needs a GL code" badges) and one
-    `ProductForm` for create and edit. Create collapses into the list; edit autosaves with `useAutosave`
+  - **Setup → Products** (`/admin/products`, "Products", `AdminProducts.tsx`): a List Page
+    (`IndexPage` with `localDirectory`; tabs All, Active, Inactive and Archived; search by name or GL code;
+    a filter for online sale; status Active, Inactive or "Needs a GL code") and one
+    `ProductForm`, above the list, for create and edit. A click on a row opens the edit form.
+    Create collapses into the list; edit autosaves with `useAutosave`
     and `SaveStatus`, and closes on `Done` (convention #18). **Active** is disabled with "Choose a GL code first."
     until a usable code is chosen (`glCodeUsable`); a new product turns Active on by itself
     when one is chosen. A field error shows under its input; a 409 with no field is a flash

@@ -5,7 +5,7 @@
 //   3. placing (`onPick`): a mooring is claimed, a mooring block shows its card, else the
 //      point in the water is the new place;
 //   4. the information pop-up: a mooring, else a 3D structure, else a mooring block (not on a
-//      drawing page, where the clicks draw shapes);
+//      drawing page, where the clicks draw shapes), then a feature of a catalog layer that is on;
 //   5. another linked town (the gentle click): a click anywhere inside its boundary, or on any
 //      of its harbor layers, opens that town and does nothing else (whichTown; not while
 //      placing, not on a drawing page);
@@ -23,6 +23,7 @@ export type ClickHits = {
   structure?: boolean;
   block: boolean;
   permitArea?: boolean;
+  catalog?: boolean; // a feature of a data catalog layer (catalogLayers.ts)
   picking: boolean; // the page set onPick
   drawing?: boolean; // a drawing page (useMapEditor) owns the clicks: no pop-ups
   town?: boolean; // a town without PierKeeper was hit AND the map draws the towns
@@ -40,6 +41,7 @@ export type ClickTarget =
   | "popup-structure"
   | "popup-block"
   | "popup-permit-area"
+  | "popup-catalog"
   | "other-town"
   | "town"
   | "depth";
@@ -58,6 +60,7 @@ export function clickTarget(h: ClickHits): ClickTarget {
   if (!h.drawing && h.structure) return "popup-structure";
   if (!h.drawing && h.block) return "popup-block";
   if (!h.drawing && h.permitArea) return "popup-permit-area";
+  if (!h.drawing && h.catalog) return "popup-catalog";
   if (!h.drawing && h.otherTown) return "other-town";
   if (!h.drawing && h.town) return "town";
   return "depth";

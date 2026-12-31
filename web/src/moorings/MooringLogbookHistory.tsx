@@ -8,6 +8,7 @@ import { formatDay } from "../lib/format";
 import { StateGlyph, type TidelineState } from "../tideline/StateGlyph";
 import { localDay } from "../vessels/VesselTimeline";
 import type { MooringInspection, MooringInspectionSummary } from "./InspectionForm";
+import { MentionText } from "../ui/MentionText";
 
 export interface InspectionSummaryDisplay {
   state: TidelineState;
@@ -360,7 +361,7 @@ export function MooringLogbookHistory({
 
                         {inspection.notes && (
                           <p className="text-xs leading-relaxed text-tideline-slate wrap-break-word">
-                            {inspection.notes}
+                            <MentionText text={inspection.notes} />
                           </p>
                         )}
 

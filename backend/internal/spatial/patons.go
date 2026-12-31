@@ -719,6 +719,7 @@ func (s *Service) RecordPatonCheck(ctx context.Context, tid, patonID uuid.UUID, 
 		}
 		return feed.RecordActing(ctx, q, tid, feed.Event{
 			Kind:   "paton.check_recorded",
+			Texts:  []string{out.Notes},
 			Link:   "/console/patons/" + patonID.String(),
 			Detail: detail,
 		}, func(name string) string {

@@ -9,6 +9,19 @@ import { server, loggedOutMeHandler } from "../test/server";
 import { currentBasePath } from "../tenant/context";
 import { AppLayout } from "../nav/AppLayout";
 
+// The real capture needs a browser (e2e/console-v2/f9-feedback-screenshot.spec.ts). Most tests here
+// run without a picture, as when the capture fails.
+const capturePage = vi.hoisted(() => vi.fn<() => Promise<File>>());
+vi.mock("./capturePage", () => ({ capturePage }));
+beforeEach(() => {
+  capturePage.mockReset();
+  capturePage.mockRejectedValue(new Error("no picture"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.mocked(console.error).mockRestore();
+});
+
 const API = `${window.location.origin}${currentBasePath()}/api/v1`;
 
 // A stand-in for the depth legend: a box whose top is 160 px above the bottom of the window.
@@ -587,5 +600,82 @@ describe("FeedbackButton images and annotator", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send" }));
     expect(await screen.findByText("You sent 100 messages in the last hour. Send this message later.")).toBeTruthy();
     expect(within(dialog).getByRole("list", { name: "Attached images" })).toBeTruthy();
+  });
+
+  it("attaches a picture of the page on its own, and the person can draw on it", async () => {
+    let raw = "";
+    server.use(http.post(`${API}/feedback`, async ({ request }) => {
+      raw = await request.text();
+      return new HttpResponse(null, { status: 204 });
+    }));
+    capturePage.mockResolvedValue(makePngFile("page-screenshot.png"));
+    const { user } = app();
+    await user.click(await screen.findByRole("button", { name: "Feedback" }));
+    const dialog = screen.getByRole("dialog", { name: "Send feedback" });
+
+    // The form stays in view: drawing is the person's choice.
+    expect(await within(dialog).findByAltText("This page")).toBeTruthy();
+    expect(within(dialog).queryByText("Taking a picture of this page…")).toBeNull();
+    expect(within(dialog).getByLabelText("Your message")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Draw on it" }));
+    fireEvent.pointerDown(within(dialog).getByLabelText("Drawing canvas"), { pointerId: 1, pointerType: "mouse", button: 0, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(within(dialog).getByLabelText("Drawing canvas"), { pointerId: 1, pointerType: "mouse" });
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(HTMLCanvasElement.prototype.toBlob).toHaveBeenCalled();
+
+    await user.type(within(dialog).getByLabelText("Your message"), "Look here.");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Thank you. We got your message.")).toBeTruthy();
+    expect(raw.match(/name="images"; filename="[^"]+"\r\nContent-Type: image\/png/g)).toHaveLength(1);
+  });
+
+  it("sends no picture after the person removes it", async () => {
+    let contentType = "";
+    server.use(http.post(`${API}/feedback`, ({ request }) => {
+      contentType = request.headers.get("content-type") ?? "";
+      return new HttpResponse(null, { status: 204 });
+    }));
+    capturePage.mockResolvedValue(makePngFile("page-screenshot.png"));
+    const { user } = app();
+    await user.click(await screen.findByRole("button", { name: "Feedback" }));
+    const dialog = screen.getByRole("dialog", { name: "Send feedback" });
+    await user.click(await within(dialog).findByRole("button", { name: "Remove the picture of this page" }));
+    expect(within(dialog).queryByAltText("This page")).toBeNull();
+    await user.type(within(dialog).getByLabelText("Your message"), "No picture.");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Thank you. We got your message.")).toBeTruthy();
+    expect(contentType).toContain("application/json");
+  });
+
+  it("waits for a slow picture when the person sends first", async () => {
+    let raw = "";
+    server.use(http.post(`${API}/feedback`, async ({ request }) => {
+      raw = await request.text();
+      return new HttpResponse(null, { status: 204 });
+    }));
+    let finish!: (file: File) => void;
+    capturePage.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const { user } = app();
+    await user.click(await screen.findByRole("button", { name: "Feedback" }));
+    const dialog = screen.getByRole("dialog", { name: "Send feedback" });
+    expect(within(dialog).getByText("Taking a picture of this page…")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Your message"), "Fast.");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(raw).toBe("");
+    finish(makePngFile("page-screenshot.png"));
+    expect(await screen.findByText("Thank you. We got your message.")).toBeTruthy();
+    expect(raw).toMatch(/name="images"; filename="[^"]+"\r\nContent-Type: image\/png/);
+  });
+
+  it("says when it could not take the picture, and still sends", async () => {
+    server.use(http.post(`${API}/feedback`, () => new HttpResponse(null, { status: 204 })));
+    const { user } = app();
+    await user.click(await screen.findByRole("button", { name: "Feedback" }));
+    const dialog = screen.getByRole("dialog", { name: "Send feedback" });
+    expect(await within(dialog).findByText(/We could not take a picture of this page/)).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Your message"), "Words only.");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Thank you. We got your message.")).toBeTruthy();
   });
 });

@@ -90,6 +90,7 @@ func (s *Server) handleExportPermitsDirectoryCSV(w http.ResponseWriter, r *http.
 	var parsed permitsExportFilterParams
 	csv.Serve(w, r, csv.Config[gen.ExportPermitsDirectoryRow]{
 		Name:     "permits",
+		Records:  "permits",
 		Filename: permitsExportFilename(r),
 		Store:    s.store,
 		Columns:  permitsExportColumns,

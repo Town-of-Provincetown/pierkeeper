@@ -575,7 +575,7 @@ const initialTrackerItems: TrackerItemSummary[] = [
     id: "aaaa0000-0000-4000-8000-000000000001",
     number: 412,
     kind: "feature",
-    title: "Unified hovering Console over frosted Tideline chart",
+    title: "Tideline Console over the live chart",
     status: "in_progress",
     priority: "P1",
     areas: ["platform", "accounts"],

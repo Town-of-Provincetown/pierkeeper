@@ -1,5 +1,8 @@
 import { vesselPhotoUrl, type VesselMode } from "./photoUrl";
 
+/** The boat drawing, in a 24 by 24 box. */
+export const BOAT_PATH = "M3 15h18l-2 4H5l-2-4zm9-11v9h7l-7-9zm-2 2L5 13h5V6z";
+
 const SIZES = { sm: "h-10 w-10", md: "h-16 w-16", lg: "h-40 w-40" } as const;
 
 /** THE picture of a vessel: its profile photo, or a boat placeholder. Nothing else draws one. */
@@ -20,7 +23,7 @@ export function VesselAvatar({
   return (
     <div role="img" aria-label={`No photo of ${name}`} className={`${cls} flex items-center justify-center text-slate-300`}>
       <svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="currentColor" aria-hidden="true">
-        <path d="M3 15h18l-2 4H5l-2-4zm9-11v9h7l-7-9zm-2 2L5 13h5V6z" />
+        <path d={BOAT_PATH} />
       </svg>
     </div>
   );

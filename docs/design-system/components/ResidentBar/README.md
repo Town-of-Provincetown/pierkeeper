@@ -10,7 +10,7 @@
 ## Navigation and actions
 
 - Inside an Authority with an approved `theme.logoUrl`, the brand link renders the Authority Logo with accessible alt text.
-- Without an approved logo or at the root, the brand link falls back to `PierKeeperMark` and the Authority or `PierKeeper` name.
+- Without an approved logo, the brand link shows `PierKeeperMark` and the Authority name. At the root, it shows the PierKeeper wordmark, or just the mark on small screens.
 - Clicking the top-bar brand link returns to `/` across contexts (via `ContextLink` when inside a town).
 - Desktop town links are Map · Available · Apply · My permits (when signed in).
 - The balance pill shows only when money is owed.

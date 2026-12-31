@@ -11,6 +11,8 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Segmented } from "../ui/Segmented";
 import { useBottomSheetInset, useCornerInset } from "../lib/cornerInset";
+import { reportError } from "../lib/errorReporter";
+import { capturePage } from "./capturePage";
 import { ImageAnnotator, type Stroke } from "./ImageAnnotator";
 
 type Kind = "problem" | "idea";
@@ -23,6 +25,8 @@ type FeedbackAttachment = {
   exportBlob: Blob;
   previewUrl: string;
   strokes: Stroke[];
+  // The picture of the page that the button took, not an image that the person added.
+  ofPage?: boolean;
 };
 
 // The most characters in one message. The server checks the same limit (tracker.MaxFeedbackMessage).
@@ -70,12 +74,22 @@ function uploadFilename(att: FeedbackAttachment): string {
 // the server takes the municipality from the path.
 export function FeedbackButton() {
   const { me } = useAuth();
-  const [open, setOpen] = useState(false);
+  // The dialog is open while this holds the picture of the page, which starts with the click.
+  const [screenshot, setScreenshot] = useState<Promise<File | null> | null>(null);
+  const open = screenshot !== null;
   // A map legend in the lower right corner (lib/cornerInset.ts): on a wide screen the button
   // sits 12 px above it. On a phone the legend sits higher and the button stays under it.
   const inset = useCornerInset();
   const sheetInset = useBottomSheetInset();
   if (!me) return null;
+  function openDialog() {
+    // Start before the dialog opens, so the picture shows the page as the person sees it.
+    setScreenshot(capturePage().catch((err: unknown) => {
+      console.error("feedback: the page screenshot failed:", err);
+      reportError(err, { fallbackMessage: "The feedback screenshot failed" });
+      return null;
+    }));
+  }
   const buttonStyle =
     inset > 0 || sheetInset > 0
       ? ({
@@ -86,7 +100,7 @@ export function FeedbackButton() {
   return (
     <>
       {!open && (
-        <button type="button" onClick={() => setOpen(true)}
+        <button type="button" onClick={openDialog}
           data-feedback-button="true"
           style={buttonStyle}
           className="fixed bottom-[max(3rem,calc(var(--sheet-inset,0px)+0.75rem))] md:bottom-[max(3rem,calc(var(--corner-inset,0px)+0.75rem))] right-3 z-40 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white/95 px-3 text-sm font-medium text-slate-700 shadow-md hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 print:hidden sm:right-4">
@@ -96,12 +110,12 @@ export function FeedbackButton() {
           Feedback
         </button>
       )}
-      {open && <FeedbackDialog onClose={() => setOpen(false)} />}
+      {screenshot && <FeedbackDialog screenshot={screenshot} onClose={() => setScreenshot(null)} />}
     </>
   );
 }
 
-function FeedbackDialog({ onClose }: { onClose: () => void }) {
+function FeedbackDialog({ screenshot, onClose }: { screenshot: Promise<File | null>; onClose: () => void }) {
   const flash = useFlash();
   const brand = useBrand();
   const fe = useFormErrors();
@@ -110,6 +124,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const [attachments, setAttachments] = useState<FeedbackAttachment[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [capture, setCapture] = useState<"taking" | "done" | "failed">("taking");
   const messageId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlsRef = useRef<Set<string>>(new Set());
@@ -137,6 +152,24 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       urls.clear();
     };
   }, []);
+
+  // The picture of the page is the first image. The person can draw on it or remove it.
+  useEffect(() => {
+    let active = true;
+    void screenshot.then((file) => {
+      if (!active) return;
+      setCapture(file ? "done" : "failed");
+      if (!file || imageProblem(file) || attachmentsRef.current.length >= MAX_IMAGES) return;
+      const url = trackUrl(file);
+      const next = [{
+        id: "fb-page", name: file.name, sourceUrl: url, sourceBlob: file, exportBlob: file,
+        previewUrl: url, strokes: [], ofPage: true,
+      }, ...attachmentsRef.current];
+      attachmentsRef.current = next;
+      setAttachments(next);
+    });
+    return () => { active = false; };
+  }, [screenshot, trackUrl]);
 
   const addFiles = useCallback((files: File[], openFirst: boolean) => {
     if (files.length === 0) return;
@@ -253,9 +286,12 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     setBusy(true);
+    // A person can press Send before the picture is ready. The capture has a time limit.
+    await screenshot;
+    const images = attachmentsRef.current;
     let sent = false;
     const browser = navigator.userAgent.slice(0, 300);
-    if (attachments.length === 0) {
+    if (images.length === 0) {
       await apiCall(() => api.POST("/feedback", {
         body: {
           kind, message, pageUrl: window.location.href, browser,
@@ -282,7 +318,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       fd.append("browser", browser);
       fd.append("screenWidth", String(window.innerWidth));
       fd.append("screenHeight", String(window.innerHeight));
-      for (const att of attachments) {
+      for (const att of images) {
         fd.append("images", att.exportBlob, uploadFilename(att));
       }
       const res = await postForm(apiPath("/feedback"), fd);
@@ -307,7 +343,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       busy={busy}
       wide={editingAttachment !== null}
       onClose={editingAttachment ? () => setEditingId(null) : onClose}
-      description={editingAttachment ? undefined : "Tell us about a problem or an idea. We also get the address of this page and the size of your window."}>
+      description={editingAttachment ? undefined : "Tell us about a problem or an idea. We also get a picture of this page, its address and the size of your window."}>
       {editingAttachment ? (
         <ImageAnnotator
           src={editingAttachment.sourceUrl}
@@ -345,9 +381,30 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
               </Button>
               <span className="text-xs text-slate-500">Paste a screenshot or add up to 5 PNG or JPEG images, at most 10 MB each.</span>
             </div>
+            {capture === "taking" && <p role="status" className="text-sm text-slate-500">Taking a picture of this page…</p>}
+            {capture === "failed" && (
+              <p role="status" className="text-sm text-slate-600">We could not take a picture of this page. You can paste a screenshot or add an image.</p>
+            )}
             {attachments.length > 0 && (
               <ul aria-label="Attached images" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {attachments.map((att) => (
+                {attachments.map((att) => att.ofPage ? (
+                  <li key={att.id} className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm sm:col-span-2">
+                    <button type="button" disabled={busy} onClick={() => setEditingId(att.id)}
+                      aria-label="Draw on the picture of this page"
+                      className="block w-full overflow-hidden rounded border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500">
+                      <img src={att.previewUrl} alt="This page" className="mx-auto max-h-48 w-full object-contain" />
+                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="mr-auto font-medium text-slate-800">Picture of this page</p>
+                      <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setEditingId(att.id)}>
+                        Draw on it
+                      </Button>
+                      <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => removeAttachment(att.id)}>
+                        Remove <span className="sr-only">the picture of this page</span>
+                      </Button>
+                    </div>
+                  </li>
+                ) : (
                   <li key={att.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm">
                     <button type="button" disabled={busy} onClick={() => setEditingId(att.id)}
                       aria-label={`Draw on ${att.name}`}

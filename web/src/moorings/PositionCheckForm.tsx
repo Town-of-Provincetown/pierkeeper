@@ -6,6 +6,7 @@ import { serverField, serverMessage } from "../lib/apiCall";
 import { formatOffsetDistance, type DepthUnit } from "../lib/depthUnits";
 import { FieldError, useFormErrors } from "../lib/formErrors";
 import { FormShell } from "../ui/FormShell";
+import { StaffTextarea } from "../ui/StaffTextarea";
 
 type PositionCheck = components["schemas"]["PositionCheck"];
 type PositionCheckSource = components["schemas"]["PositionCheckSource"];
@@ -411,7 +412,7 @@ export function PositionCheckForm({
           >
             Notes (optional)
           </label>
-          <textarea
+          <StaffTextarea
             id="position-check-notes"
             rows={2}
             placeholder="Anchor chain, swing clearance, or survey notes"
@@ -419,8 +420,8 @@ export function PositionCheckForm({
             disabled={submitting}
             className={inputClass(Boolean(fieldErrors.errors.notes))}
             value={notesDraft}
-            onChange={(e) => {
-              setNotesDraft(e.target.value);
+            onValue={(next) => {
+              setNotesDraft(next);
               fieldErrors.clearField("notes");
               setSubmitError(null);
             }}

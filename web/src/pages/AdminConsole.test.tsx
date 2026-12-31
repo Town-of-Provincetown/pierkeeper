@@ -258,7 +258,9 @@ describe("AdminConsole — Payments tab", () => {
         ]),
       ),
     );
-    renderWithProviders(<AdminConsole />, { route: "/console/permits?tab=payments", path: "/console/permits" });
+    const { user } = renderWithProviders(<AdminConsole />, { route: "/console/permits?tab=payments", path: "/console/permits" });
+    expect(await screen.findByRole("heading", { name: "Invoices" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Charges" }));
     const who = await screen.findByRole("link", { name: "Jane Boater" });
     expect(who).toHaveAttribute("href", "/console/users/u7");
   });

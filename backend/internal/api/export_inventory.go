@@ -97,6 +97,7 @@ func (s *Server) handleExportInventoryRecordsCSV(w http.ResponseWriter, r *http.
 
 	csv.Serve(w, r, csv.Config[inventoryExportRow]{
 		Name:     "inventory_records",
+		Records:  "places",
 		Filename: inventoryExportFilename(tenant.Slug, rootRow.Slug),
 		Store:    s.store,
 		Columns:  cols,

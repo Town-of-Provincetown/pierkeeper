@@ -24,7 +24,7 @@ This folder holds the build copy of the Person Details design in Tideline. Edit 
 
 ## 2. Main design decisions
 
-1. **Depth 3 Desk shell on desktop.** Admin, Superuser, and Auditor views sit inside the hovering Console sheet over the frozen Tideline chart. Clicking the frosted margin or `×` returns to the chart.
+1. **Staff views** use the [Tideline Console](../../design-system/components/Console/README.md). Earlier screenshots illustrate record content only.
 2. **One record, many viewers.** Admin, Customer, Superuser, and Auditor share one record model. Banners (`Support view`, `Auditor · read-only`) and a `Seen as …` footer state the active permissions.
 3. **Chart magenta marks actions.** Chart magenta (`#C8197C`) fills primary buttons and marks items that need action (`$25.00 due`, `1 unread reply`). Everything else uses Abyss ink (`#0D1B1E`) on Paper (`#FBFCFB`).
 4. **Shape first.** Statuses use Tideline `StateGlyph` SVG shapes (`Held`, `Open`, `Asked for`, `Lapses soon`) beside the state word.
@@ -47,7 +47,7 @@ Open `docs/designs/person-details/mockup.html` in any browser to test interactiv
 
 - **Previous details-pages draft (`docs/designs/details-pages/`):** Replaces the retired Oct 27 Person page draft for Tideline.
 - **Design brief (`docs/design-system/brief.md`):** Follows the Tideline color tokens, Geist typography, four-depth glass model, shape-first glyphs, and role words (`Superuser`, `Admin`, `Customer`, `Visitor`, `Authority`).
-- **Console shell (`docs/designs/console/`):** Uses the hovering Depth 3 Console sheet, `Helm Station`, `Manifest`, and `Engine Room` navigation, and Option A Superuser audit rules. Note: `#462` refinement dropped the Auditor role (`person-auditor-desktop.png` is not built by `#462`).
+- **Console shell (`docs/designs/console/`):** Uses the Tideline Console, `Helm Station`, `Manifest`, and `Engine Room` navigation, and Option A Superuser audit rules. Note: `#462` refinement dropped the Auditor role (`person-auditor-desktop.png` is not built by `#462`).
 - **Information architecture (`docs/design-system/information-architecture.md`):** Keeps one shared Person page across `/console/users/:id` and `/account`. Features that need new backend models (`RelatedPeopleBox`, organizations `#242`, general documents, and SMS `#70`) remain separate slices unless built first.
 - **Autosave convention (`AGENTS.md` #18):** Replaces the manual `Save` button on `Person details` with `useAutosave` and `SaveStatus`.
 - **Related issues:** Replaces the pre-Tideline layout in `#151` and `#191` for Person Details, and aligns with `#347` and `#348`.

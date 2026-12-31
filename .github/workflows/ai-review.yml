@@ -73,7 +73,7 @@ jobs:
 
             Report ONLY real problems, most serious first, in these groups:
             1. Security: a tenant read or write outside `WithTenantTx` or without `tenant_id` and
-               forced RLS; the tenant taken from anything but the resolved host; a missing
+               forced RLS; the tenant taken from anything but the URL path; a missing
                authorization guard; unescaped user input in HTML, SQL or a shell command;
                a secret, token or real personal data in the code, tests or fixtures; a token or
                password stored in the clear; money decided by the client.

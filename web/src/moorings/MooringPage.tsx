@@ -50,6 +50,7 @@ import { MooringFields } from "./MooringFields";
 import { MooringPhotos, type MooringPhotoController } from "./MooringPhotos";
 import { PositionCheckForm } from "./PositionCheckForm";
 import { mooringPhotoUrl, type MooringPhoto } from "./uploadMooringPhoto";
+import { MentionText } from "../ui/MentionText";
 
 type Mooring = components["schemas"]["Mooring"];
 type PositionCheck = components["schemas"]["PositionCheck"];
@@ -1080,7 +1081,7 @@ export default function MooringPage() {
                               </div>
 
                               {check.notes.trim() !== "" && (
-                                <p className="text-xs text-tideline-slate wrap-anywhere">{check.notes}</p>
+                                <p className="text-xs text-tideline-slate wrap-anywhere"><MentionText text={check.notes} /></p>
                               )}
                             </div>
 

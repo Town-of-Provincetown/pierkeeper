@@ -305,12 +305,16 @@ describe("AdminVesselTypes", () => {
   });
 
   it("POSTs a new custom type and returns to the list", async () => {
-    let posted = false;
+    let posted: { fields: { key?: string; requirement: string }[] } | undefined;
     server.use(
-      listHandler(),
+      http.get("*/api/v1/admin/vessel-types", () =>
+        HttpResponse.json({
+          ...catalog,
+          builtInFields: [...catalog.builtInFields, { key: "documentation_number", label: "USCG documentation #", type: "text" }],
+        })),
       bySlugHandler(),
-      http.post("*/api/v1/admin/vessel-types", () => {
-        posted = true;
+      http.post("*/api/v1/admin/vessel-types", async ({ request }) => {
+        posted = (await request.json()) as typeof posted;
         return HttpResponse.json({ ...tallShip, id: "9", slug: "dinghy" }, { status: 200 });
       }),
     );
@@ -327,14 +331,16 @@ describe("AdminVesselTypes", () => {
     // Add a custom field and give it a label.
     await user.click(screen.getByRole("button", { name: /add custom field/i }));
     await user.type(
-      document.getElementById("vt-field-0-label") as HTMLInputElement,
+      document.getElementById("vt-field-1-label") as HTMLInputElement,
       "Sail number",
     );
 
     await user.click(screen.getByRole("button", { name: /create vessel type/i }));
 
     expect(await screen.findByText("Vessel type saved.")).toBeInTheDocument();
-    expect(posted).toBe(true);
+    // The vessel numbers are there from the start, and optional.
+    expect(posted?.fields).toHaveLength(2);
+    expect(posted?.fields[0]).toMatchObject({ key: "documentation_number", requirement: "optional" });
     expect(
       await screen.findByRole("button", { name: /new vessel type/i }),
     ).toBeInTheDocument();

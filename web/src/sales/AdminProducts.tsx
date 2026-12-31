@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { components } from "@harbor/core";
-import { usePageTitle } from "../usePageTitle";
 import { api } from "../auth/csrf";
-import { useBrand } from "../auth/ui";
 import { useFlash } from "../flash/FlashProvider";
 import { serverField, serverMessage } from "../lib/apiCall";
 import { centsToDollars, dollarsToCents, formatMoment, money } from "../lib/format";
 import { glCodeUsable } from "../lib/glCode";
 import { useAutosave } from "../lib/useAutosave";
-import { PageShell } from "../ui/PageShell";
+import { useIndexUrlState, type IndexUrlConfig } from "../lib/indexUrlState";
+import { localDirectory, type LocalDirectorySpec } from "../lib/localDirectory";
+import { StateGlyph } from "../tideline/StateGlyph";
 import { Button } from "../ui/Button";
+import { FilterSelect } from "../ui/FilterSelect";
+import { IndexPage, type IndexPageView } from "../ui/IndexPage";
 import { RestoreConflictDialog, type RestoreConflict } from "../ui/RestoreConflictDialog";
 import { SaveStatus } from "../ui/SaveStatus";
-import { Tabs } from "../ui/Tabs";
+import type { SortableTableColumn } from "../ui/SortableTable";
 import { GLCodeSelect } from "../ui/GLCodeSelect";
 
 type Product = components["schemas"]["Product"];
@@ -28,6 +30,64 @@ export const ONLINE_SALE_LABELS: Record<OnlineSale, string> = {
   anyone: "Anyone with an email",
 };
 
+const ONLINE_SALES = Object.keys(ONLINE_SALE_LABELS) as OnlineSale[];
+
+type ProductView = "all" | "active" | "inactive" | "archived";
+type ProductSort = "position" | "name" | "price" | "status" | "online" | "glCode" | "sold" | "removed";
+type ProductFilter = "online";
+
+const VIEWS: readonly IndexPageView<ProductView>[] = [
+  { key: "all", label: "All" },
+  { key: "active", label: "Active" },
+  { key: "inactive", label: "Inactive" },
+  { key: "archived", label: "Archived" },
+];
+
+const URL_CONFIG: IndexUrlConfig<ProductView, ProductSort, ProductFilter> = {
+  views: VIEWS.map((v) => v.key),
+  sorts: {
+    position: {},
+    name: {},
+    price: {},
+    status: {},
+    online: {},
+    glCode: {},
+    sold: { defaultDir: "desc" },
+    removed: { defaultDir: "desc" },
+  },
+  // The order in which the Sell page shows the products.
+  defaultSort: "position",
+  filters: { online: { values: ONLINE_SALES } },
+};
+
+function statusLabel(p: Product): string {
+  if (!p.active) return "Inactive";
+  return p.glCodeUsable ? "Active" : "Needs a GL code";
+}
+
+const DIRECTORY: LocalDirectorySpec<Product, ProductView, ProductSort, ProductFilter> = {
+  views: {
+    all: (p) => !p.removedAt,
+    active: (p) => !p.removedAt && p.active,
+    inactive: (p) => !p.removedAt && !p.active,
+    archived: (p) => Boolean(p.removedAt),
+  },
+  filters: { online: (p, value) => p.onlineSale === value },
+  searchText: (p) => [p.name, p.glCode],
+  sorts: {
+    position: (p) => p.position,
+    name: (p) => p.name,
+    price: (p) => p.priceCents,
+    status: statusLabel,
+    online: (p) => ONLINE_SALE_LABELS[p.onlineSale],
+    glCode: (p) => p.glCode,
+    sold: (p) => p.saleCount,
+    removed: (p) => p.removedAt,
+  },
+};
+
+const ROW_ACTION = "text-sm text-tideline-slate underline underline-offset-3 hover:text-tideline-abyss";
+
 // The refusals the form can show under an input; any other field is flashed.
 const INLINE_FIELDS = new Set(["name", "unit", "priceCents", "glCodeId", "onlineSale"]);
 
@@ -41,34 +101,40 @@ function draftOf(p: Product): Draft {
 // has a price per unit and a GL code. An active product needs a usable GL code (the server
 // checks it too). A product that was sold cannot be deleted; make it inactive instead.
 export default function AdminProducts() {
-  usePageTitle("Products");
-  const brand = useBrand();
   const flash = useFlash();
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [view, setView] = useState<"active" | "archived">("active");
-  const [archived, setArchived] = useState<Product[] | null>(null);
+  const url = useIndexUrlState(URL_CONFIG);
+  const archivedView = url.state.view === "archived";
+  // Archived products are in the same list. `removedAt` puts them in the Archived tab.
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [restoreConflict, setRestoreConflict] = useState<RestoreConflict | null>(null);
   const [codes, setCodes] = useState<GLCode[]>([]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await api.GET("/admin/products");
-    setProducts(data ?? []);
-  }, []);
-  const loadArchived = useCallback(async () => {
-    const { data, response } = await api.GET("/admin/products", { params: { query: { archived: true } } });
-    if (!response.ok) {
-      flash.error("Couldn't load archived products.");
-      setArchived([]);
+    setLoadError(null);
+    const [active, archived] = await Promise.all([
+      api.GET("/admin/products"),
+      api.GET("/admin/products", { params: { query: { archived: true } } }),
+    ]);
+    setLoading(false);
+    if (!active.data || !archived.data) {
+      setLoadError(serverMessage(active.error ?? archived.error) ?? "Could not load products.");
       return;
     }
-    setArchived(data ?? []);
-  }, [flash]);
+    setProducts([...active.data, ...archived.data]);
+  }, []);
   useEffect(() => {
     void load();
     void api.GET("/admin/gl-codes").then(({ data }) => setCodes(data ?? []));
   }, [load]);
+
+  const openEdit = (p: Product) => {
+    setAdding(false);
+    setEditing(p.id);
+  };
 
   const createGLCode = useCallback(
     async (code: string): Promise<GLCode | null> => {
@@ -92,14 +158,13 @@ export default function AdminProducts() {
     }
     flash.success(`${p.name} deleted.`);
     void load();
-    if (view === "archived") void loadArchived();
   }
 
   async function restoreProduct(p: Product) {
     const { data, error, response } = await api.POST("/admin/products/{id}/restore", { params: { path: { id: p.id } } });
     if (response.ok && data) {
       flash.success(`${data.name} restored.`);
-      await Promise.all([load(), loadArchived()]);
+      await load();
       return;
     }
     const msg = serverMessage(error) ?? "Couldn't restore the product.";
@@ -117,60 +182,99 @@ export default function AdminProducts() {
     });
     if (response.ok && data) {
       flash.success(`${data.name} restored.`);
-      await Promise.all([load(), loadArchived()]);
+      await load();
       return { ok: true };
     }
     return { ok: false, message: serverMessage(error) ?? "Couldn't restore the product." };
   }
 
-  return (
-    <PageShell title="Products" subtitle="What staff sell at the counter, by the unit. Each product books to a GL code." maxWidth="max-w-3xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Tabs
-          label="Product view"
-          brand={brand}
-          value={view}
-          onChange={(k) => {
-            setView(k);
-            if (k === "archived") void loadArchived();
-          }}
-          tabs={[
-            { key: "active", label: "Active" },
-            { key: "archived", label: "Archived" },
-          ]}
+  const directory = localDirectory(products, url.state, DIRECTORY);
+  const editingProduct = products.find((p) => p.id === editing);
+  const onlineSale = typeof url.state.filters.online === "string" ? url.state.filters.online : "";
+
+  const columns: SortableTableColumn<Product>[] = [
+    { key: "name", label: "Product", sortable: true, locked: true, render: (p) => p.name },
+    {
+      key: "price",
+      label: "Price",
+      sortable: true,
+      tabular: true,
+      render: (p) => `${money(p.priceCents)} / ${p.unit}`,
+    },
+    {
+      key: "status",
+      label: "Status",
+      sortable: true,
+      render: (p) => (
+        <StateGlyph
+          size="sm"
+          state={!p.active ? "open" : p.glCodeUsable ? "held" : "lapses_soon"}
+          label={statusLabel(p)}
         />
-        {view === "active" && !adding && (
-          <Button type="button" onClick={() => setAdding(true)}>
-            New product
-          </Button>
-        )}
-      </div>
-      {view === "archived" ? (
-        archived === null ? (
-          <p className="text-slate-400">Loading…</p>
-        ) : archived.length === 0 ? (
-          <p className="rounded-xl border bg-white p-4 text-sm text-slate-500">No archived products.</p>
-        ) : (
-          <ul className="divide-y rounded-xl border bg-white" aria-label="Archived products">
-            {archived.map((p) => (
-              <li key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-medium text-slate-800">{p.name}</div>
-                  <div className="text-sm text-slate-500">
-                    {money(p.priceCents)} / {p.unit} · GL {p.glCode}
-                  </div>
-                  <div className="text-xs text-slate-400">Removed {formatMoment(p.removedAt)}</div>
-                </div>
-                <Button type="button" variant="secondary" size="sm" onClick={() => void restoreProduct(p)}>
-                  Restore
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : (
-        <>
-          {adding && (
+      ),
+    },
+    { key: "online", label: "Sold online", sortable: true, render: (p) => ONLINE_SALE_LABELS[p.onlineSale] },
+    {
+      key: "glCode",
+      label: "GL code",
+      sortable: true,
+      render: (p) => <span className="tideline-mono">{p.glCode || "—"}</span>,
+    },
+    { key: "sold", label: "Times sold", sortable: true, tabular: true, align: "right", render: (p) => p.saleCount },
+    ...(archivedView
+      ? [
+          {
+            key: "removed",
+            label: "Removed",
+            sortable: true,
+            tabular: true,
+            render: (p: Product) => formatMoment(p.removedAt),
+          },
+          {
+            key: "actions",
+            label: "Actions",
+            render: (p: Product) => (
+              <button type="button" className={ROW_ACTION} onClick={() => void restoreProduct(p)}>
+                Restore
+              </button>
+            ),
+          },
+        ]
+      : [
+          {
+            key: "actions",
+            label: "Actions",
+            render: (p: Product) => (
+              <span className="flex items-center gap-3">
+                <button type="button" className={ROW_ACTION} aria-label={`Edit ${p.name}`} onClick={() => openEdit(p)}>
+                  Edit
+                </button>
+                {p.saleCount === 0 && (
+                  <button type="button" className={ROW_ACTION} aria-label={`Delete ${p.name}`} onClick={() => void remove(p)}>
+                    Delete
+                  </button>
+                )}
+              </span>
+            ),
+          },
+        ]),
+  ];
+
+  return (
+    <>
+      <IndexPage<Product, ProductView>
+        title="Products"
+        subtitle="What staff sell at the counter, by the unit. Each product books to a GL code."
+        primaryAction={{
+          label: "New product",
+          disabled: adding,
+          onClick: () => {
+            setEditing(null);
+            setAdding(true);
+          },
+        }}
+        aboveTable={
+          adding ? (
             <ProductForm
               codes={codes}
               onCreateCode={createGLCode}
@@ -181,58 +285,56 @@ export default function AdminProducts() {
                 void load();
               }}
             />
-          )}
-          {products === null ? (
-            <p className="text-slate-400">Loading…</p>
-          ) : products.length === 0 ? (
-            <p className="rounded-xl border bg-white p-4 text-sm text-slate-500">No products yet. Add the first one.</p>
-          ) : (
-            <ul className="divide-y rounded-xl border bg-white" aria-label="Products">
-              {products.map((p) => (
-                <li key={p.id} className="p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-medium text-slate-800">
-                        {p.name}
-                        {!p.active && <span className="ml-2 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">Inactive</span>}
-                        {p.onlineSale !== "off" && <span className="ml-2 rounded-sm bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-800">Online</span>}
-                        {p.active && !p.glCodeUsable && <span className="ml-2 rounded-sm bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Needs a GL code</span>}
-                      </div>
-                      <div className="text-sm text-slate-500">
-                        {money(p.priceCents)} / {p.unit} · GL {p.glCode}
-                        {p.saleCount > 0 && ` · sold ${p.saleCount} ${p.saleCount === 1 ? "time" : "times"}`}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm">
-                      <button type="button" className="underline text-slate-600" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}>
-                        {editing === p.id ? "Close" : `Edit ${p.name}`}
-                      </button>
-                      {p.saleCount === 0 && (
-                        <button type="button" className="underline text-red-600" onClick={() => void remove(p)}>
-                          Delete
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {editing === p.id && (
-                    <div className="mt-3">
-                      <ProductForm
-                        product={p}
-                        codes={codes}
-                        onCreateCode={createGLCode}
-                        onDone={() => setEditing(null)}
-                        onSaved={(saved) => {
-                          setProducts((prev) => (prev ?? []).map((x) => (x.id === saved.id ? saved : x)));
-                        }}
-                      />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+          ) : editingProduct ? (
+            <ProductForm
+              key={editingProduct.id}
+              product={editingProduct}
+              codes={codes}
+              onCreateCode={createGLCode}
+              onDone={() => setEditing(null)}
+              onSaved={(saved) => setProducts((prev) => prev.map((x) => (x.id === saved.id ? saved : x)))}
+            />
+          ) : undefined
+        }
+        items={directory.items}
+        meta={directory.meta}
+        columns={columns}
+        getRowId={(p) => p.id}
+        getRowLabel={(p) => p.name}
+        onRowOpen={archivedView ? undefined : openEdit}
+        views={VIEWS}
+        viewsLabel="Product views"
+        onViewChange={(view) => {
+          setEditing(null);
+          url.setView(view);
+        }}
+        searchValue={url.state.q}
+        onSearchChange={(q) => url.setQuery(q)}
+        searchLabel="Search products"
+        searchPlaceholder="Search name or GL code"
+        filters={
+          <FilterSelect
+            label="Filter by online sale"
+            allLabel="All online settings"
+            value={onlineSale}
+            onChange={(value) => url.setFilter("online", value)}
+            options={ONLINE_SALES.map((value) => ({ value, label: ONLINE_SALE_LABELS[value] }))}
+          />
+        }
+        onSortChange={(sort) => url.setSort(sort)}
+        onPageChange={(page) => url.setPage(page)}
+        loading={loading}
+        error={loadError}
+        onRetry={() => void load()}
+        emptyMessage={
+          archivedView
+            ? "No archived products."
+            : products.some((p) => !p.removedAt)
+              ? "No products match these filters."
+              : "No products yet. Add the first one."
+        }
+        storageKey="products"
+      />
       {restoreConflict && (
         <RestoreConflictDialog
           itemType="product"
@@ -243,7 +345,7 @@ export default function AdminProducts() {
           onClose={() => setRestoreConflict(null)}
         />
       )}
-    </PageShell>
+    </>
   );
 }
 
@@ -273,6 +375,7 @@ function ProductForm({
   const [activeTouched, setActiveTouched] = useState(!!product);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field?: string; message: string } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const idp = product ? `p-${product.id}` : "p-new";
 
   const glOk = glCodeUsable(codes.find((c) => c.id === d.glCodeId));
@@ -358,6 +461,11 @@ function ProductForm({
     resetAutosave();
   }, [product, resetAutosave]);
 
+  // The form opens above the list. Bring it into view when the row is far down the page.
+  useEffect(() => {
+    formRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+
   async function submitCreate(e: FormEvent) {
     e.preventDefault();
     setErr(null);
@@ -405,6 +513,7 @@ function ProductForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         if (product) {
           e.preventDefault();
@@ -413,9 +522,10 @@ function ProductForm({
         }
         void submitCreate(e);
       }}
-      className="space-y-3 rounded-lg border bg-slate-50 p-4"
+      className="space-y-3 rounded-xl border border-tideline-line bg-tideline-paper p-4"
       aria-label={product ? `Edit ${product.name}` : "New product"}
     >
+      <h2 className="text-sm font-semibold text-tideline-abyss">{product ? `Edit ${product.name}` : "New product"}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm sm:col-span-2">
           <span className="mb-1 block text-slate-600">Name</span>
@@ -531,7 +641,7 @@ function ProductForm({
             void autosave.saveNow();
           }}
         >
-          {(Object.keys(ONLINE_SALE_LABELS) as OnlineSale[]).map((v) => (
+          {ONLINE_SALES.map((v) => (
             <option key={v} value={v}>{ONLINE_SALE_LABELS[v]}</option>
           ))}
         </select>

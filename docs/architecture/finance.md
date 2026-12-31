@@ -910,11 +910,16 @@ takes a `*billing.Service` in `NewService`.
   routeTable entry) — the branded invoice document (lines + `ChargeStatusBadge`, total,
   amber balance-due + pay-by-mail card, green settled, void note; exported
   `InvoiceStatusBadge`). `MyApplications`'s `ChargeLines` links a charge to its invoice
-  first (`invoiceId` → `/invoices/{id}`). The console **Payments tab** renders
-  **`InvoicesView`** (`pages/AdminInvoices.tsx`) above the charges: list + status filter,
-  per-open-invoice Record payment (method+reference)/Void (confirm)/Resend, and the "New
-  invoice" form (boater picker from `/admin/harbor/users`, memo, dynamic GL-coded lines
-  via `GLCodeSelect`).
+  first (`invoiceId` → `/invoices/{id}`). The console **Payments tab**
+  (`pages/PaymentsTab.tsx`) shows one List Page at a time: **Invoices** or **Charges** (`?list=charges`).
+  **`InvoicesView`** (`pages/AdminInvoices.tsx`) uses `IndexPage` with `localDirectory`: status tabs,
+  search, sort and Export. One panel at a time opens above the list: **Manage** (Record payment, Void,
+  refund and Email of one invoice), Bill account purchases, Email open invoices, or the "New invoice"
+  form (customer picker from `/admin/harbor/users`, memo, GL-coded lines via `GLCodeSelect`).
+- **CSV exports (#26):** `POST /admin/invoices/export` and `POST /admin/charges/export`
+  ([`export_finance.go`](../../backend/internal/api/export_finance.go)). The page sends the ids of the rows
+  that match, in its order. Without ids, `filters.view` is `all` or a status. Amounts are plain
+  numbers in dollars. Sales and Payments have no export yet, because they have no list page.
 - **Tests:** migration 0063 up/down + backfill (`migrate_invoices_test.go`); pure
   reference/status unit tests (`billing/invoices_test.go`); the full lifecycle e2e
   (`invoices_e2e_test.go`: grant/renewal/waitlist auto-invoice + tracked email +
@@ -1017,11 +1022,7 @@ the boater sees their charges + outstanding balance.
   (owed=amber, paid=green, void=slate/strikethrough). `owed` rows show "Pay your harbormaster
   directly (check or cash)." (no online pay button — online is a future
   slice); `paid` rows show method/date; empty → "No charges." Cents→dollars via local `money()`.
-- **Web (C2 — built):** a **Payments** section on the console Payments tab (`pages/AdminConsole.tsx`,
-  `ChargesView`/`ChargeRow`) consumes the admin endpoints: a status filter (All/Owed/Paid/Void →
-  `?status=`), each row showing `description` · `$amount` · `ChargeStatusBadge` (reused from
-  `MyApplications`) · kind; `paid` rows show method/reference/date. Each **owed** charge has an
-  inline **Record payment** control (method select cash/check/other + optional reference →
-  `record-payment`) and a **Void** button, both refreshing on 204; empty → "No charges." Reachable
-  from the harbor admin overlay (`Harbor.tsx`) via a **Payments** link (`/admin/applications#payments`).
-  Also adds the **Waitlist fee** field to the permit-type builder (see "Configurable waitlist fee" above).
+- **Web:** the **Charges** list of the console Payments tab (`pages/AdminCharges.tsx`, `ChargesView`/`ChargeRow`)
+  is a List Page with status tabs, a filter by kind, search, sort and Export. **Manage** opens the charge in
+  a panel above the list. An **owed** charge has **Record payment** (method, optional reference) and **Void**.
+  The permit-type builder has the **Waitlist fee** field (see "Configurable waitlist fee" above).

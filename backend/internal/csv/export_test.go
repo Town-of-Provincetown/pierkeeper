@@ -300,8 +300,16 @@ func TestServeAuthValidationAndErrorLoggingWithRealPostGIS(t *testing.T) {
 	}
 
 	tenantInfoA := &tenancy.Tenant{ID: tenantA, Slug: "ptown", Name: "Provincetown"}
+	// The audit row of an export names a real identity, so each person here has one.
+	seedIdentity := func(name string) (id uuid.UUID) {
+		t.Helper()
+		if err := superPool.QueryRow(ctx, `INSERT INTO identities (display_name, status) VALUES ($1, 'active') RETURNING id`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
 	adminIdentity := &auth.Identity{
-		IdentityID: uuid.New(),
+		IdentityID: seedIdentity("Harbor Master"),
 		Email:      "hm@ptown.test",
 		TenantID:   tenantA,
 		Role:       auth.RoleAdmin,
@@ -313,7 +321,7 @@ func TestServeAuthValidationAndErrorLoggingWithRealPostGIS(t *testing.T) {
 		Role:       auth.RoleUser,
 	}
 	superuserInTown := &auth.Identity{
-		IdentityID:      uuid.New(),
+		IdentityID:      seedIdentity("Platform Person"),
 		Email:           "super@pierkeeper.com",
 		IsPlatformAdmin: true,
 		TenantID:        tenantA,
@@ -547,7 +555,15 @@ func TestServeAuthValidationAndErrorLoggingWithRealPostGIS(t *testing.T) {
 	rec = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodPost, "/ptown/api/v1/admin/people/export", strings.NewReader(`{}`))
 	r = r.WithContext(auth.WithIdentity(tenancy.WithTenant(r.Context(), tenantInfoA), adminIdentity))
-	csv.Serve(rec, r, midErrCfg)
+	func() {
+		// A broken connection tells the browser that the file is not complete.
+		defer func() {
+			if got := recover(); got != http.ErrAbortHandler {
+				t.Fatalf("mid-stream error must abort the connection, got %v", got)
+			}
+		}()
+		csv.Serve(rec, r, midErrCfg)
+	}()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("mid-stream error after header sent: want 200, got %d", rec.Code)
 	}

@@ -17,7 +17,7 @@ import { contextHref, currentBasePath } from "../tenant/context";
 import { useChartSearch, useFrameTowns, useViewerMemberships } from "../map/MapFrame";
 import { ChartSearch } from "../tideline/ChartSearch";
 import { AuthorityLogo, safeAuthorityLogoUrl } from "../tideline/AuthorityLogo";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { PierKeeperMark, PierKeeperWordmark } from "../tideline/PierKeeperMark";
 
 /**
  * ResidentBar renders the top bar for Customers and Visitors in floating or Paper Tideline glass mode.
@@ -53,16 +53,18 @@ export function ResidentBar({ floating = false, onCloseToChart }: { floating?: b
 
   const brandLabel = tenant?.name ?? "PierKeeper";
   const hasApprovedLogo = Boolean(tenant && safeAuthorityLogoUrl(tenant.theme.logoUrl));
-  const brandContent = (
+  const brandContent = tenant ? (
     <>
       <AuthorityLogo
-        src={tenant ? tenant.theme.logoUrl : null}
+        src={tenant.theme.logoUrl}
         alt={`${brandLabel} logo`}
         className="h-8 max-w-24 shrink-0 rounded-md object-contain"
-        fallback={<PierKeeperMark markClassName="h-7 w-7 shrink-0" />}
+        fallback={<PierKeeperMark className="h-7 w-7 shrink-0" />}
       />
       <span className={floating ? "sr-only sm:not-sr-only sm:truncate" : "truncate"}>{brandLabel}</span>
     </>
+  ) : (
+    <PierKeeperWordmark compact className="h-7" />
   );
 
   const signInClass =

@@ -119,6 +119,10 @@ slice adds its checklist entries there in the same change (convention #12 applie
   for each reviewer or group, with a long random password. Remove an entry to end its access.
   Four callers need no invitation: the health check, the provider webhooks (`POST`), the public `/oidc` keys, and the
   tracker API with an API key (`Authorization: Bearer`). Each of these checks its own caller or shows no private data.
+- **Access to dev.** Each visitor to dev is a super user. Set `DEV_ACCESS_CODE` on the Railway `dev` environment to ask for one shared code.
+  Use at least 16 characters. A browser keeps access for 30 days with a signed cookie. A new code ends all access.
+  A shorter code stops the deployment, and Railway keeps the previous one. Without the variable, dev is open to each visitor.
+  The four callers above need no code. Dev does not read `SITE_ACCESS_SHA256`. Code: `config/dev_access.go`.
 - **Stripe = TEST MODE:** `STRIPE_SECRET_KEY` is a sandbox restricted key `rk_test_…` with
   the same permissions as production's (see the Stripe rotation runbook; the standard
   `sk_test_…` was rolled on 2026-10-25 and nothing uses it). The v1 payments destination
@@ -180,7 +184,7 @@ slice adds its checklist entries there in the same change (convention #12 applie
   `watchPatterns ["**", "!docs/**", "!**/*.md", "!.github/**"]` (Railway's monorepo auto-detect once stored `/web/**`, silently
   skipping backend-only pushes), `preDeploy /migrate`, `start /server`, the **branch per
   environment** (`production` → `production`, `staging` → `staging`, `dev` → `development`).
-  The health check uses `/api/v1/health`. Dev disables GitHub synchronization.
+  The health check uses `/api/v1/health`. Dev reads public GitHub issues and pull requests without a key. It cannot change GitHub.
   Other listed variables use
   `preserve()` (values live only in Railway — NEVER let a plan delete them: an IaC service
   that omits `env`/`source` CLAIMS them, and the first migration dry-run planned "16 to
@@ -346,18 +350,22 @@ and its own `harbor-db` service with a NEW EMPTY volume, and it inherits the var
 staging. Staging's `DATABASE_URL` uses the private host `harbor-db.railway.internal`; inside
 the PR environment that name is the PR's own database.
 
+A draft pull request also gets an environment. Use one to try a feature on its own site before
+it goes to `development`. Railway deploys each push to the branch that changes the application.
+Railway deletes the environment and its database when the pull request merges or closes.
+
 - **Two settings keep PR environments working** (found on PR 146, October 26, 2026):
   - **Focused PR Environments must stay OFF** (project setting). When on, Railway deploys
     only the services whose files the PR changes. `harbor-db` is an image with no files in
     the repository, so it never started, and `/migrate` failed with `lookup
     harbor-db.railway.internal: no such host`.
-  - **Wait for CI must stay off while CI is off** (`checkSuites: false`; a PR environment
-    copies staging's settings). With it on, a check that failed once (the PR hygiene check
+  - **Wait for CI must stay off** (`checkSuites: false`; a PR environment copies staging's
+    settings). The tests pass before the merge, so Railway does not need to wait. With it on, a check that failed once (the PR hygiene check
     ran before the `large-change` label was added) made Railway SKIP the deploy, and Railway
     never tried again.
 - **To start a skipped or failed PR environment by hand:** deploy `harbor-db` first, then
   `web` at the PR's head commit (`railway api` mutation `serviceInstanceDeployV2(serviceId,
-  environmentId, commitSha)`). Check `https://web-harbormaster-pr-<N>.up.railway.app/api/v1/health`.
+  environmentId, commitSha)`). Check `https://web-pierkeeper-pr-<N>.up.railway.app/api/v1/health`.
 
 - **A preview gets demo data, never another environment's data.** `/migrate` runs the
   migrations of the PR branch, rotates the `harbor_app` password, imports the towns, then calls
@@ -401,7 +409,7 @@ the PR environment that name is the PR's own database.
   staging comes back at the next deploy.
 - **The preview host.** A preview's platform host is `RAILWAY_PUBLIC_DOMAIN`, the generated
   host of the PR `web` service (`previewdb.PlatformHostFor`, called in `cmd/server`). The
-  towns are paths under it, e.g. `https://web-harbormaster-pr-<N>.up.railway.app/provincetown`.
+  towns are paths under it, e.g. `https://web-pierkeeper-pr-<N>.up.railway.app/provincetown-ma`.
   Every link and redirect names that host. When the variable is missing or not a host name,
   the server logs one line and keeps the inherited `PLATFORM_HOST`.
 - **Reviewers.** `PREVIEW_ADMIN_EMAILS` (comma-separated, set on staging, which ignores it)
@@ -409,6 +417,10 @@ the PR environment that name is the PR's own database.
   reviewer sets a password at `/reset`. The email reaches them only when the inherited
   `EMAIL_ALLOWLIST` allows the address; otherwise the link is in the deploy log. An existing
   identity keeps its password.
+- **Sign-in with no password.** Each deploy makes three demo people that are missing: a Customer
+  with a vessel, an Admin of Provincetown, and a Superuser (`previewdb/people.go`). The sign-in page
+  offers them and Visitor (`auth.md`, "Preview sign-in"). Everyone with the address can use them, so
+  the preview reads GitHub without a key and cannot write to it.
 - **What differs from the inherited staging variables.** The server names the preview in
   the banner ("Preview · harbor-main-pr-12", `previewdb.Banner`) instead of staging's
   `ENVIRONMENT_BANNER`. `cmd/server` turns `STORAGE_DELETE_DISABLED` on, because a preview

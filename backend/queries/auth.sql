@@ -276,7 +276,8 @@ SELECT
   pm.holder_user_id,
   pm.permit_number,
   pt.name AS permit_type_name,
-  COALESCE(m.label, ul.label, '')::text AS location_label
+  COALESCE(m.label, ul.label, '')::text AS location_label,
+  pm.mooring_id
 FROM permits pm
 JOIN permit_types pt ON pt.id = pm.permit_type_id
 LEFT JOIN moorings m ON m.id = pm.mooring_id
@@ -298,7 +299,8 @@ SELECT
   pa.application_number,
   pa.created_at,
   pt.name AS permit_type_name,
-  COALESCE(m.label, '')::text AS location_label
+  COALESCE(m.label, '')::text AS location_label,
+  pa.offered_mooring_id AS mooring_id
 FROM permit_applications pa
 JOIN permit_types pt ON pt.id = pa.permit_type_id
 LEFT JOIN moorings m ON m.id = pa.offered_mooring_id

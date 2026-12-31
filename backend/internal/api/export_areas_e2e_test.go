@@ -562,7 +562,7 @@ func TestExportAreasDirectoryE2E(t *testing.T) {
 		return all
 	}
 
-	// 1. Full unbounded export (> 25 rows), headers, BOM, CRLF, formatting, privacy, zero audit/feed writes.
+	// 1. Full unbounded export (> 25 rows), headers, BOM, CRLF, formatting, privacy, and the record of each export.
 	status, hdr, raw := postExport(ptownAdmin, map[string]any{})
 	if status != http.StatusOK {
 		t.Fatalf("default export status = %d, body = %s", status, string(raw))
@@ -684,7 +684,7 @@ func TestExportAreasDirectoryE2E(t *testing.T) {
 		t.Fatalf("empty body export status=%d rows=%d", statusEmpty, len(parseCSV(rawEmpty))-1)
 	}
 
-	// Verify read-only export writes zero audit or feed rows.
+	// Verify each export wrote one audit row and one Logbook row.
 	var auditCount, feedCount int
 	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM admin_audit_log WHERE tenant_id = $1`, ptownID).Scan(&auditCount); err != nil {
 		t.Fatal(err)
@@ -692,9 +692,7 @@ func TestExportAreasDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedCount); err != nil {
 		t.Fatal(err)
 	}
-	if auditCount != auditBefore || feedCount != feedBefore {
-		t.Fatalf("read-only export wrote audit=%d->%d feed=%d->%d", auditBefore, auditCount, feedBefore, feedCount)
-	}
+	checkExportsRecorded(t, int64(auditCount-auditBefore), int64(feedCount-feedBefore))
 
 	// 2. Depth unit "m" formatting parity with harbor_settings.depth_unit.
 	if _, err := superPool.Exec(ctx,

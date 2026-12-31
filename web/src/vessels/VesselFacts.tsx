@@ -23,7 +23,13 @@ const TYPE_KEY = "__vessel_type__";
 const LENGTH_KEY = "__length_ft__";
 const COMMERCIAL_KEY = "__commercial__";
 
-const MONO_KEYS = new Set(["hull_id", "registration_number", "town_permit_number"]);
+const MONO_KEYS = new Set([
+  "documentation_number",
+  "registration_number",
+  "hull_id",
+  "serial_number",
+  "town_permit_number",
+]);
 
 function inferFieldType(value: unknown): FieldsBoxFieldKind {
   if (typeof value === "boolean") return "boolean";
@@ -134,10 +140,8 @@ export function VesselFacts({
     return { fields: list, values: mappedValues, configuredKeys: editableConfigured };
   }, [ownerUnknown, type, vessel]);
 
-  const readOnlyNote = asAdmin
-    ? (vessel as AdminVessel).userId
-      ? "The owner manages these vessel details."
-      : "No owner is assigned. Vessel details cannot be edited here."
+  const readOnlyNote = ownerUnknown
+    ? "No owner is assigned. Vessel details cannot be edited here."
     : undefined;
 
   async function handleSave(serialized: Record<string, unknown>): Promise<FieldsBoxSaveResult> {

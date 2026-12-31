@@ -57,6 +57,11 @@ the Phase 1b HM reads; the Phase 2 configurator).
   super-admin-created municipality gets them automatically; the dev/prod seed SQL
   (`backend/seed/*.sql`) seeds the demo tenants the same way. Municipality-scoped (RLS) — one
   HM's types never touch another's.
+- **Vessel numbers:** each type, also a new custom type, can have four optional numbers:
+  `documentation_number` (USCG documentation), `registration_number` (state registration),
+  `hull_id` (HIN) and `serial_number` (manufacturer serial). None is required by default, because
+  the person who adds the vessel may not have them at hand. Migration `0183` adds them to the
+  types that exist. The vessel page, list, export, search, staff emails and `internal/recordname` use them.
 - **`internal/fields`** — the neutral pure field-validation package (`FieldDef`,
   `ValidateFieldValues`, `DecodeOptions`, `MarshalFieldValues`) **extracted from
   `internal/applications`** so `vessels` reuses the typing/required rules without
@@ -418,11 +423,11 @@ owner or not**. A person **removes** a vessel from their account; the harbormast
   [`export_vessels.go`](../../backend/internal/api/export_vessels.go) uses [`internal/csv.Serve`](../../backend/internal/csv/export.go) with `CsvExportRequest` and no row cap.
   [`ExportVesselsDirectory`](../../backend/queries/vessels_export.sql) runs inside `WithTenantTx` and joins `tenant_vessel_usage` and `permit_vessels`.
   Global vessels without town usage never export, even when `selectedIds` lists their IDs.
-  The endpoint allows only the nine visible columns (`vessel`, `owner`, `loa`, `registration`, `location`, `insurance`, `hullId`, `draft`, `makeModel`).
+  The endpoint allows only the 11 visible columns (`vessel`, `owner`, `loa`, `registration`, `location`, `insurance`, `hullId`, `documentation`, `serial`, `draft`, `makeModel`).
   Unknown columns return `400` (`field: "columns"`).
   The handler prints `ft` units, keeps `0 ft` distinct from blank, shows `Commercial` or `Recreational`, and writes `Owner unknown` when no owner exists.
   It loads active locations in batches through `ListVesselsDirectoryLocations` and never prints raw `field_values` JSON.
-  The export is read-only and writes no audit or Logbook rows.
+  Each export writes one audit row and one Logbook row ([conventions](conventions.md), number 26).
   Tests live in [`api/export_vessels_e2e_test.go`](../../backend/internal/api/export_vessels_e2e_test.go).
 
 ## Insurance certificate reading (built; migration 0087, `internal/insurance`, `web/src/account/`)

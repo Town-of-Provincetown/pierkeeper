@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
 import { useFlash } from "../flash/FlashProvider";
-import { apiCall } from "../lib/apiCall";
-import { dollarsToCents } from "../lib/format";
+import { apiCall, serverMessage } from "../lib/apiCall";
+import { dollarsToCents, formatMoment, money } from "../lib/format";
+import { useIndexUrlState, type IndexUrlConfig } from "../lib/indexUrlState";
+import { localDirectory, type LocalDirectorySpec } from "../lib/localDirectory";
 import { Button } from "../ui/Button";
 import { GLCodeSelect } from "../ui/GLCodeSelect";
+import { IndexPage, type IndexPageView } from "../ui/IndexPage";
+import type { SortableTableColumn } from "../ui/SortableTable";
 import { InvoiceRow } from "../invoice/InvoiceRow";
+import { InvoiceStatusBadge } from "../invoice/InvoiceStatusBadge";
 import { SendOpenInvoicesPanel } from "../invoice/SendInvoice";
 import { BillAccountsPanel } from "../sales/BillAccountsPanel";
+import { PersonLink, ROW_ACTION, RowPanel } from "./paymentsParts";
 
 type Invoice = components["schemas"]["Invoice"];
 type GLCode = components["schemas"]["GLCode"];
@@ -16,19 +22,70 @@ type PickerUser = components["schemas"]["PickerUser"];
 
 type DraftLine = { description: string; amountDollars: string; glCodeId: string | null };
 
-// InvoicesView is the HM's invoice ledger on the console Payments tab: list + status
-// filter, per-invoice actions (record offline payment / void / resend email), and the
-// manual "New invoice" form (holder + memo + GL-coded lines). Extracted from
-// AdminConsole.tsx to keep the console composable (convention #15).
-export function InvoicesView({ brand }: { brand: string }) {
+type InvoiceView = "all" | Invoice["status"];
+type InvoiceSort = "reference" | "customer" | "status" | "issued" | "paid" | "total" | "balance";
+
+const VIEWS: readonly IndexPageView<InvoiceView>[] = [
+  { key: "all", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "paid", label: "Paid" },
+  { key: "void", label: "Void" },
+  { key: "refunded", label: "Refunded" },
+];
+
+const URL_CONFIG: IndexUrlConfig<InvoiceView, InvoiceSort, never> = {
+  views: VIEWS.map((v) => v.key),
+  sorts: {
+    issued: { defaultDir: "desc" },
+    reference: {},
+    customer: {},
+    status: {},
+    paid: { defaultDir: "desc" },
+    total: { defaultDir: "desc" },
+    balance: { defaultDir: "desc" },
+  },
+  defaultSort: "issued",
+};
+
+const holderOf = (inv: Invoice) => inv.holderName || inv.holderEmail || "";
+
+const DIRECTORY: LocalDirectorySpec<Invoice, InvoiceView, InvoiceSort, never> = {
+  views: {
+    all: () => true,
+    open: (inv) => inv.status === "open",
+    paid: (inv) => inv.status === "paid",
+    void: (inv) => inv.status === "void",
+    refunded: (inv) => inv.status === "refunded",
+  },
+  searchText: (inv) => [inv.reference, inv.holderName, inv.holderEmail, inv.memo],
+  sorts: {
+    issued: (inv) => inv.issuedAt,
+    reference: (inv) => inv.reference,
+    customer: holderOf,
+    status: (inv) => inv.status,
+    paid: (inv) => inv.paidAt,
+    total: (inv) => inv.totalCents,
+    balance: (inv) => inv.balanceCents,
+  },
+};
+
+const HEADER_BUTTON =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-tideline-line bg-tideline-paper px-3.5 py-2 text-sm font-medium text-tideline-abyss transition-colors hover:bg-tideline-fog focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tideline-magenta";
+
+type Panel = "new" | "send" | "bill" | { invoiceId: string };
+
+// InvoicesView is the invoice list of the Payments tab (a List Page). One panel at a time opens
+// above the list: the actions of one invoice, the manual "New invoice" form (customer, memo and
+// GL-coded lines), "Bill account purchases" or "Email open invoices".
+export function InvoicesView({ brand, listSwitch }: { brand: string; listSwitch?: ReactNode }) {
   const flash = useFlash();
-  const [filter, setFilter] = useState<"" | "open" | "paid" | "void" | "refunded">("");
+  const url = useIndexUrlState(URL_CONFIG);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [codes, setCodes] = useState<GLCode[]>([]);
   const [users, setUsers] = useState<PickerUser[]>([]);
-  const [showNew, setShowNew] = useState(false);
-  const [showSendOpen, setShowSendOpen] = useState(false);
-  const [showBill, setShowBill] = useState(false);
   // Email the new invoice now (default), or create it and send it later.
   const [sendNow, setSendNow] = useState(true);
   const [note, setNote] = useState("");
@@ -39,11 +96,15 @@ export function InvoicesView({ brand }: { brand: string }) {
   const [lines, setLines] = useState<DraftLine[]>([{ description: "", amountDollars: "", glCodeId: null }]);
 
   const load = useCallback(async () => {
-    const { data } = await api.GET("/admin/invoices", {
-      params: { query: filter ? { status: filter } : {} },
-    });
-    setInvoices(data ?? []);
-  }, [filter]);
+    setLoadError(null);
+    const { data, error } = await api.GET("/admin/invoices", { params: { query: {} } });
+    setLoading(false);
+    if (!data) {
+      setLoadError(serverMessage(error) ?? "Could not load the invoices.");
+      return;
+    }
+    setInvoices(data);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -89,7 +150,7 @@ export function InvoicesView({ brand }: { brand: string }) {
         success: sendNow ? "Invoice created and emailed." : "Invoice created. Email it when you are ready.",
         // A 400 carries the server's reason, e.g. which line has an inactive GL code.
         onSuccess: () => {
-          setShowNew(false);
+          setPanel(null);
           setHolderId("");
           setMemo("");
           setNote("");
@@ -100,144 +161,204 @@ export function InvoicesView({ brand }: { brand: string }) {
     );
   }
 
-  return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-slate-800">Invoices</h2>
-        <div className="flex items-center gap-2">
-          <select
-            className="rounded-sm border border-slate-300 px-2 py-1 text-sm"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
-            aria-label="Filter invoices by status"
-          >
-            <option value="">All</option>
-            <option value="open">Open</option>
-            <option value="paid">Paid</option>
-            <option value="void">Void</option>
-            <option value="refunded">Refunded</option>
-          </select>
-          <Button type="button" variant="secondary" aria-expanded={showBill} onClick={() => setShowBill((v) => !v)}>
-            Bill account purchases
-          </Button>
-          <Button type="button" variant="secondary" aria-expanded={showSendOpen} onClick={() => setShowSendOpen((v) => !v)}>
-            Email open invoices
-          </Button>
-          <Button type="button" onClick={() => setShowNew((v) => !v)}>
-            {showNew ? "Close" : "New invoice"}
-          </Button>
+  const directory = localDirectory(invoices, url.state, DIRECTORY);
+  const managed = typeof panel === "object" && panel ? invoices.find((i) => i.id === panel.invoiceId) : undefined;
+  const toggle = (next: "send" | "bill") => setPanel((cur) => (cur === next ? null : next));
+
+  const columns: SortableTableColumn<Invoice>[] = [
+    {
+      key: "reference",
+      label: "Invoice",
+      sortable: true,
+      locked: true,
+      render: (inv) => <span className="tideline-mono font-medium">{inv.reference}</span>,
+    },
+    {
+      key: "customer",
+      label: "Customer",
+      sortable: true,
+      render: (inv) => <PersonLink id={inv.holderUserId} name={holderOf(inv)} />,
+    },
+    { key: "email", label: "Email", defaultVisible: false, render: (inv) => inv.holderEmail || "—" },
+    { key: "status", label: "Status", sortable: true, render: (inv) => <InvoiceStatusBadge status={inv.status} /> },
+    { key: "issued", label: "Issued", sortable: true, tabular: true, render: (inv) => formatMoment(inv.issuedAt) },
+    { key: "paid", label: "Paid", sortable: true, tabular: true, defaultVisible: false, render: (inv) => formatMoment(inv.paidAt) || "—" },
+    { key: "total", label: "Total", sortable: true, tabular: true, align: "right", render: (inv) => money(inv.totalCents) },
+    {
+      key: "balance",
+      label: "Balance due",
+      sortable: true,
+      tabular: true,
+      align: "right",
+      render: (inv) => (inv.balanceCents > 0 ? <span className="font-semibold text-tideline-magenta">{money(inv.balanceCents)}</span> : "—"),
+    },
+    { key: "memo", label: "Memo", render: (inv) => inv.memo || "—" },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (inv) => (
+        <button type="button" className={ROW_ACTION} aria-label={`Manage invoice ${inv.reference}`} onClick={() => setPanel({ invoiceId: inv.id })}>
+          Manage
+        </button>
+      ),
+    },
+  ];
+
+  const newInvoiceForm = (
+      <form onSubmit={createInvoice} className="space-y-3 rounded-xl border border-tideline-line bg-tideline-paper p-4" aria-label="New invoice">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="block text-slate-600 mb-1">Customer</span>
+            <select
+              className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
+              value={holderId}
+              onChange={(e) => setHolderId(e.target.value)}
+              aria-label="Customer to invoice"
+            >
+              <option value="">— pick a customer —</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName ? `${u.displayName} (${u.email})` : u.email}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="block text-slate-600 mb-1">Memo (optional)</span>
+            <input
+              className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
+              value={memo}
+              onChange={(e) => setMemo(e.target.value)}
+              placeholder="Dock repair"
+            />
+          </label>
         </div>
-      </div>
-
-      {showBill && <BillAccountsPanel onBilled={() => void load()} onClose={() => setShowBill(false)} />}
-
-      {showSendOpen && (
-        <SendOpenInvoicesPanel
-          openCount={invoices.filter((i) => i.status === "open" && i.balanceCents > 0).length}
-          onSent={() => void load()}
-          onClose={() => setShowSendOpen(false)}
-        />
-      )}
-
-      {showNew && (
-        <form onSubmit={createInvoice} className="rounded-lg border bg-slate-50 p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm">
-              <span className="block text-slate-600 mb-1">Customer</span>
-              <select
-                className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
-                value={holderId}
-                onChange={(e) => setHolderId(e.target.value)}
-                aria-label="Customer to invoice"
-              >
-                <option value="">— pick a customer —</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.displayName ? `${u.displayName} (${u.email})` : u.email}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              <span className="block text-slate-600 mb-1">Memo (optional)</span>
-              <input
-                className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
-                value={memo}
-                onChange={(e) => setMemo(e.target.value)}
-                placeholder="Dock repair"
-              />
-            </label>
-          </div>
-          {lines.map((l, i) => (
-            <div key={i} className="grid grid-cols-[1fr_7rem_14rem_auto] gap-2 items-start">
-              <input
-                className="rounded-sm border border-slate-300 px-2 py-1.5 text-sm"
-                placeholder="Line description"
-                aria-label={`Line ${i + 1} description`}
-                value={l.description}
-                onChange={(e) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
-              />
-              <input
-                className="rounded-sm border border-slate-300 px-2 py-1.5 text-sm"
-                placeholder="$"
-                inputMode="decimal"
-                aria-label={`Line ${i + 1} amount`}
-                value={l.amountDollars}
-                onChange={(e) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, amountDollars: e.target.value } : x)))}
-              />
-              <GLCodeSelect
-                id={`inv-line-${i}-gl`}
-                codes={codes}
-                value={l.glCodeId}
-                onChange={(id) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, glCodeId: id } : x)))}
-                onCreate={createGLCode}
-              />
-              <button
-                type="button"
-                className="text-slate-400 hover:text-red-600 text-sm py-1.5"
-                aria-label={`Remove line ${i + 1}`}
-                onClick={() => setLines((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev))}
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-          {sendNow && (
-            <label className="block text-sm">
-              <span className="block text-slate-600 mb-1">Note in the email (optional)</span>
-              <textarea
-                className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
-                rows={2}
-                maxLength={2000}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
+        {lines.map((l, i) => (
+          <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_7rem_14rem_auto]">
+            <input
+              className="rounded-sm border border-slate-300 px-2 py-1.5 text-sm"
+              placeholder="Line description"
+              aria-label={`Line ${i + 1} description`}
+              value={l.description}
+              onChange={(e) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
+            />
+            <input
+              className="rounded-sm border border-slate-300 px-2 py-1.5 text-sm"
+              placeholder="$"
+              inputMode="decimal"
+              aria-label={`Line ${i + 1} amount`}
+              value={l.amountDollars}
+              onChange={(e) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, amountDollars: e.target.value } : x)))}
+            />
+            <GLCodeSelect
+              id={`inv-line-${i}-gl`}
+              codes={codes}
+              value={l.glCodeId}
+              onChange={(id) => setLines((prev) => prev.map((x, j) => (j === i ? { ...x, glCodeId: id } : x)))}
+              onCreate={createGLCode}
+            />
             <button
               type="button"
-              className="text-sm underline"
-              style={{ color: brand }}
-              onClick={() => setLines((prev) => [...prev, { description: "", amountDollars: "", glCodeId: null }])}
+              className="text-slate-400 hover:text-red-600 text-sm py-1.5"
+              aria-label={`Remove line ${i + 1}`}
+              onClick={() => setLines((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev))}
             >
-              Add line
+              ✕
             </button>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} />
-              <span>Email it to them now</span>
-            </label>
-            <Button type="submit">{sendNow ? "Create and email" : "Create invoice"}</Button>
           </div>
-        </form>
-      )}
-
-      <ul className="space-y-2">
-        {invoices.map((inv) => (
-          <InvoiceRow key={inv.id} invoice={inv} onChange={load} />
         ))}
-        {invoices.length === 0 && <li className="text-slate-400 text-sm">No invoices.</li>}
-      </ul>
-    </section>
+        {sendNow && (
+          <label className="block text-sm">
+            <span className="block text-slate-600 mb-1">Note in the email (optional)</span>
+            <textarea
+              className="w-full rounded-sm border border-slate-300 px-2 py-1.5"
+              rows={2}
+              maxLength={2000}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="text-sm underline"
+            style={{ color: brand }}
+            onClick={() => setLines((prev) => [...prev, { description: "", amountDollars: "", glCodeId: null }])}
+          >
+            Add line
+          </button>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} />
+            <span>Email it to them now</span>
+          </label>
+          <button type="button" className="text-sm text-slate-500 underline" onClick={() => setPanel(null)}>
+              Cancel
+            </button>
+            <Button type="submit">{sendNow ? "Create and email" : "Create invoice"}</Button>
+        </div>
+      </form>
+  );
+
+  return (
+    <IndexPage<Invoice, InvoiceView>
+      title="Invoices"
+      pageTitle={false}
+      className="min-h-0 p-0 sm:p-0"
+      exportCsv={{
+        path: "/admin/invoices/export",
+        noun: { one: "invoice", many: "invoices" },
+        matchingIds: directory.matches.map((inv) => inv.id),
+      }}
+      headerActions={
+        <>
+          {listSwitch}
+          <button type="button" className={HEADER_BUTTON} aria-expanded={panel === "bill"} onClick={() => toggle("bill")}>
+            Bill account purchases
+          </button>
+          <button type="button" className={HEADER_BUTTON} aria-expanded={panel === "send"} onClick={() => toggle("send")}>
+            Email open invoices
+          </button>
+        </>
+      }
+      primaryAction={{ label: "New invoice", disabled: panel === "new", onClick: () => setPanel("new") }}
+      aboveTable={
+        panel === "new" ? (
+          newInvoiceForm
+        ) : panel === "bill" ? (
+          <BillAccountsPanel onBilled={() => void load()} onClose={() => setPanel(null)} />
+        ) : panel === "send" ? (
+          <SendOpenInvoicesPanel
+            openCount={invoices.filter((i) => i.status === "open" && i.balanceCents > 0).length}
+            onSent={() => void load()}
+            onClose={() => setPanel(null)}
+          />
+        ) : managed ? (
+          <RowPanel label={`Invoice ${managed.reference}`} onClose={() => setPanel(null)}>
+            <InvoiceRow key={managed.id} invoice={managed} onChange={load} tideline />
+          </RowPanel>
+        ) : undefined
+      }
+      items={directory.items}
+      meta={directory.meta}
+      columns={columns}
+      getRowId={(inv) => inv.id}
+      getRowLabel={(inv) => `Invoice ${inv.reference}`}
+      getRowHref={(inv) => `/console/invoices/${inv.id}`}
+      views={VIEWS}
+      viewsLabel="Invoice statuses"
+      onViewChange={(view) => url.setView(view)}
+      searchValue={url.state.q}
+      onSearchChange={(q) => url.setQuery(q)}
+      searchLabel="Search invoices"
+      searchPlaceholder="Search invoice number, customer, email or memo"
+      onSortChange={(sort) => url.setSort(sort)}
+      onPageChange={(page) => url.setPage(page)}
+      loading={loading}
+      error={loadError}
+      onRetry={() => void load()}
+      emptyMessage={invoices.length > 0 ? "No invoices match." : "No invoices."}
+      storageKey="invoices"
+    />
   );
 }

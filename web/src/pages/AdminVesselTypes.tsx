@@ -82,7 +82,22 @@ type Draft = {
 
 const splitCSV = (s: string): string[] => s.split(",").map((o) => o.trim()).filter(Boolean);
 
-function blankDraft(): Draft {
+// A new type starts with the four vessel numbers. None is required.
+const VESSEL_NUMBER_KEYS = ["documentation_number", "registration_number", "hull_id", "serial_number"];
+
+function builtInEditorField(f: BuiltInVesselField): EditorField {
+  return {
+    key: f.key,
+    label: f.label,
+    type: f.type,
+    show: "always",
+    requirement: "optional",
+    options: (f.options ?? []).join(", "),
+    builtIn: true,
+  };
+}
+
+function blankDraft(builtInFields: readonly BuiltInVesselField[]): Draft {
   return {
     id: null,
     name: "",
@@ -92,7 +107,7 @@ function blankDraft(): Draft {
     builtIn: false,
     insuranceShow: "commercial",
     insuranceRequired: "required_if_commercial",
-    fields: [],
+    fields: builtInFields.filter((f) => VESSEL_NUMBER_KEYS.includes(f.key)).map(builtInEditorField),
   };
 }
 
@@ -386,15 +401,7 @@ export default function AdminVesselTypes() {
       ...d,
       fields: [
         ...d.fields,
-        {
-          key: cf.key,
-          label: cf.label,
-          type: cf.type,
-          show: "always",
-          requirement: "optional",
-          options: (cf.options ?? []).join(", "),
-          builtIn: true,
-        },
+        builtInEditorField(cf),
       ],
     }));
   }
@@ -558,7 +565,7 @@ export default function AdminVesselTypes() {
                   resetAutosave();
                   fe.clearAll();
                   openedSlugRef.current = null;
-                  setDraftBoth(blankDraft());
+                  setDraftBoth(blankDraft(builtInFields));
                 }}
               >
                 New vessel type

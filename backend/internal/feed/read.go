@@ -280,3 +280,19 @@ func (s *Service) Counts(ctx context.Context, tid uuid.UUID, f Filter) (map[stri
 	}
 	return out, nil
 }
+
+// VesselsForPerson returns the vessel choices for one person's Logbook: the person's own
+// vessels used at this municipality, and the vessels in the person's stories. Each vessel
+// appears once. A person of another municipality has no choices.
+func (s *Service) VesselsForPerson(ctx context.Context, tid, person uuid.UUID) ([]gen.ListActivityVesselsForPersonRow, error) {
+	var rows []gen.ListActivityVesselsForPersonRow
+	err := s.store.WithTenantTx(ctx, tid, func(q *gen.Queries) error {
+		var err error
+		rows, err = q.ListActivityVesselsForPerson(ctx, person)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("feed: vessels for person: %w", err)
+	}
+	return rows, nil
+}

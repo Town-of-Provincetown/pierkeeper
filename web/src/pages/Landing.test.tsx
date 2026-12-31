@@ -38,11 +38,22 @@ beforeEach(() => {
 });
 
 describe("Landing", () => {
+  it("keeps the product panel over the chart until the services section", async () => {
+    renderWithProviders(<Landing />, { apex: true });
+    const preview = await screen.findByRole("region", { name: "Product screenshots" });
+    const services = screen.getByRole("region", { name: "Supported waterfront services" });
+    expect(preview.closest(".landing-solid")).toBeNull();
+    expect(services.closest(".landing-solid")).toBeInTheDocument();
+  });
+
   it("lets a visitor explore the product views without entering the app", async () => {
     const { user } = renderWithProviders(<Landing />, { apex: true });
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
       "A clearer view.",
     );
+    const home = screen.getByRole("link", { name: "PierKeeper home" });
+    expect(home.querySelector("img")?.src).toContain("wordmark.svg");
+    expect(document.querySelector("footer img")?.getAttribute("src")).toEqual(home.querySelector("img")?.getAttribute("src"));
     expect(screen.getByRole("button", { name: /Harbor map/ })).toHaveAttribute(
       "aria-pressed",
       "true",

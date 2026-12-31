@@ -32,13 +32,14 @@ const item = (over: Partial<TrackerItem> = {}): TrackerItem => ({
 });
 
 beforeEach(() => {
+  window.localStorage.clear(); // the list remembers its filters (#482)
   server.use(
     http.get("*/api/v1/auth/me", () => HttpResponse.json(ops)),
     http.get(`${API}/admin/tenants`, () => HttpResponse.json([{ id: PTOWN, slug: "ptown", name: "Provincetown", primaryColor: "#000" }])),
     http.get(`${API}/admin/tracker/items/:number/timeline`, () => HttpResponse.json([])),
     http.get(`${API}/admin/tracker/email-settings`, () => HttpResponse.json({ emailsEnabled: true, newItems: true, newComments: true })),
     http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({
-      configured: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 0, prsSynced: 0,
+      configured: false, readOnly: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 0, prsSynced: 0,
     })),
     http.get(`${API}/admin/tracker/github/pull-requests`, () => HttpResponse.json([])),
   );
@@ -817,7 +818,7 @@ describe("GitHub mirror (#353)", () => {
     let movedTo: string | null = null;
     server.use(
       http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({
-        configured: true, webhookConfigured: true, repo: "arelplane/harbormaster",
+        configured: true, readOnly: false, webhookConfigured: true, repo: "arelplane/harbormaster",
         lastSyncedAt: "2026-12-07T13:00:00Z", issuesSynced: 2, prsSynced: 2,
       })),
       http.get(`${API}/admin/tracker/github/pull-requests`, () => HttpResponse.json([prStaging, prMaster, prOther])),
@@ -1023,7 +1024,7 @@ describe("GitHub mirror (#353)", () => {
 });
 
 describe("GitHub sync indicator in the page header", () => {
-  const base = { configured: true, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 3, prsSynced: 1 };
+  const base = { configured: true, readOnly: false, webhookConfigured: false, repo: "arelplane/harbormaster", issuesSynced: 3, prsSynced: 1 };
   const now = Date.parse("2026-12-08T12:00:00Z");
 
   it("gives one state and one short word for each case", () => {
@@ -1054,6 +1055,15 @@ describe("GitHub sync indicator in the page header", () => {
     const details = screen.getByRole("dialog", { name: "GitHub sync" });
     expect(within(details).getByText("GitHub sync is not configured.")).toBeInTheDocument();
     expect(within(details).queryByRole("button", { name: "Sync GitHub" })).not.toBeInTheDocument();
+  });
+
+  it("explains the limits of a site that only reads public GitHub data", async () => {
+    server.use(http.get(`${API}/admin/tracker/github/status`, () => HttpResponse.json({ ...base, readOnly: true, lastSyncedAt: new Date().toISOString() })));
+    const { user } = renderWithProviders(<TrackerList />, { route: "/console/tracker", path: "/console/tracker", apex: true });
+    await user.click(await screen.findByRole("button", { name: "GitHub sync: Synced just now" }));
+    const details = screen.getByRole("dialog", { name: "GitHub sync" });
+    expect(within(details).getByText(/This site only reads public GitHub data/)).toBeInTheDocument();
+    expect(within(details).getByRole("button", { name: "Sync GitHub" })).toBeEnabled();
   });
 });
 
@@ -1453,6 +1463,75 @@ describe("GitHub issue description and context (#441)", () => {
     expect(within(related).getByText("Feedback")).toBeInTheDocument();
     expect(within(related).getByText("Filed by pete@pierkeeper.com")).toBeInTheDocument();
     expect(within(related).getByText("Filed by ops@x.test")).toBeInTheDocument();
+  });
+});
+
+describe("the sender of feedback", () => {
+  const open = (over: Partial<TrackerItem>) => {
+    server.use(http.get(`${API}/admin/tracker/items/12`, () => HttpResponse.json(item({ source: "feedback", ...over }))));
+    renderWithProviders(<TrackerItemPage />, { route: "/console/tracker/12", path: "/console/tracker/:number", apex: true });
+  };
+
+  it("shows the name, the email, the role and the municipality", async () => {
+    open({
+      sender: { name: "Jane Doe", email: "jane@x.test", role: "customer" },
+      municipality: { id: PTOWN, slug: "ptown", name: "Provincetown" },
+    });
+    const card = await screen.findByRole("region", { name: "Sent by" });
+    expect(within(card).getByText("Jane Doe")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "jane@x.test" })).toHaveAttribute("href", "mailto:jane@x.test");
+    expect(within(card).getByText("Customer")).toBeInTheDocument();
+    expect(within(card).getByText("Provincetown")).toBeInTheDocument();
+    expect(within(card).getByText(/never copies it to GitHub/)).toBeInTheDocument();
+  });
+
+  it("says when the account has no name or email", async () => {
+    open({ sender: { name: "", email: "", role: "admin" } });
+    const card = await screen.findByRole("region", { name: "Sent by" });
+    expect(within(card).getByText("No name on the account")).toBeInTheDocument();
+    expect(within(card).getByText("No email on the account")).toBeInTheDocument();
+    expect(within(card).getByText("Town admin")).toBeInTheDocument();
+  });
+
+  it("shows no card for an item that a super user wrote", async () => {
+    open({ source: "console" });
+    await screen.findByRole("region", { name: "GitHub issues" });
+    expect(screen.queryByRole("region", { name: "Sent by" })).toBeNull();
+  });
+});
+
+describe("the empty parts of feedback", () => {
+  const open = (over: Partial<TrackerItem>) => {
+    server.use(http.get(`${API}/admin/tracker/items/12`, () => HttpResponse.json(item({
+      kind: "bug", whatItDoes: "", howItDoesIt: "", whatHappened: "The map is blank.", whatShouldHaveHappened: "", stepsToRecreate: "", ...over,
+    }))));
+    return renderWithProviders(<TrackerItemPage />, { route: "/console/tracker/12", path: "/console/tracker/:number", apex: true }).user;
+  };
+
+  it("wait behind Add details", async () => {
+    const user = open({ source: "feedback" });
+    expect(await screen.findByLabelText("What happened")).toHaveValue("The map is blank.");
+    expect(screen.queryByLabelText(/What should have happened/)).toBeNull();
+    expect(screen.queryByLabelText(/Steps to recreate/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    expect(screen.getByLabelText(/What should have happened/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Steps to recreate/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
+  });
+
+  it("show when they have text, and stay while the user empties them", async () => {
+    const user = open({ source: "feedback", stepsToRecreate: "Open the map." });
+    const steps = await screen.findByLabelText(/Steps to recreate/);
+    expect(screen.queryByLabelText(/What should have happened/)).toBeNull();
+    await user.clear(steps);
+    expect(screen.getByLabelText(/Steps to recreate/)).toHaveValue("");
+  });
+
+  it("always show for an item that a super user wrote", async () => {
+    open({ source: "console" });
+    expect(await screen.findByLabelText(/What should have happened/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add details" })).toBeNull();
   });
 });
 

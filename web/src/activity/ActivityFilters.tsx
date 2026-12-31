@@ -5,7 +5,7 @@ import type { LogbookScope } from "./Logbook";
 import { CATEGORIES, RANGES, type Category, type Filters } from "./feedState";
 
 type AdminUser = components["schemas"]["AdminUser"];
-type AdminVessel = components["schemas"]["AdminVessel"];
+export type VesselChoice = components["schemas"]["ActivityVessel"];
 
 // The text search waits this long after the last key before it changes the URL (and reads).
 const SEARCH_DEBOUNCE_MS = 350;
@@ -29,7 +29,8 @@ export function ActivityFilters({
   onChange: (patch: Partial<Filters>) => void;
   counts: Record<string, number>;
   users: AdminUser[];
-  vessels: AdminVessel[];
+  /** The vessel choices. Null until the page reads them. */
+  vessels: VesselChoice[] | null;
   /** A name for a person in the URL who is not in the users list (from the rows). */
   personName: string;
   /** A name for a vessel in the URL that the vessel list does not have (from the rows). */
@@ -50,7 +51,9 @@ export function ActivityFilters({
   }, [q]);
 
   const chosenUser = users.find((u) => u.id === filters.person);
-  const vesselListed = vessels.some((v) => v.id === filters.vessel);
+  const vesselListed = (vessels ?? []).some((v) => v.id === filters.vessel);
+  // A person with no linked vessels has a blank picker, not a choice of "Any vessel".
+  const noVessels = scope?.kind === "person" && vessels?.length === 0 && !filters.vessel;
 
   function toggleCategory(c: Category) {
     const has = filters.categories.includes(c);
@@ -135,11 +138,11 @@ export function ActivityFilters({
             value={filters.vessel}
             onChange={(e) => onChange({ vessel: e.target.value })}
           >
-            <option value="">Any vessel</option>
+            <option value="">{noVessels ? "" : "Any vessel"}</option>
             {filters.vessel && !vesselListed && <option value={filters.vessel}>{vesselName || "The chosen vessel"}</option>}
-            {vessels.map((v) => (
+            {(vessels ?? []).map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name} · {v.ownerName || v.ownerEmail}
+                {[v.name || "Unnamed vessel", v.ownerName].filter(Boolean).join(" · ")}
               </option>
             ))}
           </select>

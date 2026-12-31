@@ -3,6 +3,7 @@ import type { MapData } from "./useMapData";
 import { FEATURE_STYLES, STRUCTURE_KIND_COLORS, depthRampGradient, HIDDEN_MOORING_STATUSES, MOORING_STATUS_COLORS } from "./featureStyles";
 import { loadLayerPrefs, saveLayerPref, layerVisible, type LayerPrefs } from "./layerPrefs";
 import { layerId, OWN_PREFIX, type HarborLayerName } from "./layerIds";
+import { addCatalogLayer, catalogKey, firstMinZoom, removeCatalogLayer, type CatalogLayer } from "./catalogLayers";
 import { addSonarRaster, removeSonarRaster } from "./sonarRaster";
 
 // The mooring layers a "show expired & derelict" filter governs (the dot, its label, and its
@@ -317,6 +318,8 @@ export function addLayerToggles(
   // A longer label grows the panel.
   wrap.style.minWidth = "216px";
   wrap.style.boxSizing = "border-box";
+  // Catalog layers can make a long list: index.css limits the height, and the list scrolls.
+  wrap.className = "map-layers-panel";
   // Solid: on a phone the open panel can lie over the side box, whose text showed through.
   wrap.style.background = "#fff";
   wrap.style.borderRadius = "12px";
@@ -387,6 +390,7 @@ export function addLayerToggles(
     checked: boolean,
     onChange: (on: boolean) => void,
     persist = true,
+    box = rowsBox,
   ): HTMLInputElement => {
     shown.add(key);
     const row = document.createElement("label");
@@ -416,8 +420,8 @@ export function addLayerToggles(
     row.appendChild(swatchEl({ swatch } as ToggleGroup, brand));
     row.appendChild(text);
     row.dataset.key = key;
-    const next = Array.from(rowsBox.children).find((el) => order((el as HTMLElement).dataset.key) > order(key));
-    rowsBox.insertBefore(row, next ?? null);
+    const next = Array.from(box.children).find((el) => order((el as HTMLElement).dataset.key) > order(key));
+    box.insertBefore(row, next ?? null);
     return cb;
   };
 
@@ -484,6 +488,81 @@ export function addLayerToggles(
     if (hasInventoryTypes) applyInventoryFilters(map, allInventoryTypeIds, [...hiddenInventoryIds], prefix);
   };
 
+  // The catalog layers come last, under the name of their catalog. They start off, and a layer
+  // loads nothing until a person turns it on. New data can bring a newer file or drop a layer.
+  const catalogBox = document.createElement("div");
+  let catalogDrawn: CatalogLayer[] = [];
+  let catalogRows: { layer: CatalogLayer; cb: HTMLInputElement; note: HTMLElement }[] = [];
+  let catalogSeen = "";
+  const showCatalogNotes = () => {
+    for (const { layer, cb, note } of catalogRows) note.textContent = cb.checked && map.getZoom() < firstMinZoom(layer) ? "zoom in" : "";
+  };
+  const removeCatalog = (keep: (l: CatalogLayer) => boolean = () => false) => {
+    for (const l of catalogDrawn) if (!keep(l)) removeCatalogLayer(map, l);
+    catalogDrawn = catalogDrawn.filter(keep);
+  };
+  const addCatalogRows = (data: MapData) => {
+    const layers = data.catalogLayers ?? [];
+    const seen = JSON.stringify(layers);
+    if (seen === catalogSeen || (layers.length === 0 && catalogSeen === "")) return;
+    if (catalogSeen === "") map.on("zoomend", showCatalogNotes);
+    catalogSeen = seen;
+    const now = new Set(layers.map((l) => JSON.stringify(l)));
+    removeCatalog((l) => now.has(JSON.stringify(l)));
+    for (const { layer } of catalogRows) shown.delete(catalogKey(layer));
+    catalogRows = [];
+    catalogBox.replaceChildren();
+    let heading = "";
+    for (const layer of layers) {
+      if (layer.catalogId !== heading) {
+        heading = layer.catalogId;
+        const h = document.createElement("div");
+        h.textContent = layer.catalogTitle;
+        h.style.cssText = "margin-top:6px;padding-top:6px;border-top:1px solid #f1f5f9;font-size:11px;font-weight:600;color:#64748b";
+        catalogBox.appendChild(h);
+      }
+      const draw = layer.draw;
+      const swatch: ToggleGroup["swatch"] = {
+        kind: !draw || draw.geometry[0] === "polygon" ? "fill" : draw.geometry[0] === "point" ? "dot" : draw.dashed ? "dash" : "outline",
+        color: draw?.color ?? "#64748b",
+      };
+      const key = catalogKey(layer);
+      const on = layerVisible(loadLayerPrefs(), key, false);
+      const legend = document.createElement("div");
+      legend.style.cssText = "padding:0 0 2px 42px;font-size:11px;color:#64748b";
+      for (const v of draw?.colorBy?.values ?? []) {
+        const item = document.createElement("div");
+        item.style.cssText = "display:flex;align-items:center;gap:6px";
+        const dot = document.createElement("span");
+        dot.style.cssText = "width:9px;height:9px;border-radius:999px;flex:0 0 auto";
+        dot.style.background = v.color;
+        const text = document.createElement("span");
+        text.textContent = v.label;
+        item.append(dot, text);
+        legend.appendChild(item);
+      }
+      const apply = (vis: boolean) => {
+        if (vis && !catalogDrawn.some((l) => catalogKey(l) === key)) {
+          addCatalogLayer(map, layer, prefix);
+          catalogDrawn.push(layer);
+        } else if (!vis) {
+          removeCatalog((l) => catalogKey(l) !== key);
+        }
+        legend.style.display = vis && legend.childElementCount > 0 ? "" : "none";
+        showCatalogNotes();
+      };
+      const cb = makeRow(key, layer.title, swatch, on, apply, true, catalogBox);
+      const note = document.createElement("span");
+      note.style.cssText = "font-size:11px;color:#94a3b8";
+      cb.parentElement!.appendChild(note);
+      if (layer.description) cb.parentElement!.title = layer.description;
+      catalogBox.appendChild(legend);
+      catalogRows.push({ layer, cb, note });
+      apply(on);
+    }
+    showCatalogNotes();
+  };
+
   for (const g of groups) addRow(g);
   addPermitTypeRows(opts.data);
 
@@ -520,6 +599,9 @@ export function addLayerToggles(
     wrap.appendChild(row);
   }
 
+  wrap.appendChild(catalogBox);
+  addCatalogRows(opts.data);
+
   // The control goes on the map only once it has a row (a map with nothing to toggle shows no panel).
   let mounted = false;
   const control = { onAdd: () => root, onRemove: () => root.remove() };
@@ -531,6 +613,8 @@ export function addLayerToggles(
   mount();
   return {
     dispose() {
+      if (catalogSeen !== "") map.off("zoomend", showCatalogNotes);
+      removeCatalog();
       if (mounted) map.removeControl(control);
       mounted = false;
     },
@@ -543,6 +627,7 @@ export function addLayerToggles(
       }
       for (const g of newToggleGroups(data, shown)) addRow(g);
       addPermitTypeRows(data);
+      addCatalogRows(data);
       mount();
     },
   };

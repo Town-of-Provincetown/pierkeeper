@@ -32,7 +32,7 @@ Do not label these separate stores as an already unified history.
 
 | Action | Owner | Staff |
 | --- | --- | --- |
-| Vessel details | Open the existing `account/VesselForm` in place. | Show facts and explain that the owner manages this global record. There is no staff update route. |
+| Vessel details | Open the existing `account/VesselForm` in place. | Show facts, with no note about the owner (#828). There is no staff update route. |
 | Person details | Link to `/account/profile` for the existing profile form. | Link to `/admin/users/:ownerMemberId` only when that accessible membership exists. Its existing Edit profile action edits municipal profile fields. |
 | Insurance | Link to `/account/insurance` for existing policy management. Use `VesselForm` to choose the linked policy. | Show the existing authorized policy and certificate. Explain that the owner manages the policy. Do not display a nonfunctional Edit button. |
 
@@ -236,7 +236,7 @@ One component sends a message to a person from any page. The page passes in:
 | `disabledReason` | One sentence that replaces the form. |
 | `brand` | The municipality color. |
 
-Under the form, a note says how the message will go, such as "Maria Costa gets this in the app and by email. Photos you add go with it." The logbook marks a message that went by email or SMS with a pill.
+The checkboxes show how the message goes. A note under them says "Photos you add go with it." (#827). The logbook marks a message that went by email or SMS with a pill.
 
 The six uses on the "where it goes" artboard:
 - **Vessel page, harbormaster view:** photos, Ask for a reply, send by email.

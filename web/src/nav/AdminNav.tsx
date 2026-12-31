@@ -10,7 +10,7 @@ import { NotificationBell } from "./NotificationBell";
 import { MenuIcon } from "./ResidentBar";
 import { UniversalSearch } from "./UniversalSearch";
 import { AuthorityLogo } from "../tideline/AuthorityLogo";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { PierKeeperMark, PierKeeperWordmark } from "../tideline/PierKeeperMark";
 import { ADMIN_GROUPS, COMPLIANCE_GROUP, PLATFORM_GROUP, TRACKER_GROUP, inventoryMenuKey, type NavItem } from "./navLinks";
 import { useActionItems } from "./useActionItems";
 import { useInboxCount } from "./useInboxCount";
@@ -25,7 +25,7 @@ function CloseIcon() {
   );
 }
 
-// AdminBar renders the Tideline Depth 3 hovering Console sheet header.
+// Legacy AdminBar for older callers. Use Tideline ConsoleTopPill for Console V2.
 // Clicking × returns to the chart ("/" in both a town and the platform console).
 export function AdminBar({
   drawerOpen,
@@ -40,7 +40,6 @@ export function AdminBar({
   const { me } = useAuth();
   const navigate = useNavigate();
   const handleClose = onCloseToChart ?? (() => navigate("/"));
-  const brandLabel = tenant?.name ?? "PierKeeper";
 
   return (
     <header className="shrink-0 border-b border-tideline-line bg-tideline-paper/80 print:hidden">
@@ -57,15 +56,21 @@ export function AdminBar({
         </button>
 
         <div className="flex min-w-0 items-center gap-2">
-          <AuthorityLogo
-            src={tenant ? tenant.theme.logoUrl : null}
-            alt={`${brandLabel} logo`}
-            className="h-7 max-w-20 shrink-0 rounded-md object-contain"
-            fallback={<PierKeeperMark markClassName="h-6 w-6 shrink-0" />}
-          />
-          <span className="max-w-full truncate text-sm font-bold text-tideline-abyss sm:text-base">
-            {brandLabel}
-          </span>
+          {tenant ? (
+            <>
+              <AuthorityLogo
+                src={tenant.theme.logoUrl}
+                alt={`${tenant.name} logo`}
+                className="h-7 max-w-20 shrink-0 rounded-md object-contain"
+                fallback={<PierKeeperMark className="h-6 w-6 shrink-0" />}
+              />
+              <span className="max-w-full truncate text-sm font-bold text-tideline-abyss sm:text-base">
+                {tenant.name}
+              </span>
+            </>
+          ) : (
+            <PierKeeperWordmark compact className="h-6" />
+          )}
           <span className="shrink-0 rounded-sm bg-tideline-abyss px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
             Console
           </span>

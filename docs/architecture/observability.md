@@ -43,6 +43,7 @@ parallel mechanism.**
    logs. Point uptime monitoring at it. A check that touches nothing verifies nothing.
    The checks are ONE function, **`db.Store.CheckHealth`** (`internal/db/health.go`); the
    handler and the alert monitor (item 8) both call it, so they can never disagree.
+   The [server build](../../backend/Dockerfile) embeds the full Railway Git commit ID. Both HTTP 200 and HTTP 503 include it in `X-PierKeeper-Revision`. A build without a commit ID omits the header. The value identifies the binary even if the runtime environment changes.
 7. **Browser error reports** — `web/src/lib/errorReporter.ts`, installed once in
    `main.tsx`, sends every unhandled `error` event and `unhandledrejection` to
    **`POST /api/v1/client-errors`** (`reportClientError`, body `ClientErrorReport {message

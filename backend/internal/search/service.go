@@ -15,6 +15,7 @@ import (
 
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 )
 
 const (
@@ -63,6 +64,7 @@ type PersonItem struct {
 	ID                    uuid.UUID
 	UserID                *uuid.UUID
 	Name                  string
+	Label                 string // tells this person from the others with the same name
 	Email                 *string
 	Phone                 *string
 	Role                  *string
@@ -80,6 +82,8 @@ type PersonItem struct {
 type VesselItem struct {
 	ID         uuid.UUID
 	Name       string
+	Label      string // tells this vessel from the others with the same name
+	Number     string // the registration number or the hull ID
 	TypeName   string
 	LengthFt   float64
 	OwnerName  *string
@@ -193,6 +197,14 @@ func (s *Service) Search(ctx context.Context, callerIdentityID uuid.UUID, scopes
 				if err != nil {
 					return err
 				}
+				userIDs := make([]uuid.UUID, 0, len(peopleRows))
+				for _, r := range peopleRows {
+					userIDs = append(userIDs, r.UserID)
+				}
+				personNames, err := recordname.People(ctx, queries, userIDs)
+				if err != nil {
+					return err
+				}
 				for _, r := range peopleRows {
 					out.People = append(out.People, buildPersonItem(
 						r.IdentityID, &r.UserID, r.Name, r.Email, r.Phone,
@@ -200,6 +212,9 @@ func (s *Service) Search(ctx context.Context, callerIdentityID uuid.UUID, scopes
 						r.ProfileValues, r.AgentContactsJson, emergencyKeys,
 						tenantSlugPtr, tenantNamePtr, true,
 					))
+					if l := personNames[r.UserID].Label; l != "" {
+						out.People[len(out.People)-1].Label = l
+					}
 				}
 
 				vesselRows, err := queries.SearchVesselsAdmin(ctx, gen.SearchVesselsAdminParams{
@@ -207,6 +222,14 @@ func (s *Service) Search(ctx context.Context, callerIdentityID uuid.UUID, scopes
 					Digits:  digits,
 					MaxRows: perTenantLimit,
 				})
+				if err != nil {
+					return err
+				}
+				vesselIDs := make([]uuid.UUID, 0, len(vesselRows))
+				for _, r := range vesselRows {
+					vesselIDs = append(vesselIDs, r.ID)
+				}
+				vesselNames, err := recordname.Vessels(ctx, queries, vesselIDs)
 				if err != nil {
 					return err
 				}
@@ -228,6 +251,8 @@ func (s *Service) Search(ctx context.Context, callerIdentityID uuid.UUID, scopes
 					out.Vessels = append(out.Vessels, VesselItem{
 						ID:          r.ID,
 						Name:        r.Name,
+						Label:       vesselNames[r.ID].Label,
+						Number:      vesselNames[r.ID].Number,
 						TypeName:    r.TypeName,
 						LengthFt:    r.LengthFt,
 						OwnerName:   strPtrIfSet(r.OwnerName),
@@ -555,6 +580,7 @@ func (s *Service) Search(ctx context.Context, callerIdentityID uuid.UUID, scopes
 			out.Vessels = append(out.Vessels, VesselItem{
 				ID:         r.ID,
 				Name:       r.Name,
+				Label:      r.Name,
 				TypeName:   r.TypeName,
 				LengthFt:   r.LengthFt,
 				OwnerName:  strPtrIfSet(r.OwnerName),
@@ -669,6 +695,7 @@ func buildPersonItem(
 		ID:                    identityID,
 		UserID:                userID,
 		Name:                  displayName,
+		Label:                 displayName,
 		Email:                 strPtrIfSet(email),
 		Phone:                 strPtrIfSet(phone),
 		Role:                  role,
@@ -939,8 +966,8 @@ func sortPeople(items []PersonItem, lowerQ, digits string) {
 func sortVessels(items []VesselItem, lowerQ string) {
 	sort.Slice(items, func(i, j int) bool {
 		a, b := items[i], items[j]
-		ra := rankText(lowerQ, "", a.Name, a.TypeName, derefStr(a.OwnerName))
-		rb := rankText(lowerQ, "", b.Name, b.TypeName, derefStr(b.OwnerName))
+		ra := rankText(lowerQ, "", a.Name, a.Label, a.TypeName, derefStr(a.OwnerName))
+		rb := rankText(lowerQ, "", b.Name, b.Label, b.TypeName, derefStr(b.OwnerName))
 		if ra != rb {
 			return ra < rb
 		}

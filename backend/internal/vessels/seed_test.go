@@ -2,6 +2,7 @@ package vessels_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -66,7 +67,7 @@ func TestSeedDefaults(t *testing.T) {
 	}
 
 	// The Powerboat type: insurance_required='required_if_commercial' and a
-	// registration_number field with requirement 'required'.
+	// four vessel numbers together, none required.
 	var powerboat *gen.ListVesselTypesRow
 	for i := range types {
 		if types[i].Slug == "powerboat" {
@@ -80,19 +81,20 @@ func TestSeedDefaults(t *testing.T) {
 	if powerboat.InsuranceRequired != "required_if_commercial" {
 		t.Fatalf("powerboat insurance_required = %q, want required_if_commercial", powerboat.InsuranceRequired)
 	}
-	var reg *gen.ListFieldsForVesselTypeRow
-	for _, f := range listFields(ctx, t, store, tid, powerboat.ID) {
-		if f.FieldKey == "registration_number" {
-			ff := f
-			reg = &ff
-			break
+	numbers := []string{"documentation_number", "registration_number", "hull_id", "serial_number"}
+	for _, vt := range types {
+		var got []string
+		for _, f := range listFields(ctx, t, store, tid, vt.ID) {
+			if slices.Contains(numbers, f.FieldKey) {
+				got = append(got, f.FieldKey)
+				if f.Requirement != "optional" || f.Show != "always" {
+					t.Errorf("%s %s: requirement %q, show %q, want optional and always", vt.Slug, f.FieldKey, f.Requirement, f.Show)
+				}
+			}
 		}
-	}
-	if reg == nil {
-		t.Fatal("expected powerboat to have a registration_number field")
-	}
-	if reg.Requirement != "required_to_submit" {
-		t.Fatalf("powerboat registration_number requirement = %q, want required_to_submit", reg.Requirement)
+		if !slices.Equal(got, numbers) {
+			t.Errorf("%s has the numbers %v, want %v", vt.Slug, got, numbers)
+		}
 	}
 }
 

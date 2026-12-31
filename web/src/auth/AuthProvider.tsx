@@ -7,9 +7,10 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import type { PreviewRole } from "./PreviewSignIn";
 import type { components } from "@harbor/core";
 import type { StripeConnectInstance } from "@stripe/connect-js/pure";
-import { api, apiFor, onTwoFactorRequired, onUnauthorized, resetCsrf } from "./csrf";
+import { api, apiFor, onTwoFactorRequired, onUnauthorized, resetCsrf, signalSessionEnd } from "./csrf";
 import { needsTwoFactorStep } from "./twoFactorNeed";
 import { secondStepWithPasskey, signInWithPasskey } from "./passkey";
 import { useContextSlug } from "../tenant/context";
@@ -45,6 +46,7 @@ type AuthState = {
   passkeySignIn: () => Promise<{ ok: boolean; status: number; message?: string }>;
   completeTwoFactorPasskey: () => Promise<{ ok: boolean; status: number; message?: string }>;
   testLogin: (identityId: string, town?: string | null) => Promise<{ ok: boolean; status: number }>;
+  previewSignIn: (role: PreviewRole) => Promise<{ ok: boolean }>;
   register: (
     email: string,
     password: string,
@@ -108,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyViewer = useCallback(
     (next: Me | null) => {
       if (identityId.current !== next?.id) clearConnectSessions();
+      // No viewer can also mean that the server had an error. refresh reports the end of a session.
+      if (next && identityId.current !== null && identityId.current !== next.id) signalSessionEnd();
       identityId.current = next?.id ?? null;
       rememberViewer(slug, next);
       setMe(next);
@@ -118,6 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const { data, response } = await api.GET("/auth/me");
+    // After a change of town, this provider does not know who was signed in before, so applyViewer
+    // cannot see the end of that session. Another error does not prove that the session is gone.
+    if (response.status === 401) signalSessionEnd();
     applyViewer(response.status === 200 && data ? (data as Me) : null);
   }, [applyViewer]);
 
@@ -175,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             checking.current = false;
           }
           clearConnectSessions();
+          signalSessionEnd();
           identityId.current = null;
           resetCsrf();
           setMe(null);
@@ -231,6 +239,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: response.status === 200, status: response.status };
   };
 
+  // previewSignIn signs in as a demo person. Only a pull request preview serves it.
+  const previewSignIn: AuthState["previewSignIn"] = async (role) => {
+    const { response } = await api.POST("/auth/preview-sign-in", { body: { role } });
+    if (response.status === 200) await refresh();
+    return { ok: response.status === 200 };
+  };
+
   // register creates an account. It posts to the root: an account belongs to no town, and the
   // server makes no town record.
   const register: AuthState["register"] = async (email, password, displayName) => {
@@ -242,7 +257,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    // Before the request, because the answer can take a while. After it, for work that started
+    // during the wait.
+    signalSessionEnd();
     await api.POST("/auth/logout");
+    signalSessionEnd();
     clearConnectSessions();
     clearCachedViewers();
     identityId.current = null;
@@ -255,6 +274,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       params: { path: { id } },
     });
     if (response.status === 200) {
+      signalSessionEnd();
       resetCsrf();
       clearCachedViewers();
       const apply = () => {
@@ -279,6 +299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (response.status === 401 || response.status === 403) {
       clearConnectSessions();
+      signalSessionEnd();
       clearCachedViewers();
       identityId.current = null;
       resetCsrf();
@@ -318,6 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         passkeySignIn,
         completeTwoFactorPasskey,
         testLogin,
+        previewSignIn,
         register,
         logout,
         impersonate,

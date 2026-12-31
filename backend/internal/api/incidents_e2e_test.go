@@ -154,10 +154,6 @@ type testIncidentDetail struct {
 	InvolvedPeople        []map[string]any         `json:"involvedPeople"`
 	SelectedAttachmentIDs []string                 `json:"selectedAttachmentIds"`
 	Narrative             string                   `json:"narrative"`
-	Findings              string                   `json:"findings"`
-	ActionsTaken          string                   `json:"actionsTaken"`
-	Outcome               string                   `json:"outcome"`
-	FollowUp              string                   `json:"followUp"`
 	Entries               []testLogEntry           `json:"entries"`
 	Attachments           []testEvidenceAttachment `json:"attachments"`
 	CustodyTransfers      []struct {
@@ -173,7 +169,6 @@ type testIncidentDetail struct {
 		ReportKind    string                   `json:"reportKind"`
 		Title         string                   `json:"title"`
 		Narrative     string                   `json:"narrative"`
-		Findings      string                   `json:"findings"`
 		Timeline      []map[string]any         `json:"timeline"`
 		Evidence      []testEvidenceAttachment `json:"evidence"`
 		Custody       []map[string]any         `json:"custody"`
@@ -214,6 +209,9 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM users WHERE tenant_id = $1 AND email = 'boater@ptown.test'`, e.tenantID).Scan(&custUserID); err != nil {
 		t.Fatal(err)
 	}
+	// A second person has the same name, so the pages of this town add the email to each name.
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "namesake@ptown.test", "Casey Boater")
+	const custLabel = "Casey Boater boater@ptown.test"
 	mailsBefore := len(e.mail.to("boater@ptown.test"))
 
 	for _, denied := range []string{"/api/v1/admin/log-entries", "/api/v1/admin/incidents", "/api/v1/admin/incidents/shared"} {
@@ -294,19 +292,54 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	dlThumb.Body.Close()
 
-	// Spoofed HTML upload rejected 400.
+	// A file of any type is accepted, also one over the old limit of 25 MB. A page never opens in
+	// the browser: it downloads as plain bytes.
+	page := []byte("<html><script>alert(1)</script></html>")
+	video := append([]byte("\x00\x00\x00\x18ftypmp42"), make([]byte, 30<<20)...)
 	r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", map[string]string{
 		"entryType": "observation",
-	}, []uploadSpec{{
-		FieldName:   "files",
-		Filename:    "evil.html",
-		ContentType: "text/html",
-		Data:        []byte("<html><script>alert(1)</script></html>"),
-	}})
-	if r.StatusCode != 400 {
-		t.Fatalf("spoofed html upload: want 400, got %d", r.StatusCode)
+	}, []uploadSpec{
+		{FieldName: "files", Filename: "evil.html", ContentType: "text/html", Data: page},
+		{FieldName: "files", Filename: "dock.mp4", ContentType: "video/mp4", Data: video},
+	})
+	if r.StatusCode != 201 {
+		b, _ := io.ReadAll(r.Body)
+		t.Fatalf("upload any type: %d body=%s", r.StatusCode, b)
 	}
-	r.Body.Close()
+	var anyEntry testLogEntry
+	decode(t, r, &anyEntry)
+	if len(anyEntry.Attachments) != 2 {
+		t.Fatalf("want 2 files, got %+v", anyEntry.Attachments)
+	}
+	for _, a := range anyEntry.Attachments {
+		dl := getRootPath(adminA, *a.DownloadUrl)
+		body, err := io.ReadAll(dl.Body)
+		dl.Body.Close()
+		if err != nil || dl.StatusCode != 200 || (!bytes.Equal(body, page) && !bytes.Equal(body, video)) {
+			t.Fatalf("download: %d, %d bytes, %v", dl.StatusCode, len(body), err)
+		}
+		if ct, disp := dl.Header.Get("Content-Type"), dl.Header.Get("Content-Disposition"); ct != "application/octet-stream" || !strings.HasPrefix(disp, "attachment;") || dl.ContentLength != int64(len(body)) {
+			t.Fatalf("download headers: %q, %q, length %d", ct, disp, dl.ContentLength)
+		}
+	}
+
+	// An empty file and a file over 100 MB are refused, with the name of the file.
+	for _, bad := range []struct {
+		size, status int
+		message      string
+	}{{0, 400, "big.bin is empty."}, {100<<20 + 1, 413, "big.bin is larger than 100 MB."}} {
+		r = uploadIncidentMultipart(adminA, "/api/v1/admin/log-entries/with-evidence", nil, []uploadSpec{{
+			FieldName: "files", Filename: "big.bin", ContentType: "application/octet-stream", Data: make([]byte, bad.size),
+		}})
+		var refusal struct{ Message, Field string }
+		if err := json.NewDecoder(r.Body).Decode(&refusal); err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != bad.status || refusal.Message != bad.message || refusal.Field != "file" {
+			t.Fatalf("%d bytes: %d %+v", bad.size, r.StatusCode, refusal)
+		}
+	}
 
 	// 3. Second staff member logs an entry at an EARLIER occurredAt time and attaches Customer quietly.
 	earlier := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
@@ -315,7 +348,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	r = officer2.post("/api/v1/admin/log-entries", obj(
 		"entryType", "assist",
 		"occurredAt", earlier.Format(time.RFC3339),
-		"note", "Assisted skiff taking on water near Slip 4.",
+		"note", "Assisted the skiff of @"+custLabel+" near Slip 4.",
 		"locationText", "Slip 4",
 		"subjects", []any{obj("kind", "person", "id", custUserID, "roleLabel", "Operator")},
 	))
@@ -373,11 +406,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 		"locationText", "MacMillan Pier & West Breakwater",
 		"weatherText", "NW 15 kt, light chop",
 		"narrative", "Removed drifting piling and assisted disabled skiff back to Slip 4.",
-		"findings", "Old mooring chain parted in ebb current.",
-		"actionsTaken", "Secured piling alongside patrol boat; towed skiff.",
-		"outcome", "Vessel secured safely with no injuries.",
-		"followUp", "Notify DPW for piling disposal.",
-		"involvedPeople", []any{obj("userId", custUserID, "name", "Casey Boater", "role", "Operator")},
+		"involvedPeople", []any{obj("userId", custUserID, "name", custLabel, "role", "Operator")},
 		"logEntryIds", []string{correctedEntry.ID, officerEntry.ID, photoEntry.ID},
 	))
 	if r.StatusCode != 201 {
@@ -492,7 +521,7 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	v1Narrative := inc.Reports[0].Narrative
 	v1TimelineLen := len(inc.Reports[0].Timeline)
 
-	// Re-link correctedEntry + edit narrative and status after v1 filing.
+	// Re-link correctedEntry + edit narrative after v1 filing.
 	if r := adminA.post("/api/v1/admin/incidents/"+inc.ID+"/entries", obj("logEntryIds", []string{correctedEntry.ID})); r.StatusCode != 200 {
 		t.Fatalf("link entry after v1: %d", r.StatusCode)
 	} else {
@@ -500,7 +529,6 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	if r := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"narrative", "Updated narrative for supplemental filing.",
-		"status", "open",
 	)); r.StatusCode != 200 {
 		t.Fatalf("patch incident after v1: %d", r.StatusCode)
 	} else {
@@ -620,6 +648,23 @@ func TestIncidentsLogbookWorkflowIsolationAndSharingE2E(t *testing.T) {
 	}
 	// Verify no internal originating links leaked in timeline subjects.
 	rawTimeline, _ := json.Marshal(wfDetail.Timeline)
+	// The recipient gets the plain name in the links, the note and the people involved. The town
+	// that filed the report keeps the email, which tells the two people apart.
+	r = adminB.get("/api/v1/admin/incidents/shared/" + share.ID)
+	rawShared, err := io.ReadAll(r.Body)
+	r.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawShared), "boater@ptown.test") {
+		t.Errorf("the shared report holds an email that staff did not enter: %s", rawShared)
+	}
+	if n := strings.Count(string(rawShared), "Casey Boater"); n != 4 {
+		t.Errorf("the shared report names the person %d times, want 4 (name, label, note, person involved): %s", n, rawShared)
+	}
+	if filed, _ := json.Marshal(inc.Reports[0].Timeline); !strings.Contains(string(filed), custLabel) {
+		t.Errorf("the filed version lost the label: %s", filed)
+	}
 	if strings.Contains(string(rawTimeline), "/console/") {
 		t.Fatalf("shared timeline leaked originating-town link: %s", string(rawTimeline))
 	}
@@ -963,8 +1008,8 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	for _, badBody := range []map[string]any{
 		obj("title", ""),
 		obj("incidentType", "bad_type"),
-		obj("status", "bad_status"),
 		obj("responsibleUserId", uuid.NewString()),
+		obj("responsibleUserId", custUserID), // a customer is not staff
 		obj("selectedAttachmentIds", []string{uuid.NewString()}),
 	} {
 		resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, badBody)
@@ -1026,17 +1071,12 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 	if resp := adminA.patch("/api/v1/admin/incidents/"+inc.ID, obj(
 		"title", "Float damage inspection updated",
 		"incidentType", "mooring",
-		"status", "open",
 		"occurredAt", nowStr,
 		"locationText", "South Pier Slip 1",
 		"weatherText", "SW 8 kt",
 		"responsibleUserId", adminAUserID,
 		"involvedPeople", []any{obj("name", "Sam Skipper", "role", "Owner")},
 		"narrative", "Inspected bent cleat and photographed damage.",
-		"findings", "Bracket bolt sheared.",
-		"actionsTaken", "Locked slip pending repair.",
-		"outcome", "Temporary fender installed.",
-		"followUp", "Schedule maintenance crew.",
 		"selectedAttachmentIds", []string{incPhoto.ID},
 	)); resp.StatusCode != 200 {
 		b, _ := io.ReadAll(resp.Body)
@@ -1173,5 +1213,74 @@ func TestIncidentsCoverageAndValidationE2E(t *testing.T) {
 			t.Fatalf("resident want 403, got %d for %s", reqFn.StatusCode, reqFn.Request.URL.Path)
 		}
 		reqFn.Body.Close()
+	}
+}
+
+// A note keeps the label from the day that staff wrote it, and the record can change before the
+// filing. The recipient of the report must not get the old contact or the new one.
+func TestSharedReportAfterARecordChangesE2E(t *testing.T) {
+	e := setupMapAPI(t)
+	ctx := context.Background()
+	admin := e.client(t, "ptown")
+	admin.ensureCSRF()
+	admin.mustPost("login", "/api/v1/auth/login", 200, obj("email", e.adminEmail, "password", e.adminPass))
+	wellfleetID, recipient := createIncidentTestAdmin(t, e, "wellfleet", "Wellfleet", "chief@wellfleet.test", "Chief Brady")
+
+	const rename = `UPDATE identities SET display_name = $2 WHERE id = (SELECT identity_id FROM identity_emails WHERE email = $1)`
+	const newEmail = `UPDATE identity_emails SET email = $2 WHERE email = $1`
+	people := []struct{ displayName, email, label, change, changed, to string }{
+		{"Ann Lee", "ann@x.test", "Ann Lee ann@x.test", rename, "other-ann@x.test", "Ann Roy"}, // the name is unique now
+		{"Bo Kim", "bo@x.test", "Bo Kim bo@x.test", newEmail, "bo@x.test", "bo-new@x.test"},
+		{"", "cy@x.test", "cy@x.test", rename, "cy@x.test", "Cy Orr"},
+		{"Di Fox", "di@x.test", "Di Fox di@x.test", rename, "di@x.test", "Di Orr"},
+	}
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-ann@x.test", "Ann Lee")
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-bo@x.test", "Bo Kim")
+	createIncidentTestAdmin(t, e, "ptown", "Provincetown", "other-di@x.test", "Di Fox")
+
+	var entryIDs []string
+	for _, p := range people {
+		createIncidentTestAdmin(t, e, "ptown", "Provincetown", p.email, p.displayName)
+		var userID string
+		if err := e.superPool.QueryRow(ctx, `SELECT id::text FROM users WHERE tenant_id = $1 AND email = $2`, e.tenantID, p.email).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		var entry testLogEntry
+		decode(t, admin.post("/api/v1/admin/log-entries", obj(
+			"note", "Met @"+p.label+". Call dock@town.test.",
+			"subjects", []any{obj("kind", "person", "id", userID)},
+		)), &entry)
+		entryIDs = append(entryIDs, entry.ID)
+	}
+	for _, p := range people {
+		if _, err := e.superPool.Exec(ctx, p.change, p.changed, p.to); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var inc testIncidentDetail
+	decode(t, admin.post("/api/v1/admin/incidents", obj(
+		"title", "Float check", "incidentType", "other", "narrative", "Then @Ed Poe ed@x.test left.", "logEntryIds", entryIDs,
+	)), &inc)
+	decode(t, admin.post("/api/v1/admin/incidents/"+inc.ID+"/reports", obj()), &inc)
+	var share struct{ ID string }
+	decode(t, admin.post("/api/v1/admin/incidents/"+inc.ID+"/reports/"+inc.Reports[0].ID+"/shares",
+		obj("recipientTenantId", wellfleetID.String(), "selectedAttachmentIds", []string{})), &share)
+
+	r := recipient.get("/api/v1/admin/incidents/shared/" + share.ID)
+	raw, err := io.ReadAll(r.Body)
+	r.Body.Close()
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("shared report: %d %v", r.StatusCode, err)
+	}
+	if strings.Contains(string(raw), "@x.test") {
+		t.Errorf("the shared report holds a contact from a record: %s", raw)
+	}
+	for _, want := range []string{
+		"Met @Ann Lee. Call dock@town.test.", "Met @Bo Kim. Call", "Met @No name on file. Call", "Met @Di Fox. Call", "Then @Ed Poe left.",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the shared report does not hold %q: %s", want, raw)
+		}
 	}
 }

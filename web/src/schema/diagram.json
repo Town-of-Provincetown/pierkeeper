@@ -1,0 +1,1525 @@
+{
+ "boxes": [
+  {
+   "id": "person",
+   "name": "Person",
+   "column": 0,
+   "row": 0,
+   "kind": "who",
+   "examples": "customers, admins",
+   "counts": [
+    {
+     "of": "people",
+     "one": "person",
+     "many": "people"
+    }
+   ],
+   "says": "One human being, with one sign-in for all of PierKeeper. A Visitor can browse without one.",
+   "links": [
+    {
+     "to": "/console/users",
+     "label": "People"
+    }
+   ],
+   "tables": [
+    "identities",
+    "identity_emails",
+    "profile_fields"
+   ]
+  },
+  {
+   "id": "organization",
+   "name": "Organization",
+   "column": 0,
+   "row": 1,
+   "kind": "who",
+   "examples": "companies, clubs, agencies",
+   "counts": [
+    {
+     "of": "organizations",
+     "one": "organization",
+     "many": "organizations"
+    }
+   ],
+   "says": "A company, club or agency that an Authority deals with. Only a person can hold a permit or get an invoice now.",
+   "links": [
+    {
+     "to": "/console/users",
+     "label": "People"
+    }
+   ],
+   "tables": [
+    "organizations",
+    "organization_town_records"
+   ]
+  },
+  {
+   "id": "place",
+   "name": "Place",
+   "column": 0,
+   "row": 2,
+   "kind": "where",
+   "examples": "harbors, moorings, slips",
+   "counts": [
+    {
+     "of": "moorings",
+     "one": "mooring",
+     "many": "moorings"
+    },
+    {
+     "of": "areas",
+     "one": "field or area",
+     "many": "fields and areas"
+    }
+   ],
+   "says": "Somewhere on the chart: a harbor, a mooring field, a mooring, a slip or a restricted area. A place can be part of a larger place.",
+   "links": [
+    {
+     "to": "/console/moorings",
+     "label": "Moorings"
+    },
+    {
+     "to": "/console/areas",
+     "label": "Fields & areas"
+    }
+   ],
+   "tables": [
+    "harbors",
+    "mooring_fields",
+    "moorings",
+    "mooring_field_definitions",
+    "restricted_areas",
+    "inventory_nodes",
+    "inventory_trait_defs",
+    "waterfront_structures",
+    "towns"
+   ]
+  },
+  {
+   "id": "thing",
+   "name": "Thing",
+   "column": 0,
+   "row": 3,
+   "kind": "what",
+   "examples": "vessels, PATONs",
+   "counts": [
+    {
+     "of": "vessels",
+     "one": "vessel",
+     "many": "vessels"
+    },
+    {
+     "of": "patons",
+     "one": "PATON",
+     "many": "PATONs"
+    }
+   ],
+   "says": "A physical object that you can recognize over time: a vessel, or a private aid to navigation (PATON).",
+   "links": [
+    {
+     "to": "/console/vessels",
+     "label": "Vessels"
+    },
+    {
+     "to": "/console/patons",
+     "label": "PATONs"
+    }
+   ],
+   "tables": [
+    "vessels",
+    "tenant_vessel_registrations",
+    "vessel_tender_links",
+    "patons"
+   ]
+  },
+  {
+   "id": "authority",
+   "name": "Authority",
+   "column": 1,
+   "row": 0,
+   "kind": "right",
+   "examples": "a town, a marina",
+   "says": "The body that runs a harbor on PierKeeper and makes offerings there. Almost everything in PierKeeper belongs to one Authority. The diagram shows that line only where it helps.",
+   "links": [
+    {
+     "to": "/console/harbor",
+     "label": "Harbor settings"
+    }
+   ],
+   "tables": [
+    "tenants",
+    "harbor_settings",
+    "finance_settings",
+    "public_waitlist_settings"
+   ]
+  },
+  {
+   "id": "privilege",
+   "name": "Privilege",
+   "column": 2,
+   "row": 0,
+   "kind": "right",
+   "examples": "Admin, Customer",
+   "counts": [
+    {
+     "of": "admins",
+     "one": "Admin",
+     "many": "Admins"
+    },
+    {
+     "of": "customers",
+     "one": "Customer",
+     "many": "Customers"
+    }
+   ],
+   "says": "What a person can do in one Authority, as an Admin or as a Customer. One person can be an Admin in one Authority and a Customer in another. Visitors need no privilege. A Superuser works in all Authorities.",
+   "links": [
+    {
+     "to": "/console/users",
+     "label": "People"
+    }
+   ],
+   "tables": [
+    "users"
+   ]
+  },
+  {
+   "id": "type",
+   "name": "Thing type",
+   "column": 1,
+   "row": 2,
+   "kind": "type",
+   "examples": "powerboat, sailboat",
+   "counts": [
+    {
+     "of": "vesselTypes",
+     "one": "vessel type",
+     "many": "vessel types"
+    }
+   ],
+   "says": "The kind of a thing, and the questions PierKeeper asks about that kind. Only vessels have types now.",
+   "links": [
+    {
+     "to": "/console/vessel-types",
+     "label": "Set up Vessels"
+    }
+   ],
+   "tables": [
+    "vessel_types",
+    "vessel_type_fields"
+   ]
+  },
+  {
+   "id": "offering",
+   "name": "Offering",
+   "column": 2,
+   "row": 1,
+   "kind": "type",
+   "examples": "permit types, products",
+   "counts": [
+    {
+     "of": "permitTypes",
+     "one": "permit type",
+     "many": "permit types"
+    },
+    {
+     "of": "products",
+     "one": "product",
+     "many": "products"
+    }
+   ],
+   "says": "What an Authority offers, with its price and rules. You set up an offering once, and many customers can take it.",
+   "links": [
+    {
+     "to": "/console/permit-types",
+     "label": "Permits"
+    },
+    {
+     "to": "/console/products",
+     "label": "Manage Products"
+    }
+   ],
+   "tables": [
+    "permit_types",
+    "permit_type_fields",
+    "permit_type_inventory",
+    "products"
+   ]
+  },
+  {
+   "id": "request",
+   "name": "Request",
+   "column": 3,
+   "row": 0,
+   "kind": "right",
+   "examples": "applications, waitlist places",
+   "counts": [
+    {
+     "of": "applicationsInReview",
+     "one": "in review",
+     "many": "in review"
+    },
+    {
+     "of": "waitlistPlaces",
+     "one": "on a waitlist",
+     "many": "on waitlists"
+    }
+   ],
+   "says": "Someone asks for something and waits for a decision. An approved request leads to an agreement. A denied request does not.",
+   "links": [
+    {
+     "to": "/console/permits?tab=queue",
+     "label": "Review Applications"
+    },
+    {
+     "to": "/console/waitlists",
+     "label": "Waitlists"
+    }
+   ],
+   "tables": [
+    "permit_applications"
+   ]
+  },
+  {
+   "id": "agreement",
+   "name": "Agreement",
+   "column": 4,
+   "row": 1,
+   "kind": "right",
+   "examples": "permits, sales",
+   "counts": [
+    {
+     "of": "activePermits",
+     "one": "active permit",
+     "many": "active permits"
+    },
+    {
+     "of": "sales",
+     "one": "sale",
+     "many": "sales"
+    }
+   ],
+   "says": "What a customer and an Authority agreed: a permit that someone holds, or a sale.",
+   "links": [
+    {
+     "to": "/console/permits?tab=permits",
+     "label": "Permits & applications"
+    }
+   ],
+   "tables": [
+    "permits",
+    "permit_vessels",
+    "mooring_tenure_history",
+    "sales"
+   ]
+  },
+  {
+   "id": "obligation",
+   "name": "Obligation",
+   "column": 2,
+   "row": 2,
+   "kind": "right",
+   "examples": "charges, invoices",
+   "counts": [
+    {
+     "of": "chargesOwed",
+     "one": "charge owed",
+     "many": "charges owed"
+    },
+    {
+     "of": "openInvoices",
+     "one": "open invoice",
+     "many": "open invoices"
+    }
+   ],
+   "says": "One thing that a person owes to the Authority. Today every obligation is money.",
+   "links": [
+    {
+     "to": "/console/accounting",
+     "label": "Accounting"
+    }
+   ],
+   "tables": [
+    "charges",
+    "invoices",
+    "gl_codes"
+   ]
+  },
+  {
+   "id": "event",
+   "name": "Event",
+   "column": 1,
+   "row": 1,
+   "kind": "event",
+   "examples": "payments, inspections",
+   "counts": [
+    {
+     "of": "payments",
+     "one": "payment",
+     "many": "payments"
+    },
+    {
+     "of": "inspections",
+     "one": "inspection",
+     "many": "inspections"
+    }
+   ],
+   "says": "Something that happened at a time: a payment, an inspection, a decision or an incident.",
+   "links": [
+    {
+     "to": "/console/activity",
+     "label": "Logbook"
+    },
+    {
+     "to": "/console/accounting",
+     "label": "Accounting"
+    }
+   ],
+   "tables": [
+    "activity_feed",
+    "activity_subject_tags",
+    "incidents",
+    "evidence_custody_transfers",
+    "mooring_inspections",
+    "mooring_position_checks",
+    "paton_checks",
+    "payments",
+    "payment_refunds",
+    "permit_application_events"
+   ]
+  },
+  {
+   "id": "record",
+   "name": "Record",
+   "column": 2,
+   "row": 3,
+   "kind": "info",
+   "examples": "log entries, photos, papers",
+   "counts": [
+    {
+     "of": "logEntries",
+     "one": "log entry",
+     "many": "log entries"
+    }
+   ],
+   "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it. The map layers from data catalogs are records too.",
+   "links": [
+    {
+     "to": "/console/activity",
+     "label": "Logbook"
+    }
+   ],
+   "tables": [
+    "log_entries",
+    "log_entry_subjects",
+    "record_mentions",
+    "incident_entries",
+    "incident_reports",
+    "incident_report_shares",
+    "attachments",
+    "documents",
+    "insurance_policies",
+    "vessel_photos",
+    "mooring_photos",
+    "paton_check_photos",
+    "depth_surveys",
+    "sonar_surveys",
+    "survey_vector_features",
+    "authority_facts",
+    "authority_fields",
+    "map_catalogs",
+    "tenant_catalog_layers"
+   ]
+  },
+  {
+   "id": "message",
+   "name": "Message",
+   "column": 4,
+   "row": 0,
+   "kind": "info",
+   "examples": "questions, replies, notices",
+   "counts": [
+    {
+     "of": "messages",
+     "one": "message",
+     "many": "messages"
+    },
+    {
+     "of": "notices",
+     "one": "notice",
+     "many": "notices"
+    }
+   ],
+   "says": "What one person tells or asks another, usually about a request or a vessel. A conversation is a chain of messages.",
+   "links": [
+    {
+     "to": "/console/messages",
+     "label": "Send Messages"
+    }
+   ],
+   "tables": [
+    "application_messages",
+    "vessel_threads",
+    "vessel_messages",
+    "vessel_message_photos",
+    "person_threads",
+    "person_messages",
+    "broadcasts",
+    "broadcast_recipients",
+    "email_messages"
+   ]
+  }
+ ],
+ "lines": [
+  {
+   "from": "privilege",
+   "to": "person",
+   "verb": "is held by",
+   "inverse": "holds",
+   "main": true
+  },
+  {
+   "from": "privilege",
+   "to": "authority",
+   "verb": "is in",
+   "inverse": "gives",
+   "main": true
+  },
+  {
+   "from": "organization",
+   "to": "authority",
+   "verb": "is listed by",
+   "inverse": "lists",
+   "main": true
+  },
+  {
+   "from": "place",
+   "to": "authority",
+   "verb": "is run by",
+   "inverse": "runs",
+   "main": true
+  },
+  {
+   "from": "place",
+   "to": "place",
+   "verb": "can be part of",
+   "inverse": "can contain",
+   "main": false
+  },
+  {
+   "from": "thing",
+   "to": "person",
+   "verb": "is owned by",
+   "inverse": "owns",
+   "main": true
+  },
+  {
+   "from": "thing",
+   "to": "thing",
+   "verb": "can be a tender to",
+   "inverse": "can have as a tender",
+   "main": false
+  },
+  {
+   "from": "thing",
+   "to": "type",
+   "verb": "has",
+   "inverse": "describes",
+   "main": true
+  },
+  {
+   "from": "type",
+   "to": "authority",
+   "verb": "is set up by",
+   "inverse": "sets up",
+   "main": false
+  },
+  {
+   "from": "offering",
+   "to": "authority",
+   "verb": "is made by",
+   "inverse": "makes",
+   "main": true
+  },
+  {
+   "from": "offering",
+   "to": "place",
+   "verb": "is for",
+   "inverse": "is offered in",
+   "main": false
+  },
+  {
+   "from": "request",
+   "to": "offering",
+   "verb": "asks for",
+   "inverse": "is asked for in",
+   "main": true
+  },
+  {
+   "from": "request",
+   "to": "person",
+   "verb": "is made by",
+   "inverse": "makes",
+   "main": true
+  },
+  {
+   "from": "request",
+   "to": "place",
+   "verb": "is for",
+   "inverse": "is asked for in",
+   "main": false
+  },
+  {
+   "from": "request",
+   "to": "thing",
+   "verb": "is for",
+   "inverse": "is named in",
+   "main": false
+  },
+  {
+   "from": "agreement",
+   "to": "request",
+   "verb": "comes from",
+   "inverse": "leads to",
+   "main": true
+  },
+  {
+   "from": "agreement",
+   "to": "offering",
+   "verb": "is for",
+   "inverse": "leads to",
+   "main": true
+  },
+  {
+   "from": "agreement",
+   "to": "person",
+   "verb": "is held by",
+   "inverse": "holds",
+   "main": false
+  },
+  {
+   "from": "agreement",
+   "to": "place",
+   "verb": "allows the use of",
+   "inverse": "is used under",
+   "main": true
+  },
+  {
+   "from": "agreement",
+   "to": "thing",
+   "verb": "covers",
+   "inverse": "is covered by",
+   "main": true
+  },
+  {
+   "from": "obligation",
+   "to": "agreement",
+   "verb": "comes from",
+   "inverse": "creates",
+   "main": true
+  },
+  {
+   "from": "obligation",
+   "to": "person",
+   "verb": "is owed by",
+   "inverse": "owes",
+   "main": false
+  },
+  {
+   "from": "obligation",
+   "to": "request",
+   "verb": "can come from",
+   "inverse": "can create",
+   "main": false
+  },
+  {
+   "from": "event",
+   "to": "obligation",
+   "verb": "settles",
+   "inverse": "is settled by",
+   "main": true
+  },
+  {
+   "from": "event",
+   "to": "person",
+   "verb": "involves",
+   "inverse": "takes part in",
+   "main": false
+  },
+  {
+   "from": "event",
+   "to": "place",
+   "verb": "happens at",
+   "inverse": "is the site of",
+   "main": true
+  },
+  {
+   "from": "event",
+   "to": "thing",
+   "verb": "affects",
+   "inverse": "is affected by",
+   "main": true
+  },
+  {
+   "from": "event",
+   "to": "request",
+   "verb": "decides or changes",
+   "inverse": "is decided by",
+   "main": false
+  },
+  {
+   "from": "event",
+   "to": "event",
+   "verb": "can follow",
+   "inverse": "can lead to",
+   "main": false
+  },
+  {
+   "from": "record",
+   "to": "event",
+   "verb": "describes",
+   "inverse": "is described in",
+   "main": true
+  },
+  {
+   "from": "record",
+   "to": "person",
+   "verb": "comes from",
+   "inverse": "provides",
+   "main": false
+  },
+  {
+   "from": "record",
+   "to": "place",
+   "verb": "describes",
+   "inverse": "is described in",
+   "main": false
+  },
+  {
+   "from": "record",
+   "to": "thing",
+   "verb": "describes",
+   "inverse": "is described in",
+   "main": true
+  },
+  {
+   "from": "record",
+   "to": "record",
+   "verb": "can replace",
+   "inverse": "can be replaced by",
+   "main": false
+  },
+  {
+   "from": "message",
+   "to": "person",
+   "verb": "is to or from",
+   "inverse": "sends and receives",
+   "main": true
+  },
+  {
+   "from": "message",
+   "to": "request",
+   "verb": "is about",
+   "inverse": "is discussed in",
+   "main": true
+  },
+  {
+   "from": "message",
+   "to": "thing",
+   "verb": "is about",
+   "inverse": "is discussed in",
+   "main": false
+  },
+  {
+   "from": "message",
+   "to": "message",
+   "verb": "can answer",
+   "inverse": "can be answered by",
+   "main": false
+  },
+  {
+   "from": "record",
+   "to": "request",
+   "verb": "can be about",
+   "inverse": "is described in",
+   "main": false
+  },
+  {
+   "from": "record",
+   "to": "agreement",
+   "verb": "can be about",
+   "inverse": "is described in",
+   "main": false
+  }
+ ],
+ "notShown": [
+  {
+   "reason": "Compliance program",
+   "tables": [
+    "compliance_devices",
+    "compliance_evidence",
+    "compliance_incidents",
+    "compliance_monitoring_findings",
+    "compliance_offboarding",
+    "compliance_program",
+    "compliance_providers",
+    "compliance_reminders_sent",
+    "compliance_reviews",
+    "compliance_training"
+   ]
+  },
+  {
+   "reason": "Research about Authorities",
+   "tables": [
+    "authority_logos",
+    "authority_research_state",
+    "authority_research_submissions",
+    "authority_sources",
+    "research_settings",
+    "towns_import"
+   ]
+  },
+  {
+   "reason": "Tracker of bugs and feature requests",
+   "tables": [
+    "tracker_api_keys",
+    "tracker_attachments",
+    "tracker_comments",
+    "tracker_email_opt_outs",
+    "tracker_email_unsubscribe_tokens",
+    "tracker_github_pull_requests",
+    "tracker_github_sync_state",
+    "tracker_instance",
+    "tracker_item_events",
+    "tracker_item_github_issues",
+    "tracker_item_links",
+    "tracker_item_transitions",
+    "tracker_items"
+   ]
+  },
+  {
+   "reason": "Sign-in and security",
+   "tables": [
+    "identity_auth_tokens",
+    "identity_email_codes",
+    "identity_factor_attempts",
+    "identity_factors",
+    "identity_merge_challenges",
+    "identity_recovery_codes",
+    "email_change_tokens",
+    "sessions",
+    "oidc_signing_keys",
+    "purchase_tokens"
+   ]
+  },
+  {
+   "reason": "Audit history",
+   "tables": [
+    "admin_audit_log",
+    "platform_audit_log"
+   ]
+  },
+  {
+   "reason": "Read marks and delivery of messages",
+   "tables": [
+    "application_message_reads",
+    "mooring_message_reads",
+    "person_message_reads",
+    "vessel_message_reads",
+    "broadcast_deliveries",
+    "email_events"
+   ]
+  },
+  {
+   "reason": "Work in progress and internal counters",
+   "tables": [
+    "incident_counters",
+    "ingest_jobs",
+    "insurance_extractions",
+    "depth_raster_tiles",
+    "sonar_raster_tiles",
+    "mooring_photo_drafts",
+    "vessel_photo_drafts",
+    "mooring_tackle_idempotency_keys",
+    "identity_table_preferences",
+    "tenant_slug_aliases",
+    "tenant_stripe_account_creation_intents",
+    "tenant_stripe_accounts"
+   ]
+  },
+  {
+   "reason": "In the database, but not on a screen yet",
+   "tables": [
+    "relationships",
+    "mooring_tackle_items",
+    "mooring_tackle_ownerships",
+    "mooring_tackle_placements",
+    "mooring_tackle_revisions",
+    "mooring_threads",
+    "mooring_messages",
+    "mooring_message_photos",
+    "evidence_records"
+   ]
+  }
+ ],
+ "layout": {
+  "width": 1654.1,
+  "height": 630,
+  "boxes": {
+   "person": {
+    "x": 78,
+    "y": 12,
+    "width": 168,
+    "height": 88
+   },
+   "organization": {
+    "x": 78,
+    "y": 158,
+    "width": 168,
+    "height": 88
+   },
+   "place": {
+    "x": 78,
+    "y": 274,
+    "width": 168,
+    "height": 88
+   },
+   "thing": {
+    "x": 78,
+    "y": 527,
+    "width": 168,
+    "height": 88
+   },
+   "authority": {
+    "x": 426,
+    "y": 173,
+    "width": 168,
+    "height": 88
+   },
+   "privilege": {
+    "x": 772,
+    "y": 75,
+    "width": 168,
+    "height": 88
+   },
+   "type": {
+    "x": 426,
+    "y": 453,
+    "width": 168,
+    "height": 88
+   },
+   "offering": {
+    "x": 772,
+    "y": 191,
+    "width": 168,
+    "height": 88
+   },
+   "request": {
+    "x": 1118.1,
+    "y": 45,
+    "width": 168,
+    "height": 88
+   },
+   "agreement": {
+    "x": 1474.1,
+    "y": 274,
+    "width": 168,
+    "height": 88
+   },
+   "obligation": {
+    "x": 772,
+    "y": 356,
+    "width": 168,
+    "height": 88
+   },
+   "event": {
+    "x": 426,
+    "y": 337,
+    "width": 168,
+    "height": 88
+   },
+   "record": {
+    "x": 772,
+    "y": 472,
+    "width": 168,
+    "height": 88
+   },
+   "message": {
+    "x": 1474.1,
+    "y": 15,
+    "width": 168,
+    "height": 88
+   }
+  },
+  "lines": [
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 78
+     },
+     {
+      "x": 256,
+      "y": 78
+     },
+     {
+      "x": 256,
+      "y": 104
+     },
+     {
+      "x": 772,
+      "y": 104
+     }
+    ],
+    "label": {
+     "x": 510,
+     "y": 103,
+     "text": "holds"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 594,
+      "y": 202
+     },
+     {
+      "x": 604,
+      "y": 202
+     },
+     {
+      "x": 604,
+      "y": 134
+     },
+     {
+      "x": 772,
+      "y": 134
+     }
+    ],
+    "label": {
+     "x": 683,
+     "y": 133,
+     "text": "gives"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 202
+     },
+     {
+      "x": 426,
+      "y": 202
+     }
+    ],
+    "label": {
+     "x": 341,
+     "y": 201,
+     "text": "is listed by"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 296
+     },
+     {
+      "x": 256,
+      "y": 296
+     },
+     {
+      "x": 256,
+      "y": 236
+     },
+     {
+      "x": 416,
+      "y": 236
+     },
+     {
+      "x": 416,
+      "y": 232
+     },
+     {
+      "x": 426,
+      "y": 232
+     }
+    ],
+    "label": {
+     "x": 341,
+     "y": 235,
+     "text": "is run by"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 78,
+      "y": 56
+     },
+     {
+      "x": 44,
+      "y": 56
+     },
+     {
+      "x": 44,
+      "y": 549
+     },
+     {
+      "x": 78,
+      "y": 549
+     }
+    ],
+    "label": {
+     "x": 44,
+     "y": 302.5,
+     "text": "owns"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 562
+     },
+     {
+      "x": 266,
+      "y": 562
+     },
+     {
+      "x": 266,
+      "y": 497
+     },
+     {
+      "x": 426,
+      "y": 497
+     }
+    ],
+    "label": {
+     "x": 341,
+     "y": 496,
+     "text": "has"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 594,
+      "y": 232
+     },
+     {
+      "x": 762,
+      "y": 232
+     },
+     {
+      "x": 762,
+      "y": 235
+     },
+     {
+      "x": 772,
+      "y": 235
+     }
+    ],
+    "label": {
+     "x": 683,
+     "y": 231,
+     "text": "makes"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 940.1,
+      "y": 220
+     },
+     {
+      "x": 950.1,
+      "y": 220
+     },
+     {
+      "x": 950.1,
+      "y": 104
+     },
+     {
+      "x": 1118.1,
+      "y": 104
+     }
+    ],
+    "label": {
+     "x": 1029.1,
+     "y": 103,
+     "text": "is asked for in"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 56
+     },
+     {
+      "x": 1108.1,
+      "y": 56
+     },
+     {
+      "x": 1108.1,
+      "y": 74
+     },
+     {
+      "x": 1118.1,
+      "y": 74
+     }
+    ],
+    "label": {
+     "x": 683,
+     "y": 55,
+     "text": "makes"
+    }
+   },
+   null,
+   null,
+   {
+    "points": [
+     {
+      "x": 1286.1,
+      "y": 104
+     },
+     {
+      "x": 1296.1,
+      "y": 104
+     },
+     {
+      "x": 1296.1,
+      "y": 108
+     },
+     {
+      "x": 1464.1,
+      "y": 108
+     },
+     {
+      "x": 1464.1,
+      "y": 289
+     },
+     {
+      "x": 1474.1,
+      "y": 289
+     }
+    ],
+    "label": {
+     "x": 1375.1,
+     "y": 107,
+     "text": "leads to"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 940.1,
+      "y": 250
+     },
+     {
+      "x": 1454.1,
+      "y": 250
+     },
+     {
+      "x": 1454.1,
+      "y": 303
+     },
+     {
+      "x": 1474.1,
+      "y": 303
+     }
+    ],
+    "label": {
+     "x": 1202.1,
+     "y": 249,
+     "text": "leads to"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 318
+     },
+     {
+      "x": 1474.1,
+      "y": 318
+     }
+    ],
+    "label": {
+     "x": 856,
+     "y": 317,
+     "text": "is used under"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 597
+     },
+     {
+      "x": 256,
+      "y": 597
+     },
+     {
+      "x": 256,
+      "y": 608
+     },
+     {
+      "x": 1464.1,
+      "y": 608
+     },
+     {
+      "x": 1464.1,
+      "y": 347
+     },
+     {
+      "x": 1474.1,
+      "y": 347
+     }
+    ],
+    "label": {
+     "x": 856,
+     "y": 607,
+     "text": "is covered by"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 940.1,
+      "y": 400
+     },
+     {
+      "x": 950.1,
+      "y": 400
+     },
+     {
+      "x": 950.1,
+      "y": 348
+     },
+     {
+      "x": 1454.1,
+      "y": 348
+     },
+     {
+      "x": 1454.1,
+      "y": 333
+     },
+     {
+      "x": 1474.1,
+      "y": 333
+     }
+    ],
+    "label": {
+     "x": 1202.1,
+     "y": 347,
+     "text": "comes from"
+    }
+   },
+   null,
+   null,
+   {
+    "points": [
+     {
+      "x": 594,
+      "y": 366
+     },
+     {
+      "x": 762,
+      "y": 366
+     },
+     {
+      "x": 762,
+      "y": 400
+     },
+     {
+      "x": 772,
+      "y": 400
+     }
+    ],
+    "label": {
+     "x": 683,
+     "y": 365,
+     "text": "settles"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 340
+     },
+     {
+      "x": 256,
+      "y": 340
+     },
+     {
+      "x": 256,
+      "y": 362
+     },
+     {
+      "x": 416,
+      "y": 362
+     },
+     {
+      "x": 416,
+      "y": 366
+     },
+     {
+      "x": 426,
+      "y": 366
+     }
+    ],
+    "label": {
+     "x": 341,
+     "y": 361,
+     "text": "is the site of"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 545
+     },
+     {
+      "x": 256,
+      "y": 545
+     },
+     {
+      "x": 256,
+      "y": 396
+     },
+     {
+      "x": 426,
+      "y": 396
+     }
+    ],
+    "label": {
+     "x": 341,
+     "y": 395,
+     "text": "is affected by"
+    }
+   },
+   null,
+   null,
+   {
+    "points": [
+     {
+      "x": 594,
+      "y": 396
+     },
+     {
+      "x": 604,
+      "y": 396
+     },
+     {
+      "x": 604,
+      "y": 501
+     },
+     {
+      "x": 772,
+      "y": 501
+     }
+    ],
+    "label": {
+     "x": 683,
+     "y": 500,
+     "text": "is described in"
+    }
+   },
+   null,
+   null,
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 580
+     },
+     {
+      "x": 762,
+      "y": 580
+     },
+     {
+      "x": 762,
+      "y": 531
+     },
+     {
+      "x": 772,
+      "y": 531
+     }
+    ],
+    "label": {
+     "x": 510,
+     "y": 579,
+     "text": "is described in"
+    }
+   },
+   null,
+   {
+    "points": [
+     {
+      "x": 246,
+      "y": 34
+     },
+     {
+      "x": 256,
+      "y": 34
+     },
+     {
+      "x": 256,
+      "y": 26
+     },
+     {
+      "x": 1454.1,
+      "y": 26
+     },
+     {
+      "x": 1454.1,
+      "y": 44
+     },
+     {
+      "x": 1474.1,
+      "y": 44
+     }
+    ],
+    "label": {
+     "x": 856,
+     "y": 25,
+     "text": "sends and receives"
+    }
+   },
+   {
+    "points": [
+     {
+      "x": 1286.1,
+      "y": 74
+     },
+     {
+      "x": 1474.1,
+      "y": 74
+     }
+    ],
+    "label": {
+     "x": 1375.1,
+     "y": 73,
+     "text": "is discussed in"
+    }
+   },
+   null,
+   null,
+   null,
+   null
+  ]
+ }
+}

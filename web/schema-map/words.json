@@ -1,0 +1,378 @@
+{
+  "about": "The words of the Schema page. The script reads the tables and their links from backend/internal/db/schema.sql. This file says what each table is, and what each line says. The column and the row place a box from left to right and from top to bottom. The diagram draws only the lines with main: true; the page names the others when you select a box. The page of the platform has the same boxes, with the changes in `platform`, and also `platformBoxes` and `platformLines`. In the page of one Authority, the tables of `platformBoxes` are listed as not shown. Run `pnpm --filter web schema-map` after you change this file.",
+  "boxes": {
+    "person": {
+      "name": "Person",
+      "column": 0,
+      "row": 0,
+      "kind": "who",
+      "examples": "customers, admins",
+      "counts": [
+        { "of": "people", "one": "person", "many": "people" }
+      ],
+      "says": "One human being, with one sign-in for all of PierKeeper. A Visitor can browse without one.",
+      "links": [
+        { "to": "/console/users", "label": "People" }
+      ],
+      "platform": {
+        "counts": [
+          { "of": "people", "one": "person", "many": "people" },
+          { "of": "superusers", "one": "Superuser", "many": "Superusers" }
+        ],
+        "links": [{ "to": "/console/platform/people", "label": "User Accounts" }]
+      },
+      "tables": ["identities", "identity_emails", "profile_fields"]
+    },
+    "organization": {
+      "name": "Organization",
+      "column": 0,
+      "row": 1,
+      "kind": "who",
+      "examples": "companies, clubs, agencies",
+      "counts": [
+        { "of": "organizations", "one": "organization", "many": "organizations" }
+      ],
+      "says": "A company, club or agency that an Authority deals with. Only a person can hold a permit or get an invoice now.",
+      "links": [
+        { "to": "/console/users", "label": "People" }
+      ],
+      "tables": ["organizations", "organization_town_records"]
+    },
+    "place": {
+      "name": "Place",
+      "column": 0,
+      "row": 2,
+      "kind": "where",
+      "examples": "harbors, moorings, slips",
+      "counts": [
+        { "of": "moorings", "one": "mooring", "many": "moorings" },
+        { "of": "areas", "one": "field or area", "many": "fields and areas" }
+      ],
+      "says": "Somewhere on the chart: a harbor, a mooring field, a mooring, a slip or a restricted area. A place can be part of a larger place.",
+      "links": [
+        { "to": "/console/moorings", "label": "Moorings" },
+        { "to": "/console/areas", "label": "Fields & areas" }
+      ],
+      "tables": ["harbors", "mooring_fields", "moorings", "mooring_field_definitions", "restricted_areas", "inventory_nodes", "inventory_trait_defs", "waterfront_structures", "towns"]
+    },
+    "thing": {
+      "name": "Thing",
+      "column": 0,
+      "row": 3,
+      "kind": "what",
+      "examples": "vessels, PATONs",
+      "counts": [
+        { "of": "vessels", "one": "vessel", "many": "vessels" },
+        { "of": "patons", "one": "PATON", "many": "PATONs" }
+      ],
+      "says": "A physical object that you can recognize over time: a vessel, or a private aid to navigation (PATON).",
+      "links": [
+        { "to": "/console/vessels", "label": "Vessels" },
+        { "to": "/console/patons", "label": "PATONs" }
+      ],
+      "tables": ["vessels", "tenant_vessel_registrations", "vessel_tender_links", "patons"]
+    },
+    "authority": {
+      "name": "Authority",
+      "column": 1,
+      "row": 0,
+      "kind": "right",
+      "examples": "a town, a marina",
+      "says": "The body that runs a harbor on PierKeeper and makes offerings there. Almost everything in PierKeeper belongs to one Authority. The diagram shows that line only where it helps.",
+      "links": [
+        { "to": "/console/harbor", "label": "Harbor settings" }
+      ],
+      "platform": {
+        "counts": [{ "of": "authorities", "one": "Authority", "many": "Authorities" }],
+        "links": [{ "to": "/console/authorities", "label": "Authority" }]
+      },
+      "tables": ["tenants", "harbor_settings", "finance_settings", "public_waitlist_settings"]
+    },
+    "privilege": {
+      "name": "Privilege",
+      "column": 2,
+      "row": 0,
+      "kind": "right",
+      "examples": "Admin, Customer",
+      "counts": [
+        { "of": "admins", "one": "Admin", "many": "Admins" },
+        { "of": "customers", "one": "Customer", "many": "Customers" }
+      ],
+      "says": "What a person can do in one Authority, as an Admin or as a Customer. One person can be an Admin in one Authority and a Customer in another. Visitors need no privilege. A Superuser works in all Authorities.",
+      "links": [
+        { "to": "/console/users", "label": "People" }
+      ],
+      "tables": ["users"]
+    },
+    "type": {
+      "name": "Thing type",
+      "column": 1,
+      "row": 2,
+      "kind": "type",
+      "examples": "powerboat, sailboat",
+      "counts": [
+        { "of": "vesselTypes", "one": "vessel type", "many": "vessel types" }
+      ],
+      "says": "The kind of a thing, and the questions PierKeeper asks about that kind. Only vessels have types now.",
+      "links": [
+        { "to": "/console/vessel-types", "label": "Set up Vessels" }
+      ],
+      "tables": ["vessel_types", "vessel_type_fields"]
+    },
+    "offering": {
+      "name": "Offering",
+      "column": 2,
+      "row": 1,
+      "kind": "type",
+      "examples": "permit types, products",
+      "counts": [
+        { "of": "permitTypes", "one": "permit type", "many": "permit types" },
+        { "of": "products", "one": "product", "many": "products" }
+      ],
+      "says": "What an Authority offers, with its price and rules. You set up an offering once, and many customers can take it.",
+      "links": [
+        { "to": "/console/permit-types", "label": "Permits" },
+        { "to": "/console/products", "label": "Manage Products" }
+      ],
+      "tables": ["permit_types", "permit_type_fields", "permit_type_inventory", "products"]
+    },
+    "request": {
+      "name": "Request",
+      "column": 3,
+      "row": 0,
+      "kind": "right",
+      "examples": "applications, waitlist places",
+      "counts": [
+        { "of": "applicationsInReview", "one": "in review", "many": "in review" },
+        { "of": "waitlistPlaces", "one": "on a waitlist", "many": "on waitlists" }
+      ],
+      "says": "Someone asks for something and waits for a decision. An approved request leads to an agreement. A denied request does not.",
+      "links": [
+        { "to": "/console/permits?tab=queue", "label": "Review Applications" },
+        { "to": "/console/waitlists", "label": "Waitlists" }
+      ],
+      "tables": ["permit_applications"]
+    },
+    "agreement": {
+      "name": "Agreement",
+      "column": 4,
+      "row": 1,
+      "kind": "right",
+      "examples": "permits, sales",
+      "counts": [
+        { "of": "activePermits", "one": "active permit", "many": "active permits" },
+        { "of": "sales", "one": "sale", "many": "sales" }
+      ],
+      "says": "What a customer and an Authority agreed: a permit that someone holds, or a sale.",
+      "links": [
+        { "to": "/console/permits?tab=permits", "label": "Permits & applications" }
+      ],
+      "tables": ["permits", "permit_vessels", "mooring_tenure_history", "sales"]
+    },
+    "obligation": {
+      "name": "Obligation",
+      "column": 2,
+      "row": 2,
+      "kind": "right",
+      "examples": "charges, invoices",
+      "counts": [
+        { "of": "chargesOwed", "one": "charge owed", "many": "charges owed" },
+        { "of": "openInvoices", "one": "open invoice", "many": "open invoices" }
+      ],
+      "says": "One thing that a person owes to the Authority. Today every obligation is money.",
+      "links": [
+        { "to": "/console/accounting", "label": "Accounting" }
+      ],
+      "tables": ["charges", "invoices", "gl_codes"]
+    },
+    "event": {
+      "name": "Event",
+      "column": 1,
+      "row": 1,
+      "kind": "event",
+      "examples": "payments, inspections",
+      "counts": [
+        { "of": "payments", "one": "payment", "many": "payments" },
+        { "of": "inspections", "one": "inspection", "many": "inspections" }
+      ],
+      "says": "Something that happened at a time: a payment, an inspection, a decision or an incident.",
+      "links": [
+        { "to": "/console/activity", "label": "Logbook" },
+        { "to": "/console/accounting", "label": "Accounting" }
+      ],
+      "tables": ["activity_feed", "activity_subject_tags", "incidents", "evidence_custody_transfers", "mooring_inspections", "mooring_position_checks", "paton_checks", "payments", "payment_refunds", "permit_application_events"]
+    },
+    "record": {
+      "name": "Record",
+      "column": 2,
+      "row": 3,
+      "kind": "info",
+      "examples": "log entries, photos, papers",
+      "counts": [
+        { "of": "logEntries", "one": "log entry", "many": "log entries" }
+      ],
+      "says": "What someone wrote, photographed or filed about something. A record is a claim about an event or a thing, so two records can disagree. A correction replaces the old record and keeps it. The map layers from data catalogs are records too.",
+      "links": [
+        { "to": "/console/activity", "label": "Logbook" }
+      ],
+      "platform": {
+        "links": [{ "to": "/console/platform/map-catalogs", "label": "Map catalogs" }]
+      },
+      "tables": ["log_entries", "log_entry_subjects", "record_mentions", "incident_entries", "incident_reports", "incident_report_shares", "attachments", "documents", "insurance_policies", "vessel_photos", "mooring_photos", "paton_check_photos", "depth_surveys", "sonar_surveys", "survey_vector_features", "authority_facts", "authority_fields", "map_catalogs", "tenant_catalog_layers"]
+    },
+    "message": {
+      "name": "Message",
+      "column": 4,
+      "row": 0,
+      "kind": "info",
+      "examples": "questions, replies, notices",
+      "counts": [
+        { "of": "messages", "one": "message", "many": "messages" },
+        { "of": "notices", "one": "notice", "many": "notices" }
+      ],
+      "says": "What one person tells or asks another, usually about a request or a vessel. A conversation is a chain of messages.",
+      "links": [
+        { "to": "/console/messages", "label": "Send Messages" }
+      ],
+      "tables": ["application_messages", "vessel_threads", "vessel_messages", "vessel_message_photos", "person_threads", "person_messages", "broadcasts", "broadcast_recipients", "email_messages"]
+    }
+  },
+  "platformBoxes": {
+    "compliance": {
+      "name": "Compliance",
+      "column": 1,
+      "row": -1,
+      "kind": "info",
+      "notShownAs": "Compliance program",
+      "examples": "providers, devices",
+      "counts": [
+        { "of": "complianceProviders", "one": "provider", "many": "providers" },
+        { "of": "complianceDevices", "one": "device", "many": "devices" }
+      ],
+      "says": "The security program of PierKeeper: its evidence, its service providers, the devices of Superusers, training and drills.",
+      "links": [
+        { "to": "/console/compliance", "label": "Overview" }
+      ],
+      "tables": ["compliance_devices", "compliance_evidence", "compliance_incidents", "compliance_monitoring_findings", "compliance_offboarding", "compliance_program", "compliance_providers", "compliance_reminders_sent", "compliance_reviews", "compliance_training"]
+    },
+    "research": {
+      "name": "Research",
+      "column": 1,
+      "row": 0.5,
+      "kind": "info",
+      "notShownAs": "Research about Authorities",
+      "examples": "sources, logos",
+      "counts": [
+        { "of": "researchSources", "one": "source", "many": "sources" },
+        { "of": "researchLogos", "one": "logo", "many": "logos" }
+      ],
+      "says": "What PierKeeper collects about the towns of New England: the web pages it reads and the logos it finds. A Superuser approves each fact and each logo.",
+      "links": [
+        { "to": "/console/authorities", "label": "Authority" }
+      ],
+      "tables": ["authority_logos", "authority_research_state", "authority_research_submissions", "authority_sources", "research_settings", "towns_import"]
+    },
+    "tracker": {
+      "name": "Tracker item",
+      "column": 2,
+      "row": -1,
+      "kind": "info",
+      "notShownAs": "Tracker of bugs and feature requests",
+      "examples": "bugs, requests",
+      "counts": [
+        { "of": "trackerItems", "one": "item", "many": "items" }
+      ],
+      "says": "A bug or a feature request about PierKeeper itself. Feedback from the Feedback button arrives here.",
+      "links": [
+        { "to": "/console/tracker", "label": "Items" },
+        { "to": "/console/tracker/progress", "label": "Progress" }
+      ],
+      "tables": ["tracker_api_keys", "tracker_attachments", "tracker_comments", "tracker_email_opt_outs", "tracker_email_unsubscribe_tokens", "tracker_github_pull_requests", "tracker_github_sync_state", "tracker_instance", "tracker_item_events", "tracker_item_github_issues", "tracker_item_links", "tracker_item_transitions", "tracker_items"]
+    }
+  },
+  "platformLines": {
+    "compliance>person": { "verb": "covers", "inverse": "is covered by", "main": true },
+    "research>tracker": { "hide": "The key of the agent that sent the research." },
+    "research>place": { "verb": "is about", "inverse": "is studied in", "main": true },
+    "tracker>person": { "verb": "is reported by", "inverse": "reports", "main": true },
+    "tracker>authority": { "verb": "can be about", "inverse": "is named in", "main": true },
+    "tracker>tracker": { "verb": "can be the same as", "inverse": "can be the same as" }
+  },
+  "notShown": {
+    "Sign-in and security": ["identity_auth_tokens", "identity_email_codes", "identity_factor_attempts", "identity_factors", "identity_merge_challenges", "identity_recovery_codes", "email_change_tokens", "sessions", "oidc_signing_keys", "purchase_tokens"],
+    "Audit history": ["admin_audit_log", "platform_audit_log"],
+    "Read marks and delivery of messages": ["application_message_reads", "mooring_message_reads", "person_message_reads", "vessel_message_reads", "broadcast_deliveries", "email_events"],
+    "Work in progress and internal counters": ["incident_counters", "ingest_jobs", "insurance_extractions", "depth_raster_tiles", "sonar_raster_tiles", "mooring_photo_drafts", "vessel_photo_drafts", "mooring_tackle_idempotency_keys", "identity_table_preferences", "tenant_slug_aliases", "tenant_stripe_account_creation_intents", "tenant_stripe_accounts"],
+    "In the database, but not on a screen yet": ["relationships", "mooring_tackle_items", "mooring_tackle_ownerships", "mooring_tackle_placements", "mooring_tackle_revisions", "mooring_threads", "mooring_messages", "mooring_message_photos", "evidence_records"]
+  },
+  "whoDidIt": ["_by$", "_by_user_id$", "_by_identity_id$", "^actor_", "^uploader_", "^proposer_", "^reviewer_", "^author_identity_id$"],
+  "meansPerson": ["users"],
+  "lines": {
+    "privilege>person": { "verb": "is held by", "inverse": "holds", "main": true },
+    "privilege>authority": { "verb": "is in", "inverse": "gives", "main": true },
+    "organization>authority": { "verb": "is listed by", "inverse": "lists", "main": true },
+    "place>authority": { "verb": "is run by", "inverse": "runs", "main": true },
+    "authority>place": { "hide": "The town border of an Authority. The line from Place to Authority already joins them." },
+    "place>person": { "hide": "The holder of a mooring. The agreement joins them." },
+    "place>place": { "verb": "can be part of", "inverse": "can contain" },
+    "thing>person": { "verb": "is owned by", "inverse": "owns", "main": true },
+    "thing>organization": { "hide": "In the database, but not on a screen yet." },
+    "thing>thing": { "verb": "can be a tender to", "inverse": "can have as a tender" },
+    "thing>type": { "verb": "has", "inverse": "describes", "main": true },
+    "thing>authority": { "hide": "Every record belongs to one Authority." },
+    "thing>record": { "sameAs": "record>thing" },
+    "type>authority": { "verb": "is set up by", "inverse": "sets up" },
+    "offering>authority": { "verb": "is made by", "inverse": "makes", "main": true },
+    "offering>place": { "verb": "is for", "inverse": "is offered in" },
+    "request>offering": { "verb": "asks for", "inverse": "is asked for in", "main": true },
+    "request>person": { "verb": "is made by", "inverse": "makes", "main": true },
+    "request>place": { "verb": "is for", "inverse": "is asked for in" },
+    "request>thing": { "verb": "is for", "inverse": "is named in" },
+    "request>authority": { "hide": "Every record belongs to one Authority." },
+    "agreement>request": { "verb": "comes from", "inverse": "leads to", "main": true },
+    "agreement>offering": { "verb": "is for", "inverse": "leads to", "main": true },
+    "agreement>person": { "verb": "is held by", "inverse": "holds" },
+    "agreement>place": { "verb": "allows the use of", "inverse": "is used under", "main": true },
+    "agreement>thing": { "verb": "covers", "inverse": "is covered by", "main": true },
+    "agreement>obligation": { "sameAs": "obligation>agreement" },
+    "agreement>authority": { "hide": "Every record belongs to one Authority." },
+    "obligation>agreement": { "verb": "comes from", "inverse": "creates", "main": true },
+    "obligation>person": { "verb": "is owed by", "inverse": "owes" },
+    "obligation>request": { "verb": "can come from", "inverse": "can create" },
+    "obligation>offering": { "hide": "The product on a charge. The agreement joins them." },
+    "obligation>event": { "sameAs": "event>obligation" },
+    "obligation>obligation": { "hide": "The charges on one invoice." },
+    "obligation>authority": { "hide": "Every record belongs to one Authority." },
+    "event>obligation": { "verb": "settles", "inverse": "is settled by", "main": true },
+    "event>person": { "verb": "involves", "inverse": "takes part in" },
+    "event>place": { "verb": "happens at", "inverse": "is the site of", "main": true },
+    "event>thing": { "verb": "affects", "inverse": "is affected by", "main": true },
+    "event>request": { "verb": "decides or changes", "inverse": "is decided by" },
+    "event>event": { "verb": "can follow", "inverse": "can lead to" },
+    "event>record": { "sameAs": "record>event" },
+    "event>authority": { "hide": "Every record belongs to one Authority." },
+    "record>event": { "verb": "describes", "inverse": "is described in", "main": true },
+    "record>person": { "verb": "comes from", "inverse": "provides" },
+    "record>organization": { "hide": "In the database, but not on a screen yet." },
+    "record>place": { "verb": "describes", "inverse": "is described in" },
+    "record>thing": { "verb": "describes", "inverse": "is described in", "main": true },
+    "record>record": { "verb": "can replace", "inverse": "can be replaced by" },
+    "record>authority": { "hide": "Every record belongs to one Authority." },
+    "message>person": { "verb": "is to or from", "inverse": "sends and receives", "main": true },
+    "message>request": { "verb": "is about", "inverse": "is discussed in", "main": true },
+    "message>thing": { "verb": "is about", "inverse": "is discussed in" },
+    "message>message": { "verb": "can answer", "inverse": "can be answered by" },
+    "message>agreement": { "hide": "An email notice about a permit." },
+    "message>obligation": { "hide": "An email notice about an invoice." },
+    "message>record": { "hide": "The photos in a message." },
+    "message>authority": { "hide": "Every record belongs to one Authority." },
+    "authority>obligation": { "hide": "The account for the convenience fee." },
+    "offering>obligation": { "hide": "The account that gets the money of an offering." },
+    "person>authority": { "hide": "The questions that an Authority asks each person." }
+  },
+  "extraLines": {
+    "about": "Links that the database keeps as a kind and an id, not as a foreign key. The script checks that each column exists.",
+    "record>request": { "columns": ["log_entry_subjects.subject_id"], "verb": "can be about", "inverse": "is described in" },
+    "record>agreement": { "columns": ["log_entry_subjects.subject_id"], "verb": "can be about", "inverse": "is described in" }
+  }
+}

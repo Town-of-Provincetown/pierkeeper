@@ -154,12 +154,24 @@ export class FakeMap {
   // removed and added again).
   addedLayers: string[] = [];
   removedLayers: string[] = [];
-  addLayer(layer: Record<string, unknown>) {
+  addLayer(layer: Record<string, unknown>, before?: string) {
     this.addedLayers.push(String(layer.id));
-    this.layers.set(String(layer.id), layer);
+    const entries = [...this.layers];
+    const at = before === undefined ? -1 : entries.findIndex(([id]) => id === before);
+    entries.splice(at < 0 ? entries.length : at, 0, [String(layer.id), layer]);
+    this.layers = new Map(entries);
+  }
+  getLayersOrder() {
+    return [...this.layers.keys()];
   }
   getLayer(id: string) {
     return this.layers.get(id);
+  }
+  moveLayer(id: string) {
+    const layer = this.layers.get(id);
+    if (!layer) return;
+    this.layers.delete(id);
+    this.layers.set(id, layer);
   }
   removeLayer(id: string) {
     this.removedLayers.push(id);
@@ -184,6 +196,9 @@ export class FakeMap {
   }
   addImage(id: string, image: unknown) {
     this.images.set(id, image);
+  }
+  project([lng, lat]: [number, number]) {
+    return { x: lng, y: lat };
   }
   queryRenderedFeatures() {
     return [];
@@ -226,7 +241,7 @@ export class FakeMap {
   getBounds() {
     const { lng, lat } = this.center;
     const d = 360 / 2 ** (this.zoom + 1);
-    return { getWest: () => lng - d, getSouth: () => lat - d / 2, getEast: () => lng + d, getNorth: () => lat + d / 2 };
+    return { getWest: () => lng - d, getSouth: () => lat - d / 2, getEast: () => lng + d, getNorth: () => lat + d / 2, contains: ([x, y]: [number, number]) => Math.abs(x - lng) <= d && Math.abs(y - lat) <= d / 2 };
   }
   jumpTo(o: { center?: [number, number]; zoom?: number; pitch?: number; bearing?: number }) {
     if (o.center) this.center = { lng: o.center[0], lat: o.center[1] };

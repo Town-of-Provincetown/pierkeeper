@@ -100,7 +100,7 @@ export function VesselComposer({
       disabledReason={!thread.canSend ? thread.cannotSendReason || "You cannot send a message to this vessel's owner." : undefined}
       askReply={asAdmin ? { checked: asksReply, onChange: setAsksReply, label: "Ask the owner to reply" } : undefined}
       note={asAdmin ? typeof thread.emailAvailable === "boolean"
-        ? `Send to ${thread.ownerName || "the owner"} in the app${thread.emailAvailable && notifyEmail ? " and by email" : ""}. Photos you add go with it.`
+        ? "Photos you add go with it."
         : "Photos you send are shared with the owner and emailed to them." : "Your reply goes to the harbormaster in the app."}
       channels={asAdmin && typeof thread.emailAvailable === "boolean" ? <div className="flex flex-wrap gap-4 text-sm text-slate-700">
         <label className="flex items-center gap-2"><input type="checkbox" checked disabled />In app</label>

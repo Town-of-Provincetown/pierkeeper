@@ -177,7 +177,9 @@ func main() {
 	spatialsvc.SetBlob(blob)
 	server := api.NewServer(store, authsvc, sessions, spatialsvc, appsvc, platformsvc, permitsvc, billingsvc, vesselsvc, profilesvc, ingestsvc, docsvc, financesvc, cfg.PostmarkWebhookSecret, cfg.StripeWebhookSecret, cfg.StripeV2WebhookSecret)
 	server.SetEvidence(documents.NewEvidenceService(store))
+	go server.MapCatalogs().Run(context.Background())
 	server.SetTestLogin(cfg.TestLogin)
+	server.PreviewSignInEnabled = cfg.PreviewSignIn
 	server.SharedDevAdmin = cfg.SharedDevAdmin
 	if cfg.SharedDevAdmin {
 		server.DeploymentSummary = cfg.DeploymentSummary(pool.Config().ConnConfig.Database, time.Now())
@@ -189,18 +191,28 @@ func main() {
 	trackersvc.SetBlob(blob)
 	trackersvc.SetFeedbackPerHour(cfg.FeedbackPerHour)
 	trackersvc.SetGitHubRepo(cfg.GitHubRepo)
-	if cfg.GitHubAppID != "" && cfg.GitHubAppInstallationID != "" && cfg.GitHubAppPrivateKey != "" {
+	startGitHubSync := func(c tracker.GitHubClient) {
+		trackersvc.SetGitHub(c)
+		slog.Info("tracker: GitHub mirror on", "repo", cfg.GitHubRepo, "readOnly", cfg.GitHubPublicRead)
+		if cfg.GitHubSyncDisabled {
+			slog.Info("tracker: scheduled GitHub sync off")
+			return
+		}
+		go tracker.NewGitHubRecoveryRunner(trackersvc).Run(context.Background())
+	}
+	if cfg.GitHubPublicRead {
+		ghClient, err := tracker.NewGitHubPublicClient(cfg.GitHubRepo)
+		if err != nil {
+			slog.Error("tracker: GitHub repository invalid", "err", err)
+		} else {
+			startGitHubSync(ghClient)
+		}
+	} else if cfg.GitHubAppID != "" && cfg.GitHubAppInstallationID != "" && cfg.GitHubAppPrivateKey != "" {
 		ghClient, err := tracker.NewGitHubAppClient(cfg.GitHubAppID, cfg.GitHubAppInstallationID, cfg.GitHubAppPrivateKey, cfg.GitHubRepo)
 		if err != nil {
 			slog.Error("tracker: GitHub App credentials invalid", "err", err)
 		} else {
-			trackersvc.SetGitHub(ghClient)
-			slog.Info("tracker: GitHub mirror on", "repo", cfg.GitHubRepo)
-			if cfg.GitHubSyncDisabled {
-				slog.Info("tracker: scheduled GitHub sync off")
-			} else {
-				go tracker.NewGitHubRecoveryRunner(trackersvc).Run(context.Background())
-			}
+			startGitHubSync(ghClient)
 		}
 	} else {
 		slog.Info("tracker: GitHub sync off (GITHUB_APP_* unset)")
@@ -399,6 +411,10 @@ func applyPreview(cfg *config.Config, env, publicDomain string) {
 	cfg.SourceCheckerDisabled = true
 	cfg.GitHubSyncDisabled = true
 	cfg.EnvironmentBanner = previewdb.Banner(env)
+	// Everyone with the address can sign in to a preview, so it must not write to GitHub with
+	// staging's key. It reads the public repository only.
+	cfg.GitHubPublicRead = true
+	cfg.PreviewSignIn = previewdb.OpenSignIn(env, host)
 }
 
 // totpIssuer is the name that authenticator apps show: "PierKeeper", or "PierKeeper (Staging)"

@@ -17,6 +17,7 @@ import Municipality from "./pages/Municipality";
 import AuthorityCompare from "./pages/AuthorityCompare";
 import PlatformPeople from "./compliance/PlatformPeople";
 import PlatformTwoFactor from "./compliance/PlatformTwoFactor";
+import MapCatalogs from "./pages/MapCatalogs";
 import ComplianceOverview from "./compliance/ComplianceOverview";
 import ProgramPage from "./compliance/ProgramPage";
 import EvidencePage from "./compliance/EvidencePage";
@@ -63,6 +64,7 @@ import AdminHarbor from "./pages/AdminHarbor";
 import AdminAreas from "./pages/AdminAreas";
 import AreaPage from "./areas/AreaPage";
 import AdminSecurity from "./pages/AdminSecurity";
+import SchemaPage from "./schema/SchemaPage";
 import BulkInspectionsPage from "./moorings/BulkInspectionsPage";
 import AdminMoorings from "./pages/AdminMoorings";
 import MooringPage from "./moorings/MooringPage";
@@ -397,6 +399,14 @@ export default function App() {
             }
           />
           <Route
+            path="/console/schema"
+            element={
+              <RequireAdmin>
+                <SchemaPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
             path="/console/moorings"
             element={
               <RequireAdmin>
@@ -680,7 +690,9 @@ export default function App() {
           <Route path="/console/municipalities" element={<Navigate to="/console/authorities" replace />} />
           <Route path="/console/municipalities/:slug" element={<RedirectLegacyAuthority />} />
           <Route path="/console/platform/people" element={<RequireSuperAdmin><PlatformPeople /></RequireSuperAdmin>} />
+          <Route path="/console/platform/schema" element={<RequireSuperAdmin><SchemaPage key="platform" platform /></RequireSuperAdmin>} />
           <Route path="/console/platform/two-factor" element={<RequireSuperAdmin><PlatformTwoFactor /></RequireSuperAdmin>} />
+          <Route path="/console/platform/map-catalogs" element={<RequireSuperAdmin><MapCatalogs /></RequireSuperAdmin>} />
           <Route path="/console/compliance" element={<RequireSuperAdmin><ComplianceOverview /></RequireSuperAdmin>} />
           <Route path="/console/compliance/program" element={<RequireSuperAdmin><ProgramPage /></RequireSuperAdmin>} />
           <Route path="/console/compliance/evidence" element={<RequireSuperAdmin><EvidencePage /></RequireSuperAdmin>} />

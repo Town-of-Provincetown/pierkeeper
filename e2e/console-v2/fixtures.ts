@@ -2039,6 +2039,10 @@ async function dispatchApiRoute(
     await json(route, { counts: {} });
     return;
   }
+  if (method === "GET" && apiPath === "/admin/activity/vessels") {
+    await json(route, []);
+    return;
+  }
   if (method === "GET" && apiPath === "/admin/log-entries") {
     await json(route, []);
     return;

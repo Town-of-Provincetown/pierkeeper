@@ -7,8 +7,11 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,6 +37,16 @@ func testPNG(t *testing.T, w, h int) []byte {
 		t.Fatalf("encode png: %v", err)
 	}
 	return buf.Bytes()
+}
+
+func readContent(t *testing.T, c *attachments.Content) []byte {
+	t.Helper()
+	defer c.Close()
+	b, err := io.ReadAll(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
@@ -79,14 +92,13 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		EntityID:              entityID,
 		Caption:               "Broken cleat",
 		OriginalFilename:      "cleat.png",
-		DeclaredContentType:   "image/png",
 		UploaderIdentityID:    identID,
 		CollectedByIdentityID: &identID,
 		CollectedByName:       "Officer Reed",
 		CollectedAt:           &now,
 		CollectedLocation:     "MacMillan Float C",
 		EvidenceTag:           "EV-001",
-		Raw:                   pngBytes,
+		Source:                attachments.BytesSource(pngBytes),
 	})
 	if err != nil {
 		t.Fatalf("upload photo: %v", err)
@@ -98,18 +110,23 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		t.Fatalf("unexpected photo dimensions or tag: %+v", photo)
 	}
 
-	gotBytes, gotCT, gotName, err := svc.GetFile(ctx, tidA, photo.ID, false)
+	got, gotCT, gotName, err := svc.GetFile(ctx, tidA, photo.ID, false)
 	if err != nil {
 		t.Fatalf("get photo full: %v", err)
 	}
+	if got.Size != int64(len(pngBytes)) {
+		t.Fatalf("size = %d, want %d", got.Size, len(pngBytes))
+	}
+	gotBytes := readContent(t, got)
 	if gotCT != "image/png" || gotName != "cleat.png" || !bytes.Equal(gotBytes, pngBytes) {
 		t.Fatalf("full photo mismatch: ct=%q name=%q len=%d", gotCT, gotName, len(gotBytes))
 	}
 
-	thumbBytes, thumbCT, _, err := svc.GetFile(ctx, tidA, photo.ID, true)
+	small, thumbCT, _, err := svc.GetFile(ctx, tidA, photo.ID, true)
 	if err != nil {
 		t.Fatalf("get photo thumb: %v", err)
 	}
+	thumbBytes := readContent(t, small)
 	if thumbCT != "image/jpeg" || len(thumbBytes) == 0 {
 		t.Fatalf("unexpected thumb result: ct=%q len=%d", thumbCT, len(thumbBytes))
 	}
@@ -126,7 +143,7 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		OriginalFilename:   "statement.pdf",
 		UploaderIdentityID: identID,
 		CollectedByName:    "Officer Reed",
-		Raw:                pdfBytes,
+		Source:             attachments.BytesSource(pdfBytes),
 	})
 	if err != nil {
 		t.Fatalf("upload pdf: %v", err)
@@ -141,7 +158,7 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		EntityID:           entityID,
 		OriginalFilename:   "watch.csv",
 		UploaderIdentityID: identID,
-		Raw:                csvBytes,
+		Source:             attachments.BytesSource(csvBytes),
 	})
 	if err != nil {
 		t.Fatalf("upload csv: %v", err)
@@ -155,7 +172,7 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		EntityID:           entityID,
 		OriginalFilename:   "log.txt",
 		UploaderIdentityID: identID,
-		Raw:                []byte("Patrol completed without incident."),
+		Source:             attachments.BytesSource([]byte("Patrol completed without incident.")),
 	})
 	if err != nil {
 		t.Fatalf("stage txt: %v", err)
@@ -194,7 +211,7 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		EntityID:           entityID,
 		OriginalFilename:   "cleanup.txt",
 		UploaderIdentityID: identID,
-		Raw:                []byte("temporary"),
+		Source:             attachments.BytesSource([]byte("temporary")),
 	})
 	if err != nil {
 		t.Fatalf("stage cleanup: %v", err)
@@ -204,30 +221,62 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		t.Fatal("expected deleted staged blob read to fail after cleanup")
 	}
 
-	rejected := []struct {
-		name string
-		file string
-		ct   string
-		raw  []byte
+	// Every type is accepted. A type that a browser could run is stored as plain bytes, and only
+	// an image that the server can decode is a photo.
+	accepted := []struct {
+		name, file, wantType string
+		raw                  []byte
 	}{
-		{name: "html payload", file: "bad.html", ct: "text/html", raw: []byte("<html><script>alert(1)</script></html>")},
-		{name: "svg payload", file: "bad.svg", ct: "image/svg+xml", raw: []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
-		{name: "blocked extension on text", file: "page.htm", ct: "text/plain", raw: []byte("plain words")},
-		{name: "declared html with txt name", file: "note.txt", ct: "text/html", raw: []byte("plain words")},
-		{name: "spoofed png header", file: "fake.png", ct: "image/png", raw: []byte("\x89PNG\r\n\x1a\nnot-a-valid-png")},
-		{name: "empty file", file: "empty.txt", ct: "text/plain", raw: nil},
+		{"html page", "page.html", "application/octet-stream", []byte("<html><script>alert(1)</script></html>")},
+		{"svg picture", "logo.svg", "application/octet-stream", []byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>`)},
+		{"damaged png", "fake.png", "application/octet-stream", []byte("\x89PNG\r\n\x1a\nnot-a-valid-png")},
+		{"word file", "letter.docx", "application/octet-stream", []byte("PK\x03\x04 word")},
+		{"video", "dock.mp4", "application/octet-stream", append([]byte{0, 0, 0, 24}, []byte("ftypmp42\x00\x00\x00\x00mp42isom")...)},
+		{"script", "tool.js", "text/plain; charset=utf-8", []byte("alert(1)")},
 	}
-	for _, tc := range rejected {
-		_, err := svc.UploadFile(ctx, tidA, attachments.UploadFileInput{
-			EntityType:          attachments.EntityLogEntry,
-			EntityID:            entityID,
-			OriginalFilename:    tc.file,
-			DeclaredContentType: tc.ct,
-			UploaderIdentityID:  identID,
-			Raw:                 tc.raw,
+	for _, tc := range accepted {
+		att, err := svc.UploadFile(ctx, tidA, attachments.UploadFileInput{
+			EntityType: attachments.EntityLogEntry, EntityID: entityID, OriginalFilename: tc.file,
+			UploaderIdentityID: identID, Source: attachments.BytesSource(tc.raw),
 		})
-		if !errors.Is(err, attachments.ErrInvalidFile) {
-			t.Fatalf("%s: want ErrInvalidFile, got %v", tc.name, err)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if att.Kind != attachments.KindDocument || att.ContentType != tc.wantType || att.OriginalFilename != tc.file || att.SizeBytes != int64(len(tc.raw)) {
+			t.Fatalf("%s: unexpected attachment %+v", tc.name, att)
+		}
+		body, _, _, err := svc.GetFile(ctx, tidA, att.ID, false)
+		if err != nil || !bytes.Equal(readContent(t, body), tc.raw) {
+			t.Fatalf("%s: the stored bytes differ (%v)", tc.name, err)
+		}
+	}
+
+	long, err := svc.UploadFile(ctx, tidA, attachments.UploadFileInput{
+		EntityType: attachments.EntityLogEntry, EntityID: entityID, OriginalFilename: strings.Repeat("é", 200) + ".xlsx",
+		UploaderIdentityID: identID, Source: attachments.BytesSource([]byte("PK\x03\x04")),
+	})
+	if err != nil || utf8.RuneCountInString(long.OriginalFilename) != 160 || !strings.HasSuffix(long.OriginalFilename, ".xlsx") {
+		t.Fatalf("long name = %q, %v; want 160 characters that end in .xlsx", long.OriginalFilename, err)
+	}
+
+	unread := attachments.Source{Size: 10, Open: func() (io.ReadSeekCloser, error) { return nil, errors.New("gone") }}
+	tooLarge := attachments.BytesSource([]byte("x"))
+	tooLarge.Size = attachments.MaxFileBytes + 1
+	for _, tc := range []struct {
+		name string
+		src  attachments.Source
+		want error
+	}{
+		{"empty file", attachments.BytesSource(nil), attachments.ErrInvalidFile},
+		{"no file", attachments.Source{}, attachments.ErrInvalidFile},
+		{"unreadable file", unread, attachments.ErrInvalidFile},
+		{"over 100 MB", tooLarge, attachments.ErrFileTooLarge},
+	} {
+		if _, err := svc.UploadFile(ctx, tidA, attachments.UploadFileInput{
+			EntityType: attachments.EntityLogEntry, EntityID: entityID, OriginalFilename: "a.txt",
+			UploaderIdentityID: identID, Source: tc.src,
+		}); !errors.Is(err, tc.want) {
+			t.Fatalf("%s: got %v, want %v", tc.name, err, tc.want)
 		}
 	}
 
@@ -237,7 +286,7 @@ func TestAttachmentEvidenceLifecycleAndValidation(t *testing.T) {
 		EntityID:           entityID,
 		OriginalFilename:   "a.txt",
 		UploaderIdentityID: identID,
-		Raw:                []byte("ok"),
+		Source:             attachments.BytesSource([]byte("ok")),
 	}); !errors.Is(err, attachments.ErrNoStorage) {
 		t.Fatalf("nil storage upload: want ErrNoStorage, got %v", err)
 	}

@@ -16,8 +16,8 @@ The user chooses the issue and the scope. The agent does not select its own next
 | **Backlog** | An idea, request, or problem needs more detail. |
 | **Ready** | The request is clear enough to start. |
 | **In progress** | Someone is working on the request. |
-| **In review** | The work is ready for review or someone is reviewing it. |
-| **Done** | The work that resolves the issue has merged into `development`. |
+| **In review** | The work is ready for review, someone is reviewing it, or it merged and does not meet the conditions for Done yet. |
+| **Done** | The work that resolves the issue meets the [conditions for Done](#when-work-is-done). |
 
 For **Backlog**, add useful details to the issue as you work toward **Ready**.
 Include the expected result, examples, acceptance criteria, a design link, or a short [plan](issues.md#the-plan) as appropriate.
@@ -36,26 +36,59 @@ Check existing work on `development` and coordinate with other contributors to a
 
 The user can keep the status, move it back, or skip steps.
 For example, after a Backlog review, ask “Move this to Ready and keep it open?”
-If the user requested a full implementation from Backlog, propose Done once the complete change has merged into `development`.
+If the user requested a full implementation from Backlog, propose Done once the complete change meets the [conditions for Done](#when-work-is-done).
 A partial change, a design mockup for a feature, or an open pull request does not complete that feature.
 
 Check the merged commit on `development` before setting **Done**.
-Record [deployment results](git-and-release.md) separately. Staging and production do not determine issue status.
+If the deployment or a check fails, fix or revert the change in a new pull request ([release guide](git-and-release.md#if-a-change-breaks-development)). The issue stays **In review** or moves back.
+Record the [deployment results](git-and-release.md) of staging and production separately. They do not determine issue status.
 Use `Refs #N` in commits and pull requests to avoid closing an issue before the user decides.
+
+### When work is Done
+
+An ordinary change is **Done** when all of these are true:
+
+1. A person tried it on the temporary site of its pull request and said that the work is done. This is the same approval that lets an agent merge it.
+   If the site cannot show the change, the person decides from the pull request.
+2. The complete change merged into `development`.
+3. The deployment to development is healthy: **Verify development** passed. A change that Railway skips, such as documentation, needs no deployment.
+
+A [risky change](#agent-review-of-risky-changes) needs one more check. After the merge, a second agent session or a person checks it on development against the issue.
+The session that built the change does not do this check.
+
+These conditions apply to work that starts after this rule merged. Do not reopen or check older work because of them.
 
 ## Verification
 
-A separate session or a person verifies the build against the issue. The builder still runs focused tests.
+The builder runs focused tests and tests the change before the merge. For a risky change, a separate session or a person also verifies it against the issue,
+on development, after the merge. The user can ask for this check on any other change.
 Review can start at any status. Report the result to the user before changing the status.
 
-- **Application, API, schema, or asset changes** — Check a pull request environment or [development](https://dev.pierkeeper.com) after Railway deploys the change. Never sign in to production for verification.
+- **Application, API, schema, or asset changes** — Check the temporary site of the pull request before the merge. Sign in there as each role that the change affects. Check [development](https://dev.pierkeeper.com) after the merge, when Railway deploys the change. Never sign in to production for verification.
 - **Documentation only** — Inspect the exact commit on `development`. The [Release workflow](../../.github/workflows/release.yml) skips changes confined to `docs/`, Markdown, or `.github/`.
+
+### Agent review of risky changes
+
+Three kinds of change need an agent review before they join the merge queue:
+
+- database migrations
+- payments and finance: fees, invoices, refunds and Stripe
+- sign-in, permissions and the separation of town data
+
+1. Start a new agent session. The session that wrote the change does not review it.
+2. The new session reads the code and posts its findings on the pull request.
+3. The author fixes or answers each finding. Then the pull request can join the queue. No person has to approve it.
+
+This repository is public. Do not describe a security problem in live code on the pull request. Tell a maintainer privately.
+A plain revert does not need this review. The [check on development](#when-work-is-done) after the merge stays.
+The review does not replace the check of the whole release by the person who approves it.
+A person still checks finance changes on staging before production ([checklist](../prod-launch-checklist.md)).
 
 ### Steps for deployed changes
 
 1. Read the issue. If it names a design folder, read its `README.md` and open every picture in `screens/`.
 2. List one check for each behavior the issue describes (or each reproduction step for a bug).
-3. Open each named page on development (for example `https://dev.pierkeeper.com/provincetown/console/vessels/<id>`).
+3. Open each named page on the site that you check (for example `https://dev.pierkeeper.com/provincetown/console/vessels/<id>`).
 4. Run every check. Check changed pages at `1440 px` and `390 px`, and capture screenshots.
 5. Check the browser console and record any errors.
 6. Run smoke tests by hand if the change touches core routes, auth, or release readiness ([git-and-release.md](git-and-release.md)).
@@ -139,8 +172,12 @@ curl -fsS -X POST -H "Authorization: Bearer $TRACKER_API_KEY" -H "Content-Type: 
   -d '{"body":"Your comment."}' "$TRACKER_BASE/api/v1/tracker/items/<number>/comments"
 ```
 
+GitHub is public. Never copy the name, the email or a picture of the person who sent feedback
+to an issue, a pull request or a commit. Give the tracker number instead.
+
 ## Example requests
 
 - “Add acceptance criteria to this Backlog issue and suggest the next status.”
-- “Build issue #N and merge it into `development`.”
+- “Build issue #N and open a pull request into `development`.”
+- “The work on issue #N is done. Merge it into `development`.”
 - “Verify issue #N on staging and recommend a status.”

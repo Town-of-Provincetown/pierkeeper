@@ -9,7 +9,9 @@ import {
 } from "./tokens";
 
 const CSS_PATH = resolve(import.meta.dirname, "tideline.css");
-const tidelineCss = readFileSync(CSS_PATH, "utf8");
+const sheet = readFileSync(CSS_PATH, "utf8");
+const townCss = readFileSync(resolve(import.meta.dirname, "town.css"), "utf8");
+const tidelineCss = sheet.replace('@import "./town.css";', townCss);
 
 describe("TIDELINE_COLORS", () => {
   it("matches the 11 Tideline palette values from brief.md", () => {
@@ -118,6 +120,12 @@ describe("TIDELINE_MATERIALS", () => {
 });
 
 describe("tideline.css", () => {
+  it("loads the generated Town theme before the chart-specific colors", () => {
+    expect(sheet).toContain('@import "./town.css";');
+    expect(sheet).not.toMatch(/--color-tideline-(abyss|magenta|paper):/);
+    expect(townCss).toContain("@theme {");
+  });
+
   it("declares every --color-tideline-* token inside @theme", () => {
     const expectedTokens: ReadonlyArray<[string, string]> = [
       ["--color-tideline-abyss", TIDELINE_COLORS.abyss],

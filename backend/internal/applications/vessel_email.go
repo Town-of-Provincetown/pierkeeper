@@ -161,11 +161,13 @@ func vesselReplyBody(in vessels.VesselReplyNotice) []string {
 
 	body = appendContactLines(body, "Owner", in.OwnerName, in.OwnerEmail, in.OwnerPhone)
 	body = appendVesselFactLines(body, adminVesselFacts{
-		Name:         in.VesselName,
-		Type:         in.VesselType,
-		LoaFt:        in.VesselLoaFt,
-		Registration: in.VesselRegistration,
-		HullID:       in.VesselHullID,
+		Name:          in.VesselName,
+		Type:          in.VesselType,
+		LoaFt:         in.VesselLoaFt,
+		Registration:  in.VesselRegistration,
+		HullID:        in.VesselHullID,
+		Documentation: in.VesselDocumentation,
+		Serial:        in.VesselSerial,
 	})
 	return append(body, "Open the vessel to read the conversation and reply.")
 }

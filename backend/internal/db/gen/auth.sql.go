@@ -480,7 +480,8 @@ SELECT
   pm.holder_user_id,
   pm.permit_number,
   pt.name AS permit_type_name,
-  COALESCE(m.label, ul.label, '')::text AS location_label
+  COALESCE(m.label, ul.label, '')::text AS location_label,
+  pm.mooring_id
 FROM permits pm
 JOIN permit_types pt ON pt.id = pm.permit_type_id
 LEFT JOIN moorings m ON m.id = pm.mooring_id
@@ -496,11 +497,12 @@ ORDER BY pm.created_at DESC, pm.id
 `
 
 type ListPeopleDirectoryActivePermitsRow struct {
-	ID             uuid.UUID `json:"id"`
-	HolderUserID   uuid.UUID `json:"holder_user_id"`
-	PermitNumber   string    `json:"permit_number"`
-	PermitTypeName string    `json:"permit_type_name"`
-	LocationLabel  string    `json:"location_label"`
+	ID             uuid.UUID   `json:"id"`
+	HolderUserID   uuid.UUID   `json:"holder_user_id"`
+	PermitNumber   string      `json:"permit_number"`
+	PermitTypeName string      `json:"permit_type_name"`
+	LocationLabel  string      `json:"location_label"`
+	MooringID      pgtype.UUID `json:"mooring_id"`
 }
 
 func (q *Queries) ListPeopleDirectoryActivePermits(ctx context.Context, userIds []uuid.UUID) ([]ListPeopleDirectoryActivePermitsRow, error) {
@@ -518,6 +520,7 @@ func (q *Queries) ListPeopleDirectoryActivePermits(ctx context.Context, userIds 
 			&i.PermitNumber,
 			&i.PermitTypeName,
 			&i.LocationLabel,
+			&i.MooringID,
 		); err != nil {
 			return nil, err
 		}
@@ -570,7 +573,8 @@ SELECT
   pa.application_number,
   pa.created_at,
   pt.name AS permit_type_name,
-  COALESCE(m.label, '')::text AS location_label
+  COALESCE(m.label, '')::text AS location_label,
+  pa.offered_mooring_id AS mooring_id
 FROM permit_applications pa
 JOIN permit_types pt ON pt.id = pa.permit_type_id
 LEFT JOIN moorings m ON m.id = pa.offered_mooring_id
@@ -587,6 +591,7 @@ type ListPeopleDirectoryWaitlistsRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	PermitTypeName    string             `json:"permit_type_name"`
 	LocationLabel     string             `json:"location_label"`
+	MooringID         pgtype.UUID        `json:"mooring_id"`
 }
 
 func (q *Queries) ListPeopleDirectoryWaitlists(ctx context.Context, userIds []uuid.UUID) ([]ListPeopleDirectoryWaitlistsRow, error) {
@@ -606,6 +611,7 @@ func (q *Queries) ListPeopleDirectoryWaitlists(ctx context.Context, userIds []uu
 			&i.CreatedAt,
 			&i.PermitTypeName,
 			&i.LocationLabel,
+			&i.MooringID,
 		); err != nil {
 			return nil, err
 		}

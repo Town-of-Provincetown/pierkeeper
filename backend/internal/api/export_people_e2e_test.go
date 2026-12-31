@@ -585,7 +585,7 @@ func TestExportPeopleDirectoryE2E(t *testing.T) {
 		t.Fatalf("super ptown export rows = %d, want %d", len(recs)-1, totalPtown)
 	}
 
-	// 3. Town admin unbounded export (>25 rows), headers, BOM, CRLF, and read-only audit/feed check.
+	// 3. Town admin unbounded export (>25 rows), headers, BOM, CRLF, and the record of the export.
 	adminTown := newPrefTestClient(t, addr, "ptown")
 	loginPrefClient(t, adminTown, "admin@ptown.test")
 
@@ -622,9 +622,7 @@ func TestExportPeopleDirectoryE2E(t *testing.T) {
 	if err := superPool.QueryRow(ctx, `SELECT count(*) FROM activity_feed WHERE tenant_id = $1`, ptownID).Scan(&feedAfter); err != nil {
 		t.Fatal(err)
 	}
-	if auditAfter != auditBefore || feedAfter != feedBefore {
-		t.Fatalf("read-only export wrote audit/feed rows: audit %d->%d feed %d->%d", auditBefore, auditAfter, feedBefore, feedAfter)
-	}
+	checkExportsRecorded(t, int64(auditAfter-auditBefore), int64(feedAfter-feedBefore))
 
 	// Privacy scan on full raw CSV output.
 	rawText := string(rawAll)

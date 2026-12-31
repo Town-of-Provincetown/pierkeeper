@@ -75,7 +75,7 @@ func TestVesselReplyAndItemWords(t *testing.T) {
 		"Email: jane@example.test",
 		"Phone: +15085550199",
 		"Vessel: Sea Breeze · Sailboat · 28.5 ft",
-		"Registration #: MA-1234-AB",
+		"State registration #: MA-1234-AB",
 		"Hull ID: HIN987654",
 	} {
 		if !strings.Contains(joined, want) {
@@ -111,7 +111,7 @@ func TestVesselReplyAndItemWords(t *testing.T) {
 		VesselName: "Sea Breeze",
 		PhotoCount: 1,
 	}), "\n")
-	for _, forbidden := range []string{"Email:", "Phone:", "Registration #:", "Hull ID:"} {
+	for _, forbidden := range []string{"Email:", "Phone:", "State registration #:", "Hull ID:"} {
 		if strings.Contains(minimal, forbidden) {
 			t.Fatalf("minimal vesselReplyBody should omit %q:\n%s", forbidden, minimal)
 		}

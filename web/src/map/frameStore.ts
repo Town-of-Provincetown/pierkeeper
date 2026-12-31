@@ -3,6 +3,7 @@ import type { MapPin } from "./useMapPin";
 import type { MapData } from "./useMapData";
 import type { MapPick, SelectedMooringInfo } from "./HarborMap";
 import type { StartView } from "./startView";
+import type { RecordMarks } from "./recordMarks";
 
 export type FlyToPadding =
   | number
@@ -54,6 +55,10 @@ export type FrameMapOptions = {
   controlsHidden?: boolean;
   // Highlighted mooring ID on the chart.
   selectedMooringId?: string | null;
+  // The records of the page in the Console (recordMarks.ts).
+  recordMarks?: RecordMarks | null;
+  // Opens a record that was clicked on the chart.
+  onSelectRecord?: (id: string) => void;
   // Overlapping neighbor mooring IDs during live placement.
   overlapMooringIds?: string[];
   // Overrides the default mooring popup when selecting a mooring from the chart.

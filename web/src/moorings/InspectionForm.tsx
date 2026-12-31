@@ -9,6 +9,7 @@ import { FieldError, useFormErrors } from "../lib/formErrors";
 import { DocumentField } from "../ui/DocumentField";
 import { FormShell } from "../ui/FormShell";
 import { useRecordDraft, type InspectionDraft } from "../nav/recordDraftStore";
+import { StaffTextarea } from "../ui/StaffTextarea";
 
 export type MooringInspection = components["schemas"]["MooringInspection"];
 export type MooringInspectionSummary = components["schemas"]["MooringInspectionSummary"];
@@ -398,15 +399,14 @@ export function InspectionForm({
           >
             Notes
           </label>
-          <textarea
+          <StaffTextarea
             id="inspection-notes"
             rows={3}
             maxLength={4000}
             placeholder="Condition details, chain wear, or follow-up notes"
             value={notes}
             aria-invalid={Boolean(fe.errors.notes)}
-            onChange={(e) => {
-              const next = e.target.value;
+            onValue={(next) => {
               fe.clearField("notes");
               setSubmitError(null);
               setNotes(next);

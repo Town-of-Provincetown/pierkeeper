@@ -31,11 +31,24 @@ ORDER BY i.updated_at DESC, i.number DESC
 LIMIT 1000;
 
 -- name: GetTrackerItemByNumber :one
+-- The sender_* columns describe the account that filed the item, as it is now. They are for the
+-- super users only and never go to GitHub (FormatGitHubIssueBody). identity_memberships() is
+-- SECURITY DEFINER; sqlc cannot see its columns, so the row is read as JSON.
 SELECT i.*, t.slug AS municipality_slug, t.name AS municipality_name, d.number AS duplicate_of_number,
-  d.origin_key AS duplicate_of_origin_key
+  d.origin_key AS duplicate_of_origin_key,
+  (s.id IS NOT NULL)::boolean AS sender_known,
+  COALESCE(s.display_name, '')::text AS sender_name,
+  COALESCE(se.email, '')::text AS sender_email,
+  COALESCE(s.is_platform_admin, false)::boolean AS sender_is_superuser,
+  EXISTS (
+    SELECT 1 FROM identity_memberships(i.reporter_identity_id) AS m
+    WHERE to_jsonb(m) ->> 'tenant_id' = i.tenant_id::text AND to_jsonb(m) ->> 'role' = 'admin'
+  )::boolean AS sender_is_town_admin
 FROM tracker_items i
 LEFT JOIN tenants t ON t.id = i.tenant_id
 LEFT JOIN tracker_items d ON d.id = i.duplicate_of_id
+LEFT JOIN identities s ON s.id = i.reporter_identity_id
+LEFT JOIN identity_emails se ON se.identity_id = s.id AND se.is_primary
 WHERE i.number = $1;
 
 -- name: LockTrackerItemByNumber :one

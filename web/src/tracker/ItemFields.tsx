@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import type { components } from "@harbor/core";
 import { api } from "../auth/csrf";
 import { FieldError, fieldBorder } from "../lib/formErrors";
+import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
-import { AREAS, KINDS, PRIORITIES, selectClass, type TrackerArea, type TrackerItem, type TrackerKind, type TrackerPriority } from "./shared";
+import { AREAS, KINDS, PRIORITIES, selectClass, tidelineSecondaryButtonClass, type TrackerArea, type TrackerItem, type TrackerKind, type TrackerPriority } from "./shared";
 
 type Municipality = components["schemas"]["Municipality"];
 
@@ -81,18 +82,31 @@ export function useMunicipalities() {
   return rows;
 }
 
+const OPTIONAL_PARTS: Record<TrackerKind, (keyof ItemDraft)[]> = {
+  feature: ["howItDoesIt"],
+  bug: ["whatShouldHaveHappened", "stepsToRecreate"],
+};
+
 /**
  * The fields of an item. A feature shows the two parts of the feature template, a bug the
- * three parts of the bug template (docs/process/issues.md).
+ * three parts of the bug template (docs/process/issues.md). With `tuckEmpty`, the empty optional
+ * parts wait behind "Add details": the sender of feedback never saw those fields.
  */
-export function ItemFields({ draft, onChange, onBlur, errors, municipalities }: {
+export function ItemFields({ draft, onChange, onBlur, errors, municipalities, tuckEmpty = false }: {
   draft: ItemDraft;
   onChange: (next: ItemDraft, field: keyof ItemDraft) => void;
   onBlur?: (field: keyof ItemDraft) => void;
   errors: Record<string, string | undefined>;
   municipalities: Municipality[];
+  tuckEmpty?: boolean;
 }) {
-  const set = <K extends keyof ItemDraft>(field: K, value: ItemDraft[K]) => onChange({ ...draft, [field]: value }, field);
+  const [showAll, setShowAll] = useState(!tuckEmpty);
+  const set = <K extends keyof ItemDraft>(field: K, value: ItemDraft[K]) => {
+    // An optional part that the user empties stays on the page while the user edits it.
+    if (OPTIONAL_PARTS[draft.kind].includes(field)) setShowAll(true);
+    onChange({ ...draft, [field]: value }, field);
+  };
+  const shows = (field: keyof ItemDraft) => showAll || !!draft[field] || !!errors[field];
   const blur = (field: keyof ItemDraft) => () => onBlur?.(field);
   const toggleArea = (a: TrackerArea, on: boolean) =>
     set("areas", AREAS.filter((x) => (x === a ? on : draft.areas.includes(x))));
@@ -121,14 +135,25 @@ export function ItemFields({ draft, onChange, onBlur, errors, municipalities }: 
       {draft.kind === "feature" ? (
         <>
           <TextArea label="What it does" hint="What the feature does, for whom." value={draft.whatItDoes} onChange={(v) => set("whatItDoes", v)} onBlur={blur("whatItDoes")} error={errors.whatItDoes} />
-          <TextArea label="How it does it (optional)" hint="The pages, buttons and rules." value={draft.howItDoesIt} onChange={(v) => set("howItDoesIt", v)} onBlur={blur("howItDoesIt")} error={errors.howItDoesIt} />
+          {shows("howItDoesIt") && (
+            <TextArea label="How it does it (optional)" hint="The pages, buttons and rules." value={draft.howItDoesIt} onChange={(v) => set("howItDoesIt", v)} onBlur={blur("howItDoesIt")} error={errors.howItDoesIt} />
+          )}
         </>
       ) : (
         <>
           <TextArea label="What happened" value={draft.whatHappened} onChange={(v) => set("whatHappened", v)} onBlur={blur("whatHappened")} error={errors.whatHappened} />
-          <TextArea label="What should have happened (optional)" value={draft.whatShouldHaveHappened} onChange={(v) => set("whatShouldHaveHappened", v)} onBlur={blur("whatShouldHaveHappened")} error={errors.whatShouldHaveHappened} rows={3} />
-          <TextArea label="Steps to recreate (optional)" value={draft.stepsToRecreate} onChange={(v) => set("stepsToRecreate", v)} onBlur={blur("stepsToRecreate")} error={errors.stepsToRecreate} />
+          {shows("whatShouldHaveHappened") && (
+            <TextArea label="What should have happened (optional)" value={draft.whatShouldHaveHappened} onChange={(v) => set("whatShouldHaveHappened", v)} onBlur={blur("whatShouldHaveHappened")} error={errors.whatShouldHaveHappened} rows={3} />
+          )}
+          {shows("stepsToRecreate") && (
+            <TextArea label="Steps to recreate (optional)" value={draft.stepsToRecreate} onChange={(v) => set("stepsToRecreate", v)} onBlur={blur("stepsToRecreate")} error={errors.stepsToRecreate} />
+          )}
         </>
+      )}
+      {!OPTIONAL_PARTS[draft.kind].every(shows) && (
+        <Button type="button" size="sm" variant="secondary" className={`mb-4 ${tidelineSecondaryButtonClass}`} onClick={() => setShowAll(true)}>
+          Add details
+        </Button>
       )}
       <div className="grid gap-x-4 sm:grid-cols-2">
         <label className="mb-4 block">

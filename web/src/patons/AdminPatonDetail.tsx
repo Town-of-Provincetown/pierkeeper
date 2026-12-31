@@ -28,6 +28,8 @@ import {
   type PatonDetail,
   type PatonFormValues,
 } from "./shared";
+import { MentionText } from "../ui/MentionText";
+import { StaffTextarea } from "../ui/StaffTextarea";
 
 function toLocalDateTimeInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -694,18 +696,18 @@ export default function AdminPatonDetail() {
                 <FieldError msg={checkErrors.errors.status} />
               </fieldset>
 
-              <label className="block text-xs font-medium text-[#3F5157]" htmlFor="check-notes">
-                Notes
-                <textarea
+              <div>
+                <label className="block text-xs font-medium text-[#3F5157]" htmlFor="check-notes">Notes</label>
+                <StaffTextarea
                   id="check-notes"
                   rows={2}
                   placeholder="Condition of buoy, chain, light, or hardware"
                   className={`mt-1 w-full rounded-lg border ${fieldBorder(checkErrors.errors.notes)} bg-[#FBFCFB] px-3 py-2 text-sm`}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onValue={setNotes}
                 />
                 <FieldError msg={checkErrors.errors.notes} />
-              </label>
+              </div>
 
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-[#3F5157]" htmlFor="check-photos">
@@ -863,7 +865,7 @@ export default function AdminPatonDetail() {
                         Observed GPS: {chk.observedLat.toFixed(6)}, {chk.observedLng.toFixed(6)}
                         {chk.checkedByName ? ` · Checked by ${chk.checkedByName}` : ""}
                       </div>
-                      {chk.notes && <p className="text-sm text-[#0D1B1E]">{chk.notes}</p>}
+                      {chk.notes && <p className="text-sm text-[#0D1B1E]"><MentionText text={chk.notes} /></p>}
                       {chk.photos.length > 0 && (
                         <div className="flex flex-wrap gap-2 pt-1">
                           {chk.photos.map((ph) => {

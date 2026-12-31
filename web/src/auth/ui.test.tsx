@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { AuthShell, Notice, useBrand } from "./ui";
-import { PierKeeperMark } from "../tideline/PierKeeperMark";
+import { PierKeeperMark, PierKeeperWordmark } from "../tideline/PierKeeperMark";
 import { ChartBackdrop } from "../tideline/ChartBackdrop";
 import { TIDELINE_COLORS } from "../tideline/tokens";
 import RequestReset from "../pages/RequestReset";
@@ -15,24 +16,35 @@ function BrandProbe() {
 }
 
 describe("PierKeeperMark", () => {
-  it("renders the pin-and-waves SVG hidden from assistive technology", () => {
+  it("uses a decorative mark and gives the compact wordmark one accessible name", () => {
     const { container } = renderWithProviders(
       <>
         <PierKeeperMark className="h-10 w-10" />
-        <PierKeeperMark showLabel />
+        <PierKeeperWordmark compact />
       </>,
       { apex: true },
     );
 
-    const svgs = container.querySelectorAll("svg");
-    expect(svgs).toHaveLength(2);
-    expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
-    expect(svgs[0]).toHaveAttribute("class", "h-10 w-10");
-    expect(svgs[1]).toHaveAttribute("aria-hidden", "true");
+    const images = container.querySelectorAll("img");
+    expect(images).toHaveLength(2);
+    expect(images[0]).toHaveAttribute("class", "h-10 w-10");
+    expect(images[0].src).toContain("keeper.svg");
+    expect(images[1].src).toContain("wordmark.svg");
+    for (const image of images) expect(image).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector("picture source")).toHaveAttribute("srcset", images[0].getAttribute("src"));
+    expect(screen.getByText("PierKeeper")).toHaveClass("sr-only");
+  });
 
-    const gradientIds = Array.from(container.querySelectorAll("linearGradient")).map((g) => g.id);
-    expect(new Set(gradientIds).size).toBe(2);
-    expect(screen.getByText("PierKeeper")).toBeInTheDocument();
+  it("shares the cleat with the favicon and both shapes with the wordmark", () => {
+    const svg = (path: string) => new DOMParser().parseFromString(readFileSync(path, "utf8"), "image/svg+xml");
+    const paths = (path: string) => Array.from(svg(path).querySelectorAll("path"), (el) => el.getAttribute("d"));
+    const mark = paths("src/tideline/keeper.svg");
+    expect(mark).toHaveLength(2);
+    expect(paths("src/tideline/wordmark.svg").slice(0, 2)).toEqual(mark);
+    expect(paths("public/favicon.svg")[0]).toEqual(mark[0]);
+    expect(paths("public/favicon.svg")[1]).not.toEqual(mark[1]);
+    const fills = Array.from(svg("src/tideline/keeper.svg").querySelectorAll("path"), (el) => el.getAttribute("fill"));
+    expect(fills).toEqual([TIDELINE_COLORS.abyss, TIDELINE_COLORS.magenta]);
   });
 });
 

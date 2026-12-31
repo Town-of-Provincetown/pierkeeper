@@ -221,8 +221,10 @@ describe("vessel conversation — admin", () => {
     expect(within(composer).getByRole("checkbox", { name: "Email" })).toBeChecked();
     expect(within(composer).getByRole("checkbox", { name: "In app" })).toBeDisabled();
     expect(within(composer).getByRole("checkbox", { name: "SMS · not set up" })).toBeDisabled();
+    // The checkboxes show the delivery. The note does not repeat them (#827).
+    expect(within(composer).getByText("Photos you add go with it.")).toBeInTheDocument();
     await user.click(within(composer).getByRole("checkbox", { name: "Email" }));
-    expect(within(composer).getByText("Send to Jane Doe in the app. Photos you add go with it.")).toBeInTheDocument();
+    expect(within(composer).getByText("Photos you add go with it.")).toBeInTheDocument();
     await user.type(within(composer).getByLabelText("Message"), "In-app update");
     await user.click(within(composer).getByRole("button", { name: "Send to Jane Doe" }));
     await waitFor(() => expect(sent).toEqual({ body: "In-app update", photoDraftIds: [], asksReply: false, notifyEmail: false }));

@@ -414,6 +414,7 @@ func (s *Server) handleExportMooringsDirectoryCSV(w http.ResponseWriter, r *http
 	var parsedParams gen.ExportMooringsDirectoryParams
 	csv.Serve(w, r, csv.Config[mooringExportRow]{
 		Name:     "moorings_directory",
+		Records:  "moorings",
 		Filename: filename,
 		Store:    store,
 		Columns:  mooringsExportColumns,

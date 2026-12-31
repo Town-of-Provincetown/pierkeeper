@@ -210,9 +210,11 @@ func TestVesselsDirectoryE2E(t *testing.T) {
 
 	// 2) Expiring insurance + extra vessel approved on mooring permit via permit_vessels (#171).
 	vExtraPv := insertVessel(ptownID, &boaterID, vtPowerID, "Powerboat", "Bravo Tender", 16.0, false, &expiringPolicyID, map[string]any{
-		"registration_number": "MA-2002",
-		"draft_ft":            2.5,
-		"make":                "Grady-White",
+		"registration_number":  "MA-2002",
+		"documentation_number": "1234567",
+		"serial_number":        "SN-2002",
+		"draft_ft":             2.5,
+		"make":                 "Grady-White",
 	}, false)
 
 	// 3) Expired insurance + active inventory slip location.
@@ -455,6 +457,12 @@ func TestVesselsDirectoryE2E(t *testing.T) {
 	}
 
 	// 5. Search & LIKE wildcard escaping (100% and _CHARTER must match exact wildcards, not every boat).
+	for _, q := range []string{"1234567", "sn-2002"} {
+		_, byNumber, _ := getDir("?q=" + q)
+		if len(byNumber.Items) != 1 || byNumber.Items[0].Id != vExtraPv || byNumber.Items[0].DocumentationNumber == nil || byNumber.Items[0].SerialNumber == nil {
+			t.Fatalf("q=%s returned %+v, want Bravo Tender with both numbers", q, byNumber.Items)
+		}
+	}
 	_, pctSearch, _ := getDir("?q=100%25")
 	if len(pctSearch.Items) != 1 || pctSearch.Items[0].Id != vMooringValid {
 		t.Fatalf("q=100%% unexpected len=%d", len(pctSearch.Items))
@@ -474,7 +482,7 @@ func TestVesselsDirectoryE2E(t *testing.T) {
 	prefBody := map[string]any{
 		"schemaVersion": 1,
 		"columns": map[string]any{
-			"order":  []string{"vessel", "owner", "loa", "registration", "location", "insurance", "hullId", "draft", "makeModel"},
+			"order":  []string{"vessel", "owner", "loa", "registration", "location", "insurance", "documentation", "hullId", "serial", "draft", "makeModel"},
 			"hidden": []string{"hullId", "makeModel"},
 		},
 		"density":    "compact",

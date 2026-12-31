@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import type { paths } from "@harbor/core";
 import { usePageTitle } from "../usePageTitle";
 import { api } from "../auth/csrf";
@@ -17,6 +17,7 @@ import {
   ageDaysForColumns, buildTrackerProgressHref, resolveAlertDays,
   type ChartsQuery, type TrackerChartsResponse,
 } from "./chartUtils";
+import { readListPreferences, writeListPreferences } from "./listPreferences";
 import {
   AREAS, AlertRing, AreaBadges, BOARD_COLUMNS, GitHubStateBadge, KINDS, KindBadge, PRIORITIES, PULLS_SOURCE, PriorityBadge,
   PullRequestBadge, SOURCE_OPTIONS, STATUSES, StatusBadge, selectClass, sortPullRequests, statusLabel,
@@ -27,6 +28,7 @@ import {
 // The tracker (#301, #353, #314): the board for all PierKeeper work, with GitHub issues, pull
 // requests, ideas and feedback. Super users only.
 // The filters live in the address (?status=open&source=github&view=board…), so a view can be shared.
+// An address with no parameters opens the last filters and view of this browser (#482).
 // An open pull request is always in progress: it shows in the In progress column and cannot move.
 // Drag a card to another column to move it; the column select does the same from the keyboard.
 
@@ -171,6 +173,14 @@ export function summarizeTrackerDiff(
 
 export default function TrackerList() {
   usePageTitle("Tracker");
+  const [params] = useSearchParams();
+  const remembered = params.size === 0 ? readListPreferences() : "";
+  // Change the address before the list mounts, so the page reads the items one time only.
+  if (remembered) return <Navigate to={{ search: remembered }} replace />;
+  return <TrackerItems />;
+}
+
+function TrackerItems() {
   const navigate = useNavigate();
   const flash = useFlash();
   const [params, setParams] = useSearchParams();
@@ -439,6 +449,7 @@ export default function TrackerList() {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
+    writeListPreferences(next); // before the address changes: an empty address reads it
     setParams(next, { replace: true });
   };
 

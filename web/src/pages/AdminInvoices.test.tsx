@@ -63,6 +63,14 @@ function baseHandlers(overrides: {
   );
 }
 
+type User = ReturnType<typeof renderWithProviders>["user"];
+
+/** The actions of an invoice are in the panel that Manage opens. */
+async function manage(user: User, reference = "2026-0042") {
+  await user.click(await screen.findByRole("button", { name: `Manage invoice ${reference}` }));
+  return screen.getByRole("region", { name: `Invoice ${reference}` });
+}
+
 describe("AdminInvoices (InvoicesView)", () => {
   it("lists invoices with reference, holder, total, and due amount", async () => {
     baseHandlers({});
@@ -70,8 +78,40 @@ describe("AdminInvoices (InvoicesView)", () => {
 
     expect(await screen.findByText("2026-0042")).toBeInTheDocument();
     expect(screen.getByText(/bo boater/i)).toBeInTheDocument();
-    expect(screen.getByText("$350.00")).toBeInTheDocument();
-    expect(screen.getByText(/\$350\.00 due/i)).toBeInTheDocument();
+    expect(screen.getAllByText("$350.00")).toHaveLength(2); // the total and the balance
+    expect(screen.getByRole("columnheader", { name: /balance due/i })).toBeInTheDocument();
+  });
+
+  it("exports the invoices that the list shows, in its order", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    baseHandlers({
+      invoices: [
+        { ...openInvoice, id: "inv-a", reference: "2026-0001", memo: "Ice" },
+        { ...openInvoice, id: "inv-b", reference: "2026-0002", memo: "Dock" },
+        { ...openInvoice, id: "inv-c", reference: "2026-0003", memo: "Dock", status: "paid" },
+        { ...openInvoice, id: "inv-d", reference: "2026-0004", memo: "Dock" },
+      ],
+    });
+    server.use(
+      http.post("*/api/v1/admin/invoices/export", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.text("Invoice\r\n");
+      }),
+    );
+    const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, {
+      route: "/console/permits?tab=payments&view=open&q=dock&sort=reference&dir=desc",
+    });
+    await screen.findByText("2026-0004");
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    const dialog = screen.getByRole("dialog", { name: "Export invoices" });
+    expect(dialog).toHaveTextContent("The file holds the 2 invoices that this list shows on all its pages.");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Email" }));
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      selectedIds: ["inv-d", "inv-b"],
+      columns: ["reference", "customer", "email", "status", "issued", "total", "balance", "memo"],
+    });
   });
 
   it("records an offline payment on an open invoice", async () => {
@@ -79,7 +119,7 @@ describe("AdminInvoices (InvoicesView)", () => {
     baseHandlers({ onRecord: (id, body) => recorded.push([id, body]) });
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
 
-    await screen.findByText("2026-0042");
+    await manage(user);
     await user.type(screen.getByLabelText(/payment reference for 2026-0042/i), "#987");
     await user.click(screen.getByRole("button", { name: /record payment/i }));
 
@@ -92,7 +132,7 @@ describe("AdminInvoices (InvoicesView)", () => {
     baseHandlers({ onRecord: (id, body) => recorded.push([id, body]) });
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
 
-    await screen.findByText("2026-0042");
+    await manage(user);
     await user.type(screen.getByLabelText(/amount paid for 2026-0042/i), "25");
     await user.click(screen.getByRole("button", { name: /record payment/i }));
 
@@ -104,7 +144,7 @@ describe("AdminInvoices (InvoicesView)", () => {
     baseHandlers({ recordStatus: 409 });
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
 
-    await screen.findByText("2026-0042");
+    await manage(user);
     await user.click(screen.getByRole("button", { name: /record payment/i }));
 
     expect(await screen.findByText(/may already be settled or have an active online checkout/i)).toBeInTheDocument();
@@ -116,7 +156,7 @@ describe("AdminInvoices (InvoicesView)", () => {
     window.confirm = () => true;
     try {
       const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
-      await screen.findByText("2026-0042");
+      await manage(user);
       await user.click(screen.getByRole("button", { name: /^void$/i }));
 
       expect(await screen.findByText(/may have a payment or an active online checkout/i)).toBeInTheDocument();
@@ -132,7 +172,7 @@ describe("AdminInvoices (InvoicesView)", () => {
     window.confirm = () => true;
     try {
       const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
-      await screen.findByText("2026-0042");
+      await manage(user);
       await user.click(screen.getByRole("button", { name: /^void$/i }));
       await waitFor(() => expect(voided).toEqual(["inv-1"]));
     } finally {
@@ -147,7 +187,7 @@ describe("AdminInvoices (InvoicesView)", () => {
       onResend: (id, body) => sent.push([id, body]),
     });
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
-    await screen.findByText("2026-0042");
+    await manage(user);
     expect(screen.getByText(/Emailed Sep 20, 2026/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Email invoice" }));
@@ -297,7 +337,7 @@ describe("AdminInvoices (InvoicesView)", () => {
       }),
     );
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
-    await screen.findByText("2026-0043");
+    await manage(user, "2026-0043");
     // Opening the menu sends nothing; it asks the question first.
     await user.click(screen.getByRole("button", { name: /refund \$350\.00 payment/i }));
     const menu = screen.getByRole("group", { name: "Refund options" });
@@ -334,7 +374,8 @@ describe("AdminInvoices (InvoicesView)", () => {
         ],
       }],
     });
-    renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
+    const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
+    await manage(user);
     const list = await screen.findByRole("list", { name: "Payments on 2026-0042" });
     expect(within(list).getByText("$350.00 by Bank •••• 6789 · clearing")).toBeInTheDocument();
     const failedDate = new Date("2026-09-24T12:00:00Z").toLocaleDateString();
@@ -358,6 +399,7 @@ describe("AdminInvoices (InvoicesView)", () => {
       ),
     );
     const { user } = renderWithProviders(<InvoicesView brand="#0ea5e9" />, { route: "/console/permits" });
+    await user.click(await screen.findByRole("button", { name: /^Manage invoice/ }));
     await user.click(await screen.findByRole("button", { name: /refund \$350\.00 payment/i }));
     await user.click(screen.getByRole("button", { name: /^Refund only/ }));
     expect(await screen.findByText("Wait until the bank payment clears before refunding it.")).toBeInTheDocument();

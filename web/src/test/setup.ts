@@ -5,6 +5,7 @@ import { testState } from "./testState";
 import { restoreLocation } from "./stubLocation";
 import { resetCanonicalSlugs, syncContextFromLocation } from "../tenant/context";
 import { resetTownCache } from "../tenant/townCache";
+import { resetLinkableRecords } from "../ui/useLinkableRecords";
 
 // ── findBy* budget ─────────────────────────────────────────────────────────
 // Testing Library waits 1000ms by default. These are integration tests: each one mounts a
@@ -118,6 +119,7 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   resetTownCache();
+  resetLinkableRecords();
   resetCanonicalSlugs();
   // After the unmount, so a page never sees the real location while a stub is expected.
   restoreLocation();

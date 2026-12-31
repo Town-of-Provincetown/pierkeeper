@@ -37,6 +37,7 @@ const MONO_FIELD_KEYS = new Set([
   "town_permit_number",
   "hull_id",
   "documentation_number",
+  "serial_number",
   "uscg_number",
 ]);
 
@@ -115,12 +116,15 @@ export function canLinkTenderTarget(params: {
   return true;
 }
 
-// The registration and town-permit numbers, when the vessel has them.
+// The state registration, USCG documentation and town-permit numbers, when the vessel has them.
 function vesselRef(v: VesselLike): string | null {
   const fv = (v.fieldValues ?? {}) as Record<string, unknown>;
   const parts: string[] = [];
   if (typeof fv.registration_number === "string" && fv.registration_number) {
     parts.push(`Reg ${fv.registration_number}`);
+  }
+  if (typeof fv.documentation_number === "string" && fv.documentation_number) {
+    parts.push(`USCG ${fv.documentation_number}`);
   }
   if (typeof fv.town_permit_number === "string" && fv.town_permit_number) {
     parts.push(`Town permit ${fv.town_permit_number}`);

@@ -98,6 +98,18 @@ func (r *GitHubRecoveryRunner) RunOnce(ctx context.Context) (GitHubRecoveryResul
 		return out, nil
 	}
 
+	// Each deploy restarts the server. A recent sync must not use the GitHub limit again.
+	if r.svc.publicGitHub() != nil {
+		age, synced, err := r.svc.publicSyncAge(ctx)
+		if err != nil {
+			return out, err
+		}
+		if synced && age < publicSyncInterval {
+			out.Skipped = true
+			return out, nil
+		}
+	}
+
 	conn, err := r.svc.store.Pool().Acquire(ctx)
 	if err != nil {
 		return out, fmt.Errorf("acquire connection for github sync lock: %w", err)
@@ -132,6 +144,7 @@ func (r *GitHubRecoveryRunner) RunOnce(ctx context.Context) (GitHubRecoveryResul
 // GitHubStatus reports whether the GitHub App and webhook are configured and the last sync.
 type GitHubStatus struct {
 	Configured        bool
+	ReadOnly          bool // reads the public repository without a key
 	WebhookConfigured bool
 	Repo              string
 	LastSyncedAt      *time.Time
@@ -174,6 +187,7 @@ func (s *Service) GitHubStatus(ctx context.Context, webhookConfigured bool) (Git
 	}
 	out := GitHubStatus{
 		Configured:        s.gh != nil,
+		ReadOnly:          s.publicGitHub() != nil,
 		WebhookConfigured: webhookConfigured,
 		Repo:              repo,
 		IssuesSynced:      st.IssuesSynced,
@@ -212,6 +226,15 @@ func (s *Service) SyncGitHub(ctx context.Context, a Actor) (GitHubSyncResult, er
 	if s.gh == nil {
 		return GitHubSyncResult{}, &Refusal{Status: http.StatusServiceUnavailable, Message: "GitHub is not configured on this server."}
 	}
+	listMessage := "Could not load GitHub issues and project 3. Check the app’s Issues and Projects access, then sync again."
+	if c := s.publicGitHub(); c != nil {
+		done, err := s.startPublicSync(ctx, c)
+		if err != nil {
+			return GitHubSyncResult{}, err
+		}
+		defer done()
+		listMessage = "Could not load GitHub issues. GitHub limits how often this site can read. Try again in one hour."
+	}
 	// Compare the start with card moves using the same database clock as updated_at.
 	started, err := s.store.Queries().ActivityClock(ctx)
 	if err != nil {
@@ -220,7 +243,7 @@ func (s *Service) SyncGitHub(ctx context.Context, a Actor) (GitHubSyncResult, er
 	issues, err := s.gh.ListIssues(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "tracker: github list issues and project statuses", "err", err)
-		return GitHubSyncResult{}, &Refusal{Status: http.StatusBadGateway, Message: "Could not load GitHub issues and project 3. Check the app’s Issues and Projects access, then sync again."}
+		return GitHubSyncResult{}, &Refusal{Status: http.StatusBadGateway, Message: listMessage}
 	}
 	prs, err := s.gh.ListPullRequests(ctx)
 	if err != nil {
@@ -308,6 +331,9 @@ func (s *Service) MoveColumn(ctx context.Context, a Actor, number int32, column 
 		}
 		if s.gh == nil {
 			return Item{}, &Refusal{Status: http.StatusServiceUnavailable, Message: "GitHub is not configured on this server."}
+		}
+		if s.publicGitHub() != nil {
+			return Item{}, &Refusal{Status: http.StatusServiceUnavailable, Message: gitHubReadOnlyMessage}
 		}
 		if err := s.gh.SetProjectStatus(ctx, *cur.GithubIssueNumber, cur.Status, column); err != nil {
 			slog.ErrorContext(ctx, "tracker: github project status", "issue", *cur.GithubIssueNumber, "err", err)

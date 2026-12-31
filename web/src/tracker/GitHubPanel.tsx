@@ -115,6 +115,7 @@ export function GitHubSyncStatus({ status, onSynced }: { status: TrackerGitHubSt
           </dl>
           <p className="mt-3 text-xs text-tideline-muted">
             {state === "off" ? "GitHub sync is not configured."
+              : status.readOnly ? "This site only reads public GitHub data. An open issue shows Backlog and a closed issue shows Done. The project statuses do not show here."
               : status.webhookConfigured ? "Sync to refresh issue details and project statuses if a change is missing."
               : "Live updates are off. Sync to refresh issue details and project statuses."}
           </p>
