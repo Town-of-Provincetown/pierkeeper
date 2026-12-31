@@ -1621,6 +1621,9 @@ func mergeGlobalIdentityOwnedData(ctx context.Context, q *gen.Queries, primaryID
 		func() error {
 			return q.MergeMoveOrganizationsCreatedByIdentity(ctx, gen.MergeMoveOrganizationsCreatedByIdentityParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
 		},
+		func() error {
+			return q.MergeMovePlatformAuditLog(ctx, gen.MergeMovePlatformAuditLogParams{ActorAdminID: sPG, ActorAdminID_2: pPG})
+		},
 		func() error { return q.MergeDeleteIdentityAuthTokens(ctx, secondaryID) },
 	)
 }
@@ -1826,6 +1829,39 @@ func mergeTownUserData(ctx context.Context, q *gen.Queries, primaryUserID, secon
 		func() error {
 			return q.MergeMoveMooringTackleOwnershipsUsers(ctx, gen.MergeMoveMooringTackleOwnershipsUsersParams{OwnerUserID: sPG, OwnerUserID_2: pPG})
 		},
+		func() error {
+			return q.MergeMoveMooringTenureHistoryUsers(ctx, gen.MergeMoveMooringTenureHistoryUsersParams{HolderUserID: secondaryUserID, HolderUserID_2: primaryUserID})
+		},
+		func() error {
+			return q.MergeMoveLogEntriesUsers(ctx, gen.MergeMoveLogEntriesUsersParams{AuthorUserID: sPG, AuthorUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveCollectedAttachmentsUsers(ctx, gen.MergeMoveCollectedAttachmentsUsersParams{CollectedByUserID: sPG, CollectedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentsUsers(ctx, gen.MergeMoveIncidentsUsersParams{CreatedByUserID: sPG, CreatedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentEntriesUsers(ctx, gen.MergeMoveIncidentEntriesUsersParams{AddedByUserID: sPG, AddedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveEvidenceCustodyTransfersUsers(ctx, gen.MergeMoveEvidenceCustodyTransfersUsersParams{RecordedByUserID: sPG, RecordedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentReportSharesUsers(ctx, gen.MergeMoveIncidentReportSharesUsersParams{ApprovedByUserID: sPG, ApprovedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentReportsUsers(ctx, gen.MergeMoveIncidentReportsUsersParams{FiledByUserID: sPG, FiledByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMovePermitVesselsUsers(ctx, gen.MergeMovePermitVesselsUsersParams{RequestedByUserID: sPG, RequestedByUserID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveIncidentPeople(ctx, gen.MergeMoveIncidentPeopleParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
+		func() error {
+			return q.MergeRecordMentions(ctx, gen.MergeRecordMentionsParams{PrimaryUserID: primaryUserID, SecondaryUserID: secondaryUserID})
+		},
 	)
 }
 
@@ -1921,6 +1957,33 @@ func mergeTenantIdentityRefs(ctx context.Context, q *gen.Queries, primaryID, sec
 		},
 		func() error {
 			return q.MergeMoveTenantIdentityRefsMooringTackleOwnerships(ctx, gen.MergeMoveTenantIdentityRefsMooringTackleOwnershipsParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsMooringTenureHistory(ctx, gen.MergeMoveTenantIdentityRefsMooringTenureHistoryParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsLogEntries(ctx, gen.MergeMoveTenantIdentityRefsLogEntriesParams{AuthorIdentityID: sPG, AuthorIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsCollectedAttachments(ctx, gen.MergeMoveTenantIdentityRefsCollectedAttachmentsParams{CollectedByIdentityID: sPG, CollectedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidents(ctx, gen.MergeMoveTenantIdentityRefsIncidentsParams{CreatedByIdentityID: sPG, CreatedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentEntries(ctx, gen.MergeMoveTenantIdentityRefsIncidentEntriesParams{AddedByIdentityID: sPG, AddedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsEvidenceCustodyTransfers(ctx, gen.MergeMoveTenantIdentityRefsEvidenceCustodyTransfersParams{RecordedByIdentityID: sPG, RecordedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentReportShares(ctx, gen.MergeMoveTenantIdentityRefsIncidentReportSharesParams{ApprovedByIdentityID: sPG, ApprovedByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsIncidentReports(ctx, gen.MergeMoveTenantIdentityRefsIncidentReportsParams{FiledByIdentityID: sPG, FiledByIdentityID_2: pPG})
+		},
+		func() error {
+			return q.MergeMoveTenantIdentityRefsPermitVessels(ctx, gen.MergeMoveTenantIdentityRefsPermitVesselsParams{RequestedByIdentityID: sPG, RequestedByIdentityID_2: pPG})
 		},
 	)
 }

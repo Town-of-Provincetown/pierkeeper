@@ -1048,6 +1048,20 @@ func (q *Queries) MergeMoveChargesUsers(ctx context.Context, arg MergeMoveCharge
 	return err
 }
 
+const mergeMoveCollectedAttachmentsUsers = `-- name: MergeMoveCollectedAttachmentsUsers :exec
+UPDATE attachments SET collected_by_user_id = $2 WHERE collected_by_user_id = $1
+`
+
+type MergeMoveCollectedAttachmentsUsersParams struct {
+	CollectedByUserID   pgtype.UUID `json:"collected_by_user_id"`
+	CollectedByUserID_2 pgtype.UUID `json:"collected_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveCollectedAttachmentsUsers(ctx context.Context, arg MergeMoveCollectedAttachmentsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveCollectedAttachmentsUsers, arg.CollectedByUserID, arg.CollectedByUserID_2)
+	return err
+}
+
 const mergeMoveComplianceDevices = `-- name: MergeMoveComplianceDevices :exec
 UPDATE compliance_devices SET owner_identity_id = $2 WHERE owner_identity_id = $1
 `
@@ -1150,6 +1164,20 @@ func (q *Queries) MergeMoveEmailMessagesRecipientUser(ctx context.Context, arg M
 	return err
 }
 
+const mergeMoveEvidenceCustodyTransfersUsers = `-- name: MergeMoveEvidenceCustodyTransfersUsers :exec
+UPDATE evidence_custody_transfers SET recorded_by_user_id = $2 WHERE recorded_by_user_id = $1
+`
+
+type MergeMoveEvidenceCustodyTransfersUsersParams struct {
+	RecordedByUserID   pgtype.UUID `json:"recorded_by_user_id"`
+	RecordedByUserID_2 pgtype.UUID `json:"recorded_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveEvidenceCustodyTransfersUsers(ctx context.Context, arg MergeMoveEvidenceCustodyTransfersUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveEvidenceCustodyTransfersUsers, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
 const mergeMoveEvidenceRecordsUsers = `-- name: MergeMoveEvidenceRecordsUsers :exec
 UPDATE evidence_records
 SET checked_by_user_id = CASE WHEN checked_by_user_id = $1 THEN $2 ELSE checked_by_user_id END,
@@ -1178,6 +1206,94 @@ type MergeMoveGlobalIdentityRefsParams struct {
 
 func (q *Queries) MergeMoveGlobalIdentityRefs(ctx context.Context, arg MergeMoveGlobalIdentityRefsParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveGlobalIdentityRefs, arg.CreatedByIdentityID, arg.CreatedByIdentityID_2)
+	return err
+}
+
+const mergeMoveIncidentEntriesUsers = `-- name: MergeMoveIncidentEntriesUsers :exec
+UPDATE incident_entries SET added_by_user_id = $2 WHERE added_by_user_id = $1
+`
+
+type MergeMoveIncidentEntriesUsersParams struct {
+	AddedByUserID   pgtype.UUID `json:"added_by_user_id"`
+	AddedByUserID_2 pgtype.UUID `json:"added_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveIncidentEntriesUsers(ctx context.Context, arg MergeMoveIncidentEntriesUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveIncidentEntriesUsers, arg.AddedByUserID, arg.AddedByUserID_2)
+	return err
+}
+
+const mergeMoveIncidentPeople = `-- name: MergeMoveIncidentPeople :exec
+
+UPDATE incidents
+SET involved_people = (
+    SELECT jsonb_agg(
+        CASE WHEN person ->> 'userId' = $1::uuid::text
+             THEN jsonb_set(person, '{userId}', to_jsonb($2::uuid::text))
+             ELSE person
+        END ORDER BY position)
+    FROM jsonb_array_elements(involved_people) WITH ORDINALITY AS involved (person, position)
+)
+WHERE involved_people @> jsonb_build_array(jsonb_build_object('userId', $1::uuid::text))
+`
+
+type MergeMoveIncidentPeopleParams struct {
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+}
+
+// The people involved in an incident are JSON, so no foreign key protects them. An incident with a
+// link to a deleted person cannot be saved again. A filed report keeps its own copy.
+func (q *Queries) MergeMoveIncidentPeople(ctx context.Context, arg MergeMoveIncidentPeopleParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveIncidentPeople, arg.SecondaryUserID, arg.PrimaryUserID)
+	return err
+}
+
+const mergeMoveIncidentReportSharesUsers = `-- name: MergeMoveIncidentReportSharesUsers :exec
+UPDATE incident_report_shares
+SET approved_by_user_id = CASE WHEN approved_by_user_id = $1 THEN $2 ELSE approved_by_user_id END,
+    revoked_by_user_id = CASE WHEN revoked_by_user_id = $1 THEN $2 ELSE revoked_by_user_id END
+WHERE approved_by_user_id = $1 OR revoked_by_user_id = $1
+`
+
+type MergeMoveIncidentReportSharesUsersParams struct {
+	ApprovedByUserID   pgtype.UUID `json:"approved_by_user_id"`
+	ApprovedByUserID_2 pgtype.UUID `json:"approved_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveIncidentReportSharesUsers(ctx context.Context, arg MergeMoveIncidentReportSharesUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveIncidentReportSharesUsers, arg.ApprovedByUserID, arg.ApprovedByUserID_2)
+	return err
+}
+
+const mergeMoveIncidentReportsUsers = `-- name: MergeMoveIncidentReportsUsers :exec
+UPDATE incident_reports SET filed_by_user_id = $2 WHERE filed_by_user_id = $1
+`
+
+type MergeMoveIncidentReportsUsersParams struct {
+	FiledByUserID   pgtype.UUID `json:"filed_by_user_id"`
+	FiledByUserID_2 pgtype.UUID `json:"filed_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveIncidentReportsUsers(ctx context.Context, arg MergeMoveIncidentReportsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveIncidentReportsUsers, arg.FiledByUserID, arg.FiledByUserID_2)
+	return err
+}
+
+const mergeMoveIncidentsUsers = `-- name: MergeMoveIncidentsUsers :exec
+UPDATE incidents
+SET created_by_user_id = CASE WHEN created_by_user_id = $1 THEN $2 ELSE created_by_user_id END,
+    responsible_user_id = CASE WHEN responsible_user_id = $1 THEN $2 ELSE responsible_user_id END
+WHERE created_by_user_id = $1 OR responsible_user_id = $1
+`
+
+type MergeMoveIncidentsUsersParams struct {
+	CreatedByUserID   pgtype.UUID `json:"created_by_user_id"`
+	CreatedByUserID_2 pgtype.UUID `json:"created_by_user_id_2"`
+}
+
+func (q *Queries) MergeMoveIncidentsUsers(ctx context.Context, arg MergeMoveIncidentsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveIncidentsUsers, arg.CreatedByUserID, arg.CreatedByUserID_2)
 	return err
 }
 
@@ -1223,6 +1339,20 @@ type MergeMoveInvoicesUsersParams struct {
 
 func (q *Queries) MergeMoveInvoicesUsers(ctx context.Context, arg MergeMoveInvoicesUsersParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveInvoicesUsers, arg.HolderUserID, arg.HolderUserID_2)
+	return err
+}
+
+const mergeMoveLogEntriesUsers = `-- name: MergeMoveLogEntriesUsers :exec
+UPDATE log_entries SET author_user_id = $2 WHERE author_user_id = $1
+`
+
+type MergeMoveLogEntriesUsersParams struct {
+	AuthorUserID   pgtype.UUID `json:"author_user_id"`
+	AuthorUserID_2 pgtype.UUID `json:"author_user_id_2"`
+}
+
+func (q *Queries) MergeMoveLogEntriesUsers(ctx context.Context, arg MergeMoveLogEntriesUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveLogEntriesUsers, arg.AuthorUserID, arg.AuthorUserID_2)
 	return err
 }
 
@@ -1377,6 +1507,26 @@ type MergeMoveMooringTackleRevisionsUserParams struct {
 
 func (q *Queries) MergeMoveMooringTackleRevisionsUser(ctx context.Context, arg MergeMoveMooringTackleRevisionsUserParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveMooringTackleRevisionsUser, arg.RecordedByUserID, arg.RecordedByUserID_2)
+	return err
+}
+
+const mergeMoveMooringTenureHistoryUsers = `-- name: MergeMoveMooringTenureHistoryUsers :exec
+
+UPDATE mooring_tenure_history
+SET holder_user_id = CASE WHEN holder_user_id = $1 THEN $2 ELSE holder_user_id END,
+    recorded_by_user_id = CASE WHEN recorded_by_user_id = $1 THEN $2 ELSE recorded_by_user_id END,
+    ended_by_user_id = CASE WHEN ended_by_user_id = $1 THEN $2 ELSE ended_by_user_id END
+WHERE holder_user_id = $1 OR recorded_by_user_id = $1 OR ended_by_user_id = $1
+`
+
+type MergeMoveMooringTenureHistoryUsersParams struct {
+	HolderUserID   uuid.UUID `json:"holder_user_id"`
+	HolderUserID_2 uuid.UUID `json:"holder_user_id_2"`
+}
+
+// Mooring tenure, Logbook entries, incidents and vessel requests: reassign users(id) FKs before deleting the secondary town user.
+func (q *Queries) MergeMoveMooringTenureHistoryUsers(ctx context.Context, arg MergeMoveMooringTenureHistoryUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveMooringTenureHistoryUsers, arg.HolderUserID, arg.HolderUserID_2)
 	return err
 }
 
@@ -1591,6 +1741,23 @@ func (q *Queries) MergeMovePermitApplicationsUser(ctx context.Context, arg Merge
 	return err
 }
 
+const mergeMovePermitVesselsUsers = `-- name: MergeMovePermitVesselsUsers :exec
+UPDATE permit_vessels
+SET requested_by_user_id = CASE WHEN requested_by_user_id = $1 THEN $2 ELSE requested_by_user_id END,
+    reviewed_by_user_id = CASE WHEN reviewed_by_user_id = $1 THEN $2 ELSE reviewed_by_user_id END
+WHERE requested_by_user_id = $1 OR reviewed_by_user_id = $1
+`
+
+type MergeMovePermitVesselsUsersParams struct {
+	RequestedByUserID   pgtype.UUID `json:"requested_by_user_id"`
+	RequestedByUserID_2 pgtype.UUID `json:"requested_by_user_id_2"`
+}
+
+func (q *Queries) MergeMovePermitVesselsUsers(ctx context.Context, arg MergeMovePermitVesselsUsersParams) error {
+	_, err := q.db.Exec(ctx, mergeMovePermitVesselsUsers, arg.RequestedByUserID, arg.RequestedByUserID_2)
+	return err
+}
+
 const mergeMovePermitsHolder = `-- name: MergeMovePermitsHolder :exec
 
 UPDATE permits SET holder_user_id = $2 WHERE holder_user_id = $1
@@ -1650,6 +1817,20 @@ type MergeMovePersonThreadsParams struct {
 
 func (q *Queries) MergeMovePersonThreads(ctx context.Context, arg MergeMovePersonThreadsParams) error {
 	_, err := q.db.Exec(ctx, mergeMovePersonThreads, arg.PrimaryUserID, arg.SecondaryUserID)
+	return err
+}
+
+const mergeMovePlatformAuditLog = `-- name: MergeMovePlatformAuditLog :exec
+UPDATE platform_audit_log SET actor_admin_id = $2 WHERE actor_admin_id = $1
+`
+
+type MergeMovePlatformAuditLogParams struct {
+	ActorAdminID   pgtype.UUID `json:"actor_admin_id"`
+	ActorAdminID_2 pgtype.UUID `json:"actor_admin_id_2"`
+}
+
+func (q *Queries) MergeMovePlatformAuditLog(ctx context.Context, arg MergeMovePlatformAuditLogParams) error {
+	_, err := q.db.Exec(ctx, mergeMovePlatformAuditLog, arg.ActorAdminID, arg.ActorAdminID_2)
 	return err
 }
 
@@ -1802,6 +1983,34 @@ func (q *Queries) MergeMoveTenantIdentityRefsCharges(ctx context.Context, arg Me
 	return err
 }
 
+const mergeMoveTenantIdentityRefsCollectedAttachments = `-- name: MergeMoveTenantIdentityRefsCollectedAttachments :exec
+UPDATE attachments SET collected_by_identity_id = $2 WHERE collected_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsCollectedAttachmentsParams struct {
+	CollectedByIdentityID   pgtype.UUID `json:"collected_by_identity_id"`
+	CollectedByIdentityID_2 pgtype.UUID `json:"collected_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsCollectedAttachments(ctx context.Context, arg MergeMoveTenantIdentityRefsCollectedAttachmentsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsCollectedAttachments, arg.CollectedByIdentityID, arg.CollectedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsEvidenceCustodyTransfers = `-- name: MergeMoveTenantIdentityRefsEvidenceCustodyTransfers :exec
+UPDATE evidence_custody_transfers SET recorded_by_identity_id = $2 WHERE recorded_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsEvidenceCustodyTransfersParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsEvidenceCustodyTransfers(ctx context.Context, arg MergeMoveTenantIdentityRefsEvidenceCustodyTransfersParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsEvidenceCustodyTransfers, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
+	return err
+}
+
 const mergeMoveTenantIdentityRefsEvidenceRecords = `-- name: MergeMoveTenantIdentityRefsEvidenceRecords :exec
 UPDATE evidence_records
 SET checked_by_identity_id = CASE WHEN checked_by_identity_id = $1 THEN $2 ELSE checked_by_identity_id END,
@@ -1819,6 +2028,68 @@ func (q *Queries) MergeMoveTenantIdentityRefsEvidenceRecords(ctx context.Context
 	return err
 }
 
+const mergeMoveTenantIdentityRefsIncidentEntries = `-- name: MergeMoveTenantIdentityRefsIncidentEntries :exec
+UPDATE incident_entries SET added_by_identity_id = $2 WHERE added_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsIncidentEntriesParams struct {
+	AddedByIdentityID   pgtype.UUID `json:"added_by_identity_id"`
+	AddedByIdentityID_2 pgtype.UUID `json:"added_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsIncidentEntries(ctx context.Context, arg MergeMoveTenantIdentityRefsIncidentEntriesParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsIncidentEntries, arg.AddedByIdentityID, arg.AddedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsIncidentReportShares = `-- name: MergeMoveTenantIdentityRefsIncidentReportShares :exec
+UPDATE incident_report_shares
+SET approved_by_identity_id = CASE WHEN approved_by_identity_id = $1 THEN $2 ELSE approved_by_identity_id END,
+    revoked_by_identity_id = CASE WHEN revoked_by_identity_id = $1 THEN $2 ELSE revoked_by_identity_id END
+WHERE approved_by_identity_id = $1 OR revoked_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsIncidentReportSharesParams struct {
+	ApprovedByIdentityID   pgtype.UUID `json:"approved_by_identity_id"`
+	ApprovedByIdentityID_2 pgtype.UUID `json:"approved_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsIncidentReportShares(ctx context.Context, arg MergeMoveTenantIdentityRefsIncidentReportSharesParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsIncidentReportShares, arg.ApprovedByIdentityID, arg.ApprovedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsIncidentReports = `-- name: MergeMoveTenantIdentityRefsIncidentReports :exec
+UPDATE incident_reports SET filed_by_identity_id = $2 WHERE filed_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsIncidentReportsParams struct {
+	FiledByIdentityID   pgtype.UUID `json:"filed_by_identity_id"`
+	FiledByIdentityID_2 pgtype.UUID `json:"filed_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsIncidentReports(ctx context.Context, arg MergeMoveTenantIdentityRefsIncidentReportsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsIncidentReports, arg.FiledByIdentityID, arg.FiledByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsIncidents = `-- name: MergeMoveTenantIdentityRefsIncidents :exec
+UPDATE incidents
+SET created_by_identity_id = CASE WHEN created_by_identity_id = $1 THEN $2 ELSE created_by_identity_id END,
+    responsible_identity_id = CASE WHEN responsible_identity_id = $1 THEN $2 ELSE responsible_identity_id END
+WHERE created_by_identity_id = $1 OR responsible_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsIncidentsParams struct {
+	CreatedByIdentityID   pgtype.UUID `json:"created_by_identity_id"`
+	CreatedByIdentityID_2 pgtype.UUID `json:"created_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsIncidents(ctx context.Context, arg MergeMoveTenantIdentityRefsIncidentsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsIncidents, arg.CreatedByIdentityID, arg.CreatedByIdentityID_2)
+	return err
+}
+
 const mergeMoveTenantIdentityRefsInvoices = `-- name: MergeMoveTenantIdentityRefsInvoices :exec
 UPDATE invoices SET created_by_identity_id = $2 WHERE created_by_identity_id = $1
 `
@@ -1830,6 +2101,20 @@ type MergeMoveTenantIdentityRefsInvoicesParams struct {
 
 func (q *Queries) MergeMoveTenantIdentityRefsInvoices(ctx context.Context, arg MergeMoveTenantIdentityRefsInvoicesParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsInvoices, arg.CreatedByIdentityID, arg.CreatedByIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsLogEntries = `-- name: MergeMoveTenantIdentityRefsLogEntries :exec
+UPDATE log_entries SET author_identity_id = $2 WHERE author_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsLogEntriesParams struct {
+	AuthorIdentityID   pgtype.UUID `json:"author_identity_id"`
+	AuthorIdentityID_2 pgtype.UUID `json:"author_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsLogEntries(ctx context.Context, arg MergeMoveTenantIdentityRefsLogEntriesParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsLogEntries, arg.AuthorIdentityID, arg.AuthorIdentityID_2)
 	return err
 }
 
@@ -1970,6 +2255,25 @@ func (q *Queries) MergeMoveTenantIdentityRefsMooringTackleRevisions(ctx context.
 	return err
 }
 
+const mergeMoveTenantIdentityRefsMooringTenureHistory = `-- name: MergeMoveTenantIdentityRefsMooringTenureHistory :exec
+
+UPDATE mooring_tenure_history
+SET recorded_by_identity_id = CASE WHEN recorded_by_identity_id = $1 THEN $2 ELSE recorded_by_identity_id END,
+    ended_by_identity_id = CASE WHEN ended_by_identity_id = $1 THEN $2 ELSE ended_by_identity_id END
+WHERE recorded_by_identity_id = $1 OR ended_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsMooringTenureHistoryParams struct {
+	RecordedByIdentityID   pgtype.UUID `json:"recorded_by_identity_id"`
+	RecordedByIdentityID_2 pgtype.UUID `json:"recorded_by_identity_id_2"`
+}
+
+// Mooring tenure, Logbook entries, incidents and vessel requests: reassign RLS-forced *_identity_id columns in town T.
+func (q *Queries) MergeMoveTenantIdentityRefsMooringTenureHistory(ctx context.Context, arg MergeMoveTenantIdentityRefsMooringTenureHistoryParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsMooringTenureHistory, arg.RecordedByIdentityID, arg.RecordedByIdentityID_2)
+	return err
+}
+
 const mergeMoveTenantIdentityRefsOrganizationTownRecords = `-- name: MergeMoveTenantIdentityRefsOrganizationTownRecords :exec
 UPDATE organization_town_records
 SET created_by_identity_id = $2
@@ -2070,6 +2374,23 @@ type MergeMoveTenantIdentityRefsPermitAppEventsParams struct {
 
 func (q *Queries) MergeMoveTenantIdentityRefsPermitAppEvents(ctx context.Context, arg MergeMoveTenantIdentityRefsPermitAppEventsParams) error {
 	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsPermitAppEvents, arg.ActorIdentityID, arg.ActorIdentityID_2)
+	return err
+}
+
+const mergeMoveTenantIdentityRefsPermitVessels = `-- name: MergeMoveTenantIdentityRefsPermitVessels :exec
+UPDATE permit_vessels
+SET requested_by_identity_id = CASE WHEN requested_by_identity_id = $1 THEN $2 ELSE requested_by_identity_id END,
+    reviewed_by_identity_id = CASE WHEN reviewed_by_identity_id = $1 THEN $2 ELSE reviewed_by_identity_id END
+WHERE requested_by_identity_id = $1 OR reviewed_by_identity_id = $1
+`
+
+type MergeMoveTenantIdentityRefsPermitVesselsParams struct {
+	RequestedByIdentityID   pgtype.UUID `json:"requested_by_identity_id"`
+	RequestedByIdentityID_2 pgtype.UUID `json:"requested_by_identity_id_2"`
+}
+
+func (q *Queries) MergeMoveTenantIdentityRefsPermitVessels(ctx context.Context, arg MergeMoveTenantIdentityRefsPermitVesselsParams) error {
+	_, err := q.db.Exec(ctx, mergeMoveTenantIdentityRefsPermitVessels, arg.RequestedByIdentityID, arg.RequestedByIdentityID_2)
 	return err
 }
 
@@ -2427,6 +2748,28 @@ type MergeReconcileOverlappingPersonMessageReadsParams struct {
 
 func (q *Queries) MergeReconcileOverlappingPersonMessageReads(ctx context.Context, arg MergeReconcileOverlappingPersonMessageReadsParams) error {
 	_, err := q.db.Exec(ctx, mergeReconcileOverlappingPersonMessageReads, arg.PrimaryUserID, arg.SecondaryUserID)
+	return err
+}
+
+const mergeRecordMentions = `-- name: MergeRecordMentions :exec
+WITH moved AS (
+    DELETE FROM record_mentions
+    WHERE subject_kind = 'person' AND subject_id = $2::uuid
+    RETURNING tenant_id, name, created_at
+)
+INSERT INTO record_mentions (tenant_id, name, subject_kind, subject_id, created_at)
+SELECT tenant_id, name, 'person', $1::uuid, created_at
+FROM moved
+ON CONFLICT DO NOTHING
+`
+
+type MergeRecordMentionsParams struct {
+	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
+	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+}
+
+func (q *Queries) MergeRecordMentions(ctx context.Context, arg MergeRecordMentionsParams) error {
+	_, err := q.db.Exec(ctx, mergeRecordMentions, arg.PrimaryUserID, arg.SecondaryUserID)
 	return err
 }
 

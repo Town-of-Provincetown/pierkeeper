@@ -15,7 +15,7 @@ function payments_channel_from_method() md5=f5f453bbf330c8e3cb7cff6d25ea0f49
 function permits_unit_capacity_check() md5=080d2a0e9efa69ff13d79a7ab0a550be
 function prevent_removing_last_admin_email() md5=b40b14864befc8428fc89af61c0c535e
 function reject_charge_change_during_checkout() md5=8bf55df4b78840b62f498d83b19d3629
-function reject_incident_report_update() md5=3719ccc349b472dbce87ff201bca0f20
+function reject_incident_report_update() md5=1d43c60ef1e5899b2f0cb9930a32ec1f
 grant harbor_app activity_feed DELETE,INSERT,SELECT,UPDATE
 grant harbor_app activity_subject_tags DELETE,INSERT,SELECT,UPDATE
 grant harbor_app admin_audit_log DELETE,INSERT,SELECT,UPDATE
