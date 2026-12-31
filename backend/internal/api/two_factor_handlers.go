@@ -144,6 +144,9 @@ func (s *Server) TwoFactorSignIn(ctx context.Context, req TwoFactorSignInRequest
 	}
 	id := s.auth.Resolve(ctx, identityID)
 	if id == nil {
+		if err := s.sessions.Destroy(ctx); err != nil {
+			slog.ErrorContext(ctx, "two-factor: end the session of an account that cannot sign in", "err", err)
+		}
 		return TwoFactorSignIn401Response{}, nil
 	}
 	s.recordSignIn(ctx, id, "")

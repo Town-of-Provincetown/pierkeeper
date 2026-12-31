@@ -162,3 +162,44 @@ func TestTwoFactorStatusHidesLabelsFromImpersonation(t *testing.T) {
 		t.Fatalf("status during impersonation: %+v", seen)
 	}
 }
+
+// The code route treats an inactive account as the passkey route does.
+func TestTwoFactorSignInOfInactiveAccount(t *testing.T) {
+	e := setupAPI(t)
+	const email, password = "gone@x.test", "correcthorse12"
+	_, secret := registerWithAuthenticator(t, e, email, password)
+
+	s := e.client(t, "ptown")
+	s.ensureCSRF()
+	expectStatus(t, s.post("/api/v1/auth/login", obj("email", email, "password", password)), 202, "password")
+	s.ensureCSRF()
+	setIdentityStatus(t, e, email, "deactivated")
+	// The setup used the code of this time step, so the sign-in uses the next one.
+	next, err := totp.GenerateCode(secret, time.Now().Add(30*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectStatus(t, s.post("/api/v1/auth/two-factor/sign-in", obj("method", "totp", "code", next)), 401, "an inactive account")
+	setIdentityStatus(t, e, email, "active")
+	expectStatus(t, s.get("/api/v1/auth/me"), 401, "the session after the refusal")
+}
+
+// A sign-in with only a password treats an inactive account in the same way.
+func TestPasswordSignInOfInactiveAccount(t *testing.T) {
+	e := setupAPI(t, api.DeactivateDuringPasswordSignIn)
+	const email, password = "gone@x.test", "correcthorse12"
+	registerPerson(t, e, email, password)
+
+	s := e.client(t, "ptown")
+	s.ensureCSRF()
+	expectStatus(t, s.post("/api/v1/auth/login", obj("email", email, "password", password)), 401, "an inactive account")
+	setIdentityStatus(t, e, email, "active")
+	expectStatus(t, s.get("/api/v1/auth/me"), 401, "the session after the refusal")
+}
+
+func setIdentityStatus(t *testing.T, e *env, email, status string) {
+	t.Helper()
+	if _, err := e.store.Pool().Exec(t.Context(), `UPDATE identities SET status = $1 WHERE id = $2`, status, identityOf(t, e, email)); err != nil {
+		t.Fatal(err)
+	}
+}
