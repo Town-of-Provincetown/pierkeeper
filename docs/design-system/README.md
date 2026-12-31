@@ -243,6 +243,7 @@ The design brief is [`docs/designs/logbook/`](../designs/logbook/README.md).
 - **System activity:** one plain line with an icon, no card. Two or more routine lines fold into "3 routine events" with **Show**.
 - **Filters:** one search box, one date choice and one row of groups. On a phone, the row scrolls sideways and the page does not.
 - **Ticked bar:** Abyss, sticky at the top. It replaces the hint and the live status. **Add to incident** is the one Chart magenta action in it.
+- **Share** shows each linked person by name in the note and the list of links. It shows "No name on file" when only an email or phone is available. The staff view keeps the full labels.
 - **Held entries:** a white pill, "2 new entries", floats under the bar while the page is scrolled down.
 
 **Choose on Chart:** a pin on a map (`MapPinIcon`), in the **Place** tile of the entry box and at the right end of the **Place** box in the edit window. With no point it is Slate with a plus in the pin ("Add a pin on Chart"). With a point it is Chart magenta with a dot ("Move the pin on Chart"). While a person
