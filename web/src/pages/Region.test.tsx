@@ -1119,7 +1119,7 @@ describe("Region (the map of the towns at the root)", () => {
       Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true, writable: true });
       Object.defineProperty(window, "innerHeight", { value: 900, configurable: true, writable: true });
 
-      renderWithProviders(<Region />, { apex: true });
+      const { user } = renderWithProviders(<Region />, { apex: true });
       await waitFor(() => expect(mapMock.last().getSource("towns")?.data).toEqual(polygonTowns));
       const map = mapMock.last();
 
@@ -1137,6 +1137,14 @@ describe("Region (the map of the towns at the root)", () => {
           duration: 800,
         },
       });
+
+      // A click inside the selected town must preserve a closer view of the harbor.
+      const closeUp = { lng: -70.19, lat: 42.04 };
+      map.jumpTo({ center: [closeUp.lng, closeUp.lat], zoom: 16 });
+      act(() => map.fire("click", { point: { x: 0, y: 0 }, lngLat: closeUp }));
+      expect(map.getCenter()).toEqual(closeUp);
+      expect(map.getZoom()).toBe(16);
+      await user.click(screen.getByRole("button", { name: "Close town sheet" }));
 
       // Mobile 390px click with reduced motion fits bounds with bottom TownSheet padding and duration 0.
       Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
