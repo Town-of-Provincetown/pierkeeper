@@ -2,7 +2,7 @@
 
 A design starts as a Claude Design canvas on claude.ai or as an interactive HTML mockup built with an agent. All designs and mockups that an issue builds live in this repository under `docs/designs/<feature>/` (`README.md`, `mockup.html`, and `screens/` at 1440 px and 390 px). That folder is the build copy, and every related GitHub issue names its `docs/designs/<feature>/` path.
 
-A new design follows the design brief, `docs/design-system/brief.md`.
+Every design follows [Tideline](../design-system/README.md). Define shared controls and motion there. Feature folders demonstrate them.
 
 Target `development` for design changes. Documentation-only changes do not deploy.
 
@@ -73,10 +73,9 @@ Then these sections:
 - Record the merge date, issue number, and commit in the design README when the implementation reaches `development`.
 - Follow the [issue workflow](lifecycle.md) for user confirmation. A merged design alone does not complete the feature.
 - Record staging and production dates only after verifying those deployments.
-- After that, the code is the source of truth for the page. A later change to the page
-  starts a new design from the page on staging.
+- Code records what shipped. Keep the intended design in Tideline. Mark discrepancies, retire obsolete examples and link the replacement.
 
 ## Where a design lives
 
-The design for a page lives in this folder. When a design gets an issue, this copy is the
+Tideline owns shared behavior, including the Console. A feature folder contains the page content and review examples. The current example linked from Tideline is the
 one the build uses.
