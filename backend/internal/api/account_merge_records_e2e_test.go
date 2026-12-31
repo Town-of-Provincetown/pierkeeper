@@ -13,9 +13,11 @@ import (
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db/gen"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/finance"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/incidents"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/messaging"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/recordname"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/sales"
 )
 
@@ -573,6 +575,92 @@ func TestLogbookKeepsRowsWhenAccountMergeWaits(t *testing.T) {
 			}
 			if cleared != 1 {
 				t.Errorf("got %d Logbook rows for the permit, want 1", cleared)
+			}
+		})
+	}
+}
+
+// Staff can finish a change after the merge reads the towns but before it locks the two members.
+func TestSpendingLimitDuringAccountMerge(t *testing.T) {
+	for _, side := range []string{"primary", "secondary"} {
+		t.Run(side, func(t *testing.T) {
+			e := setupMapAPISerial(t)
+			primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+			secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+			member := primary
+			if side == "secondary" {
+				member = secondary
+			}
+			officer := seedOfficer(t, e)
+			actor := sales.Actor{UserID: &officer.MembershipID, IdentityID: &officer.IdentityID, Email: "staff@x.test"}
+			service := sales.NewService(e.store)
+			setLimit := func(limit int) {
+				t.Helper()
+				if _, err := service.SetAccount(t.Context(), e.tenantID, member, actor, true, &limit); err != nil {
+					t.Fatal(err)
+				}
+			}
+			setLimit(50000)
+			merge := mergeWithPause(t, e, identity, "MergeLockCharges", func(_ uint32) { setLimit(2000) })
+			if err := merge(); err != nil {
+				t.Fatal(err)
+			}
+			account, err := service.GetAccount(t.Context(), e.tenantID, primary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !account.Allowed || account.LimitCents == nil {
+				t.Fatal("expected a spending limit")
+			}
+			if *account.LimitCents != 2000 {
+				t.Errorf("limit after the merge = %d, want 2000", *account.LimitCents)
+			}
+		})
+	}
+}
+
+func TestPersonMentionDuringAccountMerge(t *testing.T) {
+	for _, first := range []string{"mention", "merge"} {
+		t.Run(first+" first", func(t *testing.T) {
+			e := setupMapAPISerial(t)
+			admin := incidentAdmin(t, e)
+			primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+			secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+			const path = "/api/v1/admin/record-mentions"
+			mention := obj("name", "Ash Lee", "kind", "person", "id", secondary)
+			if first == "mention" {
+				admin.mustPost("link the person", path, 204, mention)
+				if err := prepareLogbookMerge(t, t.Context(), e, identity)(); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// Start the save after the merge has moved the names. The insert has no foreign key.
+				var done chan error
+				merge := mergeWithPause(t, e, identity, "MergeRecordMentions", func(pid uint32) {
+					done = make(chan error, 1)
+					go func() {
+						done <- e.store.WithTenantTx(t.Context(), e.tenantID, func(q *gen.Queries) error {
+							return recordname.SaveMention(t.Context(), q, e.tenantID, recordname.Mention{Name: "Ash Lee", Kind: "person", ID: secondary})
+						})
+					}()
+					waitUntilBlocked(t, e, pid)
+				})
+				if err := merge(); err != nil {
+					t.Fatal(err)
+				}
+				if done == nil {
+					t.Fatal("the merge did not move the linked names")
+				}
+				if err := <-done; !errors.Is(err, recordname.ErrNotFound) {
+					t.Fatalf("save for the closed account: %v, want a missing person", err)
+				}
+				admin.mustPost("refuse the closed account", path, 404, mention)
+				admin.mustPost("link the surviving person", path, 204, obj("name", "Ash Lee", "kind", "person", "id", primary))
+			}
+			var found []map[string]any
+			decodeStatus(t, admin.post(path+"/find", obj("texts", []string{"Ash Lee"})), 200, &found)
+			if len(found) != 1 || found[0]["id"] != primary.String() {
+				t.Errorf("linked names after merge: %v, want %s", found, primary)
 			}
 		})
 	}

@@ -28,6 +28,9 @@ var (
 func SaveMention(ctx context.Context, q *gen.Queries, tid uuid.UUID, m Mention) error {
 	find := Vessels
 	if m.Kind == "person" {
+		if err := q.LockMentionedPerson(ctx, m.ID); err != nil {
+			return err
+		}
 		find = People
 	}
 	names, err := find(ctx, q, []uuid.UUID{m.ID})

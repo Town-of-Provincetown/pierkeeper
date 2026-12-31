@@ -258,11 +258,14 @@ SELECT id FROM invoices WHERE holder_user_id = $1 ORDER BY id FOR UPDATE;
 -- purchases (ListUnbilledAccountLinesThrough).
 SELECT id FROM charges WHERE holder_user_id = $1 ORDER BY created_at, id FOR UPDATE;
 
--- name: MergeLockTownUsers :exec
+-- name: MergeLockTownUsers :many
 -- A new record that links to one of these people waits for the merge. The deletion of the second
 -- town user would delete a record that another request saved after its table was moved.
-SELECT id FROM users
-WHERE id IN (sqlc.arg(primary_user_id)::uuid, sqlc.arg(secondary_user_id)::uuid)
+-- Staff can change the settings before this lock. Use the values that the lock returns.
+SELECT id, role, status, permissions, account_allowed, account_limit_cents
+FROM users
+WHERE (id = sqlc.arg(primary_user_id)::uuid AND identity_id = sqlc.arg(primary_identity_id)::uuid)
+   OR (id = sqlc.arg(secondary_user_id)::uuid AND identity_id = sqlc.arg(secondary_identity_id)::uuid)
 ORDER BY id
 FOR UPDATE;
 

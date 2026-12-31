@@ -252,19 +252,26 @@ func TestMerge_MovesEveryLinkToAPerson(t *testing.T) {
 	}
 	schema, queries, merge := read("../db/schema.sql"), read("../../queries/merge.sql"), read("merge.go")
 
-	// moved holds "table.column" for each column that an UPDATE assigns. A query that only reads
+	// moved holds "table.column" for each link that a merge query writes. A query that only reads
 	// a column, such as a count of permits, does not count.
 	moved := map[string]bool{}
 	update := regexp.MustCompile(`(?is)\bUPDATE\s+(\w+)(?:\s+\w+)?\s+SET\s+(.*?)(?:\sFROM\s|\sWHERE\s|;)`)
 	assigned := regexp.MustCompile(`(\w+)\s*=\s*(?:\$2|CASE\b|sqlc\.arg\((?:primary|subject_id))`)
+	insertSubject := regexp.MustCompile(`(?is)\bINSERT\s+INTO\s+(\w+)\s*\([^)]*\bsubject_id\b`)
 	comment := regexp.MustCompile(`(?m)--.*$`)
 	for _, q := range strings.Split(queries, "-- name: ")[1:] {
 		name, body, _ := strings.Cut(q, " ")
-		if !regexp.MustCompile(`\.`+name+`\b`).MatchString(merge) && update.MatchString(body) {
-			t.Errorf("merge.go does not call the query %s", name)
+		body = comment.ReplaceAllString(body, "")
+		if !strings.Contains(merge, "."+name+"(") {
+			if update.MatchString(body) || insertSubject.MatchString(body) {
+				t.Errorf("merge.go does not call the query %s", name)
+			}
 			continue
 		}
-		for _, u := range update.FindAllStringSubmatch(comment.ReplaceAllString(body, ""), -1) {
+		for _, m := range insertSubject.FindAllStringSubmatch(body, -1) {
+			moved[m[1]+".subject_id"] = true
+		}
+		for _, u := range update.FindAllStringSubmatch(body, -1) {
 			for _, a := range assigned.FindAllStringSubmatch(u[2], -1) {
 				moved[u[1]+"."+a[1]] = true
 			}
@@ -289,15 +296,14 @@ func TestMerge_MovesEveryLinkToAPerson(t *testing.T) {
 			missing = append(missing, l)
 		}
 	}
-	slices.Sort(missing)
 	// These columns hold a person or another record, so they have no foreign key. The merge assigns
 	// subject_id, or it deletes the row and inserts it again with another one.
 	for _, m := range regexp.MustCompile(`(?m)^table (\w+) column subject_id uuid`).FindAllStringSubmatch(schema, -1) {
-		inserted := regexp.MustCompile(`INSERT INTO ` + m[1] + ` \([^)]*\bsubject_id\b`).MatchString(queries)
-		if !inserted && !moved[m[1]+".subject_id"] {
+		if !moved[m[1]+".subject_id"] {
 			missing = append(missing, m[1]+".subject_id")
 		}
 	}
+	slices.Sort(missing)
 	if len(missing) > 0 {
 		t.Errorf("the merge loses %d links to a person:\n  %s", len(missing), strings.Join(missing, "\n  "))
 	}

@@ -905,23 +905,64 @@ func (q *Queries) MergeLockRelationshipsForUsers(ctx context.Context, arg MergeL
 	return items, nil
 }
 
-const mergeLockTownUsers = `-- name: MergeLockTownUsers :exec
-SELECT id FROM users
-WHERE id IN ($1::uuid, $2::uuid)
+const mergeLockTownUsers = `-- name: MergeLockTownUsers :many
+SELECT id, role, status, permissions, account_allowed, account_limit_cents
+FROM users
+WHERE (id = $1::uuid AND identity_id = $2::uuid)
+   OR (id = $3::uuid AND identity_id = $4::uuid)
 ORDER BY id
 FOR UPDATE
 `
 
 type MergeLockTownUsersParams struct {
-	PrimaryUserID   uuid.UUID `json:"primary_user_id"`
-	SecondaryUserID uuid.UUID `json:"secondary_user_id"`
+	PrimaryUserID       uuid.UUID `json:"primary_user_id"`
+	PrimaryIdentityID   uuid.UUID `json:"primary_identity_id"`
+	SecondaryUserID     uuid.UUID `json:"secondary_user_id"`
+	SecondaryIdentityID uuid.UUID `json:"secondary_identity_id"`
+}
+
+type MergeLockTownUsersRow struct {
+	ID                uuid.UUID `json:"id"`
+	Role              string    `json:"role"`
+	Status            string    `json:"status"`
+	Permissions       []string  `json:"permissions"`
+	AccountAllowed    bool      `json:"account_allowed"`
+	AccountLimitCents *int32    `json:"account_limit_cents"`
 }
 
 // A new record that links to one of these people waits for the merge. The deletion of the second
 // town user would delete a record that another request saved after its table was moved.
-func (q *Queries) MergeLockTownUsers(ctx context.Context, arg MergeLockTownUsersParams) error {
-	_, err := q.db.Exec(ctx, mergeLockTownUsers, arg.PrimaryUserID, arg.SecondaryUserID)
-	return err
+// Staff can change the settings before this lock. Use the values that the lock returns.
+func (q *Queries) MergeLockTownUsers(ctx context.Context, arg MergeLockTownUsersParams) ([]MergeLockTownUsersRow, error) {
+	rows, err := q.db.Query(ctx, mergeLockTownUsers,
+		arg.PrimaryUserID,
+		arg.PrimaryIdentityID,
+		arg.SecondaryUserID,
+		arg.SecondaryIdentityID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MergeLockTownUsersRow
+	for rows.Next() {
+		var i MergeLockTownUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.Status,
+			&i.Permissions,
+			&i.AccountAllowed,
+			&i.AccountLimitCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mergeLogEntrySubjects = `-- name: MergeLogEntrySubjects :exec

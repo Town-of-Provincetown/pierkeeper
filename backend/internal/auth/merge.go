@@ -901,8 +901,23 @@ func (s *Service) executeMergeOnce(ctx context.Context, primaryID, secondaryID, 
 			if err := q.MergeLockCharges(ctx, sRec.UserID); err != nil {
 				return MergeExecuteResult{}, err
 			}
-			if err := q.MergeLockTownUsers(ctx, gen.MergeLockTownUsersParams{PrimaryUserID: pRec.UserID, SecondaryUserID: sRec.UserID}); err != nil {
+			members, err := q.MergeLockTownUsers(ctx, gen.MergeLockTownUsersParams{
+				PrimaryUserID: pRec.UserID, PrimaryIdentityID: primaryID,
+				SecondaryUserID: sRec.UserID, SecondaryIdentityID: secondaryID,
+			})
+			if err != nil {
 				return MergeExecuteResult{}, err
+			}
+			if len(members) != 2 {
+				return MergeExecuteResult{}, &MergeError{Status: 409, Message: "The accounts changed. Start the merge again."}
+			}
+			for _, member := range members {
+				rec := &pRec
+				if member.ID == sRec.UserID {
+					rec = &sRec
+				}
+				rec.Role, rec.Status, rec.Permissions = member.Role, member.Status, member.Permissions
+				rec.AccountAllowed, rec.AccountLimitCents = member.AccountAllowed, member.AccountLimitCents
 			}
 			pBlockedAdmin := sRec.Status == "deactivated" && pRec.Status == "active" && pRec.Role == RoleAdmin
 			sBlockedAdmin := pRec.Status == "deactivated" && sRec.Status == "active" && sRec.Role == RoleAdmin
