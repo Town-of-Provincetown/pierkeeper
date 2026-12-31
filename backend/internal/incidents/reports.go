@@ -32,6 +32,9 @@ func (s *Service) FileReport(ctx context.Context, tid uuid.UUID, actor *auth.Ide
 		if err != nil {
 			return err
 		}
+		if err := lockIncidentPeople(ctx, q, actor, nil, nil); err != nil {
+			return err
+		}
 		inc, err := q.GetIncidentForUpdate(ctx, incidentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound

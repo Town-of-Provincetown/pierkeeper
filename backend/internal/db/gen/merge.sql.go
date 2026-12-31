@@ -804,6 +804,27 @@ func (q *Queries) MergeDeleteSecondaryTrackerEmailOptOut(ctx context.Context, id
 	return err
 }
 
+const mergeLockApplications = `-- name: MergeLockApplications :exec
+
+SELECT id FROM permit_applications WHERE user_id = $1 ORDER BY id FOR UPDATE
+`
+
+// Staff lock an application or an invoice, and then save a permit or a payment that links to the
+// person. The merge locks in the same order, before MergeLockTownUsers, which prevents a deadlock.
+func (q *Queries) MergeLockApplications(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, mergeLockApplications, userID)
+	return err
+}
+
+const mergeLockInvoices = `-- name: MergeLockInvoices :exec
+SELECT id FROM invoices WHERE holder_user_id = $1 ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) MergeLockInvoices(ctx context.Context, holderUserID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, mergeLockInvoices, holderUserID)
+	return err
+}
+
 const mergeLockRelationshipsForUsers = `-- name: MergeLockRelationshipsForUsers :many
 SELECT id, tenant_id, subject_kind, subject_id, object_kind, object_id,
        role, context_kind, notes, start_at, end_at,

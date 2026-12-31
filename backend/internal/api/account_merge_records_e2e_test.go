@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -8,7 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/applications"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/auth"
+	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/billing"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/db"
 	"github.com/Town-of-Provincetown/pierkeeper/backend/internal/incidents"
 )
@@ -248,6 +251,71 @@ func TestEntryLinkedDuringAccountMerge(t *testing.T) {
 	}
 }
 
+// Staff approve an application, or record a payment, at the moment that the customer merges two
+// accounts. The merge and the staff action lock the same records, so one waits for the other. The
+// merge must not lose the permit or the payment.
+func TestStaffActionDuringAccountMerge(t *testing.T) {
+	for _, action := range []string{"approve", "pay"} {
+		t.Run(action, func(t *testing.T) {
+			e := setupMapAPISerial(t)
+			primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "user")
+			secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+			officer := seedOfficer(t, e)
+			one := func(sql string, args ...any) uuid.UUID {
+				t.Helper()
+				var id uuid.UUID
+				if err := e.superPool.QueryRow(t.Context(), sql, args...).Scan(&id); err != nil {
+					t.Fatalf("%v\n%s", err, sql)
+				}
+				return id
+			}
+			account := one(`SELECT id FROM gl_codes WHERE tenant_id = $1 LIMIT 1`, e.tenantID)
+			permitType := one(`INSERT INTO permit_types (tenant_id, name, slug, price_cents, gl_code_id) VALUES ($1, 'Slip', 'slip', 5000, $2) RETURNING id`, e.tenantID, account)
+			money := billing.NewService(e.store)
+
+			var run func() error
+			saved := `SELECT holder_user_id FROM payments`
+			if action == "approve" {
+				saved = `SELECT holder_user_id FROM permits`
+				application := one(`INSERT INTO permit_applications (tenant_id, user_id, permit_type_id, application_number, status)
+					VALUES ($1, $2, $3, 7001, 'under_review') RETURNING id`, e.tenantID, secondary, permitType)
+				run = func() error {
+					return applications.NewService(e.store, e.mail, func(string) string { return "http://harbor.app/ptown" }, money).
+						Assign(t.Context(), e.tenantID, application, officer.MembershipID, "http://harbor.app/ptown", "", applications.AssignOpts{Conditional: true, PermitNumber: "S-1"})
+				}
+			} else {
+				invoice, err := money.CreateManualInvoice(t.Context(), e.tenantID, secondary, []billing.ManualLine{{Description: "Dues", AmountCents: 4000, GLCodeID: account}}, "", officer.MembershipID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				run = func() error {
+					return money.RecordInvoicePayment(t.Context(), e.tenantID, invoice.ID, "check", "#1", officer.MembershipID, 0)
+				}
+			}
+
+			done := make(chan error, 1)
+			merge := mergeWithPause(t, e, identity, "MergeLockTownUsers", func(pid uint32) {
+				go func() { done <- run() }()
+				waitUntilBlocked(t, e, pid)
+			})
+			if err := merge(); err != nil {
+				t.Errorf("merge: %v", err)
+			}
+			// The invoice has a new holder now, so the waiting payment can ask the officer to try again.
+			err := <-done
+			if errors.Is(err, billing.ErrInvoiceNotFound) {
+				err = run()
+			}
+			if err != nil {
+				t.Fatalf("%s: %v", action, err)
+			}
+			if holder := one(saved); holder != primary {
+				t.Errorf("%s: the record belongs to %s, want %s", action, holder, primary)
+			}
+		})
+	}
+}
+
 // A permit that another request saves for the second account during the merge is refused. Without
 // the lock it is saved, and then the merge deletes it with the account.
 func TestPermitGrantedDuringAccountMerge(t *testing.T) {
@@ -278,5 +346,34 @@ func TestPermitGrantedDuringAccountMerge(t *testing.T) {
 	}
 	if grantErr == nil && permits == 0 {
 		t.Error("the permit was saved, and then the merge deleted it")
+	}
+}
+
+// The person who merges two accounts also works on an incident in another tab.
+func TestOwnIncidentWorkDuringAccountMerge(t *testing.T) {
+	e := setupMapAPISerial(t)
+	primary, identity := seedApiMember(t, e, e.tenantID, "primary@x.test", "Ash Lee", "admin")
+	secondary, _ := seedApiMember(t, e, e.tenantID, "second@x.test", "Ash Lee", "user")
+	actor := &auth.Identity{TenantID: e.tenantID, MembershipID: primary, IdentityID: identity, Role: auth.RoleAdmin}
+	service := incidents.NewService(e.store, nil)
+	incident, err := service.CreateIncident(t.Context(), e.tenantID, actor, incidents.CreateIncidentInput{
+		Title: "Loose float", Narrative: "The float came loose.", InvolvedPeople: []incidents.IncidentPerson{{UserID: &secondary, Name: "Ash Lee", Role: "Owner"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	filed := make(chan error, 1)
+	merge := mergeWithPause(t, e, identity, "MergeLockTownUsers", func(pid uint32) {
+		go func() {
+			_, err := service.FileReport(t.Context(), e.tenantID, actor, incident.ID, nil)
+			filed <- err
+		}()
+		waitUntilBlocked(t, e, pid)
+	})
+	if err := merge(); err != nil {
+		t.Errorf("merge: %v", err)
+	}
+	if err := <-filed; err != nil {
+		t.Errorf("file the report: %v", err)
 	}
 }

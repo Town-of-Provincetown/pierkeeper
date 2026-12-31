@@ -849,6 +849,12 @@ func (s *Service) ExecuteMerge(ctx context.Context, primaryID uuid.UUID, mergeTo
 
 		case hasP && hasS:
 			// Case B: Symmetric last-active-admin check, flag merge, dedupe, reassign FKs, delete secondary user.
+			if err := q.MergeLockApplications(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
+			if err := q.MergeLockInvoices(ctx, sRec.UserID); err != nil {
+				return MergeExecuteResult{}, err
+			}
 			if err := q.MergeLockTownUsers(ctx, gen.MergeLockTownUsersParams{PrimaryUserID: pRec.UserID, SecondaryUserID: sRec.UserID}); err != nil {
 				return MergeExecuteResult{}, err
 			}
