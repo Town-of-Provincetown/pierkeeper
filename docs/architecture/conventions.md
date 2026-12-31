@@ -116,7 +116,7 @@
     `fieldBorder()` + `<FieldError>`) — a red border + message per input, scroll-to-first
     on submit, plus a summary flash (see `AdminPermitTypes` as the reference). The permit-types
     editor has a **"Permit types / {name}" breadcrumb** for single ↔ all navigation.
-15. **Reuse existing rules.** Find where the application makes the same decision. For example, a list and its export must agree on which records match a filter. Check who else uses the data, including background jobs, cached views and reports. Distinguish current values from the values a filed report must preserve.
+15. **Reuse existing rules.** Find where the application makes the same decision. For example, a list and its export must agree on which records match a filter. Keep similar calculations separate when they follow different rules.
 
     Reuse the implementation when the rules agree. You may extract a shared rule within the task. Test the existing behavior before you refactor. Test both uses afterwards. Avoid abstractions for possible future uses.
 
@@ -159,9 +159,9 @@
     appear (spinner gone) before interacting or asserting. Unit-testing individual components is
     discouraged (low value, high maintenance). Run `go test ./...`, `pnpm --filter web test` and `pnpm --filter web build` for the full check.
 
-    **Test the result where people use it.** Exercise the affected uses with realistic, invented data. Use the actual interfaces where possible. Check that any mock matches the server response. Extend the nearest test for the most consequential interaction. Change one condition between the action and the next use. For example, correct a record after filing a report. Check the current list and the original filed copy separately.
+    **Test the result where people use it.** Check the [other uses of a record](#other-uses-of-a-record) with realistic, invented data. Use the actual interfaces where possible. Check that any mock matches the server response. Extend the nearest test for the most consequential interaction. For example, file a report and then correct an entry. The Logbook must show the correction. The filed report must keep the original text.
 
-    **Show that the test detects the mistake.** For a bug, run the regression test before the fix. For other [risky behavior](../process/lifecycle.md#agent-review-of-risky-changes), test an earlier revision or introduce a plausible error in a disposable copy. Confirm that the expected assertion fails. Run the same test on the correct code. Report both results. Keep [sensitive findings private](../process/lifecycle.md#agent-review-of-risky-changes). If you cannot show the failure, tell the maintainer what blocked the check.
+    **Show that the test detects the mistake.** For a bug, run the regression test before the fix. For other [risky behavior](../process/lifecycle.md#agent-review-of-risky-changes), reproduce a plausible mistake in a disposable copy. Use an earlier revision only if the test can exercise that behavior. Confirm that the expected assertion fails. A missing feature or a build failure proves nothing about the assertion. Run the same test on the correct code. Report both results. Keep [sensitive findings private](../process/lifecycle.md#agent-review-of-risky-changes). If you cannot show the failure, tell the maintainer what blocked the check.
 
     **The wait budget is set centrally, and 1000ms is not enough.** Testing Library's default
     `findBy*` timeout is 1s, but these are INTEGRATION tests: each mounts a page with its real
@@ -419,3 +419,18 @@
       the browser asks first. There is no queue on the server.
     - **Full archive.** Harbor settings has a "Full data archive" section. Its button has no
       action yet: a person asks PierKeeper administration (#26).
+
+### Other uses of a record
+
+Before you edit, search for the record’s table, type and endpoint. Follow the reads and writes you find. Use these questions to find connections that the names alone can miss. Skip questions that do not apply.
+
+| When this changes | What to check |
+|---|---|
+| A link to a person | After an [account merge](../../backend/internal/auth/merge.go), which links should follow the person? Which facts must remain as recorded? Check the [merge queries](../../backend/queries/merge.sql). |
+| Removal or restoration | Do [search results](../../backend/internal/search), counts and exports agree on which records to include? |
+| A correction | Which version do [linked entries](activity.md), attachments and open forms use? |
+| A filed or copied record | Which facts must a [filed report](activity.md) or [invoice](finance.md) keep after a later edit? |
+| A list or filter | Does the export contain the same records? Does the action appear in the Logbook when required? See conventions 21 and 26. |
+| A view for another role | What can the account holder see? What can staff see? Check both views. |
+| A [shared report](../../backend/internal/incidents) | Which text, links and files may the recipient see in another town? |
+| An open page or background task | What happens to [live updates](../../web/src/activity/useActivityFeed.ts) or a [pending export](../../web/src/export/ExportProvider.tsx) after another edit, a town change or sign-out? |

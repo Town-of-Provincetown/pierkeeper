@@ -20,7 +20,7 @@ Refs #
 
 - [ ] List the checks run and results. For a promotion, list the changes that people reviewed on the source site.
 - [ ] Pull request into `production`? The description has a release note on its own line (`docs/process/git-and-release.md`, "Release note").
-- [ ] Changed behavior? Name the test and what you observed where someone uses the result. For records, say what changed between steps. For fixes and risky behavior, show how the test failed and then passed.
+- [ ] Changed behavior? Name the test and the result. For a record, give one example of an [affected use](https://github.com/Town-of-Provincetown/pierkeeper/blob/development/docs/architecture/conventions.md#other-uses-of-a-record) and what changed between steps. For fixes and risky behavior, show how the test failed and then passed.
 - [ ] Deployed changes are checked on development, staging or the PR review environment (link below), or documentation-only changes are verified at the GitHub commit
 - [ ] A person tried this on the temporary site, or decided from the pull request, and said that the work is done. Name:
 - [ ] [Risky change](https://github.com/Town-of-Provincetown/pierkeeper/blob/development/docs/process/lifecycle.md#agent-review-of-risky-changes)? Give the commit and the independent reviewer’s scenario, result, corrections and remaining uncertainty. Link only public evidence. If review does not apply, say why. After a risky change merges, a separate session or a person checks it on development.

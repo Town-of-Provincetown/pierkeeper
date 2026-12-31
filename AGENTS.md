@@ -26,7 +26,7 @@ Production is `pierkeeper.com`. Staging is `staging.pierkeeper.com`.
    `git worktree add <your-folder> -b <agent>/<topic> origin/development`. Never work directly on
    `development`, `staging` or `production`. Never touch another agent's worktree, or files you did not change.
 
-   **Before editing**, trace the change to the places that use the result. Identify what must change, stay fixed or remain private. Fix related defects that prevent the requested behavior. Report unrelated problems separately. Ask before changing a product rule or substantially expanding the task.
+   **Before editing**, find where the application reads and writes the data you change. Search for the table, type and endpoint. Check [other uses of the record](docs/architecture/conventions.md#other-uses-of-a-record), including account merges, reports and open pages. Identify what must change, stay fixed or remain private. Fix related defects that prevent the requested behavior. Report unrelated problems separately. Ask before changing a product rule or substantially expanding the task.
 
 2. **Small, focused commits.** Stage your own paths by name, never `git add -A`. Link the issue
    with `Refs #N` to leave closure to the user. Every change ships its tests ("Tests" below).
@@ -51,7 +51,7 @@ area's file under `docs/` in the same change. For a [rule file](docs/process/git
 
 **Risky changes.** Start an [independent review](docs/process/lifecycle.md#agent-review-of-risky-changes) for migrations, finance, payments, sign-in, permissions, privacy, town data separation or record integrity. Include sharing, exports, concurrent edits, background updates and synchronization. Start the review without a reminder. Wait for a separate session to complete the review of the current revision before queueing or enabling auto-merge.
 
-**Tests.** For a change to a record, vary one condition between the action and the next use. Test what the next person sees. For a bug, run the failing test before the fix. For other risky behavior, show that the test catches a plausible mistake. Run the same test on the correct code.
+**Tests.** Test the next use of a changed record. For example, file a report, correct an entry and check both the list and the filed report. For a bug, run the failing test before the fix. For other risky behavior, show that the test catches a plausible mistake. Run the same test on the correct code.
 
 Coverage never goes down: never
 lower a floor, skip a test or delete a test to make a change pass. A test that fails at random
@@ -144,7 +144,7 @@ The full text of each convention, with its reasons and examples, is in
    (`docs/architecture/observability.md`); do not add a parallel mechanism.
 10. **Branding is data, never code.** Name, colors and logo come from tenant config.
 11. **Audit admin mutations** from the start.
-12. **Keep the instructions current.** Correct stale guidance when you can verify the intended behavior. Preserve historical records. Follow [convention 12](docs/architecture/conventions.md#non-negotiable-conventions) for updates to the [README](README.md). If a rule change needs a linked pull request, both must merge before the work is Done.
+12. **Keep the instructions current.** Update the [guide for the area](#where-everything-else-is) when behavior, architecture, conventions, commands, schema, API, configuration or plans change. Correct stale guidance when you can verify the intent. Preserve historical records. Update the [README](README.md) when setup or commands change for users. If a rule change needs a linked pull request, both must merge before the work is Done.
 13. **Every page sets a title** with `usePageTitle("…")` as its first hook. When routes
     change, update `routeTable` in `internal/webui`.
 14. **Transient feedback uses the flash system; persistent states stay inline.** Forms show
