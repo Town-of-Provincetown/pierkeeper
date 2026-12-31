@@ -11,6 +11,8 @@ Start the requested work at any status, including Backlog and Done.
 A missing status, plan, design, or prior review does not prevent work.
 The user chooses the issue and the scope. The agent does not select its own next issue. Follow that request even if it covers several steps.
 
+If there is no issue, use the original request for the steps below.
+
 | GitHub Status | What it means |
 |---|---|
 | **Backlog** | An idea, request, or problem needs more detail. |
@@ -69,17 +71,26 @@ Review can start at any status. Report the result to the user before changing th
 
 ### Agent review of risky changes
 
-Three kinds of change need an agent review before they join the merge queue:
+Decide by the effect of the change. For example, correcting a spelling error on a form needs no independent review. Changing which record the form saves does. A separate agent session must review changes that affect any of these areas.
 
 - database migrations
-- payments and finance: fees, invoices, refunds and Stripe
-- sign-in, permissions and the separation of town data
+- payments and finance, including fees, invoices, refunds and Stripe
+- sign-in, permissions, privacy and the separation of town data
+- record integrity, including how people create, correct, delete or merge records and preserve history
+- sharing, exports and other ways information leaves its original context
+- concurrent edits, background updates and synchronization
 
-1. Start a new agent session. The session that wrote the change does not review it.
-2. The new session reads the code and posts its findings on the pull request.
-3. The author fixes or answers each finding. Then the pull request can join the queue. No person has to approve it.
+**This repository is public.** Report security and privacy findings to a maintainer in private. Keep sensitive details out of public commits, comments, tests, logs and attachments. Never link to a private finding from a pull request. Use invented data.
 
-This repository is public. Do not describe a security problem in live code on the pull request. Tell a maintainer privately.
+1. **Builder.** Start a fresh session without a reminder. Give the reviewer the original request and the base and head commits. Do not pass on your conversation, test summary or conclusions. A subagent qualifies if it starts with that same limited context. Never review your own change. If you cannot start a separate session, stop and tell the maintainer what still needs review.
+2. **Reviewer.** Read the request, relevant rules and code. Trace [other uses of the record](../architecture/conventions.md#other-uses-of-a-record) independently. Choose a sequence that could give a wrong result while all tests pass. Then compare it with the builder’s tests. Run at least one consequential case the builder did not test.
+3. **Reviewer.** Reproduce suspected defects when practical. Use temporary tests in an isolated copy if needed. Record the commit, the case, the expected and actual results, and what you could not check. Distinguish observed failures from suspected risks.
+4. **Builder and reviewer.** Resolve each finding with evidence. The builder confirms each defect in scope, adds a failing test and fixes the cause. The reviewer repeats the failed case on the new revision and checks for other effects of the fix. This completes one correction round.
+5. **Builder.** Run up to two correction rounds without further prompting. Stop for a product decision or a substantial change of scope. Also stop if you disagree after exchanging evidence or a problem remains after two rounds. Ask a maintainer to resolve it before continuing.
+6. **Builder.** Summarize the findings, corrections and remaining uncertainty for the user. Include only safe results in the pull request. After a new commit or a rebase, have the reviewer check what changed, including interactions with the new base. Update the evidence for the current revision.
+
+**Before queueing or enabling auto-merge**, confirm that the independent review covers the current commit. Stop if the review is missing, blocked or has unresolved findings in scope. The review itself needs no human approval. The [user’s decision to merge](git-and-release.md#daily-work-a-pull-request-into-development) and [approval of rule files](git-and-release.md#rule-files) still apply.
+
 A plain revert does not need this review. The [check on development](#when-work-is-done) after the merge stays.
 The review does not replace the check of the whole release by the person who approves it.
 A person still checks finance changes on staging before production ([checklist](../prod-launch-checklist.md)).
@@ -87,7 +98,7 @@ A person still checks finance changes on staging before production ([checklist](
 ### Steps for deployed changes
 
 1. Read the issue. If it names a design folder, read its `README.md` and open every picture in `screens/`.
-2. List one check for each behavior the issue describes (or each reproduction step for a bug).
+2. List one check for each requested behavior or each step that reproduces a bug. Include the [other uses](../architecture/conventions.md#other-uses-of-a-record) that the change affects.
 3. Open each named page on the site that you check (for example `https://dev.pierkeeper.com/provincetown/console/vessels/<id>`).
 4. Run every check. Check changed pages at `1440 px` and `390 px`, and capture screenshots.
 5. Check the browser console and record any errors.
@@ -105,7 +116,7 @@ A person still checks finance changes on staging before production ([checklist](
 - Read only on staging unless a check requires a test record; put `(test)` in any test record name and list it in the comment.
 - Never post screenshots showing real personal data.
 - Describe failures clearly (page, width, expected design or issue rule, and what you saw).
-- Check only what the issue specifies; file unrelated bugs separately. If the issue or design is wrong and the build is right, ask the person responsible for the issue to resolve the discrepancy.
+- Check the request and the behavior that depends on it. Report unrelated defects separately. Ask the person responsible for the request to resolve any conflict with the design.
 - Do not commit screenshots to the repository; save them in `designs/<feature>/verification/<date>/` on the shared drive when available.
 
 ```markdown

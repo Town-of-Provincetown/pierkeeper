@@ -81,14 +81,10 @@
 10. **Branding is data, never code.** Per-tenant name/colors/logo come from tenant
     config; no tenant identity is hardcoded in a component.
 11. **Audit admin mutations** from the start (municipal/government product).
-12. **Keep the instructions current.** AGENTS.md and the files it indexes under `docs/`
-    are the source of truth for how we build. Any change to architecture, conventions,
-    commands, schema/migrations, the API contract, env/config, or the roadmap MUST update
-    AGENTS.md or the matching file under `docs/` in the *same* change — never as a
-    follow-up. If the file is a [rule file](../process/git-and-release.md#rule-files), change it
-    in a linked pull request that you open together with the code. The work is not Done until
-    both pull requests merge. If you finish a task and these files no longer match reality, the
-    task isn't done. Update the README too when user-facing setup or commands change.
+12. **Keep the instructions current.** Read the [guide for the area](../../AGENTS.md#where-everything-else-is) before editing. If the request, guide and code disagree, flag the conflict. Check the tests and recorded decisions. Ask the user if the intent remains unclear.
+    - Update the existing guide with changes to behavior, architecture, conventions, commands, migrations, schema, API, environment, configuration or roadmap. Correct other stale guidance in that area when the evidence is clear. Consolidate duplicate instructions in the existing guide. Update the [README](../../README.md) when setup or commands change for users.
+    - Include these updates in the same change. For a [rule file](../process/git-and-release.md#rule-files), open a linked pull request with the code pull request. Both must merge before the work is Done.
+    - Preserve past decisions, reviews and incident reports. When a decision changes, record the new decision and link it to the one it replaces.
 13. **Every page sets a title.** New web pages MUST call `usePageTitle("…")`
     (`web/src/usePageTitle.ts`) as their first hook — it sets `document.title`,
     suffixed with the municipality name on a tenant host (else "PierKeeper"). A page
@@ -120,14 +116,13 @@
     `fieldBorder()` + `<FieldError>`) — a red border + message per input, scroll-to-first
     on submit, plus a summary flash (see `AdminPermitTypes` as the reference). The permit-types
     editor has a **"Permit types / {name}" breadcrumb** for single ↔ all navigation.
-15. **DRY — build for reuse from the start.** Anything used more than once is extracted, never
-    copy-pasted: pages render through a shared shell/template, repeated UI is a component
-    (`web/src/ui` primitives — `PageShell`, `TextField`/`Button`/`Card`/`SaveStatus`, form partials), repeated
-    logic is a helper (`web/src/lib/*` — `format` money/dates, `slugify`, `apiCall`, `useAutosave`; backend
-    `internal/slug`, `internal/pgerr`). **Consume the generated contract types** (`@harbor/core`)
-    in the web app — do NOT hand-redefine API shapes or `as never`-cast request bodies (that
-    defeats the contract-first guarantee). When you write a second copy of anything, stop and
-    extract the first. If a thing *will* be reused, design it reusable up front.
+15. **Reuse existing rules.** Find where the application makes the same decision. For example, a list and its export must agree on which records match a filter. Keep similar calculations separate when they follow different rules.
+
+    Reuse the implementation when the rules agree. You may extract a shared rule within the task. Test the existing behavior before you refactor. Test both uses afterwards. Avoid abstractions for possible future uses.
+
+    You may simplify code you already need to change. Examples include clearer names, less duplication and shared test setup. Preserve behavior and every test case and assertion. Verify each improvement separately. Propose larger cleanup separately if it would make the feature harder to review.
+
+    Use the shared shell for pages. Reuse components from [`web/src/ui`](../../web/src/ui) such as `PageShell`, `TextField`, `Button`, `Card`, `SaveStatus` and form sections. Use existing helpers for repeated logic. Examples include `format` for money and dates, `slugify`, `apiCall` and `useAutosave` in [`web/src/lib`](../../web/src/lib). The backend has [`internal/slug`](../../backend/internal/slug) and [`internal/pgerr`](../../backend/internal/pgerr). **Use the generated API types** from [`@harbor/core`](../../packages/core) in the web app. Never redefine them or cast request bodies with `as never`. Both bypass the API contract.
     **CRUD list→detail pages** use the shared master-detail convention, defined once:
     **`web/src/lib/useListDetail.ts`** (`{ key, isOpen, open, returnToList }` keyed on the route
     param) + **`web/src/ui/RowLink.tsx`** (whole-row click → the detail URL; `actions` sit outside
@@ -162,8 +157,12 @@
     and assert on accessible roles/text with **React Testing Library** (RTL nudges accessible markup).
     Runner is **Vitest** (`pnpm --filter web test`). Use the `waitFor` pattern: wait for content to
     appear (spinner gone) before interacting or asserting. Unit-testing individual components is
-    discouraged (low value, high maintenance). The gate is `go test ./...` + `pnpm --filter web test`
-    + `pnpm --filter web build`.
+    discouraged (low value, high maintenance). Run `go test ./...`, `pnpm --filter web test` and `pnpm --filter web build` for the full check.
+
+    **Test the result where people use it.** Check the [other uses of a record](#other-uses-of-a-record) with realistic, invented data. Use the actual interfaces where possible. Check that any mock matches the server response. Extend the nearest test for the most consequential interaction. For example, file a report and then correct an entry. The Logbook must show the correction. The filed report must keep the original text.
+
+    **Show that the test detects the mistake.** For a bug, run the regression test before the fix. For other [risky behavior](../process/lifecycle.md#agent-review-of-risky-changes), reproduce a plausible mistake in a disposable copy. Use an earlier revision only if the test can exercise that behavior. Confirm that the expected assertion fails. A missing feature or a build failure proves nothing about the assertion. Run the same test on the correct code. Report both results. Keep [sensitive findings private](../process/lifecycle.md#agent-review-of-risky-changes). If you cannot show the failure, tell the maintainer what blocked the check.
+
     **The wait budget is set centrally, and 1000ms is not enough.** Testing Library's default
     `findBy*` timeout is 1s, but these are INTEGRATION tests: each mounts a page with its real
     providers and waits on an MSW round-trip, so on a quiet machine the median test already runs
@@ -420,3 +419,18 @@
       the browser asks first. There is no queue on the server.
     - **Full archive.** Harbor settings has a "Full data archive" section. Its button has no
       action yet: a person asks PierKeeper administration (#26).
+
+### Other uses of a record
+
+Before you edit, search for the record’s table, type and endpoint. Follow the reads and writes you find. Use these questions to find connections that the names alone can miss. Skip questions that do not apply.
+
+| When this changes | What to check |
+|---|---|
+| A link to a person | After an [account merge](../../backend/internal/auth/merge.go), which links should follow the person? Which facts must remain as recorded? Check the [merge queries](../../backend/queries/merge.sql). |
+| Removal or restoration | Do [search results](../../backend/internal/search), counts and exports agree on which records to include? |
+| A correction | Which version do [linked entries](activity.md), attachments and open forms use? |
+| A filed or copied record | Which facts must a [filed report](activity.md) or [invoice](finance.md) keep after a later edit? |
+| A list or filter | Does the export contain the same records? Does the action appear in the Logbook when required? See conventions 21 and 26. |
+| A view for another role | What can the account holder see? What can staff see? Check both views. |
+| A [shared report](../../backend/internal/incidents) | Which text, links and files may the recipient see in another town? |
+| An open page or background task | What happens to [live updates](../../web/src/activity/useActivityFeed.ts) or a [pending export](../../web/src/export/ExportProvider.tsx) after another edit, a town change or sign-out? |
